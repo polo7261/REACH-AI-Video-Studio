@@ -136,6 +136,11 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .auth-cta { display: inline-grid; place-items: center; padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); cursor: pointer; width: 100%; }
 .auth-cta:hover { filter: brightness(1.08); }
 .auth-swap { display: flex; justify-content: center; gap: 14px; }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11.5px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-google { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer; }
+.auth-google:hover { border-color: var(--muted); }
+.auth-google svg { flex: 0 0 auto; }
 .auth-swap button { background: transparent; border: 0; padding: 0; color: var(--muted); font-size: 12.5px; cursor: pointer; text-decoration: underline; }
 .auth-swap button:hover { color: var(--fg); }
 .auth-err { color: var(--error, #e5484d); font-size: 12.5px; text-align: left; }

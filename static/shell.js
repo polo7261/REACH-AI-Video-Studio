@@ -6,7 +6,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 導演", "nav.canvas": "無限畫布", "nav.timeline": "時間軸剪輯", "tag.soon": "即將推出",
       "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件", "nav.logout": "登出",
             "acct.guest": "訪客", "acct.noLogin": "尚未登入", "acct.login": "登入", "acct.register": "申請帳號", "acct.keys": "API 與網址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
+      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
       "tag.paid": "付費", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，讓你的 Agent 開始創作",
@@ -87,7 +87,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 导演", "nav.canvas": "无限画布", "nav.timeline": "时间轴剪辑", "tag.soon": "即将推出",
       "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档", "nav.logout": "登出",
             "acct.guest": "访客", "acct.noLogin": "尚未登录", "acct.login": "登录", "acct.register": "申请帐号", "acct.keys": "API 与网址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
+      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
       "tag.paid": "付费", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，让你的 Agent 开始创作",
@@ -168,7 +168,7 @@
       "nav.workbench": "Skill Workbench", "nav.director": "AI Director", "nav.canvas": "Canvas", "nav.timeline": "Timeline", "tag.soon": "Soon",
       "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs", "nav.logout": "Log out",
             "acct.guest": "Guest", "acct.noLogin": "Not signed in", "acct.login": "Sign in", "acct.register": "Request an account", "acct.keys": "APIs & Endpoints", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender Plugin",
-      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
+      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
       "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
       "tag.paid": "Paid", "tag.soon": "Coming soon",
       "reach.heroTitle": "REACH Video Plugin. Let your Agent start creating.",
@@ -344,6 +344,11 @@
       '<div class="auth-err" hidden></div>' +
       '<button class="auth-cta" type="submit">' + t("auth.regSubmit") + '</button>' +
       '</form>' +
+      '<div class="auth-or"><span>' + t("auth.or") + '</span></div>' +
+      '<button type="button" class="auth-google" data-google>' +
+      '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.4 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.4 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C41.4 34.9 44 30 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>' +
+      '<span>' + t("auth.google") + '</span>' +
+      '</button>' +
       '<div class="auth-swap">' +
       '<button type="button" data-swap="reg">' + t("acct.register") + '</button>' +
       '<button type="button" data-swap="login" hidden>' + t("auth.toLogin") + '</button>' +
@@ -363,6 +368,10 @@
       if (e.target === authMask || e.target.id === "auth-later") return close();
       const swap = e.target.closest("[data-swap]");
       if (swap) return mode(swap.dataset.swap);
+      if (e.target.closest("[data-google]")) {
+        const err = authMask.querySelector(".auth-form:not([hidden]) .auth-err");
+        if (err) { err.textContent = t("auth.googleSoon"); err.hidden = false; }
+      }
     });
     const wire = (sel, fn) => authMask.querySelector(sel).addEventListener("submit", async (e) => {
       e.preventDefault();
