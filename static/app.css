@@ -681,3 +681,39 @@ main.full { padding: 0; }
 .pg-foot h2 { font-size: 18px; margin: 0 0 8px; }
 .pg-foot p { margin: 0; font-size: 13px; }
 @media (max-width: 1000px) { .pg-demo { grid-template-columns: 1fr; } .pg-results { border-left: 0; padding-left: 0; } .pg-tools li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Plugin 頁：暗黑模式外框加粗加亮 */
+[data-theme="dark"] .pg-card,[data-theme="dark"] .pg-demo{border:2px solid #4b5d75;box-shadow:0 0 0 1px rgba(110,168,254,.10),0 8px 28px rgba(0,0,0,.35)}
+[data-theme="dark"] .pg-code{border:1.5px solid #5a6d86;background:#0d1117;color:#eef3f9}
+[data-theme="dark"] .pg-tools li{border:1.5px solid #4f6079 !important;background:#161c24}
+[data-theme="dark"] .pg-tools li:hover{border-color:#6ea8fe !important}
+[data-theme="dark"] .pg-copy,[data-theme="dark"] .pg-cap{border:1.5px solid #6a7b92;color:#eef3f9}
+[data-theme="dark"] .pg-tab{border:1.5px solid #6a7b92}
+[data-theme="dark"] .pg-tab.on{border:2px solid #6ea8fe}
+[data-theme="dark"] .pg-stepnum{border:1.5px solid #6ea8fe}
+[data-theme="dark"] .pg-run,[data-theme="dark"] .pg-shotbox{border:1.5px solid #5a6d86}
+[data-theme="dark"] .pg-card .muted,[data-theme="dark"] .pg-demo .muted,[data-theme="dark"] .pg-foot,[data-theme="dark"] .pg-hero .sub{color:#aebbcb}
+[data-theme="dark"] .pg-card .chip,[data-theme="dark"] .pg-demo .chip{border-color:#4f6079;color:#c3cfdc}
+
+/* 暗黑模式：全站外框與次要文字提高對比 */
+[data-theme="dark"] {
+  --line: #3d4a5c;
+  --line-hover: #5a6c84;
+  --muted: #a8b4c3;
+  --faint: #5d6b7e;
+}
+[data-theme="dark"] .card { border-width: 1.5px; }
+
+/* 側欄「插件」：與其他選單一致（灰色細字、logo 跟文字同色） */
+#plugins-toggle{font-weight:400}
+#plugins-toggle.open{color:var(--muted)}
+#plugins-toggle:hover,#plugins-toggle.here{color:var(--fg)}
+#plugins-toggle .when-dark,#plugins-toggle .when-light{display:none!important}
+#plugins-toggle::before{content:"";width:18px;height:18px;flex:none;background:currentColor;
+  -webkit-mask:url(/static/plugin-logo-white.png) center/contain no-repeat;
+  mask:url(/static/plugin-logo-white.png) center/contain no-repeat}
+/* 「插件」列改版：主區域（圖示＋文字）連向 /plugin，右側箭頭僅展開子選單 */
+#plugins-toggle .plug-main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;
+  padding:0;border-left:0;color:inherit;text-decoration:none}
+#plugins-toggle .plug-main:hover{background:transparent;color:inherit}
+#plugins-toggle button.chev{background:none;border:0;padding:2px 6px;color:inherit;cursor:pointer;font:inherit}

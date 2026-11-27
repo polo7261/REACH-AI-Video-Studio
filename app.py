@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import shutil
@@ -14,9 +15,10 @@ import sys
 import threading
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, send_from_directory
 
 from reach_video import pipeline, providers, voices
 from reach_video.config import DATA, PROJECTS, load_routing, public_config, resolve, save_routing, valid_choice
@@ -73,6 +75,22 @@ def download_blender():
     return redirect("/plugins")
 
 
+@app.get("/download/skill/reach-video")
+def download_skill_reach_video():
+    """把 skills/reach-video（Agent Skill 手冊）即時打包成 zip；永遠是伺服器上的最新版。"""
+    src = ROOT / "skills" / "reach-video"
+    if not src.is_dir():
+        abort(404)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(src.rglob("*")):
+            if p.is_file() and "__pycache__" not in p.parts:
+                z.write(p, arcname=p.relative_to(ROOT).as_posix())
+    buf.seek(0)
+    return send_file(buf, mimetype="application/zip", as_attachment=True,
+                     download_name="reach-video-skill.zip")
+
+
 # --------------------------------------------------------------------- pages
 @app.get("/")
 def page_home():
@@ -106,7 +124,18 @@ def page_director():
 
 @app.get("/plugins")
 def page_plugins():
+    return redirect("/plugins/blender", 302)
+
+
+@app.get("/plugins/blender")
+def page_plugins_blender():
     return render_template("plugins.html")
+
+
+@app.get("/plugins/each-cli")
+def page_plugins_each_cli():
+    """each-cli（reach-video CLI）Skill 頁：使用法與 Skill 下載。"""
+    return render_template("plugin_each_cli.html")
 
 
 @app.get("/plugin")

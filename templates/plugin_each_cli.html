@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set active = "plugins-cli" %}
+{% block title %}REACH Video Plugin{% endblock %}
+{% block content %}
+    <style>
+      .cmd-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+      .cmd-table td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+      .cmd-table tr:last-child td{border-bottom:0}
+      .cmd-table td:first-child{white-space:nowrap;font-family:var(--mono, ui-monospace, monospace);font-size:12px}
+    </style>
+
+    <h1 data-i18n="plugcli.title">REACH Video Plugin</h1>
+    <div class="sub" data-i18n="plugcli.sub">
+      讓 Claude Code、Codex、Cline 等 Agent CLI 直接操作 REACH——建專案、規劃分鏡、管理畫布、查詢任務。
+    </div>
+
+    <section class="card">
+      <h3 data-i18n="plugcli.whatTitle">這是什麼</h3>
+      <p style="font-size:13px;line-height:1.9;margin:8px 0 0" data-i18n="plugcli.whatBody">
+        reach-video CLI 是隨 App 附帶的命令列工具（單機版在 App 根目錄的 ./reach-video）；reach-video Skill 是給 Agent 讀的操作手冊（SKILL.md＋references／模型能力資料）。把 Skill 裝進你的 Agent，它就會在對的時機用對的指令呼叫 REACH，不自行捏造 HTTP 請求。
+      </p>
+    </section>
+
+    <section class="card">
+      <h3 data-i18n="plugcli.setupTitle">使用法：三步接上你的 Agent</h3>
+      <ol style="font-size:13px;line-height:1.9;margin:8px 0 0;padding-left:20px">
+        <li data-i18n="plugcli.s1">下載並解壓：把下方 zip 解壓，整個 reach-video 資料夾放進 Agent 的技能目錄：</li>
+        <ul style="margin:4px 0 10px;padding-left:20px">
+          <li data-i18n="plugcli.s1cc">Claude Code：~/.claude/skills/reach-video（或專案的 .claude/skills/）</li>
+          <li data-i18n="plugcli.s1dsh">DSH／本工作室：~/.dsh/skills/reach-video</li>
+          <li data-i18n="plugcli.s1other">其他 Agent CLI：放入其 skills 目錄，確認讀得到 SKILL.md</li>
+        </ul>
+        <li style="margin-bottom:6px">
+          <span data-i18n="plugcli.s2">確認 CLI 連線：在 App 根目錄執行下方指令，看到 mode: local 即正常；Server 版先用 reach-video profile add 設定位址。</span>
+          <pre class="mono" style="font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;user-select:all;margin:8px 0 0">./reach-video doctor</pre>
+        </li>
+        <li data-i18n="plugcli.s3">開工：對 Agent 說「用 reach-video 幫我建一個夜市小吃的 24 秒廣告專案」——它會建專案、規劃分鏡、寫 prompt，並回報任務狀態。</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h3 data-i18n="plugcli.cmdTitle">常用指令（已實作）</h3>
+      <table class="cmd-table">
+        <tbody>
+          <tr><td>reach-video doctor</td><td data-i18n="plugcli.c1">檢查連線、模式（local／server）與 Provider key 狀態</td></tr>
+          <tr><td>profile add|list|use|remove</td><td data-i18n="plugcli.c2">管理連線設定（Server 版用；只存 url 與 token 環境變數名稱）</td></tr>
+          <tr><td>project list / project get &lt;pid&gt;</td><td data-i18n="plugcli.c3">讀取專案</td></tr>
+          <tr><td>project create --idea "..." [--dry-run]</td><td data-i18n="plugcli.c4">以一句話建立專案；--dry-run 只規劃不送出</td></tr>
+          <tr><td>model list [--provider id]</td><td data-i18n="plugcli.c5">供應商／模型清單、key 狀態與 routing</td></tr>
+          <tr><td>job get &lt;jid&gt;</td><td data-i18n="plugcli.c6">查詢任務狀態</td></tr>
+          <tr><td>canvas get|validate|layout &lt;pid&gt;</td><td data-i18n="plugcli.c7">讀畫布、本地驗證 DAG、依拓撲自動排版</td></tr>
+          <tr><td>node list|add|remove &lt;pid&gt;</td><td data-i18n="plugcli.c8">畫布節點讀寫（不觸發生成）</td></tr>
+          <tr><td>edge add|remove &lt;pid&gt; &lt;from&gt; &lt;to&gt;</td><td data-i18n="plugcli.c9">畫布連線讀寫（成環會被拒絕）</td></tr>
+        </tbody>
+      </table>
+      <p class="muted" style="font-size:12.5px;margin:12px 0 0" data-i18n="plugcli.cmdNote">
+        生成類指令（image／video）規劃中——現階段生成請用 Web UI，或參考 /plugin 的 MCP 安裝頁。
+      </p>
+    </section>
+
+    <section class="card">
+      <h3 data-i18n="plugcli.dlTitle">下載 Skill</h3>
+      <div style="margin-top:10px">
+        <a class="btn" href="/download/skill/reach-video" download>
+          {{ icon("download") }} <span data-i18n="plugcli.dlBtn">下載 reach-video Skill（zip）</span>
+        </a>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0" data-i18n="plugcli.dlNote">
+        zip 內含 SKILL.md、references/、data/，由伺服器即時打包、永遠是最新版。
+      </p>
+    </section>
+{% endblock %}

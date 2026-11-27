@@ -4,8 +4,10 @@
     "zh-Hant": {
       "nav.home": "首頁", "nav.projects": "專案", "nav.assets": "素材庫", "nav.skills": "Skill 庫", "nav.create": "創作",
       "nav.workbench": "Skill 工作台", "nav.director": "AI 導演", "nav.canvas": "無限畫布", "nav.timeline": "時間軸剪輯", "tag.soon": "即將推出",
-      "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件",
-      "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
+      "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件", "nav.logout": "登出",
+            "acct.guest": "訪客", "acct.noLogin": "尚未登入", "acct.login": "登入", "acct.register": "申請帳號", "acct.keys": "API 與網址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
+      "auth.reqTitle": "生成前請先登入", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
+      "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
       "tag.paid": "付費", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，讓你的 Agent 開始創作",
       "reach.heroSub": "透過 REACH Video Plugin，讓 Agent 自動生成分鏡、圖片與影片。", "reach.guide": "使用指南",
@@ -38,12 +40,37 @@
       "reach.demoShot1": "Shot 1 · 街道跟拍", "reach.demoShot2": "Shot 3 · 夜市攤位特寫",
       "reach.footTitle": "讓 REACH Video 進入你的 Agent 工作流",
       "reach.footSub": "支援主流 Agent CLI，幾秒就能把你的 Agent 連上 REACH Video——影片、圖片、角色，隨需而至。",
+      "reach.dlTitle": "下載 REACH Video", "reach.dlBody": "Plugin 隨附於 REACH Video App（MCP 進入點為 App 內的 reach_mcp.py，註冊後即用，不需另外安裝）。", "reach.dlBtn": "前往 GitHub 下載",
       "plugins.title": "Blender 插件下載", "plugins.sub": "在 Blender 內完成白模影片，一鍵上傳到 LibTV 生成成片。選擇你的作業系統版本（目前 0.1.26）。",
       "plugins.mac": "macOS 版", "plugins.win": "Windows 版（x64）",
       "plugins.nolinux": "官方目前未提供 Linux 版。安裝方式請參考安裝指南。",
       "plugins.single": "每個壓縮包僅適用單一平台：macOS 版只裝 macOS、Windows 版只裝 Windows（x64），不可互裝。目前版本 0.1.26。",
       "plugins.paidTitle": "⚠️ LibTV 為付費服務", "plugins.paidBody": "Blender 插件與本頁下載皆免費；但將影片送出 AI 成片，需自備 LibTV 付費會員方案（額度依方案而定）。請先評估再安裝。",
       "plugins.auto": "下載即自動安裝（一鍵腳本）", "plugins.autoHint": "下載腳本後執行：它會自己找 zip 與 Blender，安裝、啟用並驗證。",
+      "plugins.useTitle": "使用說明",
+      "plugins.use1": "安裝並啟用：執行上方的安裝腳本，或手動安裝——Blender → 編輯 → 偏好設定 → 外掛 → 安裝，選擇下載的 zip 後勾選啟用。",
+      "plugins.use2": "開啟面板：在 3D 視窗按 N 展開右側欄，找到外掛面板。",
+      "plugins.use3": "登入：依面板指示完成 LibTV 帳戶授權（需自備付費會員方案，成片依方案額度計費）。",
+      "plugins.use4": "生成成片：白模影片完成後，從面板一鍵送出 LibTV 進行 AI 成片，進度與結果會顯示在面板中。",
+      "plugins.useHint": "遇到安裝或授權問題，請參考上方安裝指南，或回報至 GitHub Issues。",
+      "plugcli.title": "REACH Video Plugin", "plugcli.sub": "讓 Claude Code、Codex、Cline 等 Agent CLI 直接操作 REACH——建專案、規劃分鏡、管理畫布、查詢任務。",
+      "plugcli.whatTitle": "這是什麼", "plugcli.whatBody": "reach-video CLI 是隨 App 附帶的命令列工具（單機版在 App 根目錄的 ./reach-video）；reach-video Skill 是給 Agent 讀的操作手冊（SKILL.md＋references／模型能力資料）。把 Skill 裝進你的 Agent，它就會在對的時機用對的指令呼叫 REACH，不自行捏造 HTTP 請求。",
+      "plugcli.setupTitle": "使用法：三步接上你的 Agent",
+      "plugcli.s1": "下載並解壓：把下方 zip 解壓，整個 reach-video 資料夾放進 Agent 的技能目錄：",
+      "plugcli.s1cc": "Claude Code：~/.claude/skills/reach-video（或專案的 .claude/skills/）",
+      "plugcli.s1dsh": "DSH／本工作室：~/.dsh/skills/reach-video",
+      "plugcli.s1other": "其他 Agent CLI：放入其 skills 目錄，確認讀得到 SKILL.md",
+      "plugcli.s2": "確認 CLI 連線：在 App 根目錄執行下方指令，看到 mode: local 即正常；Server 版先用 reach-video profile add 設定位址。",
+      "plugcli.s3": "開工：對 Agent 說「用 reach-video 幫我建一個夜市小吃的 24 秒廣告專案」——它會建專案、規劃分鏡、寫 prompt，並回報任務狀態。",
+      "plugcli.cmdTitle": "常用指令（已實作）",
+      "plugcli.c1": "檢查連線、模式（local／server）與 Provider key 狀態", "plugcli.c2": "管理連線設定（Server 版用；只存 url 與 token 環境變數名稱）",
+      "plugcli.c3": "讀取專案", "plugcli.c4": "以一句話建立專案；--dry-run 只規劃不送出",
+      "plugcli.c5": "供應商／模型清單、key 狀態與 routing", "plugcli.c6": "查詢任務狀態",
+      "plugcli.c7": "讀畫布、本地驗證 DAG、依拓撲自動排版", "plugcli.c8": "畫布節點讀寫（不觸發生成）",
+      "plugcli.c9": "畫布連線讀寫（成環會被拒絕）",
+      "plugcli.cmdNote": "生成類指令（image／video）規劃中——現階段生成請用 Web UI，或參考 /plugin 的 MCP 安裝頁。",
+      "plugcli.dlTitle": "下載 Skill", "plugcli.dlBtn": "下載 reach-video Skill（zip）",
+      "plugcli.dlNote": "zip 內含 SKILL.md、references/、data/，由伺服器即時打包、永遠是最新版。",
       "theme.toLight": "切換為亮色", "theme.toDark": "切換為暗色",
       "home.heroTitle": "一句話，開始一部片", "home.heroPh": "例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴",
       "home.start": "開始創作", "home.tools": "創作工具", "home.models": "目前使用模型", "home.edit": "調整",
@@ -58,8 +85,10 @@
     "zh-Hans": {
       "nav.home": "首页", "nav.projects": "项目", "nav.assets": "素材库", "nav.skills": "Skill 库", "nav.create": "创作",
       "nav.workbench": "Skill 工作台", "nav.director": "AI 导演", "nav.canvas": "无限画布", "nav.timeline": "时间轴剪辑", "tag.soon": "即将推出",
-      "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档",
-      "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
+      "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档", "nav.logout": "登出",
+            "acct.guest": "访客", "acct.noLogin": "尚未登录", "acct.login": "登录", "acct.register": "申请帐号", "acct.keys": "API 与网址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
+      "auth.reqTitle": "生成前请先登录", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
+      "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
       "tag.paid": "付费", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，让你的 Agent 开始创作",
       "reach.heroSub": "透过 REACH Video Plugin，让 Agent 自动生成分镜、图片与视频。", "reach.guide": "使用指南",
@@ -92,12 +121,37 @@
       "reach.demoShot1": "Shot 1 · 街道跟拍", "reach.demoShot2": "Shot 3 · 夜市摊位特写",
       "reach.footTitle": "让 REACH Video 进入你的 Agent 工作流",
       "reach.footSub": "支援主流 Agent CLI，几秒就能把你的 Agent 连上 REACH Video——视频、图片、角色，随需而至。",
+      "reach.dlTitle": "下载 REACH Video", "reach.dlBody": "Plugin 随附于 REACH Video App（MCP 进入点为 App 内的 reach_mcp.py，注册后即用，不需另外安装）。", "reach.dlBtn": "前往 GitHub 下载",
       "plugins.title": "Blender 插件下载", "plugins.sub": "在 Blender 内完成白模视频，一键上传到 LibTV 生成成片。选择你的操作系统版本（目前 0.1.26）。",
       "plugins.mac": "macOS 版", "plugins.win": "Windows 版（x64）",
       "plugins.nolinux": "官方目前未提供 Linux 版。安装方式请参考安装指南。",
       "plugins.single": "每个压缩包仅适用单一平台：macOS 版只装 macOS、Windows 版只装 Windows（x64），不可互装。目前版本 0.1.26。",
       "plugins.paidTitle": "⚠️ LibTV 为付费服务", "plugins.paidBody": "Blender 插件与本页下载皆免费；但将视频送出 AI 成片，需自备 LibTV 付费会员方案（额度依方案而定）。请先评估再安装。",
       "plugins.auto": "下载即自动安装（一键脚本）", "plugins.autoHint": "下载脚本后执行：它会自己找 zip 与 Blender，安装、启用并验证。",
+      "plugins.useTitle": "使用说明",
+      "plugins.use1": "安装并启用：执行上方的安装脚本，或手动安装——Blender → 编辑 → 偏好设置 → 插件 → 安装，选择下载的 zip 后勾选启用。",
+      "plugins.use2": "打开面板：在 3D 视窗按 N 展开右侧栏，找到外挂面板。",
+      "plugins.use3": "登录：依面板指示完成 LibTV 帐户授权（需自备付费会员方案，成片依方案额度计费）。",
+      "plugins.use4": "生成成片：白模影片完成后，从面板一键送出 LibTV 进行 AI 成片，进度与结果会显示在面板中。",
+      "plugins.useHint": "遇到安装或授权问题，请参考上方安装指南，或回报至 GitHub Issues。",
+      "plugcli.title": "REACH Video Plugin", "plugcli.sub": "让 Claude Code、Codex、Cline 等 Agent CLI 直接操作 REACH——建项目、规划分镜、管理画布、查询任务。",
+      "plugcli.whatTitle": "这是什么", "plugcli.whatBody": "reach-video CLI 是随 App 附带的命令行工具（单机版在 App 根目录的 ./reach-video）；reach-video Skill 是给 Agent 读的操作手册（SKILL.md＋references／模型能力资料）。把 Skill 装进你的 Agent，它就会在对的时机用对的指令呼叫 REACH，不自行捏造 HTTP 请求。",
+      "plugcli.setupTitle": "使用法：三步接上你的 Agent",
+      "plugcli.s1": "下载并解压：把下方 zip 解压，整个 reach-video 文件夹放进 Agent 的技能目录：",
+      "plugcli.s1cc": "Claude Code：~/.claude/skills/reach-video（或项目的 .claude/skills/）",
+      "plugcli.s1dsh": "DSH／本工作室：~/.dsh/skills/reach-video",
+      "plugcli.s1other": "其他 Agent CLI：放入其 skills 目录，确认读得到 SKILL.md",
+      "plugcli.s2": "确认 CLI 连线：在 App 根目录执行下方指令，看到 mode: local 即正常；Server 版先用 reach-video profile add 设定地址。",
+      "plugcli.s3": "开工：对 Agent 说「用 reach-video 帮我建一个夜市小吃的 24 秒广告项目」——它会建项目、规划分镜、写 prompt，并回报任务状态。",
+      "plugcli.cmdTitle": "常用指令（已实作）",
+      "plugcli.c1": "检查连线、模式（local／server）与 Provider key 状态", "plugcli.c2": "管理连线设定（Server 版用；只存 url 与 token 环境变量名称）",
+      "plugcli.c3": "读取项目", "plugcli.c4": "以一句话建立项目；--dry-run 只规划不送出",
+      "plugcli.c5": "供应商／模型清单、key 状态与 routing", "plugcli.c6": "查询任务状态",
+      "plugcli.c7": "读画布、本地验证 DAG、依拓扑自动排版", "plugcli.c8": "画布节点读写（不触发生成）",
+      "plugcli.c9": "画布连线读写（成环会被拒绝）",
+      "plugcli.cmdNote": "生成类指令（image／video）规划中——现阶段生成请用 Web UI，或参考 /plugin 的 MCP 安装页。",
+      "plugcli.dlTitle": "下载 Skill", "plugcli.dlBtn": "下载 reach-video Skill（zip）",
+      "plugcli.dlNote": "zip 内含 SKILL.md、references/、data/，由服务器即时打包、永远是最新版。",
       "theme.toLight": "切换为亮色", "theme.toDark": "切换为暗色",
       "home.heroTitle": "一句话，开始一部片", "home.heroPh": "例：一名少女在雨夜的霓虹街道上追逐一枚飘走的纸鹤",
       "home.start": "开始创作", "home.tools": "创作工具", "home.models": "当前使用模型", "home.edit": "调整",
@@ -112,8 +166,10 @@
     en: {
       "nav.home": "Home", "nav.projects": "Projects", "nav.assets": "Assets", "nav.skills": "Skills", "nav.create": "Create",
       "nav.workbench": "Skill Workbench", "nav.director": "AI Director", "nav.canvas": "Canvas", "nav.timeline": "Timeline", "tag.soon": "Soon",
-      "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs",
-      "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
+      "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs", "nav.logout": "Log out",
+            "acct.guest": "Guest", "acct.noLogin": "Not signed in", "acct.login": "Sign in", "acct.register": "Request an account", "acct.keys": "APIs & Endpoints", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender Plugin",
+      "auth.reqTitle": "Sign in to generate", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
+      "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
       "tag.paid": "Paid", "tag.soon": "Coming soon",
       "reach.heroTitle": "REACH Video Plugin. Let your Agent start creating.",
       "reach.heroSub": "Generate storyboards, images and videos automatically with the REACH Video Plugin. ", "reach.guide": "User guide",
@@ -147,12 +203,37 @@
       "reach.demoShot1": "Shot 1 · Street tracking", "reach.demoShot2": "Shot 3 · Market stall close-up",
       "reach.footTitle": "Bring REACH Video into your Agent workflow",
       "reach.footSub": "Works with mainstream Agent CLIs — connect your Agent to REACH Video in seconds. Video, images, characters — on demand.",
+      "reach.dlTitle": "Download REACH Video", "reach.dlBody": "The plugin ships with the REACH Video app (the MCP entry point is reach_mcp.py inside the app — register it and go, no separate install).", "reach.dlBtn": "Download from GitHub",
       "plugins.title": "Blender Plugin Download", "plugins.sub": "Finish white-model videos in Blender, then send them to LibTV in one click. Pick your OS build (currently 0.1.26).",
       "plugins.mac": "macOS", "plugins.win": "Windows (x64)",
       "plugins.nolinux": "No official Linux build yet. See the install guide for setup.",
       "plugins.single": "Each archive fits exactly one platform: the macOS build installs on macOS only, the Windows build on Windows (x64) only — they are not interchangeable. Current version 0.1.26.",
       "plugins.paidTitle": "⚠️ LibTV is a paid service", "plugins.paidBody": "The Blender plugin and downloads on this page are free; sending videos out for AI finishing requires your own LibTV paid membership plan (quota varies by plan). Evaluate before installing.",
       "plugins.auto": "Auto-install after download (one-click script)", "plugins.autoHint": "Run the script after downloading: it locates the zip and Blender itself, installs, enables and verifies.",
+      "plugins.useTitle": "Usage guide",
+      "plugins.use1": "Install and enable: run the install script above, or install manually — Blender → Edit → Preferences → Add-ons → Install, pick the downloaded zip, then enable it.",
+      "plugins.use2": "Open the panel: press N in the 3D viewport to expand the sidebar and find the add-on panel.",
+      "plugins.use3": "Sign in: follow the panel to authorize your LibTV account (a paid plan is required; finishing is billed by plan quota).",
+      "plugins.use4": "Finish: when your white-model video is done, send it to LibTV from the panel in one click; progress and results appear in the panel.",
+      "plugins.useHint": "For install or authorization issues, see the install guide above or report on GitHub Issues.",
+      "plugcli.title": "REACH Video Plugin", "plugcli.sub": "Let Claude Code, Codex, Cline and other Agent CLIs drive REACH directly—create projects, plan storyboards, manage the canvas, and track jobs.",
+      "plugcli.whatTitle": "What is this", "plugcli.whatBody": "The reach-video CLI ships with the App (./reach-video in the App root); the reach-video Skill is the manual your Agent reads (SKILL.md plus references and model-capability data). Install the Skill and your Agent calls REACH with the right commands at the right time—no invented HTTP requests.",
+      "plugcli.setupTitle": "How to use: connect your Agent in three steps",
+      "plugcli.s1": "Download and unzip: unzip the zip below and drop the whole reach-video folder into your Agent's skills directory:",
+      "plugcli.s1cc": "Claude Code: ~/.claude/skills/reach-video (or the project's .claude/skills/)",
+      "plugcli.s1dsh": "DSH / this studio: ~/.dsh/skills/reach-video",
+      "plugcli.s1other": "Other Agent CLIs: put it in their skills directory and make sure SKILL.md is readable",
+      "plugcli.s2": "Verify the CLI: run the command below in the App root; seeing mode: local means you are connected. For the Server edition, set the address with reach-video profile add first.",
+      "plugcli.s3": "Go: tell your Agent \"use reach-video to create a 24-second night-market food stall ad project\"—it creates the project, plans the storyboard, writes prompts, and reports job status.",
+      "plugcli.cmdTitle": "Common commands (implemented)",
+      "plugcli.c1": "Check connectivity, mode (local/server) and provider key status", "plugcli.c2": "Manage connection profiles (Server edition; stores only url and token env-var name)",
+      "plugcli.c3": "Read projects", "plugcli.c4": "Create a project from one sentence; --dry-run plans without submitting",
+      "plugcli.c5": "Provider/model list, key status and routing", "plugcli.c6": "Query job status",
+      "plugcli.c7": "Read the canvas, validate the DAG locally, auto-layout by topology", "plugcli.c8": "Read/write canvas nodes (no generation)",
+      "plugcli.c9": "Read/write canvas edges (cycles are rejected)",
+      "plugcli.cmdNote": "Generation commands (image/video) are planned—for now use the Web UI, or see the MCP setup page at /plugin.",
+      "plugcli.dlTitle": "Download the Skill", "plugcli.dlBtn": "Download reach-video Skill (zip)",
+      "plugcli.dlNote": "The zip contains SKILL.md, references/ and data/, packed on the fly by the server—always the latest version.",
       "theme.toLight": "Switch to light", "theme.toDark": "Switch to dark",
       "home.heroTitle": "One sentence. One film.", "home.heroPh": "e.g. A girl chases a drifting paper crane down a neon street on a rainy night",
       "home.start": "Create", "home.tools": "Tools", "home.models": "Models in use", "home.edit": "Edit",
@@ -208,15 +289,28 @@
   });
   document.addEventListener("click", (e) => { if (langMenu && !langMenu.hidden && !e.target.closest(".menu-wrap")) setMenu(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && langMenu && !langMenu.hidden) { setMenu(false); langBtn.focus(); } });
-  document.getElementById("settings-toggle")?.addEventListener("click", (e) => {
-    const btn = e.currentTarget, menu = document.getElementById("settings-menu");
-    const open = menu.hidden;
-    menu.hidden = !open; btn.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
-  });
   document.getElementById("plugins-toggle")?.addEventListener("click", (e) => {
     const btn = e.currentTarget, menu = document.getElementById("plugins-menu");
     const open = menu.hidden;
     menu.hidden = !open; btn.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
+  });
+
+  const acctBtn = document.getElementById("acct-btn");
+  const acctMenu = document.getElementById("acct-menu");
+  const setAcct = (open) => { acctMenu.hidden = !open; acctBtn.setAttribute("aria-expanded", String(open)); };
+  acctBtn?.addEventListener("click", (e) => { e.stopPropagation(); setAcct(acctMenu.hidden); });
+  document.addEventListener("click", (e) => { if (acctMenu && !acctMenu.hidden && !e.target.closest(".menu-wrap")) setAcct(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && acctMenu && !acctMenu.hidden) { setAcct(false); acctBtn.focus(); } });
+  // 「插件」主區域是連向 /plugin 的連結（base.html）；右側箭頭僅展開／收合子選單
+  document.getElementById("plugins-chevron")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const wrap = document.getElementById("plugins-toggle"), menu = document.getElementById("plugins-menu");
+    const open = menu.hidden;
+    menu.hidden = !open; wrap?.classList.toggle("open", open); e.currentTarget.setAttribute("aria-expanded", String(open));
+  });
+  document.getElementById("logout-btn")?.addEventListener("click", async () => {
+    try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
+    location.href = "/login";
   });
 
   // 插件下載機制在 server 端：選單與按鈕連向 /download/blender（依 User-Agent 302 到對應平台 zip），
