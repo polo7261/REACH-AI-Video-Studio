@@ -2045,9 +2045,11 @@ def api_wb_to_project(pid: str, sid: str):
     new["canvas"] = canvas
     _wb(new)["sessions"][sid] = ss
     save_project(new)
-    _wb(plan)["sessions"].pop(sid, None)  # 對話搬到新專案
-    save_project(plan)
-    return jsonify(ok=True, pid=new["id"], sid=sid, title=new["title"], shots=n, created=True)
+    moved = not body.get("copy")  # 預設搬移（相容舊行為）；copy=true 時原專案保留副本
+    if moved:
+        _wb(plan)["sessions"].pop(sid, None)  # 對話搬到新專案
+        save_project(plan)
+    return jsonify(ok=True, pid=new["id"], sid=sid, title=new["title"], shots=n, created=True, moved=moved)
 
 
 @app.delete("/api/projects/<pid>/workbench/<sid>")

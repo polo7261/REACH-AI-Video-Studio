@@ -4,14 +4,21 @@
 {% block title %}Skill 工作台{% endblock %}
 {% block content %}
 <div class="wb" id="wb">
-  <section class="wb-chat">
+  <section class="wb-chat" id="wb-chat-col">
     <header class="wb-head">
-      <span class="wb-cap">專案</span>
-      <select id="wb-project" title="切換專案"></select>
-      <span class="wb-cap">階段</span>
-      <select id="wb-session" title="切換工作階段"></select>
-      <button class="icon-btn sm" id="wb-new" type="button" title="新工作階段">
-        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <select id="wb-project" aria-label="切換專案"></select>
+      <select id="wb-session" aria-label="切換工作階段"></select>
+      <span style="flex:1"></span>
+      <div class="menu-wrap">
+        <button class="icon-btn sm" id="wb-new" type="button" title="選擇 Skill／開始新工作階段" aria-haspopup="true" aria-expanded="false">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <div class="menu" id="wb-new-menu" role="menu" hidden>
+          <button type="button" role="menuitem" id="wb-new-blank">開始新工作階段（自由創作）</button>
+          <button type="button" role="menuitem" id="wb-new-skill">從 Skill 庫選擇…</button>
+        </div>
+      </div>
+      <button class="icon-btn sm" id="wb-chat-toggle" type="button" title="收合對話區" aria-label="收合對話區">
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     </header>
     <div class="wb-sets" id="wb-sets"></div>
     <div class="wb-msgs" id="wb-msgs"></div>
@@ -25,18 +32,32 @@
       </div>
     </div>
   </section>
-  <section class="wb-doc">
+  <div class="wb-split" id="wb-split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="調整左右欄寬（左右方向鍵）"></div>
+  <section class="wb-doc" id="wb-doc-col">
     <header class="wb-doc-head">
-      <div class="wb-tabs" id="wb-tabs">
-        <button type="button" data-tab="script" class="on">劇本</button>
-        <button type="button" data-tab="shots">分鏡表 <em id="wb-shot-n">0</em></button>
+      <button class="icon-btn sm" id="wb-uncollapse" type="button" title="展開對話區" aria-label="展開對話區" hidden>
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="wb-work">
+        <b id="wb-work-name" title="點擊重新命名作品名稱">—</b>
+        <button class="icon-btn xs" id="wb-rename" type="button" title="重新命名作品名稱" aria-label="重新命名作品名稱">
+          <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4L8 20l-5 1 1-5z"/></svg></button>
+        <span class="wb-status" id="wb-status" hidden></span>
       </div>
       <span style="flex:1"></span>
-      <button class="ghost small" type="button" id="wb-edit">編輯</button>
-      <button class="ghost small" type="button" id="wb-export">匯出 .md</button>
-      <button class="ghost small" type="button" id="wb-canvas-here" title="把分鏡加到目前選擇的專案畫布">加到目前專案</button>
-      <button class="small" type="button" id="wb-canvas" title="以這個 Skill 對話建立新專案（分鏡表＋畫布）">建立新專案</button>
+      <div class="wb-tabs" id="wb-tabs" role="tablist">
+        <button type="button" data-tab="script" class="on" role="tab" aria-selected="true">劇本</button>
+        <button type="button" data-tab="shots" role="tab" aria-selected="false">分鏡表 <em id="wb-shot-n">0</em></button>
+      </div>
+      <span style="flex:1"></span>
+      <div class="wb-doc-ops">
+        <button class="ghost small" type="button" id="wb-edit">編輯</button>
+        <button class="ghost small" type="button" id="wb-export">匯出 .md</button>
+        <span class="wb-ops-div"></span>
+        <button class="ghost small" type="button" id="wb-canvas-here" title="把分鏡加入此專案畫布（不影響工作階段）">加入〈—〉畫布</button>
+        <button class="small" type="button" id="wb-canvas" title="以此作品建立新專案">從此作品建立專案…</button>
+      </div>
     </header>
+    <div class="wb-suggest" id="wb-suggest" hidden></div>
     <div class="wb-doc-body" id="wb-doc"></div>
   </section>
 </div>
