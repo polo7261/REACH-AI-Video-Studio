@@ -14,12 +14,24 @@ from . import db, service
 from .service import IamError
 
 COOKIE = "reach_session"
-PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/redeem", "/api/auth/register", "/favicon.ico"}
+PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/me", "/api/auth/redeem", "/api/auth/register", "/favicon.ico"}
 PUBLIC_PREFIXES = ("/static/",)
 # 僅 admin 以上：供應商金鑰與路由設定
 ADMIN_ONLY = ("/api/providers", "/api/routing", "/api/config/local", "/api/config/test")
 ADMIN_ONLY_METHODS = {"/api/routing": {"PUT"}}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# 需要帳戶的「生成」動作（會呼叫外部付費模型）：出圖、出片、畫布執行、配音、旁白、劇本擴寫、AI 對話、聲音複製／試聽、供應商測試
+GEN_PATH_RE = re.compile(
+    r"^/api/(config/test|voices/clone)$"
+    r"|/characters/[^/]+/regenerate$"
+    r"|/shots/[^/]+/(image|video)$"
+    r"|/canvas/run$"
+    r"|/(tts|narration)$"
+    r"|/voices/preview$"
+    r"|/script/expand$"
+    r"|/director/chat$"
+    r"|/workbench/[^/]+/chat$"
+)
 LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
 REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
 
@@ -90,7 +102,7 @@ def _secure_cookie() -> bool:
 
 
 def gate():
-    """每個請求必經：未登入一律拒絕（allowlist 例外）。"""
+    """每個請求必經：匿名可瀏覽；「生成」動作與管理 API 需登入（allowlist 例外）。"""
     g.user = None
     g.session_id = None
     path = request.path
@@ -101,13 +113,18 @@ def gate():
     if not db.configured():
         return _deny(503, "尚未設定 DATABASE_URL，IAM 未啟用；正式環境不允許匿名存取")
     user = service.session_user(request.cookies.get(COOKIE, ""))
-    if not user:
-        return _deny(401, "請先登入")
-    g.user, g.session_id = user, user["session_id"]
+    g.user = user
+    g.session_id = user["session_id"] if user else None
     if request.method not in SAFE_METHODS and not _csrf_ok():
         return _deny(403, "CSRF 檢查失敗")
-    if _admin_only(path, request.method) and not _is_admin(user):
-        return _deny(403, "權限不足：需要管理員")
+    if _admin_only(path, request.method):
+        if not _is_admin(user):
+            return _deny(403, "權限不足：需要管理員")
+        return None
+    if not user:
+        # 唯一關卡：匿名者可瀏覽頁面與操作資料，但「生成」動作需先登入／註冊
+        if request.method not in SAFE_METHODS and GEN_PATH_RE.search(path):
+            return _deny(401, "請先登入後再生成")
     return None
 
 

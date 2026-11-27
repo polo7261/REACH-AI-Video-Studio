@@ -115,6 +115,26 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .menu button em { font-style: normal; font-size: 11px; color: var(--faint); }
 .menu button.on { color: var(--accent); }
 .menu button.on em { color: var(--accent); }
+.menu a { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%;
+  color: var(--fg-soft); font-size: 13px; padding: 7px 10px; border-radius: 6px; text-decoration: none; }
+.menu a:hover { background: var(--panel-2); color: var(--fg); }
+.menu a.primary { color: var(--accent); font-weight: 600; }
+.menu .acct-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 7px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.menu .acct-head b { font-size: 13px; color: var(--fg); }
+.menu .acct-head span { font-size: 11px; color: var(--muted); }
+.menu .acct-div { height: 1px; background: var(--line); margin: 4px 2px; }
+.icon-btn.acct-user { display: inline-flex; align-items: center; gap: 7px; width: auto; padding: 0 10px; font-size: 12.5px; font-weight: 600; }
+.acct-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-mask { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; padding: 20px; }
+.auth-pop { width: min(360px, 100%); text-align: center; padding: 22px; display: grid; gap: 10px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
+.auth-pop h3 { margin: 0; font-size: 16px; }
+.auth-pop p { margin: 0; font-size: 13px; line-height: 1.7; }
+.auth-pop-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.auth-cta { display: inline-grid; place-items: center; padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
+.auth-cta:hover { filter: brightness(1.08); }
+.auth-cta.ghost { background: transparent; color: var(--fg); border-color: var(--muted); }
+.auth-later { margin-top: 2px; background: transparent; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; }
+.auth-later:hover { color: var(--fg); }
 .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px;
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
 .icon-btn:hover { border-color: var(--line-hover); }

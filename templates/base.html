@@ -67,6 +67,27 @@
         <button class="icon-btn" id="theme-toggle" type="button" title="切換亮色／暗色">
           <span class="when-dark">{{ icon("sun") }}</span><span class="when-light">{{ icon("moon") }}</span>
         </button>
+        <div class="menu-wrap">
+          <button class="icon-btn {{ 'acct-user' if g.user }}" id="acct-btn" type="button" aria-haspopup="true" aria-expanded="false" title="帳戶">
+            {{ icon("character") }}{% if g.user %}<span class="acct-name">{{ g.user.display_name }}</span>{% endif %}
+          </button>
+          <div class="menu" id="acct-menu" role="menu" hidden>
+            <div class="acct-head">
+              <b>{{ g.user.display_name if g.user else "訪客" }}</b>
+              <span>{{ g.user.email if g.user else "尚未登入" }}</span>
+            </div>
+            {% if g.user %}
+              <button type="button" role="menuitem" id="logout-btn" data-i18n="nav.logout">登出</button>
+            {% else %}
+              <a href="/login" role="menuitem" class="primary" data-i18n="acct.login">登入</a>
+              <a href="/login" role="menuitem" data-i18n="acct.register">申請帳號</a>
+            {% endif %}
+            <div class="acct-div"></div>
+            <a href="/api-page" role="menuitem" data-i18n="acct.keys">API 與網址</a>
+            <a href="/plugin" role="menuitem" data-i18n="acct.plugin">REACH Video Plugin</a>
+            <a href="/plugins" role="menuitem" data-i18n="acct.blender">Blender 插件</a>
+          </div>
+        </div>
       </div>
     </header>
     <main class="{{ main_class|default('') }}">

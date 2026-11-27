@@ -222,6 +222,27 @@
   // 插件下載機制在 server 端：選單與按鈕連向 /download/blender（依 User-Agent 302 到對應平台 zip），
   // 無法判別的系統落到 /plugins 選擇頁。
 
-  window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); } };
+  // 生成前登入檢查：任何「生成」動作收到 401 時，跳出註冊／登入視窗
+  let authMask = null;
+  const showAuth = () => {
+    if (authMask) return;
+    authMask = document.createElement("div");
+    authMask.className = "auth-mask";
+    authMask.innerHTML =
+      '<div class="auth-pop card" role="dialog" aria-modal="true" aria-label="auth">' +
+      '<h3>' + t("auth.reqTitle") + '</h3>' +
+      '<p class="muted">' + t("auth.reqBody") + '</p>' +
+      '<div class="auth-pop-btns">' +
+      '<a class="auth-cta" href="/login?next=' + encodeURIComponent(location.pathname + location.search) + '">' + t("acct.login") + '</a>' +
+      '<a class="auth-cta ghost" href="/login">' + t("acct.register") + '</a>' +
+      '</div>' +
+      '<button type="button" class="auth-later" id="auth-later">' + t("auth.later") + '</button>' +
+      '</div>';
+    document.body.appendChild(authMask);
+    const close = () => { authMask?.remove(); authMask = null; };
+    authMask.addEventListener("click", (e) => { if (e.target === authMask || e.target.id === "auth-later") close(); });
+  };
+
+  window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
   applyLang();
 })();

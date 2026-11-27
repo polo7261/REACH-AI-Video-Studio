@@ -47,7 +47,7 @@
   async function api(path, opt = {}) {
     const res = await fetch(path, { headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, ...opt });
     let body = null; try { body = await res.json(); } catch { body = null; }
-    if (!res.ok) { const e = new Error((body && body.error) || `HTTP ${res.status}`); e.body = body; throw e; }
+    if (!res.ok) { if (res.status === 401) window.REACH?.showAuth?.(); const e = new Error((body && body.error) || `HTTP ${res.status}`); e.body = body; throw e; }
     return body;
   }
   const node = (id) => state.canvas.nodes.find((n) => n.id === id);

@@ -20,7 +20,7 @@
     });
     let body = null;
     try { body = await res.json(); } catch { body = null; }
-    if (!res.ok) throw new Error((body && body.error) || `HTTP ${res.status}`);
+    if (!res.ok) { if (res.status === 401) window.REACH?.showAuth?.(); throw new Error((body && body.error) || `HTTP ${res.status}`); }
     return body;
   }
 

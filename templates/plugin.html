@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set active = "plugins" %}
+{% set active = "plugin" %}
 {% from "_logos.html" import logo_reach, logo_codebuddy, logo_omp %}
 {% block title %}REACH Video Plugin{% endblock %}
 {% block content %}
@@ -88,6 +88,21 @@
       <p class="muted" style="font-size:12px;margin:14px 2px 0" data-i18n="reach.localNote">
         REACH Video 跑在你自己的電腦（127.0.0.1:35350），MCP 透過 stdio 連線，不需對外開埠。
       </p>
+    </section>
+
+    <!-- 下載 -->
+    <section class="card" style="margin-top:16px">
+      <div class="grid two" style="gap:14px;align-items:center">
+        <div>
+          <h3 style="margin:0 0 6px" data-i18n="reach.dlTitle">下載 REACH Video</h3>
+          <p class="muted" style="margin:0;font-size:12.5px" data-i18n="reach.dlBody">
+            Plugin 隨附於 REACH Video App（MCP 進入點為 App 內的 <span class="mono">reach_mcp.py</span>，註冊後即用，不需另外安裝）。
+          </p>
+        </div>
+        <a class="btn" href="https://github.com/polo7261/REACH-AI-Video-Studio" target="_blank" rel="noopener">
+          {{ icon("download") }} <span data-i18n="reach.dlBtn">前往 GitHub 下載</span>
+        </a>
+      </div>
     </section>
 
     <!-- 能力 -->

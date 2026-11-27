@@ -182,11 +182,13 @@
       if (btn) btn.disabled = true;
       if (out) out.textContent = "測試中…";
       try {
-        const res = await (await fetch("/api/config/test", {
+        const raw = await fetch("/api/config/test", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
           body: JSON.stringify({ provider: pid }),
-        })).json();
+        });
+        if (raw.status === 401) window.REACH?.showAuth?.();
+        const res = await raw.json();
         const text = res.ok
           ? `✓ ${res.model} 回覆「${res.reply ?? "ok"}」於 ${res.seconds ?? "—"}s`
           : `✗ ${res.error || "失敗"}`;
