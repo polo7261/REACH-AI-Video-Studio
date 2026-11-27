@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -20,6 +21,7 @@ MAX_FAILED = 5
 LOCK_MINUTES = 15
 SESSION_DAYS = 7
 INVITE_DAYS = 7
+MAX_PENDING = 200  # 待核准帳號上限，避免註冊被灌爆
 EMAIL_RE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}")
 ROLE_RANK = {"member": 1, "service": 1, "admin": 2, "owner": 3}
 
@@ -82,6 +84,34 @@ def _create_user(cur, email: str, password: str, role: str, display_name: str) -
     user = cur.fetchone()
     cur.execute("INSERT INTO password_credentials (user_id, password_hash) VALUES (%s, %s)", (user["id"], _hasher.hash(password)))
     return user
+
+
+def registration_enabled() -> bool:
+    return os.environ.get("REGISTRATION_ENABLED", "false").strip().lower() == "true"
+
+
+def register(email: str, password: str, display_name: str = "", ip: str = "") -> None:
+    """自助註冊：建立 pending 的 member，須經 Owner/Admin 核准。Email 已存在時不洩漏，行為與成功一致。"""
+    if not registration_enabled():
+        raise IamError("目前未開放註冊", 403)
+    email = normalize_email(email)
+    check_password_policy(password)
+    password_hash = _hasher.hash(password)  # 無論帳號是否存在都雜湊一次，避免時序差異
+    with db.tx() as cur:
+        cur.execute("SELECT count(*) AS n FROM users WHERE status = 'pending'")
+        if cur.fetchone()["n"] >= MAX_PENDING:
+            raise IamError("待核准申請已達上限，請聯絡管理員", 503)
+        cur.execute(
+            "INSERT INTO users (email, display_name, system_role, status) VALUES (%s, %s, 'member', 'pending') "
+            "ON CONFLICT (email) DO NOTHING RETURNING id",
+            (email, display_name.strip()[:60]),
+        )
+        row = cur.fetchone()
+        if not row:
+            audit(cur, "register_dup", None, email, ip)
+            return
+        cur.execute("INSERT INTO password_credentials (user_id, password_hash) VALUES (%s, %s)", (row["id"], password_hash))
+        audit(cur, "register", row["id"], email, ip)
 
 
 def bootstrap_owner(email: str, password: str, display_name: str = "", ip: str = "") -> dict:
@@ -151,7 +181,7 @@ def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tupl
         raise generic from None
     if not isinstance(password, str) or not password or len(password) > MAX_PASSWORD:
         raise generic
-    session_token, user = "", None
+    session_token, user, pending = "", None, False
     with db.tx() as cur:
         cur.execute(
             "SELECT u.*, c.password_hash, c.failed_count, c.locked_until FROM users u "
@@ -168,7 +198,8 @@ def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tupl
             if locked or row["status"] != "active" or not ok:
                 if not ok and not locked:
                     _record_failure(cur, row)
-                reason = "locked" if locked else "disabled" if row["status"] != "active" else "bad_password"
+                pending = ok and not locked and row["status"] == "pending"  # 密碼正確才告知待核准
+                reason = "locked" if locked else row["status"] if row["status"] != "active" else "bad_password"
                 audit(cur, "login_fail", row["id"], email, ip, {"reason": reason})
             else:
                 cur.execute("UPDATE password_credentials SET failed_count = 0, locked_until = NULL WHERE user_id = %s", (row["id"],))
@@ -176,7 +207,7 @@ def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tupl
                 audit(cur, "login_ok", row["id"], email, ip)
                 user = public_user(row)
     if not user:  # 失敗紀錄須先提交，再回報錯誤（避免 rollback 吞掉計數與稽核）
-        raise generic
+        raise IamError("帳號待管理員核准後才能登入", 403) if pending else generic
     return session_token, user
 
 
@@ -260,6 +291,8 @@ def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> N
         (_hasher.hash(new), user_id),
     )
     cur.execute("DELETE FROM sessions WHERE user_id = %s AND id IS DISTINCT FROM %s", (user_id, keep_session_id))
+    # 密碼已更新：其餘未使用的 reset token 一併失效，避免舊 token 再次接管帳號
+    cur.execute("UPDATE invitations SET used_at = now() WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
 
 
 # ------------------------------------------------------------------ invitations / reset
@@ -284,7 +317,7 @@ def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
 
 def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
         target = cur.fetchone()
         if not target:
             raise IamError("找不到使用者", 404)
@@ -313,7 +346,7 @@ def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> d
             user = _create_user(cur, inv["email"], password, inv["system_role"], display_name)
         else:
             check_password_policy(password)
-            cur.execute("SELECT * FROM users WHERE id = %s", (inv["user_id"],))
+            cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (inv["user_id"],))
             user = cur.fetchone()
             _set_password(cur, user["id"], password, None)
         cur.execute("UPDATE invitations SET used_at = now() WHERE id = %s", (inv["id"],))

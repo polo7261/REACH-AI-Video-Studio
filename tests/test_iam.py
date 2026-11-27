@@ -189,6 +189,69 @@ class IamTest(unittest.TestCase):
         with self.assertRaises(self.service.IamError):
             self.service.redeem(reset["token"], "attacker-chosen-password")
 
+    def test_other_reset_tokens_die_after_password_set(self):
+        self.member()
+        uid = self.service.list_users()[-1]["id"]
+        owner = self.owner | {"system_role": "owner"}
+        t1 = self.service.create_reset(owner, uid)
+        t2 = self.service.create_reset(owner, uid)
+        self.service.redeem(t2["token"], "brand-new-password-1")
+        with self.assertRaises(self.service.IamError):
+            self.service.redeem(t1["token"], "attacker-chosen-password")
+
+    # --- 自助註冊（待核准）
+    def _register(self, email="new@example.com", pw=PW, client=None):
+        return (client or self.client_factory()).post("/api/auth/register", json={"email": email, "password": pw, "display_name": "N"}, headers=H)
+
+    def test_register_disabled_by_default(self):
+        self.assertEqual(self._register().status_code, 403)
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM users WHERE email = 'new@example.com'")
+            self.assertEqual(cur.fetchone()["n"], 0)
+
+    def test_register_creates_pending_member_who_cannot_login_until_approved(self):
+        with mock.patch.dict(os.environ, {"REGISTRATION_ENABLED": "true"}):
+            self.assertEqual(self._register().status_code, 202)
+        r = self.login(self.client_factory(), "new@example.com")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("核准", r.get_json()["error"])
+        wrong = self.login(self.client_factory(), "new@example.com", "wrong-password-1")
+        self.assertEqual(wrong.status_code, 401)  # 密碼錯誤不得得知帳號存在
+        uid = self.service.list_users()[-1]["id"]
+        self.service.update_user(self.owner | {"system_role": "owner"}, uid, "active", None, None)
+        ok = self.client_factory()
+        self.assertEqual(self.login(ok, "new@example.com").status_code, 200)
+        self.assertEqual(ok.get("/api/auth/me").get_json()["user"]["system_role"], "member")
+
+    def test_register_duplicate_email_is_indistinguishable_and_harmless(self):
+        with mock.patch.dict(os.environ, {"REGISTRATION_ENABLED": "true"}):
+            r = self._register("boss@example.com", "attacker-chosen-password")
+            self.assertEqual(r.status_code, 202)
+        self.assertEqual(self.login(self.client_factory()).status_code, 200)  # Owner 密碼未被覆蓋
+        self.assertEqual(self.login(self.client_factory(), pw="attacker-chosen-password").status_code, 401)
+
+    def test_register_rate_limited_and_pending_cap(self):
+        with mock.patch.dict(os.environ, {"REGISTRATION_ENABLED": "true"}):
+            codes = [self._register(f"u{i}@example.com").status_code for i in range(7)]
+            self.assertEqual(codes[:5], [202] * 5)
+            self.assertEqual(codes[5], 429)
+            self.http._attempts.clear()
+            with mock.patch.object(self.service, "MAX_PENDING", 5):
+                self.assertEqual(self._register("cap@example.com").status_code, 503)
+
+    def test_register_rejects_weak_password_and_bad_email(self):
+        with mock.patch.dict(os.environ, {"REGISTRATION_ENABLED": "true"}):
+            self.assertEqual(self._register(pw="short").status_code, 400)
+            self.assertEqual(self._register("not-an-email").status_code, 400)
+
+    def test_pending_user_cannot_use_reset_to_bypass_approval(self):
+        with mock.patch.dict(os.environ, {"REGISTRATION_ENABLED": "true"}):
+            self._register()
+        uid = self.service.list_users()[-1]["id"]
+        r = self.service.create_reset(self.owner | {"system_role": "owner"}, uid)
+        self.service.redeem(r["token"], "brand-new-password-1")
+        self.assertEqual(self.login(self.client_factory(), "new@example.com", "brand-new-password-1").status_code, 403)
+
     def test_change_password_wrong_current_counts_toward_lockout(self):
         self.login(self.c)
         for _ in range(5):
