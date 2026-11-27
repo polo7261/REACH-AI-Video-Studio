@@ -162,8 +162,6 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .hero-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 0 18px; border-radius: 9px; }
 h2.sec { color: var(--fg); font-size: 15px; letter-spacing: 0; margin: 26px 0 12px; }
 .sec-row { display: flex; align-items: baseline; justify-content: space-between; }
-.sec-row .more { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
-.sec-row .more:hover { color: var(--fg); }
 .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px 14px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--fg); font-size: 13px; }

@@ -22,10 +22,10 @@
   {% endfor %}
 </div>
 
-<div class="sec-row"><h2 class="sec" data-i18n="home.models">目前使用模型</h2><a href="/api-page" class="more"><span data-i18n="home.edit">調整</span> {{ icon("arrow", 14) }}</a></div>
+<div class="sec-row"><h2 class="sec" data-i18n="home.models">目前使用模型</h2></div>
 <div class="model-strip" id="model-strip"><div class="muted">…</div></div>
 
-<div class="sec-row"><h2 class="sec" data-i18n="home.recent">最近專案</h2><a href="/studio" class="more"><span data-i18n="home.viewAll">查看全部</span> {{ icon("arrow", 14) }}</a></div>
+<div class="sec-row"><h2 class="sec" data-i18n="home.recent">最近專案</h2></div>
 <div class="recent" id="recent"><div class="muted">…</div></div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('home.js') }}"></script>{% endblock %}
