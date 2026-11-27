@@ -23,9 +23,11 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # 需要帳戶的「生成」動作（會呼叫外部付費模型）：出圖、出片、畫布執行、配音、旁白、劇本擴寫、AI 對話、聲音複製／試聽、供應商測試
 GEN_PATH_RE = re.compile(
     r"^/api/(config/test|voices/clone)$"
+    r"|/characters$"
     r"|/characters/[^/]+/regenerate$"
     r"|/shots/[^/]+/(image|video)$"
     r"|/canvas/run$"
+    r"|/canvas/[^/]+/audio-plan$"
     r"|/(tts|narration)$"
     r"|/voices/preview$"
     r"|/script/expand$"
