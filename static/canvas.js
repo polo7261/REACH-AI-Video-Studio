@@ -315,7 +315,9 @@
         const fd = new FormData(); fd.append("file", f); fd.append("voice_id", vid);
         b.disabled = true; msg("上傳並克隆中…（約 10–60 秒）");
         try {
-          const res = await fetch("/api/voices/clone", { method: "POST", headers: { "X-Requested-With": "fetch" }, body: fd }).then((x) => x.json());
+          const raw = await fetch("/api/voices/clone", { method: "POST", headers: { "X-Requested-With": "fetch" }, body: fd });
+          if (raw.status === 401) { window.REACH?.showAuth?.(); b.disabled = false; msg(""); return; }
+          const res = await raw.json();
           if (res.error) throw new Error(res.error);
           cat.cloned.unshift({ id: res.voice_id, name: res.voice_id, desc: "剛克隆" }); draw(); msg(`✓ 已克隆 ${res.voice_id}，可在音色選單選用`);
         } catch (err) { msg(`✗ ${err.message}`); b.disabled = false; }
