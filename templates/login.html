@@ -21,7 +21,19 @@
     <label>密碼<input type="password" name="password" autocomplete="current-password" required></label>
     <div class="auth-err" id="err" role="alert"></div>
     <button class="btn primary" type="submit">登入</button>
+    {% if registration %}<button class="btn" type="button" id="to-reg">申請帳號</button>{% endif %}
   </form>
+  {% if registration %}
+  <form class="card auth-card" id="r" autocomplete="on" hidden>
+    <h2>申請帳號</h2>
+    <label>顯示名稱<input type="text" name="display_name" autocomplete="name" maxlength="60"></label>
+    <label>Email<input type="email" name="email" autocomplete="username" required></label>
+    <label>密碼（至少 12 字元）<input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+    <div class="auth-err" id="rerr" role="alert"></div>
+    <button class="btn primary" type="submit">送出申請</button>
+    <button class="btn" type="button" id="to-login">返回登入</button>
+  </form>
+  {% endif %}
 </main>
 <script>
 const next = {{ next|tojson }};
@@ -38,6 +50,26 @@ document.getElementById("f").addEventListener("submit", async (e) => {
   if (r.ok) { location.href = next; return; }
   err.textContent = (await r.json().catch(() => ({}))).error || "登入失敗";
 });
+{% if registration %}
+const lf = document.getElementById("f"), rf = document.getElementById("r");
+const show = (reg) => { lf.hidden = reg; rf.hidden = !reg; };
+document.getElementById("to-reg").onclick = () => show(true);
+document.getElementById("to-login").onclick = () => show(false);
+rf.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const rerr = document.getElementById("rerr");
+  rerr.textContent = "";
+  const fd = new FormData(e.target);
+  const r = await fetch("/api/auth/register", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-Requested-With": "fetch"},
+    body: JSON.stringify({email: fd.get("email"), password: fd.get("password"), display_name: fd.get("display_name")}),
+  });
+  const body = await r.json().catch(() => ({}));
+  rerr.textContent = r.ok ? (body.message || "已送出申請") : (body.error || "申請失敗");
+  if (r.ok) e.target.reset();
+});
+{% endif %}
 </script>
 </body>
 </html>

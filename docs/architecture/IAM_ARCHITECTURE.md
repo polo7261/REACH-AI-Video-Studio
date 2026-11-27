@@ -7,7 +7,7 @@
 ## 請求流程
 所有請求先經 `gate()`（default-deny）：allowlist（`/login`、`/api/auth/login`、`/api/auth/redeem`、`/static/`）以外須有效 Session Cookie；非 GET 須通過 Origin／`X-Requested-With` 檢查；`ADMIN_ONLY` 路徑需 admin 以上。非管理員的回應會移除 `key_mask`。
 
-## 資料表（migrations/001_init.sql）
+## 資料表（migrations/001_init.sql、002_registration.sql）
 users、password_credentials、sessions、invitations（invite／reset 共用）、audit_logs。
 
 ## RBAC（系統角色）
@@ -21,3 +21,6 @@ Argon2id；Session token 隨機 256 bit、DB 只存 SHA-256；Cookie HttpOnly + 
 - `/media`、MCP（`reach_mcp.py` 直連 store）尚未有專案級授權，Phase 5 處理。
 - 尚無 Bearer／PAT（Phase 3–4）；CLI 目前無法對 Server 版驗證。
 - 反向代理後 `remote_addr` 需正確設定（ProxyFix）才能讓 IP 限流/稽核有意義。
+
+## 自助註冊（`REGISTRATION_ENABLED=true`）
+`POST /api/auth/register`（公開）建立 `status=pending` 的 member，不發 Session；Owner/Admin 以 `PATCH /api/admin/users/<id>` 設 `status=active` 核准（或 `disabled` 拒絕）。無 Email 驗證，因此以人工核准作為身分確認。回應一律 202，Email 已存在時不洩漏；每 IP 每分鐘 5 次；待核准上限 200。pending 帳號密碼正確時登入回 403 並提示待核准，密碼錯誤仍回通用 401。

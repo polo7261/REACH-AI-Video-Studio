@@ -30,6 +30,7 @@
 | E1 | 權限提升 | Admin 只能管理 member；僅 Owner 可指派 Admin；Owner 不可停用／降級；admin-only 路徑於 gate 強制 | 已實作 |
 | E2 | 未登入存取 | Default-deny gate；無 DB 時正式環境回 503；匿名僅限 `APP_ENV=development` 且無 DB | 已實作 |
 | E3 | 首位管理員被搶註冊 | Bootstrap 僅限 CLI、無預設密碼、`LOCK TABLE` 保證僅一次；公開註冊預設關閉 | 已實作 |
+| E4 | 開放註冊後外人消耗供應商額度／冒用他人 Email | 註冊後為 pending，人工核准才可登入；無 Email 驗證，核准者須自行確認身分；每 IP 5 次／分、待核准上限 200；重複 Email 回應一致且不覆蓋既有帳號 | 已實作（開放註冊時啟用） |
 
 ## 已知限制（未覆蓋）
 1. 限流狀態在單一程序記憶體；多程序／多機需改 DB 或 Redis。
@@ -39,6 +40,7 @@
 5. `key_mask` 以回應路徑前綴（`/api/config`、`/api/providers`）過濾；若其他路由回傳 provider 設定需另行檢查。
 6. 供應商 probe 路由（SSRF 風險）僅限 admin，但未加目標位址白名單。
 7. 無 MFA；無 Bearer／PAT（Phase 3–4）。
+9. 註冊無 Email 驗證，且可被灌滿 200 筆待核准名額而擋住真人申請（DoS，核准者可停用後釋出名額）；Phase 6 管理中心加批次清理。
 8. 明文 HTTP 部署時 Cookie 無 Secure，內網部署建議置於 HTTPS 反向代理之後。
 
 ## 驗證
@@ -59,6 +61,14 @@
 | 欄位型別錯誤 500、email 競態 500、Unicode lower 不一致 | 低 | body 僅保留字串；唯一／CHECK 違規轉 409；Email 限 ASCII |
 | 未知帳號的輸入被寫入稽核 | 低 | 不再記錄未知帳號的輸入 |
 | `_attempts` 無清理 | 低 | 超過 10000 筆時清除過期項 |
+
+## Codex 第二意見（2026-11-28，唯讀、僅讀 service.py／http.py）
+| 發現 | 嚴重度 | 處置 |
+|---|---|---|
+| `create_reset` 未鎖使用者資料列，與提權並行可在撤銷後才寫入 token | 高 | `create_reset`、`redeem`（reset）改 `SELECT … FOR UPDATE`，與 `update_user` 序列化 |
+| 密碼更新後其他未使用 reset token 仍有效 | 中 | `_set_password` 同交易將該使用者其餘 reset token 標記已使用；新增回歸測試 |
+
+Codex 未涵蓋 DB 層、路由初始化、全域錯誤處理與 Argon2 參數（未讀）。
 
 **接受／延後**
 - `/static/downloads/*`（Blender 插件與安裝腳本）維持公開，供 `curl` 安裝；內容不含秘密，且同檔案本已公開於 GitHub Release。

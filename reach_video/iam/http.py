@@ -14,13 +14,14 @@ from . import db, service
 from .service import IamError
 
 COOKIE = "reach_session"
-PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/redeem", "/favicon.ico"}
+PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/redeem", "/api/auth/register", "/favicon.ico"}
 PUBLIC_PREFIXES = ("/static/",)
 # 僅 admin 以上：供應商金鑰與路由設定
 ADMIN_ONLY = ("/api/providers", "/api/routing", "/api/config/local", "/api/config/test")
 ADMIN_ONLY_METHODS = {"/api/routing": {"PUT"}}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
+REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
 
 bp = Blueprint("iam", __name__)
 _attempts: dict[str, deque] = defaultdict(deque)
@@ -46,7 +47,7 @@ def _admin_only(path: str, method: str) -> bool:
     return False
 
 
-def _rate_limited(key: str) -> bool:
+def _rate_limited(key: str, limit: int = LOGIN_MAX) -> bool:
     now = time.monotonic()
     if len(_attempts) > 10000:  # 避免大量來源位址緩慢吃記憶體
         for k in [k for k, v in _attempts.items() if not v or now - v[-1] > LOGIN_WINDOW]:
@@ -54,7 +55,7 @@ def _rate_limited(key: str) -> bool:
     q = _attempts[key]
     while q and now - q[0] > LOGIN_WINDOW:
         q.popleft()
-    if len(q) >= LOGIN_MAX:
+    if len(q) >= limit:
         return True
     q.append(now)
     return False
@@ -157,7 +158,7 @@ def _body() -> dict:
 def login_page():
     if getattr(g, "user", None):
         return redirect(_safe_next(request.args.get("next", "/")))
-    return render_template("login.html", next=_safe_next(request.args.get("next", "/")))
+    return render_template("login.html", next=_safe_next(request.args.get("next", "/")), registration=service.registration_enabled())
 
 
 @bp.post("/api/auth/login")
@@ -171,6 +172,17 @@ def login():
     resp = jsonify({"user": user})
     resp.set_cookie(COOKIE, token, max_age=service.SESSION_DAYS * 86400, httponly=True, samesite="Lax", secure=_secure_cookie(), path="/")
     return resp
+
+
+@bp.post("/api/auth/register")
+def register():
+    if _rate_limited("register:" + _ip(), REGISTER_MAX):
+        return jsonify({"error": "嘗試次數過多，請稍後再試"}), 429
+    if not _csrf_ok():
+        return jsonify({"error": "CSRF 檢查失敗"}), 403
+    b = _body()
+    service.register(b.get("email", ""), b.get("password", ""), b.get("display_name", ""), _ip())
+    return jsonify({"ok": True, "message": "已送出申請，管理員核准後即可登入"}), 202
 
 
 @bp.post("/api/auth/logout")
