@@ -52,7 +52,6 @@
         <a href="/api-page" class="{{ 'active' if active == 'api' }}">{{ icon("api", 16) }}<span data-i18n="nav.api">API 與網址</span></a>
         <a href="/docs/" class="{{ 'active' if active == 'docs' }}">{{ icon("docs", 16) }}<span data-i18n="nav.docs">技術文件</span></a>
       </nav>
-      <button class="settings-toggle" id="logout-btn" type="button">{{ icon("logout") }}<span data-i18n="nav.logout">登出</span></button>
       <div class="muted mono ver">v0.4 · 127.0.0.1:35350</div>
     </div>
   </aside>
@@ -84,8 +83,8 @@
             {% if g.user %}
               <button type="button" role="menuitem" id="logout-btn" data-i18n="nav.logout">登出</button>
             {% else %}
-              <a href="/login" role="menuitem" class="primary" data-i18n="acct.login">登入</a>
-              <a href="/login" role="menuitem" data-i18n="acct.register">申請帳號</a>
+              <button type="button" role="menuitem" class="primary" data-auth="login" data-i18n="acct.login">登入</button>
+              <button type="button" role="menuitem" data-auth="register" data-i18n="acct.register">申請帳號</button>
             {% endif %}
             <div class="acct-div"></div>
             <a href="/api-page" role="menuitem" data-i18n="acct.keys">API 與網址</a>

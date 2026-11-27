@@ -173,9 +173,8 @@ def _body() -> dict:
 
 @bp.get("/login")
 def login_page():
-    if getattr(g, "user", None):
-        return redirect(_safe_next(request.args.get("next", "/")))
-    return render_template("login.html", next=_safe_next(request.args.get("next", "/")), registration=service.registration_enabled())
+    """登入頁已取消：登入／註冊改由右上角帳戶選單的彈出視窗處理。"""
+    return redirect(_safe_next(request.args.get("next", "/")))
 
 
 @bp.post("/api/auth/login")

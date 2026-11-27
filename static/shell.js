@@ -6,7 +6,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 導演", "nav.canvas": "無限畫布", "nav.timeline": "時間軸剪輯", "tag.soon": "即將推出",
       "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件", "nav.logout": "登出",
             "acct.guest": "訪客", "acct.noLogin": "尚未登入", "acct.login": "登入", "acct.register": "申請帳號", "acct.keys": "API 與網址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.reqTitle": "生成前請先登入", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
+      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
       "tag.paid": "付費", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，讓你的 Agent 開始創作",
@@ -87,7 +87,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 导演", "nav.canvas": "无限画布", "nav.timeline": "时间轴剪辑", "tag.soon": "即将推出",
       "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档", "nav.logout": "登出",
             "acct.guest": "访客", "acct.noLogin": "尚未登录", "acct.login": "登录", "acct.register": "申请帐号", "acct.keys": "API 与网址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.reqTitle": "生成前请先登录", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
+      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
       "tag.paid": "付费", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，让你的 Agent 开始创作",
@@ -168,7 +168,7 @@
       "nav.workbench": "Skill Workbench", "nav.director": "AI Director", "nav.canvas": "Canvas", "nav.timeline": "Timeline", "tag.soon": "Soon",
       "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs", "nav.logout": "Log out",
             "acct.guest": "Guest", "acct.noLogin": "Not signed in", "acct.login": "Sign in", "acct.register": "Request an account", "acct.keys": "APIs & Endpoints", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender Plugin",
-      "auth.reqTitle": "Sign in to generate", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
+      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
       "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
       "tag.paid": "Paid", "tag.soon": "Coming soon",
       "reach.heroTitle": "REACH Video Plugin. Let your Agent start creating.",
@@ -310,32 +310,85 @@
   });
   document.getElementById("logout-btn")?.addEventListener("click", async () => {
     try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
-    location.href = "/login";
+    location.reload();  // 登出後留在此頁（匿名可瀏覽）
   });
 
   // 插件下載機制在 server 端：選單與按鈕連向 /download/blender（依 User-Agent 302 到對應平台 zip），
   // 無法判別的系統落到 /plugins 選擇頁。
 
-  // 生成前登入檢查：任何「生成」動作收到 401 時，跳出註冊／登入視窗
+  // 登入／註冊彈窗：表單直接內嵌，不再使用獨立 /login 頁
   let authMask = null;
-  const showAuth = () => {
-    if (authMask) return;
+  const authPost = async (path, data) => {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: JSON.stringify(data) });
+    const body = await r.json().catch(() => ({}));
+    return { ok: r.ok, body };
+  };
+  const showAuth = (reg = false) => {
+    if (authMask) { authMask.remove(); authMask = null; }
     authMask = document.createElement("div");
     authMask.className = "auth-mask";
     authMask.innerHTML =
       '<div class="auth-pop card" role="dialog" aria-modal="true" aria-label="auth">' +
-      '<h3>' + t("auth.reqTitle") + '</h3>' +
+      '<h3>' + t("auth.title") + '</h3>' +
       '<p class="muted">' + t("auth.reqBody") + '</p>' +
-      '<div class="auth-pop-btns">' +
-      '<a class="auth-cta" href="/login?next=' + encodeURIComponent(location.pathname + location.search) + '">' + t("acct.login") + '</a>' +
-      '<a class="auth-cta ghost" href="/login">' + t("acct.register") + '</a>' +
+      '<form class="auth-form" id="auth-login">' +
+      '<label>' + t("auth.email") + '<input name="email" type="email" autocomplete="email" required></label>' +
+      '<label>' + t("auth.password") + '<input name="password" type="password" autocomplete="current-password" required></label>' +
+      '<div class="auth-err" hidden></div>' +
+      '<button class="auth-cta" type="submit">' + t("acct.login") + '</button>' +
+      '</form>' +
+      '<form class="auth-form" id="auth-reg" hidden>' +
+      '<label>' + t("auth.displayName") + '<input name="display_name" autocomplete="nickname" required></label>' +
+      '<label>' + t("auth.email") + '<input name="email" type="email" autocomplete="email" required></label>' +
+      '<label>' + t("auth.password") + '<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>' +
+      '<div class="auth-err" hidden></div>' +
+      '<button class="auth-cta" type="submit">' + t("auth.regSubmit") + '</button>' +
+      '</form>' +
+      '<div class="auth-swap">' +
+      '<button type="button" data-swap="reg">' + t("acct.register") + '</button>' +
+      '<button type="button" data-swap="login" hidden>' + t("auth.toLogin") + '</button>' +
       '</div>' +
       '<button type="button" class="auth-later" id="auth-later">' + t("auth.later") + '</button>' +
       '</div>';
     document.body.appendChild(authMask);
     const close = () => { authMask?.remove(); authMask = null; };
-    authMask.addEventListener("click", (e) => { if (e.target === authMask || e.target.id === "auth-later") close(); });
+    const mode = (m) => {
+      authMask.querySelector("#auth-login").hidden = m === "reg";
+      authMask.querySelector("#auth-reg").hidden = m !== "reg";
+      authMask.querySelector("[data-swap=reg]").hidden = m === "reg";
+      authMask.querySelector("[data-swap=login]").hidden = m !== "reg";
+    };
+    mode(reg ? "reg" : "login");
+    authMask.addEventListener("click", (e) => {
+      if (e.target === authMask || e.target.id === "auth-later") return close();
+      const swap = e.target.closest("[data-swap]");
+      if (swap) return mode(swap.dataset.swap);
+    });
+    const wire = (sel, fn) => authMask.querySelector(sel).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = e.target.querySelector(".auth-err");
+      err.hidden = true;
+      const fd = new FormData(e.target);
+      const res = await fn(fd);
+      if (!res.ok) { err.textContent = res.body.error || t("auth.failed"); err.hidden = false; }
+    });
+    wire("#auth-login", async (fd) => {
+      const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
+      if (res.ok) location.reload();  // 重新載入以套用 g.user 登入態
+      return res;
+    });
+    wire("#auth-reg", async (fd) => {
+      const res = await authPost("/api/auth/register", { email: fd.get("email"), password: fd.get("password"), display_name: fd.get("display_name") });
+      if (res.ok) { close(); alert(res.body.message || t("auth.pending")); }
+      return res;
+    });
   };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-auth]");
+    if (!b) return;
+    setAcct(false);
+    showAuth(b.dataset.auth === "register");
+  });
 
   window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
   applyLang();
