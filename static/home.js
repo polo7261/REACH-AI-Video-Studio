@@ -20,6 +20,7 @@
         method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
         body: JSON.stringify({ idea }),
       });
+      if (res.status === 401) { window.REACH?.showAuth?.(); btn.disabled = false; return; }
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
