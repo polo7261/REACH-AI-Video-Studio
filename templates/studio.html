@@ -2,102 +2,127 @@
 {% set active = "studio" %}
 {% block title %}Video Studio{% endblock %}
 {% block content %}
-    <div class="st-head">
-      <h1 data-i18n="studio.title">影片工作室</h1>
-      <span class="sub" style="margin:0">一句話 → 分鏡 → 出圖 → 影片 → 配音</span>
+  <!-- 專案總覽 -->
+  <section id="overview" class="proj-view">
+    <header class="proj-head">
+      <div class="proj-heading">
+        <h1>專案總覽</h1>
+        <span class="sub" style="margin:0">所有專案 · 點選卡片進入工作區</span>
+      </div>
+      <div class="proj-tools">
+        <input type="search" id="proj-search" placeholder="搜尋專案名稱或風格…" aria-label="搜尋專案">
+        <select id="proj-sort" aria-label="排序方式">
+          <option value="updated">最近更新</option>
+          <option value="created">建立時間</option>
+          <option value="title">名稱</option>
+          <option value="duration">片長</option>
+        </select>
+        <button id="btn-new" type="button">＋ 新專案</button>
+      </div>
+    </header>
+    <div class="proj-grid" id="proj-grid"></div>
+    <div class="proj-empty" id="overview-empty" hidden>
+      <b>還沒有專案</b>
+      <span class="muted">點選上方「＋ 新專案」，用一句話開始你的第一部片。</span>
+      <button id="btn-new-empty" type="button">＋ 建立第一個專案</button>
     </div>
+  </section>
 
-    <div class="st-layout">
-    <aside class="st-side">
-      <section class="card">
-        <div class="st-side-head"><h3 style="margin:0">專案</h3>
-          <button class="small" type="button" id="btn-new-toggle">＋ 新專案</button></div>
-        <div class="st-new" id="st-new" hidden>
-        <label>專案名稱</label>
-        <input type="text" id="f-title" placeholder="例：雨夜霓虹追蹤">
-        <label>一句話故事（必要）</label>
-        <textarea id="f-idea" rows="2" placeholder="例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴"></textarea>
-        <div class="row">
-          <div><label>風格</label><input type="text" id="f-style" value="電影感寫實"></div>
-          <div><label>片長（秒）</label><input type="number" id="f-duration" value="24" min="6" max="180"></div>
-        </div>
-        <div class="row">
-          <div><label>比例</label>
-            <select id="f-ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option></select></div>
-          <div><label>角色鎖定</label><input type="text" id="f-character" placeholder="可留空"></div>
-        </div>
-        <label>場景鎖定</label>
-        <input type="text" id="f-location" placeholder="可留空，例：雨夜霓虹街道">
-        <div class="actions"><button id="btn-create">建立並產生分鏡</button></div>
-        <div class="muted" style="font-size:11.5px;margin-top:6px">四鏡模板：建立／衝突／轉折／收束</div>
-        </div>
-        <div id="projects" class="plist scroll-box st-plist"><div class="muted">尚無專案</div></div>
-      </section>
-    </aside>
-    <div class="st-main">
-    <div class="muted st-empty" id="st-empty">選擇左側專案，或按「＋ 新專案」建立。</div>
-    <section id="detail" style="display:none">
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+  <!-- 專案工作區 -->
+  <section id="workspace" class="ws-view" hidden>
+    <header class="ws-bar">
+      <button class="ghost small" id="btn-back" type="button">← 專案列表</button>
+      <div class="ws-heading">
         <h1 id="d-title" style="margin:0"></h1>
-        <span class="chip" id="d-meta"></span>
-        <span class="chip" id="d-status"></span>
-        <span style="flex:1"></span>
+        <div class="ws-meta">
+          <span class="chip" id="d-meta"></span>
+          <span class="chip" id="d-status"></span>
+        </div>
+      </div>
+      <div class="ws-actions">
         <button class="ghost small" id="btn-ai-script">AI 重寫分鏡</button>
       </div>
-      <div id="timeline" class="timeline"></div>
-      <section class="card" style="margin-top:12px">
-        <h3>製作流程：① 角色 → ② 劇本／分鏡 → ③ 出圖 → ④ 影片</h3>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">本專案使用模型（選「沿用全域」= 依 <a href="/api-page">API 與網址</a> 的設定）</div>
-        <div id="model-bar" class="modelbar" style="margin-bottom:14px"></div>
-        <div class="grid two" style="gap:12px">
-          <div>
-            <label>新增角色：名稱</label>
-            <input type="text" id="char-name" placeholder="例：夜市廚師">
-            <label>角色描述（外觀／服裝／氣質）</label>
-            <textarea id="char-desc" rows="3" placeholder="例：二十多歲韓系男子，短黑髮，深藍圍裙，白色短袖，神情專注"></textarea>
-            <div class="actions"><button id="btn-char">生成角色設定圖</button>
-              <button class="ghost" id="btn-script">② 生成劇本與分鏡</button></div>
-            <div class="muted" style="font-size:12px;margin-top:6px">角色需按「確認」才能產生劇本（避免長相漂移）</div>
-          </div>
-          <div>
-            <div id="cast" class="muted">尚無角色</div>
-          </div>
-        </div>
-      </section>
-      <div id="shots" class="shots" style="margin-top:12px"></div>
+    </header>
+    <div id="timeline" class="timeline"></div>
 
-      <section class="card st-tabs-card">
-        <div class="tabs st-tabs" id="st-tabs">
-          <button class="tab active" type="button" data-pane="tts">旁白配音</button>
-          <button class="tab" type="button" data-pane="jobs">工作任務 <span class="muted" id="jobs-count"></span></button>
-          <button class="tab" type="button" data-pane="uploads">上傳素材 <span class="muted" id="uploads-count"></span></button>
+    <section class="card ws-card">
+      <h3>製作流程：① 角色 → ② 劇本／分鏡 → ③ 出圖 → ④ 影片</h3>
+      <div class="muted" style="font-size:12px;margin-bottom:6px">本專案使用模型（選「沿用全域」= 依 <a href="/api-page">API 與網址</a> 的設定）</div>
+      <div id="model-bar" class="modelbar" style="margin-bottom:14px"></div>
+      <div class="grid two" style="gap:12px">
+        <div>
+          <label>新增角色：名稱</label>
+          <input type="text" id="char-name" placeholder="例：夜市廚師">
+          <label>角色描述（外觀／服裝／氣質）</label>
+          <textarea id="char-desc" rows="3" placeholder="例：二十多歲韓系男子，短黑髮，深藍圍裙，白色短袖，神情專注"></textarea>
+          <div class="actions"><button id="btn-char">生成角色設定圖</button>
+            <button class="ghost" id="btn-script">② 生成劇本與分鏡</button></div>
+          <div class="muted" style="font-size:12px;margin-top:6px">角色需按「確認」才能產生劇本（避免長相漂移）</div>
         </div>
-        <div class="st-pane" data-pane="tts">
-          <textarea id="narration-text" rows="3" placeholder="輸入旁白或留空（預設用故事描述）"></textarea>
-          <div class="actions">
-            <select id="tts-voice" style="max-width:200px">
-              <option value="male-qn-qingse">male-qn-qingse</option>
-              <option value="female-shaonv">female-shaonv</option>
-              <option value="female-yujie">female-yujie</option>
-              <option value="male-qn-jingying">male-qn-jingying</option>
-            </select>
-            <button id="btn-tts">生成配音</button>
-          </div>
-          <div id="tts-out" style="margin-top:10px"></div>
+        <div>
+          <div id="cast" class="muted">尚無角色</div>
         </div>
-        <div class="st-pane" data-pane="jobs" hidden>
-          <div id="jobs" class="muted scroll-box">—</div>
-        </div>
-        <div class="st-pane" data-pane="uploads" hidden>
-          <div class="actions" style="margin-top:0">
-            <input type="file" id="upload-input" multiple accept=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a" style="max-width:280px">
-            <button id="btn-upload">上傳到專案</button>
-          </div>
-          <div id="uploads" class="muted scroll-box up-grid" style="margin-top:10px">—</div>
-        </div>
-      </section>
+      </div>
     </section>
+    <div id="shots" class="shots" style="margin-top:12px"></div>
+
+    <section class="card st-tabs-card">
+      <div class="tabs st-tabs" id="st-tabs">
+        <button class="tab active" type="button" data-pane="tts">旁白配音</button>
+        <button class="tab" type="button" data-pane="jobs">工作任務 <span class="muted" id="jobs-count"></span></button>
+        <button class="tab" type="button" data-pane="uploads">上傳素材 <span class="muted" id="uploads-count"></span></button>
+      </div>
+      <div class="st-pane" data-pane="tts">
+        <textarea id="narration-text" rows="3" placeholder="輸入旁白或留空（預設用故事描述）"></textarea>
+        <div class="actions">
+          <select id="tts-voice" style="max-width:200px">
+            <option value="male-qn-qingse">male-qn-qingse</option>
+            <option value="female-shaonv">female-shaonv</option>
+            <option value="female-yujie">female-yujie</option>
+            <option value="male-qn-jingying">male-qn-jingying</option>
+          </select>
+          <button id="btn-tts">生成配音</button>
+        </div>
+        <div id="tts-out" style="margin-top:10px"></div>
+      </div>
+      <div class="st-pane" data-pane="jobs" hidden>
+        <div id="jobs" class="muted scroll-box">—</div>
+      </div>
+      <div class="st-pane" data-pane="uploads" hidden>
+        <div class="actions" style="margin-top:0">
+          <input type="file" id="upload-input" multiple accept=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a" style="max-width:280px">
+          <button id="btn-upload">上傳到專案</button>
+        </div>
+        <div id="uploads" class="muted scroll-box up-grid" style="margin-top:10px">—</div>
+      </div>
+    </section>
+  </section>
+
+  <!-- 新專案 Modal -->
+  <div class="proj-mask" id="proj-modal" hidden>
+    <div class="card proj-modal" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title">
+      <div class="proj-modal-head">
+        <h3 id="proj-modal-title" style="margin:0">建立新專案</h3>
+        <button class="icon-btn" id="btn-modal-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <label>專案名稱</label>
+      <input type="text" id="f-title" placeholder="例：雨夜霓虹追蹤">
+      <label>一句話故事（必要）</label>
+      <textarea id="f-idea" rows="2" placeholder="例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴"></textarea>
+      <div class="row">
+        <div><label>風格</label><input type="text" id="f-style" value="電影感寫實"></div>
+        <div><label>片長（秒）</label><input type="number" id="f-duration" value="24" min="6" max="180"></div>
+      </div>
+      <div class="row">
+        <div><label>比例</label>
+          <select id="f-ratio"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option></select></div>
+        <div><label>角色鎖定</label><input type="text" id="f-character" placeholder="可留空"></div>
+      </div>
+      <label>場景鎖定</label>
+      <input type="text" id="f-location" placeholder="可留空，例：雨夜霓虹街道">
+      <div class="actions"><button id="btn-create">建立並產生分鏡</button></div>
+      <div class="muted" style="font-size:11.5px;margin-top:6px">四鏡模板：建立／衝突／轉折／收束</div>
     </div>
-    </div>
+  </div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('studio.js') }}"></script>{% endblock %}

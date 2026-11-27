@@ -1,6 +1,6 @@
 (() => {
   const $ = (sel) => document.querySelector(sel);
-  const state = { pid: null, plan: null, polls: new Set(), cfg: null };
+  const state = { pid: null, plan: null, projects: [], polls: new Set(), cfg: null };
   const PROJECT_STEPS = ["script", "character", "keyframe", "tts"];
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,19 +29,99 @@
     return `<span class="chip ${map[s] || ""}">${esc(s)}</span>`;
   };
 
+  // ------------------------------------------------------------- 概覽／工作區切換
+  function showOverview() {
+    $("#workspace").hidden = true;
+    $("#overview").hidden = false;
+  }
+
+  function showWorkspace() {
+    $("#overview").hidden = true;
+    $("#workspace").hidden = false;
+  }
+
+  function backToList() {
+    state.pid = null;
+    state.plan = null;
+    showOverview();
+    history.pushState({}, "", "/studio");
+    window.scrollTo(0, 0);
+  }
+
+  // ------------------------------------------------------------- 專案卡片（概覽）
+  function fmtDate(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    const opts = { month: "short", day: "numeric" };
+    const date = d.toLocaleDateString("zh-Hant", opts);
+    const time = d.toLocaleTimeString("zh-Hant", { hour: "2-digit", minute: "2-digit" });
+    return `${date} ${time}`;
+  }
+
+  function coverHtml(p) {
+    if (p.cover) return `<img src="/media/${esc(p.id)}/${esc(p.cover)}" alt="" loading="lazy">`;
+    if (p.cover_video) return `<video src="/media/${esc(p.id)}/${esc(p.cover_video)}" muted loop playsinline preload="metadata"></video>`;
+    return '<span class="proj-cover-fallback">✦</span>';
+  }
+
+  function renderCard(p) {
+    const total = p.shots || 0;
+    const done = p.videos || 0;
+    return `<article class="proj-card" role="button" tabindex="0" data-pid="${esc(p.id)}" aria-label="開啟專案 ${esc(p.title)}">
+      <span class="proj-cover">${coverHtml(p)}</span>
+      <span class="proj-body">
+        <b class="proj-title">${esc(p.title || "未命名專案")}</b>
+        <span class="proj-meta muted">${esc(p.style || "—")} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡</span>
+        <progress class="proj-progress" value="${done}" max="${total}" aria-label="完成 ${done}/${total} 鏡"></progress>
+        <span class="proj-foot">
+          <span class="muted">${p.images} 圖 · ${p.videos} 片 · 完成 ${done}/${total}</span>
+          <time class="muted">${fmtDate(p.updated_at || p.created_at)}</time>
+        </span>
+      </span>
+    </article>`;
+  }
+
+  function tsOf(p, key) {
+    const t = Date.parse(p[key] || "");
+    return isNaN(t) ? 0 : t;
+  }
+
+  function renderOverview() {
+    const grid = $("#proj-grid");
+    const empty = $("#overview-empty");
+    const list = state.projects || [];
+    const q = ($("#proj-search").value || "").trim().toLowerCase();
+    const sort = $("#proj-sort").value || "updated";
+    const cmps = {
+      updated: (a, b) => tsOf(b, "updated_at") - tsOf(a, "updated_at"),
+      created: (a, b) => tsOf(b, "created_at") - tsOf(a, "created_at"),
+      title: (a, b) => (a.title || "").localeCompare(b.title || ""),
+      duration: (a, b) => (b.duration_seconds || 0) - (a.duration_seconds || 0),
+    };
+    const items = list
+      .filter((p) => !q || (p.title || "").toLowerCase().includes(q) || (p.style || "").toLowerCase().includes(q))
+      .sort(cmps[sort] || cmps.updated);
+
+    empty.hidden = list.length > 0;
+    if (!items.length) {
+      grid.innerHTML = list.length ? `<div class="muted proj-none">沒有符合「${esc(q)}」的專案</div>` : "";
+      return;
+    }
+    grid.innerHTML = items.map(renderCard).join("");
+    grid.querySelectorAll(".proj-card").forEach((el) => {
+      el.addEventListener("click", () => openProject(el.dataset.pid));
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProject(el.dataset.pid); }
+      });
+    });
+  }
+
   // ------------------------------------------------------------- projects
   async function loadProjects() {
     const data = await api("/api/projects");
-    const box = $("#projects");
-    if (!data.projects.length) { box.innerHTML = '<div class="muted">尚無專案</div>'; }
-    else {
-      box.innerHTML = data.projects.map((p) => `
-        <div class="pitem ${p.id === state.pid ? "active" : ""}" data-pid="${p.id}">
-          <div><b>${esc(p.title)}</b><span>${esc(p.style)} · ${esc(p.ratio)} · ${p.duration_seconds}s</span></div>
-          <span>${p.images} 圖 / ${p.videos} 片</span>
-        </div>`).join("");
-      box.querySelectorAll(".pitem").forEach((el) => el.addEventListener("click", () => openProject(el.dataset.pid)));
-    }
+    state.projects = data.projects || [];
+    renderOverview();
     renderJobs(data.jobs || []);
   }
 
@@ -74,6 +154,7 @@
       const data = await api("/api/projects", { method: "POST", body: JSON.stringify(payload) });
       $("#f-idea").value = "";
       $("#f-title").value = "";
+      closeModal();
       toast(`已建立：${data.plan.title}（${data.plan.shots.length} 鏡）`);
       await loadProjects();
       await openProject(data.plan.id);
@@ -81,19 +162,19 @@
     finally { btn.disabled = false; }
   }
 
-  async function openProject(pid) {
+  async function openProject(pid, { push = true } = {}) {
     try {
       const data = await api(`/api/projects/${pid}`);
       state.pid = pid;
       state.plan = data.plan;
       renderDetail(data.plan, data.timeline);
-      document.querySelectorAll("#projects .pitem").forEach((el) => el.classList.toggle("active", el.dataset.pid === pid));
-      $("#detail").style.display = "";
-      $("#st-empty").hidden = true;
-      $("#narration-text").value = data.plan.narration || "";
-      renderUploads();
       renderFlow(data.plan);
       renderModelBar(data.plan);
+      $("#narration-text").value = data.plan.narration || "";
+      renderUploads();
+      showWorkspace();
+      if (push) history.pushState({ pid }, "", `/studio?pid=${encodeURIComponent(pid)}`);
+      window.scrollTo(0, 0);
     } catch (err) { toast(err.message, true); }
   }
 
@@ -152,12 +233,12 @@
         </div>
       </div>`).join("");
     box.querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", async () => {
-      try { await api(`/api/projects/${plan.id}/characters/${b.dataset.approve}/approve`, { method: "POST", body: "{}" }); toast("角色已確認"); await openProject(plan.id); }
+      try { await api(`/api/projects/${plan.id}/characters/${b.dataset.approve}/approve`, { method: "POST", body: "{}" }); toast("角色已確認"); await openProject(plan.id, { push: false }); }
       catch (err) { toast(err.message, true); }
     }));
     box.querySelectorAll("[data-regen]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true; b.textContent = "重生中…";
-      try { await api(`/api/projects/${plan.id}/characters/${b.dataset.regen}/regenerate`, { method: "POST", body: "{}" }); toast("角色圖已重生"); await openProject(plan.id); }
+      try { await api(`/api/projects/${plan.id}/characters/${b.dataset.regen}/regenerate`, { method: "POST", body: "{}" }); toast("角色圖已重生"); await openProject(plan.id, { push: false }); }
       catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "重生"; }
     }));
   }
@@ -171,7 +252,7 @@
         body: JSON.stringify({ name: $("#char-name").value.trim() || "角色", description: desc }) });
       $("#char-desc").value = ""; $("#char-name").value = "";
       toast("角色設定圖已生成，確認後再產劇本");
-      await openProject(state.pid);
+      await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "生成角色設定圖"; }
   }
@@ -181,7 +262,7 @@
     try {
       const data = await api(`/api/projects/${state.pid}/script/expand`, { method: "POST", body: "{}" });
       toast(`劇本與 ${data.plan.shots.length} 鏡分鏡完成（${data.source}）`);
-      await openProject(state.pid);
+      await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "② 生成劇本與分鏡"; }
   }
@@ -217,7 +298,7 @@
     document.querySelectorAll(".shot").forEach((card) => {
       const sid = card.dataset.sid;
       card.querySelector("[data-cam]").addEventListener("change", async (e) => {
-        try { await api(`/api/projects/${plan.id}/shots/${sid}`, { method: "PATCH", body: JSON.stringify({ camera: e.target.value }) }); await openProject(plan.id); }
+        try { await api(`/api/projects/${plan.id}/shots/${sid}`, { method: "PATCH", body: JSON.stringify({ camera: e.target.value }) }); await openProject(plan.id, { push: false }); }
         catch (err) { toast(err.message, true); }
       });
       card.querySelector("[data-prompt]").addEventListener("change", async (e) => {
@@ -241,7 +322,7 @@
     try {
       const data = await api(`/api/projects/${state.pid}/shots/${sid}/image`, { method: "POST", body: JSON.stringify({}) });
       toast(`關鍵影格完成（${data.provider}/${data.model}）`);
-      await openProject(state.pid);
+      await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "生成關鍵影格"; }
   }
 
@@ -250,7 +331,7 @@
     try {
       const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider }) });
       toast(`影片任務已建立：${data.job.task_id}`);
-      await openProject(state.pid);
+      await openProject(state.pid, { push: false });
       pollJob(data.job.id);
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "生成影片"; }
@@ -263,7 +344,7 @@
       await new Promise((r) => setTimeout(r, 5000));
       try {
         const { job } = await api(`/api/jobs/${jid}`);
-        if (job.state === "succeeded") { toast(`影片完成：${job.shot_id}`); await openProject(state.pid); await loadProjects(); state.polls.delete(jid); return; }
+        if (job.state === "succeeded") { toast(`影片完成：${job.shot_id}`); await openProject(state.pid, { push: false }); await loadProjects(); state.polls.delete(jid); return; }
         if (job.state === "error" || job.state === "failed") { toast(`影片失敗：${job.message || job.state}`, true); state.polls.delete(jid); return; }
       } catch { /* keep polling */ }
     }
@@ -289,7 +370,7 @@
     try {
       const data = await api(`/api/projects/${state.pid}/script`, { method: "POST", body: JSON.stringify({}) });
       toast(`分鏡已由 ${data.source} 重寫`);
-      await openProject(state.pid);
+      await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "AI 重寫分鏡"; }
   }
@@ -333,12 +414,25 @@
     } catch { box.innerHTML = '<div class="muted">讀取失敗</div>'; }
   }
 
+  // ------------------------------------------------------------- 新專案 Modal
+  function openModal() {
+    $("#proj-modal").hidden = false;
+    $("#f-idea").focus();
+  }
+  function closeModal() {
+    $("#proj-modal").hidden = true;
+  }
+
+  // ------------------------------------------------------------- 事件
   $("#btn-create").addEventListener("click", createProject);
-  $("#btn-new-toggle").addEventListener("click", () => {
-    const f = $("#st-new"); f.hidden = !f.hidden;
-    $("#btn-new-toggle").textContent = f.hidden ? "＋ 新專案" : "收合";
-    if (!f.hidden) $("#f-idea").focus();
-  });
+  $("#btn-new").addEventListener("click", openModal);
+  $("#btn-new-empty").addEventListener("click", openModal);
+  $("#btn-modal-close").addEventListener("click", closeModal);
+  $("#proj-modal").addEventListener("click", (e) => { if (e.target === $("#proj-modal")) closeModal(); });
+  $("#btn-back").addEventListener("click", backToList);
+  $("#proj-search").addEventListener("input", renderOverview);
+  $("#proj-sort").addEventListener("change", renderOverview);
+
   $("#st-tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-pane]"); if (!b) return;
     document.querySelectorAll("#st-tabs .tab").forEach((x) => x.classList.toggle("active", x === b));
@@ -349,15 +443,18 @@
   $("#btn-script").addEventListener("click", expandScript);
   $("#btn-tts").addEventListener("click", tts);
   $("#btn-ai-script").addEventListener("click", aiScript);
+
+  window.addEventListener("popstate", () => {
+    const pid = new URLSearchParams(location.search).get("pid");
+    if (pid) { openProject(pid, { push: false }); }
+    else { state.pid = null; state.plan = null; showOverview(); }
+  });
+
   loadProjects()
     .then(async () => {
-      // 自動打開最新專案，避免只看到表單
+      // 深連結：?pid= 直接進入工作區；否則停留在專案總覽
       const want = new URLSearchParams(location.search).get("pid");
-      if (want) { await openProject(want); return; }
-      if (!state.pid) {
-        const first = document.querySelector("#projects .pitem");
-        if (first) await openProject(first.dataset.pid);
-      }
+      if (want) await openProject(want, { push: false });
     })
     .catch((err) => toast(err.message, true));
 })();

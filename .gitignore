@@ -13,3 +13,6 @@ artifacts/
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
 *.bak-*
+
+# stray redirect / screenshot artifacts
+out:

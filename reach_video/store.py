@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -39,11 +40,15 @@ def load_project(pid: str) -> dict:
 
 def list_projects() -> list[dict]:
     out = []
-    for path in sorted(PROJECTS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+    paths = sorted(PROJECTS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in paths:
         try:
             plan = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        shots = plan.get("shots") or []
+        cover = next((s["image"] for s in shots if s.get("image")), None) \
+            or next((c["sheet"] for c in plan.get("cast") or [] if c.get("sheet")), None)
         out.append(
             {
                 "id": plan.get("id"),
@@ -52,11 +57,12 @@ def list_projects() -> list[dict]:
                 "ratio": plan.get("ratio"),
                 "duration_seconds": plan.get("duration_seconds"),
                 "created_at": plan.get("created_at"),
-                "shots": len(plan.get("shots") or []),
-                "images": sum(1 for s in plan.get("shots") or [] if s.get("image")),
-                "videos": sum(1 for s in plan.get("shots") or [] if s.get("video")),
-                "cover": next((s["image"] for s in plan.get("shots") or [] if s.get("image")), None)
-                or next((c["sheet"] for c in plan.get("cast") or [] if c.get("sheet")), None),
+                "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
+                "shots": len(shots),
+                "images": sum(1 for s in shots if s.get("image")),
+                "videos": sum(1 for s in shots if s.get("video")),
+                "cover": cover,
+                "cover_video": next((s["video"] for s in shots if s.get("video")), None),
             }
         )
     return out
