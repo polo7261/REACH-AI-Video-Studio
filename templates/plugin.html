@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% set active = "plugins" %}
+{% from "_logos.html" import logo_reach, logo_codebuddy, logo_omp %}
+{% block title %}REACH Video Plugin{% endblock %}
+{% block content %}
+    <!-- 主視覺 -->
+    <section class="pg-hero">
+      <div class="pg-orbit" aria-hidden="true">
+        <span class="og mid"><img src="{{ asset('hermes.png') }}" width="56" height="56" alt="" style="border-radius:15px;display:block"></span>
+        <span class="og mid"><img src="{{ asset('claude.png') }}" width="56" height="56" alt="" style="border-radius:15px;display:block"></span>
+        <span class="og mid" style="background:#f6f5f1"><img src="{{ asset('codex.png') }}" width="56" height="56" alt="" style="border-radius:15px;display:block"></span>
+        <span class="og s1" style="background:var(--accent);color:var(--on-accent)">{{ logo_reach(34) }}</span>
+        <span class="og mid">{{ logo_codebuddy(56, "cbH") }}</span>
+        <span class="og mid"><img src="{{ asset('openclaw-dark.png') }}" width="56" height="56" alt="" style="border-radius:15px;display:block"></span>
+        <span class="og mid">{{ logo_omp(56) }}</span>
+      </div>
+      <h1 class="pg-title" data-i18n="reach.heroTitle">REACH Video Plugin，讓你的 Agent 開始創作</h1>
+      <div class="sub" style="margin:0">
+        <span data-i18n="reach.heroSub">透過 REACH Video Plugin，讓 Agent 自動生成分鏡、圖片與影片。</span>
+        <a href="/docs/" data-i18n="reach.guide">使用指南</a>
+      </div>
+    </section>
+
+    <!-- 安裝卡片 -->
+    <section class="card pg-card">
+      <div class="pg-tabs" role="tablist" id="pg-tabs">
+        <button class="pg-tab on" role="tab" aria-selected="true" data-cli="claude" data-name="Claude Code" title="Claude Code">
+          <img src="{{ asset('claude.png') }}" width="16" height="16" alt="" style="border-radius:4px;display:block">
+        </button>
+        <button class="pg-tab" role="tab" aria-selected="false" data-cli="codex" data-name="Codex" title="Codex">
+          <img src="{{ asset('codex.png') }}" width="16" height="16" alt="" style="border-radius:4px;display:block">
+        </button>
+        <button class="pg-tab" role="tab" aria-selected="false" data-cli="hermes" data-name="Hermes Agent" title="Hermes Agent">
+          <img src="{{ asset('hermes.png') }}" width="16" height="16" alt="" style="border-radius:4px;display:block">
+        </button>
+        <button class="pg-tab" role="tab" aria-selected="false" data-cli="omp" data-name="omp" title="omp">
+          {{ logo_omp(16, "lgOmpT") }}
+        </button>
+        <button class="pg-tab" role="tab" aria-selected="false" data-cli="codebuddy" data-name="CodeBuddy" title="CodeBuddy">
+          {{ logo_codebuddy(16, "cbT") }}
+        </button>
+        <button class="pg-tab" role="tab" aria-selected="false" data-cli="openclaw" data-name="OpenClaw" title="OpenClaw">
+          <img src="{{ asset('openclaw-dark.png') }}" width="16" height="16" alt="" style="border-radius:4px;display:block">
+        </button>
+        <span class="pg-tab-brand" title="REACH Video Plugin">
+          <span class="when-dark"><img src="{{ asset('plugin-logo-white.png') }}" width="16" height="16" alt="" style="display:block"></span>
+          <span class="when-light"><img src="{{ asset('plugin-logo-black.png') }}" width="16" height="16" alt="" style="display:block"></span>
+        </span>
+      </div>
+
+      <div class="grid two">
+        <div>
+          <div class="pg-step-h">
+            <span class="pg-stepnum">1</span>
+            <div>
+              <b><span data-i18n="reach.s1Title">複製並傳送以下內容給你的</span> <span id="pg-cli-name">Claude Code</span></b>
+              <div class="muted" style="font-size:12.5px"><span data-i18n="reach.s1HintPre">讓你的</span> <span class="pg-cli-name2">Claude Code</span> <span data-i18n="reach.s1HintPost">為你裝好 MCP 連線</span></div>
+            </div>
+          </div>
+          <div class="pg-codebox">
+            <button class="pg-copy" id="pg-copy" type="button" data-i18n="reach.copy">複製</button>
+            <pre class="pg-code mono" id="pg-prompt"></pre>
+          </div>
+        </div>
+        <div>
+          <div class="pg-step-h">
+            <span class="pg-stepnum">2</span>
+            <div>
+              <b data-i18n="reach.s2Title">連接 REACH Video 帳戶，開始創作</b>
+              <div class="muted" style="font-size:12.5px" data-i18n="reach.s2Hint">完成 REACH Video 帳戶授權後，讓 Agent 幫你生成分鏡、圖片、影片，或整理創作素材。</div>
+            </div>
+          </div>
+          <ul class="pg-tools">
+            <li><code class="mono">create_project</code><span data-i18n="reach.toolCreate">一句話故事 → 劇本分鏡 plan</span></li>
+            <li><code class="mono">list_projects</code><span data-i18n="reach.toolList">列出所有專案</span></li>
+            <li><code class="mono">get_project</code><span data-i18n="reach.toolGet">取得專案 plan 與時間軸</span></li>
+            <li><code class="mono">generate_image</code><span data-i18n="reach.toolImage">生成圖片（依全域 routing 選模型）</span></li>
+            <li><code class="mono">generate_video</code><span data-i18n="reach.toolVideo">建立影片生成任務，回傳 task_id</span></li>
+            <li><code class="mono">get_task</code><span data-i18n="reach.toolTask">查詢任務狀態與結果網址</span></li>
+          </ul>
+          <p class="muted" style="font-size:12.5px;margin:10px 2px 0">
+            <span data-i18n="reach.keyHint1">外部生成引擎需自備 API Key，於</span>
+            <a href="/api-page" data-i18n="reach.keyHintLink">「API 與網址」</a>
+            <span data-i18n="reach.keyHint2">設定。</span>
+          </p>
+        </div>
+      </div>
+      <p class="muted" style="font-size:12px;margin:14px 2px 0" data-i18n="reach.localNote">
+        REACH Video 跑在你自己的電腦（127.0.0.1:35350），MCP 透過 stdio 連線，不需對外開埠。
+      </p>
+    </section>
+
+    <!-- 能力 -->
+    <h2 class="pg-h2" data-i18n="reach.demoTitle">看看 REACH Video Plugin 能做什麼</h2>
+    <div class="pg-caps">
+      <button class="pg-cap" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 5h16M4 12h10M4 19h7"/></svg>
+        <span data-i18n="reach.cap1">一句話生成分鏡</span><code class="mono">create_project</code>
+      </button>
+      <button class="pg-cap" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 15l4.5-4.5 4 4 3.5-3.5 4 4"/><circle cx="9.5" cy="9" r="1.4"/></svg>
+        <span data-i18n="reach.cap2">全模型出圖出片</span><code class="mono">generate_image · generate_video</code>
+      </button>
+      <button class="pg-cap" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h9M4 12h16M4 17.5h13"/><path d="M17 5.5v4M20 9v4M14 13v4"/></svg>
+        <span data-i18n="reach.cap3">任務追蹤與素材</span><code class="mono">get_task · list_projects</code>
+      </button>
+    </div>
+
+    <!-- 示範 -->
+    <section class="card pg-demo">
+      <div class="pg-chat">
+        <div class="pg-msg me">
+          <span class="pg-ava" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v16M5 7.5l14 9M19 7.5l-14 9"/></svg></span>
+          <div class="pg-bubble" data-i18n="reach.demoAsk">為我的夜市小吃頻道做一支 24 秒廣告：雨夜霓虹的攤位街道，音樂用輕盈流動的鋼琴。</div>
+        </div>
+        <p class="pg-plan" data-i18n="reach.demoPlan">我會先建立專案與分鏡，再規劃攤位街道的運鏡與光影、炒鍋特寫的連續視覺，最後配上與節奏同步的鋼琴配樂。</p>
+        <ul class="pg-check">
+          <li class="done"><span></span><span data-i18n="reach.demoStep1">以 create_project 產生劇本與分鏡 plan</span></li>
+          <li class="done"><span></span><span data-i18n="reach.demoStep2">為每個分鏡生成關鍵圖，統一霓虹色調與質感</span></li>
+          <li class="done"><span></span><span data-i18n="reach.demoStep3">呼叫 generate_video 生成影片，get_task 追蹤進度</span></li>
+        </ul>
+        <div class="pg-run">
+          <div class="pg-run-head">
+            <span class="pg-run-logo" aria-hidden="true">{{ logo_reach(15) }}</span>
+            <b>REACH Video</b>
+            <span class="muted" data-i18n="reach.demoRunBy">透過 REACH Video Plugin 執行</span>
+          </div>
+          <div class="pg-run-body">
+            <p data-i18n="reach.demoRunBody">先在 REACH 畫布生成攤位場景圖與人物參考圖，統一雨夜霓虹的藍紫對比；用街道反光呼應鍋氣高光，保留自然景深與輕盈運動感。</p>
+            <div class="pg-chips">
+              <span class="chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>MiniMax-H3</span>
+              <span class="chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>16:9 · 1080P · 24s</span>
+              <span class="chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg><span data-i18n="reach.demoAudio">音訊</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pg-results">
+        <div class="pg-res-head">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>
+          <span data-i18n="reach.demoResults">生成結果</span>
+        </div>
+        <figure class="pg-shot">
+          <video class="pg-shotbox" src="{{ asset('demo-shot1.mp4') }}" controls autoplay muted loop playsinline preload="auto"></video>
+          <figcaption class="muted" data-i18n="reach.demoShot1">Shot 1 · 街道跟拍</figcaption>
+        </figure>
+        <figure class="pg-shot">
+          <video class="pg-shotbox" src="{{ asset('demo-shot3.mp4') }}" controls autoplay muted loop playsinline preload="auto"></video>
+          <figcaption class="muted" data-i18n="reach.demoShot2">Shot 3 · 夜市攤位特寫</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 尾段 -->
+    <section class="pg-foot">
+      <h2 data-i18n="reach.footTitle">讓 REACH Video 進入你的 Agent 工作流</h2>
+      <p class="muted" data-i18n="reach.footSub">支援主流 Agent CLI，幾秒就能把你的 Agent 連上 REACH Video——影片、圖片、角色，隨需而至。</p>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const P = {{ {"python": mcp_python, "script": mcp_script}|tojson }};
+  const T = (k) => window.REACH.t(k);
+
+  function promptText(cli) {
+    const verify = "2. " + T("reach.promptVerify");
+    const tail = T("reach.promptTail");
+    const head = T("reach.promptHead");
+    if (cli === "omp") {
+      const json = "{\n" +
+        "  \"reach-video\": {\n" +
+        "    \"type\": \"stdio\",\n" +
+        "    \"command\": \"" + P.python + "\",\n" +
+        "    \"args\": [\"" + P.script + "\"]\n" +
+        "  }\n" +
+        "}";
+      return [T("reach.promptHeadOmp"), "", "1. " + T("reach.promptOmp") + "\n" + json, verify, "", tail].join("\n");
+    }
+    if (cli === "codebuddy" || cli === "openclaw") {
+      const cap = cli === "codebuddy" ? "Codebuddy" : "Openclaw";
+      const json = "{\n" +
+        "  \"mcpServers\": {\n" +
+        "    \"reach-video\": { \"command\": \"" + P.python + "\",\n" +
+        "                     \"args\": [\"" + P.script + "\"] }\n" +
+        "  }\n" +
+        "}";
+      return [T("reach.promptHead" + cap), "", "1. " + T("reach.prompt" + cap) + "\n" + json, verify, "", tail].join("\n");
+    }
+    if (cli === "hermes") {
+      const line = "1. " + T("reach.promptCmd") +
+        " `hermes mcp add reach-video --command \"" + P.python + "\" --args \"" + P.script + "\"`";
+      return [head, "", line, verify, "", tail].join("\n");
+    }
+    const cmd = { claude: "claude", codex: "codex" }[cli];
+    const line = "1. " + T("reach.promptCmd") +
+      " `" + cmd + " mcp add reach-video -- \"" + P.python + "\" \"" + P.script + "\"`";
+    return [head, "", line, verify, "", tail].join("\n");
+  }
+
+  const pre = document.getElementById("pg-prompt");
+  const tabs = document.getElementById("pg-tabs");
+  const syncName = () => {
+    const name = tabs.querySelector(".on").dataset.name;
+    document.getElementById("pg-cli-name").textContent = name;
+    document.querySelectorAll(".pg-cli-name2").forEach((el) => { el.textContent = name; });
+  };
+  const render = () => { syncName(); pre.textContent = promptText(tabs.querySelector(".on").dataset.cli); };
+  tabs.addEventListener("click", (e) => {
+    const b = e.target.closest(".pg-tab");
+    if (!b || b.classList.contains("on")) return;
+    tabs.querySelectorAll(".pg-tab").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); });
+    render();
+  });
+
+  function toast(msg, isErr = false) {
+    const d = document.createElement("div");
+    d.className = "toast" + (isErr ? " err" : "");
+    d.textContent = msg;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 1800);
+  }
+  document.getElementById("pg-copy").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      btn.textContent = T("reach.copied"); toast(T("reach.copied"));
+      setTimeout(() => { btn.textContent = T("reach.copy"); }, 1500);
+    } catch { toast(T("reach.copyFail"), true); }
+  });
+
+  render();
+  window.REACH.onLang(render);
+})();
+</script>
+{% endblock %}

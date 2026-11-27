@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -104,9 +105,20 @@ def page_plugins():
     return render_template("plugins.html")
 
 
+@app.get("/plugin")
+def page_plugin():
+    """REACH Video Plugin：把本機 MCP server（reach_mcp.py）接到外部 Agent CLI 的安裝頁。"""
+    norm = lambda p: str(p).replace("\\", "/")
+    return render_template(
+        "plugin.html",
+        mcp_python=norm(sys.executable),  # 帶 reach_video 依賴的同一個直譯器
+        mcp_script=norm(ROOT / "reach_mcp.py"),
+    )
+
+
 @app.get("/libtv")
 def page_libtv():
-    return render_template("libtv.html")
+    return redirect("/plugin", 301)
 
 
 @app.get("/api-page")

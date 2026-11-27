@@ -31,11 +31,12 @@
       <a href="/canvas" class="{{ 'active' if active == 'canvas' }}">{{ icon("canvas") }}<span data-i18n="nav.canvas">無限畫布</span><span class="tag">BETA</span></a>
       <a class="soon" title="規劃中">{{ icon("timeline") }}<span data-i18n="nav.timeline">時間軸剪輯</span><span class="tag" data-i18n="tag.soon">即將推出</span></a>
       <button class="settings-toggle" id="plugins-toggle" type="button" aria-expanded="false" aria-controls="plugins-menu">
-        {{ icon("plug") }}<span data-i18n="nav.plugins">插件</span><span class="chev">{{ icon("chevron", 14) }}</span>
+        <span class="when-dark"><img src="{{ asset('plugin-logo-white.png') }}" width="17" height="17" alt="" style="display:block"></span><span class="when-light"><img src="{{ asset('plugin-logo-black.png') }}" width="17" height="17" alt="" style="display:block"></span>
+        <span data-i18n="nav.plugins">插件</span><span class="chev">{{ icon("chevron", 14) }}</span>
       </button>
       <nav class="side sub" id="plugins-menu" hidden>
         <a href="/download/blender">{{ icon("plug", 16) }}<span data-i18n="nav.pluginBlender">Blender 插件</span><span class="tag" data-i18n="tag.download">下載</span></a>
-        <a href="/libtv">{{ icon("plug", 16) }}<span data-i18n="nav.pluginLibtv">LibTV Plugin</span></a>
+        <a href="/plugin">{{ icon("plug", 16) }}<span data-i18n="nav.pluginReach">REACH Video Plugin</span></a>
       </nav>
     </nav>
 
