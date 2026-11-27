@@ -1,0 +1,348 @@
+"""IAM 核心：本地帳號、Session、邀請/重設、稽核。不含 HTTP，方便單元測試。"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from argon2 import PasswordHasher
+from psycopg.errors import CheckViolation, UniqueViolation
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
+
+from . import db
+
+MIN_PASSWORD = 12
+MAX_PASSWORD = 256
+MAX_FAILED = 5
+LOCK_MINUTES = 15
+SESSION_DAYS = 7
+INVITE_DAYS = 7
+EMAIL_RE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}")
+ROLE_RANK = {"member": 1, "service": 1, "admin": 2, "owner": 3}
+
+_hasher = PasswordHasher()  # argon2id 預設參數
+_DUMMY_HASH = _hasher.hash("reach-dummy-password")  # 帳號不存在時仍做一次驗證，避免以耗時探測帳號
+
+
+class IamError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.message, self.status = message, status
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def normalize_email(raw: str) -> str:
+    email = (raw or "").strip().lower()
+    if not email.isascii() or not EMAIL_RE.fullmatch(email):
+        raise IamError("Email 格式不正確")
+    return email
+
+
+def check_password_policy(password: str) -> None:
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD:
+        raise IamError(f"密碼至少 {MIN_PASSWORD} 個字元")
+    if len(password) > MAX_PASSWORD:
+        raise IamError(f"密碼不可超過 {MAX_PASSWORD} 個字元")
+
+
+def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: str = "", detail: dict | None = None) -> None:
+    cur.execute(
+        "INSERT INTO audit_logs (actor_id, action, target, ip, detail) VALUES (%s, %s, %s, %s, %s)",
+        (actor_id, action, target, ip, json.dumps(detail or {}, ensure_ascii=False)),
+    )
+
+
+def public_user(row: dict) -> dict:
+    return {k: row[k] for k in ("id", "email", "display_name", "system_role", "status")}
+
+
+# ------------------------------------------------------------------ users
+def _create_user(cur, email: str, password: str, role: str, display_name: str) -> dict:
+    check_password_policy(password)
+    cur.execute("SELECT 1 FROM users WHERE email = %s", (email,))
+    if cur.fetchone():
+        raise IamError("此 Email 已被使用", 409)
+    try:
+        cur.execute(
+            "INSERT INTO users (email, display_name, system_role) VALUES (%s, %s, %s) RETURNING *",
+            (email, display_name.strip()[:60], role),
+        )
+    except (UniqueViolation, CheckViolation):
+        raise IamError("此 Email 已被使用或格式不支援", 409) from None
+    user = cur.fetchone()
+    cur.execute("INSERT INTO password_credentials (user_id, password_hash) VALUES (%s, %s)", (user["id"], _hasher.hash(password)))
+    return user
+
+
+def bootstrap_owner(email: str, password: str, display_name: str = "", ip: str = "") -> dict:
+    """一次性：僅在系統沒有任何 owner 時可建立第一位 Owner；無預設密碼。"""
+    email = normalize_email(email)
+    with db.tx() as cur:
+        cur.execute("LOCK TABLE users IN EXCLUSIVE MODE")
+        cur.execute("SELECT 1 FROM users WHERE system_role = 'owner'")
+        if cur.fetchone():
+            raise IamError("已存在 Owner，Bootstrap 已不可用", 409)
+        user = _create_user(cur, email, password, "owner", display_name)
+        audit(cur, "bootstrap_owner", user["id"], email, ip)
+        return public_user(user)
+
+
+def get_user(user_id: int) -> dict | None:
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        return cur.fetchone()
+
+
+def list_users() -> list[dict]:
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM users ORDER BY id")
+        return [public_user(r) for r in cur.fetchall()]
+
+
+def update_user(actor: dict, user_id: int, status: str | None, role: str | None, display_name: str | None, ip: str = "") -> dict:
+    """Admin 只能管理 member；Owner 才能指派 admin。最後一位 Owner 不可被停用或降級。"""
+    status, role = status or None, role or None
+    display_name = display_name if display_name else None
+    if status not in (None, "active", "disabled") or role not in (None, "admin", "member"):
+        raise IamError("status 或 role 值不正確")
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        target = cur.fetchone()
+        if not target:
+            raise IamError("找不到使用者", 404)
+        if target["system_role"] == "owner" and (status == "disabled" or role):
+            raise IamError("不可停用或降級 Owner", 403)
+        if ROLE_RANK[target["system_role"]] >= ROLE_RANK[actor["system_role"]] and target["id"] != actor["id"]:
+            raise IamError("權限不足：不可管理同級或更高角色", 403)
+        if role == "admin" and actor["system_role"] != "owner":
+            raise IamError("只有 Owner 可指派 Admin", 403)
+        if user_id == actor["id"] and status == "disabled":
+            raise IamError("不可停用自己", 400)
+        cur.execute(
+            "UPDATE users SET status = COALESCE(%s, status), system_role = COALESCE(%s, system_role), "
+            "display_name = COALESCE(%s, display_name) WHERE id = %s RETURNING *",
+            (status, role, display_name.strip()[:60] if display_name is not None else None, user_id),
+        )
+        updated = cur.fetchone()
+        if status == "disabled" or role:  # 停用或權限變更：立即撤銷既有 Session
+            cur.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            cur.execute("DELETE FROM invitations WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
+        audit(cur, "user_update", actor["id"], str(user_id), ip, {"status": status, "role": role})
+        return public_user(updated)
+
+
+# ------------------------------------------------------------------ login / session
+def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tuple[str, dict]:
+    """成功回傳 (session_token, user)。所有失敗一律同一訊息，避免洩漏帳號是否存在。"""
+    generic = IamError("帳號或密碼錯誤，或帳號已被鎖定／停用", 401)
+    try:
+        email = normalize_email(email)
+    except IamError:
+        raise generic from None
+    if not isinstance(password, str) or not password or len(password) > MAX_PASSWORD:
+        raise generic
+    session_token, user = "", None
+    with db.tx() as cur:
+        cur.execute(
+            "SELECT u.*, c.password_hash, c.failed_count, c.locked_until FROM users u "
+            "JOIN password_credentials c ON c.user_id = u.id WHERE u.email = %s FOR UPDATE OF c",
+            (email,),
+        )
+        row = cur.fetchone()
+        if not row:
+            _verify(_DUMMY_HASH, password)
+            audit(cur, "login_fail", None, "", ip, {"reason": "unknown"})  # 不記錄未知帳號輸入（常是誤填的密碼）
+        else:
+            locked = bool(row["locked_until"] and row["locked_until"] > _now())
+            ok = _verify(row["password_hash"], password)
+            if locked or row["status"] != "active" or not ok:
+                if not ok and not locked:
+                    _record_failure(cur, row)
+                reason = "locked" if locked else "disabled" if row["status"] != "active" else "bad_password"
+                audit(cur, "login_fail", row["id"], email, ip, {"reason": reason})
+            else:
+                cur.execute("UPDATE password_credentials SET failed_count = 0, locked_until = NULL WHERE user_id = %s", (row["id"],))
+                session_token = _new_session(cur, row["id"], ip, user_agent)
+                audit(cur, "login_ok", row["id"], email, ip)
+                user = public_user(row)
+    if not user:  # 失敗紀錄須先提交，再回報錯誤（避免 rollback 吞掉計數與稽核）
+        raise generic
+    return session_token, user
+
+
+def _verify(hashed: str, password: str) -> bool:
+    try:
+        return _hasher.verify(hashed, password)
+    except (VerifyMismatchError, InvalidHashError):
+        return False
+
+
+def _record_failure(cur, row: dict) -> None:
+    failed = row["failed_count"] + 1
+    locked_until = _now() + timedelta(minutes=LOCK_MINUTES) if failed >= MAX_FAILED else None
+    cur.execute(
+        "UPDATE password_credentials SET failed_count = %s, locked_until = %s WHERE user_id = %s",
+        (0 if locked_until else failed, locked_until, row["id"]),
+    )
+
+
+def _new_session(cur, user_id: int, ip: str, user_agent: str) -> str:
+    token = secrets.token_urlsafe(32)
+    cur.execute(
+        "INSERT INTO sessions (token_hash, user_id, expires_at, user_agent, ip) VALUES (%s, %s, %s, %s, %s)",
+        (digest(token), user_id, _now() + timedelta(days=SESSION_DAYS), user_agent[:200], ip),
+    )
+    return token
+
+
+def session_user(token: str) -> dict | None:
+    """以 Session token 取得有效且啟用中的使用者；過期／停用回 None。"""
+    if not token:
+        return None
+    with db.tx() as cur:
+        cur.execute(
+            "SELECT u.*, s.id AS session_id FROM sessions s JOIN users u ON u.id = s.user_id "
+            "WHERE s.token_hash = %s AND s.expires_at > now() AND u.status = 'active'",
+            (digest(token),),
+        )
+        return cur.fetchone()
+
+
+def logout(token: str, user: dict | None, ip: str = "") -> None:
+    with db.tx() as cur:
+        cur.execute("DELETE FROM sessions WHERE token_hash = %s", (digest(token),))
+        if user:
+            audit(cur, "logout", user["id"], user["email"], ip)
+
+
+def list_sessions(user_id: int) -> list[dict]:
+    with db.tx() as cur:
+        cur.execute("SELECT id, created_at, expires_at, user_agent, ip FROM sessions WHERE user_id = %s ORDER BY id", (user_id,))
+        return cur.fetchall()
+
+
+def revoke_session(user_id: int, session_id: int) -> bool:
+    with db.tx() as cur:
+        cur.execute("DELETE FROM sessions WHERE id = %s AND user_id = %s", (session_id, user_id))
+        return cur.rowcount > 0
+
+
+def change_password(user: dict, current: str, new: str, keep_session_id: int | None, ip: str = "") -> None:
+    check_password_policy(new)
+    with db.tx() as cur:
+        cur.execute("SELECT password_hash, failed_count, locked_until FROM password_credentials WHERE user_id = %s FOR UPDATE", (user["id"],))
+        row = cur.fetchone()
+        locked = bool(row and row["locked_until"] and row["locked_until"] > _now())
+        ok = bool(row) and not locked and isinstance(current, str) and _verify(row["password_hash"], current)
+        if ok:
+            _set_password(cur, user["id"], new, keep_session_id)
+            audit(cur, "password_change", user["id"], user["email"], ip)
+        elif row and not locked:
+            _record_failure(cur, {**row, "id": user["id"]})
+            audit(cur, "password_change_fail", user["id"], user["email"], ip)
+    if not ok:  # 失敗計數須先提交再回報
+        raise IamError("目前密碼不正確", 403)
+
+
+def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> None:
+    cur.execute(
+        "UPDATE password_credentials SET password_hash = %s, failed_count = 0, locked_until = NULL, changed_at = now() WHERE user_id = %s",
+        (_hasher.hash(new), user_id),
+    )
+    cur.execute("DELETE FROM sessions WHERE user_id = %s AND id IS DISTINCT FROM %s", (user_id, keep_session_id))
+
+
+# ------------------------------------------------------------------ invitations / reset
+def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
+    email = normalize_email(email)
+    if role not in ("admin", "member"):
+        raise IamError("role 需為 admin 或 member")
+    if role == "admin" and actor["system_role"] != "owner":
+        raise IamError("只有 Owner 可邀請 Admin", 403)
+    with db.tx() as cur:
+        cur.execute("SELECT 1 FROM users WHERE email = %s", (email,))
+        if cur.fetchone():
+            raise IamError("此 Email 已有帳號", 409)
+        token = secrets.token_urlsafe(32)
+        cur.execute(
+            "INSERT INTO invitations (purpose, token_hash, email, system_role, created_by, expires_at) VALUES ('invite', %s, %s, %s, %s, %s)",
+            (digest(token), email, role, actor["id"], _now() + timedelta(days=INVITE_DAYS)),
+        )
+        audit(cur, "invite_create", actor["id"], email, ip, {"role": role})
+    return {"email": email, "token": token, "expires_in_days": INVITE_DAYS}
+
+
+def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        target = cur.fetchone()
+        if not target:
+            raise IamError("找不到使用者", 404)
+        if ROLE_RANK[target["system_role"]] >= ROLE_RANK[actor["system_role"]] and target["id"] != actor["id"]:
+            raise IamError("權限不足：不可重設同級或更高角色", 403)
+        token = secrets.token_urlsafe(32)
+        cur.execute(
+            "INSERT INTO invitations (purpose, token_hash, email, user_id, created_by, expires_at) VALUES ('reset', %s, %s, %s, %s, %s)",
+            (digest(token), target["email"], user_id, actor["id"], _now() + timedelta(hours=1)),
+        )
+        audit(cur, "reset_create", actor["id"], target["email"], ip)
+    return {"email": target["email"], "token": token, "expires_in_minutes": 60}
+
+
+def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> dict:
+    """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。"""
+    bad = IamError("連結無效或已過期", 400)
+    if not isinstance(token, str) or not token:
+        raise bad
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM invitations WHERE token_hash = %s FOR UPDATE", (digest(token),))
+        inv = cur.fetchone()
+        if not inv or inv["used_at"] or inv["expires_at"] <= _now():
+            raise bad
+        if inv["purpose"] == "invite":
+            user = _create_user(cur, inv["email"], password, inv["system_role"], display_name)
+        else:
+            check_password_policy(password)
+            cur.execute("SELECT * FROM users WHERE id = %s", (inv["user_id"],))
+            user = cur.fetchone()
+            _set_password(cur, user["id"], password, None)
+        cur.execute("UPDATE invitations SET used_at = now() WHERE id = %s", (inv["id"],))
+        audit(cur, f"{inv['purpose']}_redeem", user["id"], user["email"], ip)
+        return public_user(user)
+
+
+def list_audit(limit: int = 100) -> list[dict]:
+    with db.tx() as cur:
+        cur.execute("SELECT id, at, actor_id, action, target, ip, detail FROM audit_logs ORDER BY id DESC LIMIT %s", (max(1, min(limit, 500)),))
+        return cur.fetchall()
+
+
+def constant_eq(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
+def unlock_account(email: str, new_password: str = "") -> dict:
+    """Owner 救援（僅供 CLI／主機存取）：解除鎖定，可選擇同時重設密碼並撤銷所有 Session。"""
+    email = normalize_email(email)
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        user = cur.fetchone()
+        if not user:
+            raise IamError("找不到使用者", 404)
+        if new_password:
+            check_password_policy(new_password)
+            _set_password(cur, user["id"], new_password, None)
+        else:
+            cur.execute("UPDATE password_credentials SET failed_count = 0, locked_until = NULL WHERE user_id = %s", (user["id"],))
+        audit(cur, "cli_unlock", None, email, "", {"password_reset": bool(new_password)})
+        return public_user(user)

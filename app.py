@@ -39,6 +39,10 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024  # 512 MB（影片上傳）
 app.config["TEMPLATES_AUTO_RELOAD"] = True  # 改模板不必重啟
 
+from reach_video.iam import http as iam_http  # noqa: E402
+
+iam_http.init_app(app)  # Default-deny gate：未登入一律拒絕（allowlist 除外）
+
 
 @app.context_processor
 def _asset_helper():
@@ -2168,5 +2172,7 @@ if __name__ == "__main__":
     import waitress
 
     _port = int(os.environ.get("REACH_PORT") or 35350)
-    print(f"REACH AI Video Studio → http://0.0.0.0:{_port}/ (LAN)", flush=True)
-    waitress.serve(app, host="0.0.0.0", port=_port, threads=8)
+    # 匿名開發模式（無 DATABASE_URL 且 APP_ENV=development）只綁本機，避免 LAN 上完全開放
+    _host = "127.0.0.1" if iam_http._dev_anonymous() else "0.0.0.0"
+    print(f"REACH AI Video Studio → http://{_host}:{_port}/", flush=True)
+    waitress.serve(app, host=_host, port=_port, threads=8)

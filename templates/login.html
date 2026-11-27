@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REACH AI · 登入</title>
+<script>try { const t = localStorage.getItem("reach.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<link rel="stylesheet" href="{{ asset('app.css') }}">
+<style>
+  .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .auth-card { width: min(380px, 100%); display: grid; gap: 14px; }
+  .auth-card input { width: 100%; }
+  .auth-err { color: var(--danger, #e5484d); min-height: 1.2em; font-size: 13px; }
+</style>
+</head>
+<body>
+<main class="auth-wrap">
+  <form class="card auth-card" id="f" autocomplete="on">
+    <h2>登入 REACH AI</h2>
+    <label>Email<input type="email" name="email" autocomplete="username" required autofocus></label>
+    <label>密碼<input type="password" name="password" autocomplete="current-password" required></label>
+    <div class="auth-err" id="err" role="alert"></div>
+    <button class="btn primary" type="submit">登入</button>
+  </form>
+</main>
+<script>
+const next = {{ next|tojson }};
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("err");
+  err.textContent = "";
+  const fd = new FormData(e.target);
+  const r = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: {"Content-Type": "application/json", "X-Requested-With": "fetch"},
+    body: JSON.stringify({email: fd.get("email"), password: fd.get("password")}),
+  });
+  if (r.ok) { location.href = next; return; }
+  err.textContent = (await r.json().catch(() => ({}))).error || "登入失敗";
+});
+</script>
+</body>
+</html>
