@@ -193,9 +193,17 @@
     const key = s ? s.updated + "|" + t : "";
     if (!t || !s || t === s.title || st.suggestIgnore.has(key)) { el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = `<span>偵測到劇本標題「<b>${esc(t)}</b>」——建議作為作品名稱（不會自動變更專案）</span>
-      <button type="button" class="small" id="wb-suggest-yes">設為作品名稱</button>
-      <button type="button" class="ghost small" id="wb-suggest-no" aria-label="忽略建議">忽略</button>`;
+    el.innerHTML = `<div class="wb-suggest-h">💡 AI 在劇本開頭偵測到標題，建議用作作品名稱</div>
+      <div class="wb-suggest-cmp">
+        <div class="wb-suggest-col"><span>Q：目前的作品名稱？</span><b>${esc(s.title || "未命名")}</b></div>
+        <div class="wb-suggest-arrow" aria-hidden="true">→</div>
+        <div class="wb-suggest-col new"><span>A：劇本裡的標題是…</span><b>${esc(t)}</b></div>
+      </div>
+      <div class="wb-suggest-note">採用只會改工作階段的作品名稱，不會變更專案名稱。</div>
+      <div class="wb-suggest-f">
+        <button type="button" class="ghost small" id="wb-suggest-no" aria-label="忽略建議">忽略</button>
+        <button type="button" class="small" id="wb-suggest-yes">採用「${esc(t)}」</button>
+      </div>`;
     $("#wb-suggest-yes").onclick = async () => { await renameTo(t); el.hidden = true; };
     $("#wb-suggest-no").onclick = () => { st.suggestIgnore.add(key); el.hidden = true; };
   }
