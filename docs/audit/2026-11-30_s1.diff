@@ -22,7 +22,7 @@ index edf50de..4c29d26 100644
  
  @app.post("/api/voices/clone")
 diff --git a/reach_video/iam/http.py b/reach_video/iam/http.py
-index e207d0d..5c36bc3 100644
+index e207d0d..4dbaf57 100644
 --- a/reach_video/iam/http.py
 +++ b/reach_video/iam/http.py
 @@ -6,7 +6,7 @@ import os
@@ -83,18 +83,24 @@ index e207d0d..5c36bc3 100644
  LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
  REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
  
-@@ -96,7 +96,9 @@ def _deny(status: int, message: str):
+@@ -96,7 +96,15 @@ def _deny(status: int, message: str):
      if request.path.startswith("/api/"):
          return jsonify({"error": message}), status
      if status == 401:
 -        return redirect("/login?next=" + _safe_next(request.full_path.rstrip("?")))
 +        # next 必須做 query encoding：來源路徑含 query（?pid=…&tab=…）時未編碼會被瀏覽器截斷成只剩第一個參數。
-+        # quote 後由 login_page 的 request.args 自動解碼，解碼後仍會過 _safe_next，open redirect 防護不放寬。
-+        return redirect("/login?next=" + quote(_safe_next(request.full_path.rstrip("?")), safe="/"))
++        # 目標以「原始編碼形式」重組：request.path 是 WSGI 解碼後的路徑，須重新編碼，否則路徑中的 %23、%3F
++        # 會在往返後變成 fragment／query 分隔符（Codex S1 複審 r2 finding 4）；query_string 本身即原始位元組，直接保留。
++        # 不可用 rstrip("?")：query 值本身可能以「?」結尾（/studio?idea=why?）會被誤刪，改以 query_string 有無判斷。
++        # quote 後由 login_page 的 request.args 自動解碼一次得到原始編碼形式，再過 _safe_next，open redirect 防護不放寬。
++        # 已知限制：WSGI PATH_INFO 已解碼，路徑中編碼的「/」（%2F）無法與真實斜線區分，往返後會成為路徑分段。
++        path = quote(request.path, safe="/")
++        target = path + "?" + request.query_string.decode("latin-1") if request.query_string else path
++        return redirect("/login?next=" + quote(_safe_next(target), safe="/"))
      return message, status
  
  
-@@ -106,12 +108,26 @@ def _secure_cookie() -> bool:
+@@ -106,12 +114,26 @@ def _secure_cookie() -> bool:
      return os.environ.get("APP_ENV", "production") != "development" and os.environ.get("COOKIE_SECURE", "true").lower() != "false"
  
  
@@ -122,7 +128,7 @@ index e207d0d..5c36bc3 100644
          return None
      if _dev_anonymous():
          return None
-@@ -127,12 +143,10 @@ def gate():
+@@ -127,12 +149,10 @@ def gate():
              return _deny(403, "權限不足：需要管理員")
          return None
      if not user:
@@ -139,7 +145,7 @@ index e207d0d..5c36bc3 100644
      return None
  
  
-@@ -181,8 +195,16 @@ def _body() -> dict:
+@@ -181,8 +201,16 @@ def _body() -> dict:
  
  @bp.get("/login")
  def login_page():
@@ -159,28 +165,31 @@ index e207d0d..5c36bc3 100644
  
  @bp.post("/api/auth/login")
 diff --git a/static/home.js b/static/home.js
-index ea472b7..1890696 100644
+index ea472b7..ee6c88a 100644
 --- a/static/home.js
 +++ b/static/home.js
-@@ -4,6 +4,17 @@
+@@ -4,6 +4,20 @@
    const t = (k) => window.REACH.t(k);
    const STEP_KEY = { script: "tool.script", character: "tool.character", keyframe: "tool.keyframe", video: "tool.video", tts: "tool.tts" };
    let cfg = null, projects = [];
-+  const IDEA_KEY = "reach:hero-idea";
 +  // sessionStorage 可能被瀏覽器禁用（無痕／隱私模式讀寫拋 SecurityError）；草稿暫存是輔助功能，
 +  // 任何存取失敗都必須吞掉，不得中斷首頁初始化（Codex R2 複審 blocker B1）。
-+  const draft = {
-+    get: () => { try { return sessionStorage.getItem(IDEA_KEY); } catch { return null; } },
-+    set: (v) => { try { sessionStorage.setItem(IDEA_KEY, v); } catch {} },
-+    clear: () => { try { sessionStorage.removeItem(IDEA_KEY); } catch {} },
-+  };
 +  const ideaEl = $("#hero-idea");
-+  // 登入成功會 location.reload()，先把未送出的想法暫存，reload 後還原，避免輸入被清掉。
++  // 草稿以「帳號 id」為命名空間（key 約定見 shell.js 的 draftKey；uid 由 home.html data-user-id 於
++  // server 端逐請求渲染）。還原只讀自己命名空間：登出換人／session 過期換人後 reload，不會看到
++  // 前一位使用者的輸入（Codex S1 複審 finding 1）。
++  const DRAFT_UID = String(ideaEl?.dataset?.userId || "");
++  const draft = {
++    get: () => { try { return sessionStorage.getItem(window.REACH.draftKey(DRAFT_UID)); } catch { return null; } },
++    set: (v) => { try { sessionStorage.setItem(window.REACH.draftKey(DRAFT_UID), v); } catch {} },
++    clear: () => { try { sessionStorage.removeItem(window.REACH.draftKey(DRAFT_UID)); } catch {} },
++  };
++  // 登入成功會 location.reload()（shell.js 會先把匿名草稿轉給剛登入的帳號），reload 後還原，避免輸入被清掉。
 +  if (ideaEl) ideaEl.value = draft.get() || "";
  
    function toast(msg, isErr = false) {
      const el = document.createElement("div");
-@@ -23,6 +34,7 @@
+@@ -23,6 +37,7 @@
        if (res.status === 401) { window.REACH?.showAuth?.(); btn.disabled = false; return; }
        const body = await res.json();
        if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
@@ -188,7 +197,7 @@ index ea472b7..1890696 100644
        location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
      } catch (err) { toast(err.message, true); btn.disabled = false; }
    }
-@@ -51,6 +63,7 @@
+@@ -51,6 +66,7 @@
        </a>`).join("");
    }
  
@@ -197,27 +206,333 @@ index ea472b7..1890696 100644
    $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
    window.REACH.onLang(() => { renderModels(); renderRecent(); });
 diff --git a/static/shell.js b/static/shell.js
-index c53113b..2a2c3a7 100644
+index c53113b..65ae67d 100644
 --- a/static/shell.js
 +++ b/static/shell.js
-@@ -316,6 +316,8 @@
+@@ -314,8 +314,49 @@
+     const open = menu.hidden;
+     menu.hidden = !open; btn.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
    });
++  // hero 草稿（未送出的想法）以帳號 id 為命名空間：key = "reach:hero-idea:u<id>"，匿名為 "…:anon"
++  // （home.js 透過 REACH.draftKey 取 key）。登出清除「所有」命名空間；登入成功把匿名草稿轉給剛登入的
++  // 帳號（同一分頁的明確登入動作），兼顧 S1-03「登入後輸入不遺失」與「草稿不跨帳號殘留」
++  // （Codex S1 複審 finding 1）。
++  const DRAFT_PREFIX = "reach:hero-idea:";
++  const draftKey = (uid) => DRAFT_PREFIX + (uid ? "u" + uid : "anon");
++  const draftClearAll = () => {
++    try {
++      const doomed = [DRAFT_PREFIX.slice(0, -1)];  // 舊版無命名空間的 key 一併清除
++      for (let i = 0; i < sessionStorage.length; i++) {
++        const k = sessionStorage.key(i);
++        if (k && k.startsWith(DRAFT_PREFIX)) doomed.push(k);
++      }
++      doomed.forEach((k) => { try { sessionStorage.removeItem(k); } catch (e) {} });
++    } catch (e) {}
++  };
++  const draftClaimAnon = (uid) => {
++    if (!uid) return;
++    try {
++      const anon = sessionStorage.getItem(draftKey(""));
++      if (!anon) return;
++      // 帳號命名空間已有草稿（可能是較新的輸入）：丟棄陳舊匿名草稿，不得覆蓋（Codex S1 複審 r2 finding 3）。
++      sessionStorage.removeItem(draftKey(""));
++      if (sessionStorage.getItem(draftKey(uid)) === null) sessionStorage.setItem(draftKey(uid), anon);
++    } catch (e) {}
++  };
++  // 跨分頁身分變更廣播：登入／登出寫入 localStorage；storage 事件只會在「其他」分頁觸發，收到的分頁
++  // 清除草稿並整頁重載（重載後以當下 Cookie 逐請求重新渲染身分）。關閉殘留路徑：其他分頁登出／換人
++  // 登入後，本分頁不得再顯示前一位使用者的草稿、也不得以舊身分把舊內容送出（Codex S1 複審 r2 finding 1、2）。
++  const AUTH_EVENT_KEY = "reach:auth-event";
++  const authBroadcast = (kind) => {
++    try { localStorage.setItem(AUTH_EVENT_KEY, JSON.stringify({ kind, n: `${Date.now()}:${Math.random()}` })); } catch (e) {}
++  };
++  window.addEventListener("storage", (e) => {
++    if (e.key !== AUTH_EVENT_KEY) return;
++    draftClearAll();
++    location.reload();
++  });
    document.getElementById("logout-btn")?.addEventListener("click", async () => {
      try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
-+    // 清除未送出的 hero 草稿：草稿 key 綁 sessionStorage，不綁使用者；不清除會讓下一位登入者看到前一位的輸入。
-+    try { sessionStorage.removeItem("reach:hero-idea"); } catch (e) {}
++    // 廣播給其他分頁（storage 事件）→ 清除草稿並重載；本分頁直接清除。
++    authBroadcast("logout");
++    draftClearAll();
      location.reload();  // 登出後留在此頁（匿名可瀏覽）
    });
  
-@@ -407,4 +409,6 @@
+@@ -389,7 +430,11 @@
+     });
+     wire("#auth-login", async (fd) => {
+       const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
+-      if (res.ok) location.reload();  // 重新載入以套用 g.user 登入態
++      if (res.ok) {
++        draftClaimAnon(String(res.body?.user?.id || ""));  // 匿名草稿轉給剛登入的帳號（S1-03：輸入不遺失）
++        authBroadcast("login");  // 其他分頁清除草稿並重載，以新身分重新渲染
++        location.reload();  // 重新載入以套用 g.user 登入態
++      }
+       return res;
+     });
+     wire("#auth-reg", async (fd) => {
+@@ -405,6 +450,8 @@
+     showAuth(b.dataset.auth === "register");
+   });
  
-   window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
+-  window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
++  window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth, draftKey, draftClearAll, draftClaimAnon };
    applyLang();
 +  // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。
 +  if (location.pathname === "/login") showAuth();
  })();
+diff --git a/templates/home.html b/templates/home.html
+index 44acf1f..053de7f 100644
+--- a/templates/home.html
++++ b/templates/home.html
+@@ -6,7 +6,7 @@
+ <section class="hero">
+   <h1 class="hero-title" data-i18n="home.heroTitle">一句話，開始一部片</h1>
+   <div class="hero-box">
+-    <textarea id="hero-idea" rows="2" data-i18n-ph="home.heroPh" placeholder="例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴"></textarea>
++    <textarea id="hero-idea" rows="2" data-user-id="{{ g.user.id if g.user else '' }}" data-i18n-ph="home.heroPh" placeholder="例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴"></textarea>
+     <button id="hero-start" class="hero-btn">{{ icon("plus", 18) }}<span data-i18n="home.start">開始創作</span></button>
+   </div>
+ </section>
+diff --git a/tests/test_home_draft_storage.js b/tests/test_home_draft_storage.js
+new file mode 100644
+index 0000000..61b8a9a
+--- /dev/null
++++ b/tests/test_home_draft_storage.js
+@@ -0,0 +1,230 @@
++// S1-R2-B1 回歸：sessionStorage 被瀏覽器禁用時，home.js 不得中斷初始化；
++// 草稿還原／暫存／清除在儲存可用時仍運作。
++// S1-F1 回歸：草稿以帳號 id 為命名空間（Codex S1 複審 finding 1）——
++//   (a) 還原只讀自己命名空間，換帳號後 reload 不得看到前一位的輸入；
++//   (b) 登入成功把匿名草稿轉給剛登入的帳號（S1-03：登入後輸入不遺失）；
++//   (c) 登出清除「所有」命名空間。
++//   node --test tests/test_home_draft_storage.js
++"use strict";
++
++const test = require("node:test");
++const assert = require("node:assert");
++const fs = require("fs");
++const vm = require("vm");
++
++const SOURCE = fs.readFileSync("static/home.js", "utf8");
++const SHELL_SOURCE = fs.readFileSync("static/shell.js", "utf8");
++
++// 與 shell.js 相同的 key 約定（harness 內複製以斷言實際寫入的 key）
++const draftKey = (uid) => "reach:hero-idea:" + (uid ? "u" + uid : "anon");
++
++class Element {
++  constructor() { this.value = ""; this.handlers = {}; this.children = {}; this.dataset = {}; this.hidden = false; this.textContent = ""; this.innerHTML = ""; }
++  addEventListener(k, v) { this.handlers[k] = v; }
++  setAttribute() {} focus() {} remove() {} appendChild() {} closest() { return null; }
++  querySelector(k) { return (this.children[k] ||= new Element()); }
++}
++
++class FormDataStub {
++  get(k) { return k === "email" ? "a@b.c" : "pw"; }
++}
++
++function harness(storage, fetchImpl, heroDataset = {}) {
++  const els = Object.fromEntries(["#hero-idea", "#hero-start", "#model-strip", "#recent"].map((k) => [k, new Element()]));
++  Object.assign(els["#hero-idea"].dataset, heroDataset);
++  const ctx = {
++    console, setTimeout() {}, FormData: FormDataStub,
++    document: { querySelector: (s) => els[s], querySelectorAll: () => [], getElementById: () => null, createElement: () => new Element(), body: { appendChild() {} } },
++    sessionStorage: storage,
++    localStorage: { getItem: () => null, setItem() {} },
++    location: { pathname: "/", href: "", reload() {} },
++    // REACH.draftKey 由 shell.js 提供；此處複製同一約定（home.js 只依賴此函式）
++    window: { REACH: { t: (x) => x, showAuth() {}, onLang() {}, draftKey } },
++    fetch: fetchImpl,
++  };
++  vm.createContext(ctx);
++  vm.runInContext(SOURCE, ctx);
++  return { ctx, els };
++}
++
++test("sessionStorage 禁用（讀寫清除皆拋 SecurityError）→ 初始化完成且事件已註冊", () => {
++  const blocked = { getItem() { throw new Error("SecurityError: storage is disabled"); },
++                    setItem() { throw new Error("SecurityError: storage is disabled"); },
++                    removeItem() { throw new Error("SecurityError: storage is disabled"); } };
++  const h = harness(blocked, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }));
++  assert.equal(typeof h.els["#hero-start"].handlers.click, "function", "「開始創作」事件必須已註冊");
++  assert.equal(h.els["#hero-idea"].value, "");
++});
++
++test("儲存可用（匿名）→ reload 後草稿還原；建立成功後清除並導向 /studio", async () => {
++  const data = new Map();
++  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
++  let h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }));
++  h.els["#hero-idea"].value = "unsent draft";
++  h.els["#hero-idea"].handlers.input();
++  assert.equal(data.get(draftKey("")), "unsent draft", "匿名草稿必須寫入匿名命名空間");
++  h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) })); // 模擬 reload
++  assert.equal(h.els["#hero-idea"].value, "unsent draft", "草稿應被還原");
++  h.els["#hero-idea"].value = "新的想法";
++  h.els["#hero-idea"].handlers.input();
++  h = harness(storage, async (path, options) => {
++    assert.equal(options.headers["X-Requested-With"], "fetch");
++    return { status: 200, ok: true, json: async () => ({ plan: { id: "aaaaaaaaaa" } }) };
++  });
++  await h.els["#hero-start"].handlers.click();
++  assert.equal(h.ctx.location.href, "/studio?pid=aaaaaaaaaa");
++  assert.equal(data.has(draftKey("")), false, "建立成功後應清除草稿");
++});
++
++// --- S1-F1 finding 1：草稿必須綁帳號，換帳號不得看到前一位的輸入
++test("登入者（uid=5）→ 草稿寫入 u5 命名空間，reload 後還原", () => {
++  const data = new Map();
++  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
++  let h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }), { userId: "5" });
++  h.els["#hero-idea"].value = "A 的想法";
++  h.els["#hero-idea"].handlers.input();
++  assert.equal(data.get(draftKey("5")), "A 的想法", "登入者草稿必須寫入該帳號命名空間");
++  h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }), { userId: "5" });
++  assert.equal(h.els["#hero-idea"].value, "A 的想法", "同一帳號 reload 後應還原");
++});
++
++test("換帳號（uid=5 的草稿、uid=9 進入）→ reload 不得還原前一位的草稿", () => {
++  const data = new Map([[draftKey("5"), "A 的未送出想法"]]);
++  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
++  const h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }), { userId: "9" });
++  assert.equal(h.els["#hero-idea"].value, "", "B 不得看到 A 的草稿");
++});
++
++test("匿名命名空間的草稿不得還原給登入者（未經登入遷移）", () => {
++  const data = new Map([[draftKey(""), "匿名訪客的想法"]]);
++  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
++  const h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }), { userId: "9" });
++  assert.equal(h.els["#hero-idea"].value, "", "登入者不得讀到匿名草稿");
++});
++
++// --- S1-F1：登出行為（shell.js）
++function shellHarness(storage, fetchImpl) {
++  const handlers = {};
++  const logoutBtn = { addEventListener: (k, v) => { handlers[k] = v; }, hidden: false, dataset: {}, setAttribute() {}, focus() {}, remove() {} };
++  const created = [];
++  const winHandlers = {};
++  const lsdata = new Map();
++  const ctx = {
++    console, setTimeout() {}, FormData: FormDataStub,
++    document: {
++      documentElement: { dataset: {}, lang: "" },
++      getElementById: (id) => (id === "logout-btn" ? logoutBtn : null),
++      querySelectorAll: () => [],
++      addEventListener() {},
++      createElement: () => { const el = new Element(); created.push(el); return el; },
++      body: { appendChild() {} },
++    },
++    sessionStorage: storage,
++    localStorage: { getItem: (k) => lsdata.get(k) ?? null, setItem: (k, v) => lsdata.set(k, v) },
++    location: { pathname: "/studio", href: "", reload() { ctx.reloaded = true; } },
++    // 記錄 window 事件監聽（跨分頁 storage 事件由測試手動觸發——事件派發本身是瀏覽器原生行為）
++    window: { addEventListener: (k, v) => { (winHandlers[k] ||= []).push(v); } },
++    fetch: fetchImpl,
++  };
++  ctx.reloaded = false;
++  ctx.created = created;
++  ctx.winHandlers = winHandlers;
++  ctx.lsdata = lsdata;
++  vm.createContext(ctx);
++  vm.runInContext(SHELL_SOURCE, ctx);
++  return { ctx, handlers };
++}
++
++const okStorage = () => { const data = new Map(); return { data,
++  storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k), key: (i) => [...data.keys()][i] ?? null, get length() { return data.size; } } }; };
++
++test("登出 → 清除所有命名空間的草稿（含舊版無命名空間的 key）", async () => {
++  const { data, storage } = okStorage();
++  data.set(draftKey("5"), "前一位登入者的想法");
++  data.set(draftKey(""), "匿名訪客的想法");
++  data.set("reach:hero-idea", "舊版殘留");
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({}) }));
++  assert.equal(typeof h.handlers.click, "function", "登出按鈕必須已綁事件");
++  await h.handlers.click();
++  assert.equal(data.has(draftKey("5")), false, "登出後 u5 草稿必須清除");
++  assert.equal(data.has(draftKey("")), false, "登出後匿名草稿必須清除");
++  assert.equal(data.has("reach:hero-idea"), false, "登出後舊版草稿必須清除");
++  assert.equal(h.ctx.reloaded, true, "登出後仍應 reload");
++});
++
++test("登出且 sessionStorage 被禁用 → 不得拋錯，仍須完成登出流程", async () => {
++  const blocked = { getItem() { throw new Error("SecurityError: storage is disabled"); },
++                    setItem() { throw new Error("SecurityError: storage is disabled"); },
++                    removeItem() { throw new Error("SecurityError: storage is disabled"); } };
++  const h = shellHarness(blocked, async () => ({ status: 200, ok: true, json: async () => ({}) }));
++  await h.handlers.click();
++  assert.equal(h.ctx.reloaded, true, "儲存不可用時登出仍應完成");
++});
++
++// --- S1-F1：登入成功 → 匿名草稿轉給剛登入的帳號（S1-03：登入後輸入不遺失）
++test("登入成功 → 匿名草稿遷移至該帳號命名空間（走真實 #auth-login 提交路徑）", async () => {
++  const { data, storage } = okStorage();
++  data.set(draftKey(""), "匿名時打的未送出想法");
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({ user: { id: 9 } }) }));
++  h.ctx.window.REACH.showAuth();  // 開啟登入彈窗（真實 showAuth 路徑）
++  const mask = h.ctx.created.at(-1);
++  const loginForm = mask.querySelector("#auth-login");
++  assert.equal(typeof loginForm.handlers.submit, "function", "登入表單必須已綁 submit 事件");
++  await loginForm.handlers.submit({ preventDefault() {}, target: loginForm });
++  assert.equal(data.get(draftKey("9")), "匿名時打的未送出想法", "匿名草稿必須遷移給剛登入的帳號");
++  assert.equal(data.has(draftKey("")), false, "匿名命名空間必須清空");
++  assert.equal(h.ctx.reloaded, true, "登入成功後應 reload");
++  assert.equal(h.ctx.lsdata.has("reach:auth-event"), true, "登入成功必須廣播身分變更（其他分頁清除草稿並重載）");
++});
++
++test("登入成功但無 user.id → 不得遷移，也不得拋錯", async () => {
++  const { data, storage } = okStorage();
++  data.set(draftKey(""), "匿名想法");
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({}) }));
++  h.ctx.window.REACH.showAuth();
++  const mask = h.ctx.created.at(-1);
++  await mask.querySelector("#auth-login").handlers.submit({ preventDefault() {}, target: mask.querySelector("#auth-login") });
++  assert.equal(data.get(draftKey("")), "匿名想法", "無 id 時匿名草稿應保持原位");
++  assert.equal(h.ctx.reloaded, true);
++});
++
++// --- Codex S1 複審 r2 findings 1–3
++test("r2-3：帳號已有草稿時，登入的匿名遷移不得覆蓋較新的帳號草稿", async () => {
++  const { data, storage } = okStorage();
++  data.set(draftKey(""), "陳舊的匿名草稿");
++  data.set(draftKey("9"), "帳號較新的草稿");
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({ user: { id: 9 } }) }));
++  h.ctx.window.REACH.showAuth();
++  const mask = h.ctx.created.at(-1);
++  await mask.querySelector("#auth-login").handlers.submit({ preventDefault() {}, target: mask.querySelector("#auth-login") });
++  assert.equal(data.get(draftKey("9")), "帳號較新的草稿", "帳號草稿不得被陳舊匿名草稿覆蓋");
++  assert.equal(data.has(draftKey("")), false, "陳舊匿名草稿應被丟棄");
++  assert.equal(h.ctx.reloaded, true);
++});
++
++test("r2-1/2：收到身分變更廣播（storage 事件）→ 清除草稿並整頁重載", () => {
++  const { data, storage } = okStorage();
++  data.set(draftKey("5"), "前一位使用者的草稿");
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({}) }));
++  const listeners = h.ctx.winHandlers.storage || [];
++  assert.equal(listeners.length > 0, true, "shell.js 必須監聽 storage 事件");
++  listeners.forEach((fn) => fn({ key: "reach:auth-event" }));
++  assert.equal(data.has(draftKey("5")), false, "廣播後草稿必須清除");
++  assert.equal(h.ctx.reloaded, true, "廣播後必須重載以重新渲染身分");
++});
++
++test("r2-1：其他 key 的 storage 事件 → 不得誤清草稿、不得重載", () => {
++  const { data, storage } = okStorage();
++  data.set(draftKey("5"), "保留");
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({}) }));
++  (h.ctx.winHandlers.storage || []).forEach((fn) => fn({ key: "reach:lang" }));
++  assert.equal(data.get(draftKey("5")), "保留", "非身分事件的草稿必須保留");
++  assert.equal(h.ctx.reloaded, false);
++});
++
++test("r2-1：登出必須寫入身分變更廣播（其他分頁據此清除並重載）", async () => {
++  const { storage } = okStorage();
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({}) }));
++  await h.handlers.click();
++  assert.equal(h.ctx.lsdata.has("reach:auth-event"), true, "登出必須廣播身分變更");
++});
 diff --git a/tests/test_iam.py b/tests/test_iam.py
-index 3b8fd9d..f9fa2ec 100644
+index 3b8fd9d..600057e 100644
 --- a/tests/test_iam.py
 +++ b/tests/test_iam.py
 @@ -1,6 +1,8 @@
@@ -229,7 +544,7 @@ index 3b8fd9d..f9fa2ec 100644
  from unittest import mock
  
  TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
-@@ -71,6 +73,94 @@ class IamTest(unittest.TestCase):
+@@ -71,6 +73,96 @@ class IamTest(unittest.TestCase):
          for path in (adopt, bind):
              self.assertNotEqual(self.c.post(path, json={}, headers=H).status_code, 401, path)
  
@@ -255,6 +570,8 @@ index 3b8fd9d..f9fa2ec 100644
 +                    self.assertEqual(got.get_data(), payload)
 +                finally:
 +                    got.close()  # send_from_directory 的檔案句柄需關閉，否則 ResourceWarning
++                # 登入後但檔案不存在 → 仍為 404（handler 進得去、只是沒有這個檔）
++                self.assertEqual(self.c.get("/media/aaaaaaaaaa/missing.txt").status_code, 404)
 +
 +    def test_public_voices_hides_cloned_from_anonymous(self):
 +        """S1-02：公開 /api/voices 不洩漏私人克隆音色；登入後才可見 cloned。"""
@@ -324,7 +641,7 @@ index 3b8fd9d..f9fa2ec 100644
      # --- login
      def test_bootstrap_only_once_and_no_default_password(self):
          with self.assertRaises(self.service.IamError):
-@@ -192,6 +282,32 @@ class IamTest(unittest.TestCase):
+@@ -192,6 +284,54 @@ class IamTest(unittest.TestCase):
              self.assertEqual(self.http._safe_next(bad), "/", bad)
          self.assertEqual(self.http._safe_next("/studio?x=1"), "/studio?x=1")
  
@@ -344,6 +661,28 @@ index 3b8fd9d..f9fa2ec 100644
 +        back = self.c.get(location)
 +        self.assertEqual(back.status_code, 302)
 +        self.assertTrue(back.headers["Location"].endswith("/studio?pid=aaaaaaaaaa&tab=voices"),
++                        back.headers["Location"])
++
++    def test_login_redirect_keeps_trailing_question_mark_in_query_value(self):
++        """F3-2：query 值以「?」結尾不可被誤刪（/studio?idea=why? 須原樣保留，Codex finding 2）。"""
++        r = self.c.get("/studio?idea=why?")
++        self.assertEqual(r.status_code, 302)
++        self.assertIn("next=/studio%3Fidea%3Dwhy%3F", r.headers["Location"], r.headers["Location"])
++        self.login(self.c)
++        back = self.c.get(r.headers["Location"])
++        self.assertEqual(back.status_code, 302)
++        self.assertTrue(back.headers["Location"].endswith("/studio?idea=why?"), back.headers["Location"])
++
++    def test_login_redirect_preserves_encoded_path_characters(self):
++        """F3-3：路徑中已編碼字元（%23）往返後不得變成 fragment 分隔符（Codex r2 finding 4）。"""
++        r = self.c.get("/media/aaaaaaaaaa/a%23b.png?download=1")
++        self.assertEqual(r.status_code, 302)
++        self.assertIn("next=/media/aaaaaaaaaa/a%2523b.png%3Fdownload%3D1", r.headers["Location"],
++                      r.headers["Location"])
++        self.login(self.c)
++        back = self.c.get(r.headers["Location"])
++        self.assertEqual(back.status_code, 302)
++        self.assertTrue(back.headers["Location"].endswith("/media/aaaaaaaaaa/a%23b.png?download=1"),
 +                        back.headers["Location"])
 +
 +    def test_login_next_encoded_external_host_still_blocked(self):
