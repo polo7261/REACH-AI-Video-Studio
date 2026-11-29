@@ -18,9 +18,9 @@ from urllib.parse import urlencode
 
 import requests
 
-from .config import ROOT, env
+from .config import ROOT, WORKFLOWS_DIR, env
 
-WORKFLOW_DIR = ROOT / "workflows" / "comfyui"
+WORKFLOW_DIR = WORKFLOWS_DIR / "comfyui"
 CLIENT_ID = f"reach-{uuid.uuid4().hex[:8]}"
 _FULL = re.compile(r"^\{\{(\w+)\}\}$")
 _ANY = re.compile(r"\{\{(\w+)\}\}")

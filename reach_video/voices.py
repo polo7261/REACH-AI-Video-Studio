@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import threading
 import time
 
 import requests
 
-from .config import PROVIDERS, key_for
+from .config import DATA, PROVIDERS, key_for
 
 # 取不到 /get_voice 時的備用清單（MiniMax 常用系統音色）
 FALLBACK = [
@@ -66,11 +69,68 @@ def catalog(refresh: bool = False) -> dict:
         data["source"] = "api"
     except (requests.RequestException, ValueError, VoiceError) as exc:
         data["error"] = str(exc)[:200]
+    # D29 §6.1：cloned 條目附上本地索引的 created_by（未記錄 → None；呼叫端 fail-closed 過濾）
+    idx = _clone_index()
+    data["cloned"] = [{**v, "created_by": (idx.get(str(v.get("id"))) or {}).get("created_by")}
+                      for v in data.get("cloned") or []]
     _CACHE.update(at=time.time(), data=data)
     return data
 
 
-def clone(data: bytes, filename: str, voice_id: str, preview_text: str = "", model: str = "speech-2.5-hd-preview") -> dict:
+_CLONE_LOCK = threading.Lock()
+
+
+def _clone_index() -> dict[str, dict]:
+    """D29：voice_clones.json 本地索引——``{voice_id: {created_by, created_at}}``（設計
+    §2.3，只記 created_by、不記 workspace_id）。相容讀取舊 list 格式並正規化為 dict。
+    """
+    path = DATA / "voice_clones.json"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if isinstance(raw, dict):
+        return {str(k): v for k, v in raw.items() if isinstance(v, dict)}
+    if isinstance(raw, list):  # 舊格式：[{voice_id, created_by, created_at}, ...]
+        return {str(x.get("voice_id")): {"created_by": x.get("created_by"),
+                                         "created_at": x.get("created_at")}
+                for x in raw if isinstance(x, dict) and x.get("voice_id")}
+    return {}
+
+
+def _clone_index_add(voice_id: str, created_by: int | None) -> None:
+    path = DATA / "voice_clones.json"
+    with _CLONE_LOCK:  # 併發 clone 不得互相覆寫索引
+        idx = _clone_index()
+        idx[str(voice_id)] = {"created_by": created_by,
+                              "created_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+
+
+def clone_owned_by(voice_id: str, user_id: int) -> bool:
+    """D29：v1 克隆音色僅建立者本人可用（設計 §6.1）。本地索引無紀錄 → False（fail-closed）。"""
+    entry = _clone_index().get(str(voice_id or ""))
+    return entry is not None and entry.get("created_by") == user_id
+
+
+def is_clone(voice_id: str) -> bool:
+    """D29 判定強化：本地索引**或** MiniMax 目錄的 cloned 清單（catalog，含 1h 快取）皆視
+    為克隆——索引漏記（遷移前克隆、索引遺失）不得當 builtin 放行（fail-closed，§6.1）。
+    """
+    vid = str(voice_id or "")
+    if vid in _clone_index():
+        return True
+    try:
+        cat = catalog()
+    except Exception:  # noqa: BLE001 — 目錄取得失敗 → 僅以本地索引判定
+        return False
+    return any(str(v.get("id") or "") == vid for v in cat.get("cloned") or [])
+
+
+def clone(data: bytes, filename: str, voice_id: str, preview_text: str = "", model: str = "speech-2.5-hd-preview", created_by: int | None = None) -> dict:
     """上傳音檔 → 建立克隆音色。MiniMax：音檔 10 秒～5 分鐘、mp3/m4a/wav；首次使用該音色時計費。"""
     if not VOICE_ID.fullmatch(voice_id or ""):
         raise VoiceError("音色 ID 需英文字母開頭、至少 8 碼，只能含英數、- 或 _")
@@ -92,6 +152,7 @@ def clone(data: bytes, filename: str, voice_id: str, preview_text: str = "", mod
     except ValueError as exc:
         raise VoiceError("回應不是 JSON") from exc
     _CACHE["at"] = 0  # 讓目錄重新整理
+    _clone_index_add(voice_id, created_by)  # D29：只記 created_by
     return {"voice_id": voice_id, "demo_audio": res.get("demo_audio") or "", "input_sensitive": res.get("input_sensitive")}
 
 

@@ -111,7 +111,7 @@ class WbResyncTest(unittest.TestCase):
         img = next(n for n in plan["canvas"]["nodes"] if n["kind"] == "image")
         img.update(output={"type": "image", "file": "x.png", "url": "/media/x/x.png"},
                    status="done", ran={"provider": "t", "model": "m", "at": "now"})
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         shots = ss["shots"]
@@ -139,7 +139,7 @@ class WbResyncTest(unittest.TestCase):
         # 使用者在畫布上複製一個實驗副本，綁定同 shot，但不在 record node_ids 內
         copy = {**img, "id": "N50", "title": "分鏡 1・畫面（副本）", "prompt": "canvas-copy", "x": 999, "y": 999}
         plan["canvas"]["nodes"].append(copy)
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         shots = ss["shots"]
@@ -189,7 +189,7 @@ class WbResyncTest(unittest.TestCase):
         sid = self._session(pid, [self._shot(1, "wb-prompt")])
         plan = self.store.load_project(pid)
         plan["workbench"]["sessions"][sid]["models"] = {"image": "volcano|doubao", "video": "minimax|h3"}
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         self._to_project(pid, sid)
 
         plan = self.store.load_project(pid)
@@ -197,13 +197,13 @@ class WbResyncTest(unittest.TestCase):
         self.assertEqual(img["model"], "volcano|doubao")
         img["prompt"] = "canvas-draft-prompt"
         img["_diverged_fields"] = ["prompt"]
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         # 來源改 model（同 shot 內容也改以觸發重送）
         plan = self.store.load_project(pid)
         plan["workbench"]["sessions"][sid]["models"]["image"] = "volcano|seedream"
         plan["workbench"]["sessions"][sid]["shots"][0]["motion"] = "運鏡改"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         r = self._to_project(pid, sid)
@@ -257,7 +257,7 @@ class WorkbenchImageCarryTest(unittest.TestCase):
                         json={"script": "s", "shots": shots, "rev": rev}, headers=H)
         plan = self.store.load_project(pid)
         plan["workbench"]["sessions"][sid]["shots"][0]["image"] = "wb-x-0.png"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         return pid, sid
 
     def test_ingest_carries_workbench_image(self):
@@ -276,13 +276,13 @@ class WorkbenchImageCarryTest(unittest.TestCase):
         pid, sid = self._setup()
         plan = self.store.load_project(pid)
         plan["workbench"]["sessions"][sid]["shots"][0].pop("image")  # 先無圖
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         self.client.post(f"/api/projects/{pid}/workbench/{sid}/to-project", json={"mode": "current"}, headers=H)
 
         # 工坊產圖（模擬）
         plan = self.store.load_project(pid)
         plan["workbench"]["sessions"][sid]["shots"][0]["image"] = "wb-y-0.png"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         # 觸發同步：改分鏡內容指紋（否則 already）
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         shots = ss["shots"]
@@ -303,7 +303,7 @@ class WorkbenchImageCarryTest(unittest.TestCase):
         plan = self.store.load_project(pid)
         img = next(n for n in plan["canvas"]["nodes"] if n["kind"] == "image")
         img.update(output={"type": "image", "file": "canvas-new.png", "url": f"/media/{pid}/canvas-new.png"}, status="done")
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         shots = ss["shots"]; shots[0]["camera"] = "c3"
         self.client.put(f"/api/projects/{pid}/workbench/{sid}",

@@ -1,4 +1,5 @@
 """IAM Phase 1 測試：需要 Postgres（TEST_DATABASE_URL，預設指向 Docker 的 reach_iam_test）。"""
+import json
 import os
 import tempfile
 import unittest
@@ -84,6 +85,17 @@ class IamTest(unittest.TestCase):
             media_dir = Path(tmp) / "media" / "aaaaaaaaaa"
             media_dir.mkdir(parents=True)
             (media_dir / "x.txt").write_bytes(payload)
+            projects = Path(tmp) / "projects"
+            projects.mkdir()
+            # S2 語義：/media/<pid>/* 需專案存在且標記 workspace_id（§9 migration 補標後無未標記專案；
+            # 未標記 → fail-closed 404）。此處標記為登入者（owner）的 personal workspace。
+            with self.db.tx() as cur:
+                cur.execute(
+                    "SELECT w.id FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id "
+                    "WHERE m.user_id=%s AND w.type='personal'", (self.owner["id"],))
+                ws_id = cur.fetchone()["id"]
+            (projects / "aaaaaaaaaa.json").write_text(
+                json.dumps({"id": "aaaaaaaaaa", "workspace_id": ws_id}), encoding="utf-8")
             with mock.patch.object(appmod, "DATA", Path(tmp)):
                 r = self.c.get("/media/aaaaaaaaaa/x.txt")
                 self.assertEqual(r.status_code, 302)
@@ -103,16 +115,25 @@ class IamTest(unittest.TestCase):
         fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
                    "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
                    "source": "fallback"}
-        with mock.patch("reach_video.voices.catalog", return_value=fixture):
-            anon_resp = self.client_factory().get("/api/voices")
-        anon = anon_resp.get_json()
-        self.assertEqual(anon["cloned"], [])
-        self.assertEqual([v["id"] for v in anon["builtin"]], ["v1"])
-        self.login(self.c)
-        with mock.patch("reach_video.voices.catalog", return_value=fixture):
-            got_resp = self.c.get("/api/voices")
-        got = got_resp.get_json()
-        self.assertEqual([v["id"] for v in got["cloned"]], ["clone-abc"])
+        # S2/D29：cloned 可見性＝本人克隆才可見。克隆判定含本地索引（fail-closed）——
+        # 無索引紀錄的 catalog cloned 視為他人/不明克隆，登入者也看不到。此處把 clone-abc
+        # 登記為登入者（owner）的克隆，驗證「匿名剝除、本人可見」的 S1 契約。
+        import reach_video.voices as _voices
+        clone_uid = self.owner["id"]
+        with tempfile.TemporaryDirectory() as vtmp:
+            (Path(vtmp) / "voice_clones.json").write_text(
+                json.dumps({"clone-abc": {"created_by": clone_uid, "created_at": "2026-11-30T00:00:00Z"}}),
+                encoding="utf-8")
+            with mock.patch("reach_video.voices.catalog", return_value=fixture), \
+                 mock.patch.object(_voices, "DATA", Path(vtmp)):
+                anon_resp = self.client_factory().get("/api/voices")
+                anon = anon_resp.get_json()
+                self.assertEqual(anon["cloned"], [])
+                self.assertEqual([v["id"] for v in anon["builtin"]], ["v1"])
+                self.login(self.c)
+                got_resp = self.c.get("/api/voices")
+                got = got_resp.get_json()
+                self.assertEqual([v["id"] for v in got["cloned"]], ["clone-abc"])
         # S1-F2：兩種身分的回應都不得被共用快取（登入者含 cloned），且快取層須依 Cookie 分桶。
         for resp in (anon_resp, got_resp):
             self.assertIn("no-store", resp.headers.get("Cache-Control", ""))

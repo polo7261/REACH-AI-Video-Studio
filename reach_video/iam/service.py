@@ -57,19 +57,66 @@ def check_password_policy(password: str) -> None:
         raise IamError(f"密碼不可超過 {MAX_PASSWORD} 個字元")
 
 
-def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: str = "", detail: dict | None = None) -> None:
+def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: str = "", detail: dict | None = None) -> int:
+    """寫入稽核記錄（audit_logs，設計 §5 audit-first）並回傳記錄 id。
+
+    回傳的 id 供需要「事件唯一識別」的呼叫端使用（如 D28 的 reset_notice.id，
+    設計 §6：notice id 取該次 password_reset 稽核記錄的 id）。
+    """
     cur.execute(
-        "INSERT INTO audit_logs (actor_id, action, target, ip, detail) VALUES (%s, %s, %s, %s, %s)",
+        "INSERT INTO audit_logs (actor_id, action, target, ip, detail) VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (actor_id, action, target, ip, json.dumps(detail or {}, ensure_ascii=False)),
     )
+    return cur.fetchone()["id"]
 
 
 def public_user(row: dict) -> dict:
     return {k: row[k] for k in ("id", "email", "display_name", "system_role", "status")}
 
 
+# ------------------------------------------------------------------ workspaces（S2）
+def ensure_personal_workspace(cur, user: dict) -> dict:
+    """交易式 get-or-create 個人工作區（設計 §2.1：冪等、併發安全）。
+
+    必須在呼叫方的交易/游標內執行：workspace.id 為不透明 TEXT 'w_<hex10>'，
+    由伺服器端以 secrets.token_hex(5) 產生（設計 §2.1；呼叫端不得假設其為整數）。
+    衝突以 partial unique index uq_personal_per_user 的「索引推斷」吸收
+    （ON CONFLICT (created_by) WHERE ...），併發下兩個首登只會有一個 INSERT 生效，
+    兩者取回同一列。
+    """
+    wid = "w_" + secrets.token_hex(5)  # 'w_' + 10 hex（設計 §2.1）
+    cur.execute(
+        "SELECT * FROM workspaces WHERE created_by = %s AND type = 'personal' "
+        "AND archived_at IS NULL ORDER BY id LIMIT 1",
+        (user["id"],),
+    )
+    ws = cur.fetchone()
+    if ws:
+        return ws
+    cur.execute(
+        "INSERT INTO workspaces (id, type, name, created_by) VALUES (%s, 'personal', %s, %s) "
+        "ON CONFLICT (created_by) WHERE type = 'personal' AND archived_at IS NULL DO NOTHING",
+        (wid, (user.get("display_name") or user.get("email") or "").strip()[:60], user["id"]),
+    )
+    cur.execute(
+        "SELECT * FROM workspaces WHERE created_by = %s AND type = 'personal' "
+        "AND archived_at IS NULL ORDER BY id LIMIT 1",
+        (user["id"],),
+    )
+    ws = cur.fetchone()
+    cur.execute(
+        "INSERT INTO workspace_members (workspace_id, user_id, role, added_by) VALUES (%s, %s, 'owner', %s) "
+        "ON CONFLICT (workspace_id, user_id) DO NOTHING",
+        (ws["id"], user["id"], user["id"]),
+    )
+    audit(cur, "personal_workspace_ensure", user["id"], ws["id"])
+    return ws
+
+
 # ------------------------------------------------------------------ users
 def _create_user(cur, email: str, password: str, role: str, display_name: str) -> dict:
+    """建立帳號（密碼需先通過檢核），並於**同一交易內**建立其個人工作區
+    （S2 設計 §2.1/§2.2：註冊核准／邀請兌換／bootstrap 即建立，不得只靠登入 backstop）。"""
     check_password_policy(password)
     cur.execute("SELECT 1 FROM users WHERE email = %s", (email,))
     if cur.fetchone():
@@ -83,6 +130,7 @@ def _create_user(cur, email: str, password: str, role: str, display_name: str) -
         raise IamError("此 Email 已被使用或格式不支援", 409) from None
     user = cur.fetchone()
     cur.execute("INSERT INTO password_credentials (user_id, password_hash) VALUES (%s, %s)", (user["id"], _hasher.hash(password)))
+    ensure_personal_workspace(cur, user)  # S2：建立即保證個人工作區存在（冪等）
     return user
 
 
@@ -140,7 +188,10 @@ def list_users() -> list[dict]:
 
 
 def update_user(actor: dict, user_id: int, status: str | None, role: str | None, display_name: str | None, ip: str = "") -> dict:
-    """Admin 只能管理 member；Owner 才能指派 admin。最後一位 Owner 不可被停用或降級。"""
+    """Admin 只能管理 member；Owner 才能指派 admin。最後一位 Owner 不可被停用或降級。
+
+    核准（status → 'active'）時於同一交易內 ensure_personal_workspace（S2 設計 §2.1/§2.2）。
+    """
     status, role = status or None, role or None
     display_name = display_name if display_name else None
     if status not in (None, "active", "disabled") or role not in (None, "admin", "member"):
@@ -164,6 +215,8 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
             (status, role, display_name.strip()[:60] if display_name is not None else None, user_id),
         )
         updated = cur.fetchone()
+        if updated["status"] == "active" and status == "active":
+            ensure_personal_workspace(cur, updated)  # S2 §2.2：核准（啟用）即建立個人工作區（同交易內）
         if status == "disabled" or role:  # 停用或權限變更：立即撤銷既有 Session
             cur.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM invitations WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
@@ -203,9 +256,12 @@ def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tupl
                 audit(cur, "login_fail", row["id"], email, ip, {"reason": reason})
             else:
                 cur.execute("UPDATE password_credentials SET failed_count = 0, locked_until = NULL WHERE user_id = %s", (row["id"],))
+                ensure_personal_workspace(cur, row)  # S2：登入即保證個人工作區存在（冪等）
                 session_token = _new_session(cur, row["id"], ip, user_agent)
                 audit(cur, "login_ok", row["id"], email, ip)
                 user = public_user(row)
+                if row.get("reset_notice"):  # D28 c：未 ack 前每次登入都帶提示
+                    user["reset_notice"] = row["reset_notice"]
     if not user:  # 失敗紀錄須先提交，再回報錯誤（避免 rollback 吞掉計數與稽核）
         raise IamError("帳號待管理員核准後才能登入", 403) if pending else generic
     return session_token, user
@@ -286,6 +342,12 @@ def change_password(user: dict, current: str, new: str, keep_session_id: int | N
 
 
 def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> None:
+    """設定密碼並撤銷其他 Session 與未使用的 reset token（設計 §6 D28 b）。
+
+    **ack-only 契約（已確認，勿改）**：本函式**不動 reset_notice**——提示僅能由本人
+    POST /api/auth/reset-notice-ack（clear_reset_notice 的版本 CAS）清除；
+    變更密碼本身不清除提示。
+    """
     cur.execute(
         "UPDATE password_credentials SET password_hash = %s, failed_count = 0, locked_until = NULL, changed_at = now() WHERE user_id = %s",
         (_hasher.hash(new), user_id),
@@ -316,6 +378,12 @@ def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
 
 
 def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
+    """Admin 重設密碼（D28 方案 A 加強）：a) 寫 password_reset 稽核；b) 撤銷目標全部
+    Session；c) 寫 reset_notice 強制提示（未 ack 前每次登入重現）。
+
+    reset_notice.id 取**同一交易內**該次 password_reset 稽核記錄的 id
+    （audit_logs.id；設計 §6：notice id 為該次 reset 的唯一識別）。
+    """
     with db.tx() as cur:
         cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
         target = cur.fetchone()
@@ -328,8 +396,46 @@ def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
             "INSERT INTO invitations (purpose, token_hash, email, user_id, created_by, expires_at) VALUES ('reset', %s, %s, %s, %s, %s)",
             (digest(token), target["email"], user_id, actor["id"], _now() + timedelta(hours=1)),
         )
-        audit(cur, "reset_create", actor["id"], target["email"], ip)
+        reset_at = _now().isoformat()
+        # D28 方案 A 加強：a) audit log（其記錄 id 即 notice id）；b) 即時撤銷目標全部 session；
+        # c) 強制提示（未 ack 每次登入重現）
+        notice_id = str(audit(cur, "password_reset", actor["id"], target["email"], ip, {"at": reset_at}))
+        cur.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        cur.execute(
+            "UPDATE users SET reset_notice = %s WHERE id = %s",
+            (json.dumps({"id": notice_id, "by": actor.get("display_name") or actor.get("email", ""), "at": reset_at}, ensure_ascii=False), user_id),
+        )
     return {"email": target["email"], "token": token, "expires_in_minutes": 60}
+
+
+def clear_reset_notice(user: dict, notice_id: str) -> None:
+    """D28 c／D35（self 動作）：ack 綁通知版本——CAS 清除。
+
+    - notice id 來源為該次 reset 的 audit_logs password_reset 記錄 id（設計 §6）；
+      非字串／空值／過長 → 400；
+    - 通知存在但 id 屬於**他人** → 403（ack 為本人動作，不可代確認）；
+    - 本人但版本不符／已無通知 → 409 notice_superseded（舊版延遲 ack 不清除新通知）。
+    """
+    if not isinstance(notice_id, str) or not notice_id or len(notice_id) > 64:
+        raise IamError("notice id 格式不正確", 400)
+    with db.tx() as cur:
+        cur.execute("SELECT reset_notice FROM users WHERE id = %s", (user["id"],))
+        row = cur.fetchone()
+        mine = (row or {}).get("reset_notice") or {}
+        if mine.get("id") != notice_id:
+            cur.execute(
+                "SELECT 1 FROM users WHERE reset_notice->>'id' = %s AND id <> %s LIMIT 1",
+                (notice_id, user["id"]),
+            )
+            if cur.fetchone():
+                raise IamError("權限不足：僅本人可確認此通知", 403)
+            raise IamError("notice_superseded", 409)
+        cur.execute(
+            "UPDATE users SET reset_notice = NULL WHERE id = %s AND reset_notice->>'id' = %s",
+            (user["id"], notice_id),
+        )
+        if cur.rowcount == 0:
+            raise IamError("notice_superseded", 409)
 
 
 def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> dict:
@@ -344,6 +450,7 @@ def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> d
             raise bad
         if inv["purpose"] == "invite":
             user = _create_user(cur, inv["email"], password, inv["system_role"], display_name)
+            # S2 §2.2：兌換即建立個人工作區——由 _create_user 內的 ensure_personal_workspace 涵蓋
         else:
             check_password_policy(password)
             cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (inv["user_id"],))

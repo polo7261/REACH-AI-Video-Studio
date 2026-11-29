@@ -21,9 +21,11 @@ from pathlib import Path
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory
 
 from reach_video import pipeline, providers, voices
+from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
 from reach_video.config import DATA, PROJECTS, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
 from reach_video.store import (
+    _safe,
     list_jobs,
     list_projects,
     load_job,
@@ -38,6 +40,27 @@ ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
 SKILLS = ROOT / "skill"
 
+_orig_save_job = save_job
+
+
+def save_job(job: dict) -> dict:
+    """S2 §2.3：job 檔記錄受理時的實際發起者（created_by）與受理當下專案檔的
+    workspace_id 現值（衍生欄位，僅供顯示／建立者判定，不作授權依據）。"""
+    try:
+        from flask import has_app_context
+
+        if has_app_context() and g.get("user"):
+            job.setdefault("created_by", g.user["id"])
+            pid = job.get("project_id")
+            if pid and not job.get("workspace_id"):
+                try:  # workspace_id 衍生自專案現值；專案已不存在時不阻斷 job 寫入
+                    job["workspace_id"] = _project_ws(pid)
+                except ws.AuthzError:
+                    pass
+    except RuntimeError:
+        pass
+    return _orig_save_job(job)
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024  # 512 MB（影片上傳）
 app.config["TEMPLATES_AUTO_RELOAD"] = True  # 改模板不必重啟
@@ -45,6 +68,107 @@ app.config["TEMPLATES_AUTO_RELOAD"] = True  # 改模板不必重啟
 from reach_video.iam import http as iam_http  # noqa: E402
 
 iam_http.init_app(app)  # Default-deny gate：未登入一律拒絕（allowlist 除外）
+
+
+@app.before_request
+def _ws_enforce():
+    """S2：依 @requires 政策類別做集中授權（設計 §3/§7）。
+
+    - project:read/write/delete/list —— 由 view_args 解析 pid（/api/jobs/<jid> 經 job 檔
+      解析專案）→ 授權一律隨專案現值（§2.3）。
+    - to-project —— 來源 read（§4；目標 write 由 handler 鎖內重驗）。
+    - 其餘政策（create/voice/system/self）由 iam gate 與 handler 內檢查。
+    """
+    policy = ws.POLICIES.get(request.endpoint or "")
+    if policy is None:
+        return
+    if iam_http._dev_anonymous():  # 無 DB 開發模式：維持 S1 行為（僅本機）
+        return
+    v = request.view_args or {}
+    # 編號23/40：policy→action 走 workspace.POLICY_ACTIONS；不在表內的政策（system/self/
+    # voice:*/account:*/create/page）由 iam gate 或 handler 檢查；完全未知 → 拒絕，不放行。
+    action = ws.POLICY_ACTIONS.get(policy)
+    if policy not in ws.KNOWN_POLICIES:
+        raise ws.forbidden()
+    if action:
+        wid = None
+        if "jid" in v:  # job 一律解析專案現值（設計 §3 Resource.job）
+            try:
+                job = load_job(v["jid"])
+            except (FileNotFoundError, ValueError):
+                raise ws.not_found()
+            wid = _project_ws(job.get("project_id"))
+        elif "pid" in v:
+            wid = _project_ws(v["pid"])
+        else:
+            return
+        if wid is None:  # C1：未標記 workspace_id＝未遷移 → fail-closed 404（I4/§2.2，不得回退請求者 personal）
+            raise ws.not_found()
+        ws.authorize(action, wid)
+    elif policy == "to-project" and "pid" in v:  # §4：來源 read＋目標 write（handler 鎖內重驗）
+        wid = _project_ws(v["pid"])
+        if wid is None:  # C1：同上，來源未標記 → fail-closed
+            raise ws.not_found()
+        ws.authorize("read", wid)
+
+
+def _project_ws(pid) -> str | None:
+    """專案 → 目前 workspace_id（唯讀：直接讀檔，不觸發惰性遷移落盤——設計 §3）。
+
+    pid 驗證與 store._safe 同規則（編號41：不得比 store 寬鬆）；workspace_id 為不透明
+    字串（§2.1）。走 app 的 DATA（測試以 mock.patch.object(app, "DATA") 隔離時同步生效）。
+    """
+    if not isinstance(pid, str):
+        raise ws.not_found()
+    try:
+        _safe(pid)
+    except ValueError:
+        raise ws.not_found()
+    path = DATA / "projects" / f"{pid}.json"
+    if not path.is_file():
+        raise ws.not_found()
+    try:
+        plan = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ws.not_found()
+    return plan.get("workspace_id")
+
+
+def _ws_target_auth(target_pid: str) -> str | None:
+    """to-project／preview：目標專案 write 授權（§4 契約：非成員 404、viewer 403）。
+
+    回傳目標 workspace_id；目標不存在或未標記 workspace_id → ws.not_found
+    （編號25/C1：不得回退請求者 personal）；無權限直接 raise。
+    """
+    if iam_http._dev_anonymous():  # 無 DB 開發模式：不做 workspace 授權
+        return 0
+    tws = _project_ws(target_pid)
+    if tws is None:
+        raise ws.not_found()
+    ws.authorize("write", tws)
+    return tws
+
+
+def _locks_for(*pids):
+    """§3.1：多鎖以 pid 字典序取得，避免並發交叉等待。"""
+    import contextlib
+
+    stack = contextlib.ExitStack()
+    for p in sorted(set(pids)):
+        stack.enter_context(project_lock(p))
+    return stack
+
+
+def _ws_reverify(action: str, plan: dict) -> None:
+    """§3.1：鎖內重讀專案後重驗授權（編號13/20：鎖外的 _ws_enforce 僅預檢，移轉可能
+    發生在兩者之間 → 授權綁鎖內現值）。workspace_id 未標記 → 404（C1 fail-closed）；
+    dev anon 維持跳過（S1 行為）。"""
+    if iam_http._dev_anonymous():
+        return
+    wid = plan.get("workspace_id")
+    if wid is None:
+        raise ws.not_found()
+    ws.authorize(action, wid)
 
 
 @app.context_processor
@@ -305,6 +429,7 @@ def api_config():
 
 
 @app.post("/api/providers")
+@ws.requires("system:admin")
 def api_providers_add():
     """新增自訂供應商（雲端/地端 OpenAI 相容端點）：驗連通→存 json＋.env。"""
     body = request.get_json(silent=True) or {}
@@ -318,6 +443,7 @@ def api_providers_add():
 
 
 @app.delete("/api/providers/<pid>")
+@ws.requires("system:admin")
 def api_providers_delete(pid: str):
     """刪除供應商（自訂→移除 entry；內建→記入 hidden 清單，啟動時跳過）。"""
     from reach_video.config import delete_provider
@@ -330,11 +456,13 @@ def api_providers_delete(pid: str):
 
 
 @app.get("/api/routing")
+@ws.requires("system:admin")
 def api_routing_get():
     return jsonify(routing=load_routing())
 
 
 @app.put("/api/routing")
+@ws.requires("system:admin")
 def api_routing_put():
     body = request.get_json(silent=True) or {}
     try:
@@ -345,26 +473,30 @@ def api_routing_put():
 
 
 @app.put("/api/projects/<pid>/models")
+@ws.requires("project:write")
 def api_project_models(pid: str):
     """專案層級模型覆寫；provider/model 留空 = 沿用全域設定。"""
     body = request.get_json(silent=True) or {}
     step = str(body.get("step", ""))
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    models = plan.setdefault("models", {})
-    if not body.get("provider") and not body.get("model"):
-        models.pop(step, None)
-    elif valid_choice(step, str(body.get("provider")), str(body.get("model"))):
-        models[step] = {"provider": body["provider"], "model": body["model"]}
-    else:
-        return jsonify(error="模型類型與步驟不符或不可用"), 400
-    save_project(plan)
-    return jsonify(models=models)
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        models = plan.setdefault("models", {})
+        if not body.get("provider") and not body.get("model"):
+            models.pop(step, None)
+        elif valid_choice(step, str(body.get("provider")), str(body.get("model"))):
+            models[step] = {"provider": body["provider"], "model": body["model"]}
+        else:
+            return jsonify(error="模型類型與步驟不符或不可用"), 400
+        save_project(plan)
+        return jsonify(models=models)
 
 
 @app.put("/api/config/local")
+@ws.requires("system:admin")
 def api_config_local():
     """Provider 網址／金鑰：存本機 .env（雲端、地端皆可），即時生效。"""
     from reach_video.config import set_provider_config
@@ -388,6 +520,7 @@ def api_comfy_models():
 
 
 @app.post("/api/comfy/workflows")
+@ws.requires("system:admin")
 def api_comfy_import():
     """上傳 ComfyUI「Export (API)」JSON → workflows/comfyui/<id>.json。"""
     import importlib.util
@@ -405,7 +538,9 @@ def api_comfy_import():
         spec, log = mod.build_spec(graph, wid, kind, request.form.get("note", ""))
     except (ValueError, UnicodeDecodeError) as exc:
         return jsonify(error=str(exc)[:300]), 400
-    out = Path(__file__).parent / "workflows" / "comfyui" / f"{wid}.json"
+    from reach_video.config import WORKFLOWS_DIR  # 呼叫時取值（測試可指向暫存資料夾，設計 §7c②；編號33）
+
+    out = WORKFLOWS_DIR / "comfyui" / f"{wid}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
     return jsonify(ok=True, id=wid, log=log)
@@ -413,6 +548,7 @@ def api_comfy_import():
 
 # --------------------------------------------------------------------- voices
 @app.get("/api/voices")
+@ws.requires("voice:list")
 def api_voices():
     data = voices.catalog(refresh=request.args.get("refresh") == "1")
     # 公開端點不洩漏私人克隆音色：僅「已登入者」可見 cloned。fail-closed——DB 未設定或登入態無法驗證時一律剝除。
@@ -420,6 +556,11 @@ def api_voices():
     # PG 暫時不可用時二次查詢會拋例外使公開端點 500（Codex R2 複審 blocker B4）。
     if not getattr(g, "user", None):
         data = {**data, "cloned": []}
+    elif not iam_http._dev_anonymous():
+        # D29 §6.1：cloned 清單只見本人的克隆（builtin 公開不受限）
+        uid = g.user["id"]
+        data = {**data, "cloned": [v for v in data.get("cloned") or []
+                                   if not voices.is_clone(str(v.get("id") or "")) or voices.clone_owned_by(str(v.get("id") or ""), uid)]}
     resp = jsonify(**data, emotions=voices.EMOTIONS)
     # 快取隔離：登入者回應含 cloned，若上游代理/CDN 依 URL 快取 GET，匿名請求可能直接命中該回應而繞過剝除。
     # no-store 禁止共用快取；Vary: Cookie 讓快取層依身分分桶。
@@ -429,6 +570,7 @@ def api_voices():
 
 
 @app.post("/api/voices/clone")
+@ws.requires("voice:clone")
 def api_voice_clone():
     f = request.files.get("file")
     if not f:
@@ -438,13 +580,34 @@ def api_voice_clone():
         return jsonify(error="音檔超過 20MB"), 400
     try:
         res = voices.clone(data, f.filename or "voice.mp3", str(request.form.get("voice_id") or "").strip(),
-                           str(request.form.get("preview_text") or ""))
+                           str(request.form.get("preview_text") or ""),
+                           created_by=g.user["id"] if g.get("user") else None)  # D29
     except voices.VoiceError as exc:
         return jsonify(error=str(exc)), 400
     return jsonify(ok=True, **res)
 
 
+def _voice_guard(plan: dict) -> None:
+    """D29 §6.1：plan 綁定的克隆音色僅建立者本人可用——他人 → 404（不得借用）。
+
+    編號51 fail-closed：非 dev anon 而登入態無法驗證 → 404，不得放行。
+    克隆判定（編號50）由 voices.is_clone 涵蓋本地索引＋目錄 cloned。
+    """
+    if iam_http._dev_anonymous():
+        return
+    if not g.get("user"):
+        raise ws.not_found()
+    uid = g.user["id"]
+    for r in (plan.get("voices") or {}).get("roles") or []:
+        if not isinstance(r, dict):
+            continue
+        vid = str(r.get("voice_id") or "")
+        if vid and voices.is_clone(vid) and not voices.clone_owned_by(vid, uid):
+            raise ws.not_found()
+
+
 @app.get("/api/projects/<pid>/voices")
+@ws.requires("project:read")
 def api_project_voices(pid: str):
     try:
         plan = load_project(pid)
@@ -454,23 +617,28 @@ def api_project_voices(pid: str):
 
 
 @app.put("/api/projects/<pid>/voices")
+@ws.requires("project:write")
 def api_project_voices_put(pid: str):
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    roles = [r for r in (voices.clean_role(x) for x in (body.get("roles") or [])[:30] if isinstance(x, dict)) if r]
-    seen, uniq = set(), []
-    for r in roles:
-        if r["id"] not in seen:
-            seen.add(r["id"]); uniq.append(r)
-    plan["voices"] = {"roles": uniq}
-    save_project(plan)
-    return jsonify(roles=uniq)
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        roles = [r for r in (voices.clean_role(x) for x in (body.get("roles") or [])[:30] if isinstance(x, dict)) if r]
+        seen, uniq = set(), []
+        for r in roles:
+            if r["id"] not in seen:
+                seen.add(r["id"]); uniq.append(r)
+        _voice_guard({"voices": {"roles": uniq}})  # D29：他人克隆音色 → 404
+        plan["voices"] = {"roles": uniq}
+        save_project(plan)
+        return jsonify(roles=uniq)
 
 
 @app.post("/api/projects/<pid>/voices/preview")
+@ws.requires("project:write")
 def api_project_voice_preview(pid: str):
     body = request.get_json(silent=True) or {}
     try:
@@ -478,6 +646,7 @@ def api_project_voice_preview(pid: str):
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
     role = voices.clean_role(body.get("role") or {}) or voices.clean_role({"id": "narrator"})
+    _voice_guard({"voices": {"roles": [role]}})  # D29：他人克隆 → 404（編號50/51：含遠端克隆判定）
     text = str(body.get("text") or "").strip()[:200] or f"你好，我是{role['name']}。這是我在這部片裡的聲音。"
     prov, model = resolve("tts", plan)
     try:
@@ -500,16 +669,18 @@ AUDIO_PLAN_PROMPT = """你是影片的聲音導演。依劇本與每段畫面，
 
 
 @app.post("/api/projects/<pid>/canvas/<nid>/audio-plan")
+@ws.requires("project:write")
 def api_audio_plan(pid: str, nid: str):
     """AI 依劇本＋場景：配角色音色、寫每段台詞／口白，寫回專案聲音表與合成節點。"""
     try:
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
+    _voice_guard(plan)  # D29：專案綁他人的克隆音色 → 404
     canvas = plan.get("canvas") or {}
     node = next((n for n in canvas.get("nodes") or [] if n["id"] == nid and n["kind"] == "compose"), None)
     if not node:
-        return jsonify(error="找不到合成節點"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     clips = _compose_clips(canvas, node)
     if not clips:
         return jsonify(error="請先把影片節點連到合成節點"), 400
@@ -537,37 +708,51 @@ def api_audio_plan(pid: str, nid: str):
     except ProviderError as exc:
         return jsonify(error=str(exc)[:300]), 502
     data = _wb_json(raw) or {}
-    valid_ids = {v["id"] for v in cat["builtin"] + cat["cloned"]}
-    roles = {r["id"]: r for r in current}
-    for x in data.get("roles") or []:
-        r = voices.clean_role(x if isinstance(x, dict) else {})
-        if not r:
-            continue
-        old = roles.get(r["id"])
-        if old and old.get("locked"):
-            continue
-        if r["voice_id"] not in valid_ids and cat["source"] == "api":
-            r["voice_id"] = (old or {}).get("voice_id") or voices.DEFAULT_ROLE["voice_id"]
-        roles[r["id"]] = r
-    if "narrator" not in roles:
-        roles["narrator"] = voices.roles({})[0]
-    plan["voices"] = {"roles": list(roles.values())}
-    by_node = {x.get("node_id"): x for x in data.get("clips") or [] if isinstance(x, dict)}
-    pc = node.setdefault("params", {}).setdefault("clips", [])
-    for c in clips:
-        x = by_node.get(c["node"]["id"]) or {}
-        ent = next((e for e in pc if e["id"] == c["node"]["id"]), None)
-        if ent is None:
-            ent = {"id": c["node"]["id"], "on": True, "cut_in": 0.0, "cut_out": 0.0}
-            pc.append(ent)
-        ent["lines"] = [{"role": ln.get("role") if ln.get("role") in roles else "narrator", "text": str(ln.get("text") or "")[:500]}
-                        for ln in (x.get("lines") or []) if isinstance(ln, dict) and ln.get("text")][:20]
-        ent["orig"] = x.get("orig") if x.get("orig") in ("keep", "duck", "mute") else ("duck" if ent["lines"] else "keep")
-    save_project(plan)
-    return jsonify(roles=plan["voices"]["roles"], node=node)
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        _voice_guard(plan)  # D29：專案綁他人的克隆音色 → 404
+        canvas = plan.get("canvas") or {}
+        node = next((n for n in canvas.get("nodes") or [] if n["id"] == nid and n["kind"] == "compose"), None)
+        if not node:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        clips = _compose_clips(canvas, node)
+        valid_ids = {v["id"] for v in cat["builtin"] + cat["cloned"]}
+        current = voices.roles(plan)
+        roles = {r["id"]: r for r in current}
+        for x in data.get("roles") or []:
+            r = voices.clean_role(x if isinstance(x, dict) else {})
+            if not r:
+                continue
+            old = roles.get(r["id"])
+            if old and old.get("locked"):
+                continue
+            if r["voice_id"] not in valid_ids and cat["source"] == "api":
+                r["voice_id"] = (old or {}).get("voice_id") or voices.DEFAULT_ROLE["voice_id"]
+            roles[r["id"]] = r
+        if "narrator" not in roles:
+            roles["narrator"] = voices.roles({})[0]
+        plan["voices"] = {"roles": list(roles.values())}
+        by_node = {x.get("node_id"): x for x in data.get("clips") or [] if isinstance(x, dict)}
+        pc = node.setdefault("params", {}).setdefault("clips", [])
+        for c in clips:
+            x = by_node.get(c["node"]["id"]) or {}
+            ent = next((e for e in pc if e["id"] == c["node"]["id"]), None)
+            if ent is None:
+                ent = {"id": c["node"]["id"], "on": True, "cut_in": 0.0, "cut_out": 0.0}
+                pc.append(ent)
+            ent["lines"] = [{"role": ln.get("role") if ln.get("role") in roles else "narrator", "text": str(ln.get("text") or "")[:500]}
+                            for ln in (x.get("lines") or []) if isinstance(ln, dict) and ln.get("text")][:20]
+            ent["orig"] = x.get("orig") if x.get("orig") in ("keep", "duck", "mute") else ("duck" if ent["lines"] else "keep")
+        save_project(plan)
+        return jsonify(roles=plan["voices"]["roles"], node=node)
 
 
 @app.post("/api/config/test")
+@ws.requires("system:admin")
 def api_config_test():
     body = request.get_json(silent=True) or {}
     provider = body.get("provider")
@@ -576,13 +761,156 @@ def api_config_test():
     return jsonify(providers.probe(provider))
 
 
+def _visible_wids() -> set[str] | None:
+    """本人可見 workspace 集合（不透明字串，§2.1）；None = 不過濾（dev anon）。"""
+    if iam_http._dev_anonymous() or not g.get("user"):
+        return None
+    return set(ws._roles_of(g.user["id"]).keys())
+
+
+def _personal_wid() -> str | None:
+    if not g.get("user"):
+        return None
+    me = ws.personal_workspace(g.user["id"])
+    return me["id"] if me else None
+
+
+def _s2_audit(action: str, target: str, detail: dict | None = None) -> None:
+    """S2 稽核（project_delete/job_cancel 等，設計 §5 audit-first）。
+
+    復用 reach_video.iam.service.audit 於交易內寫入（state 沿用欄位預設 'done'，
+    直接記為已完成事件）；dev anon／無使用者 → 靜默略過（S1 行為）。DB 失敗時上拋，
+    由呼叫端 fail-closed 中止操作（F1：不再 except: pass 吞掉）。"""
+    if iam_http._dev_anonymous() or not g.get("user"):
+        return
+    from reach_video.iam import db as iam_db
+    from reach_video.iam import service as iam_service
+
+    with iam_db.tx() as cur:
+        iam_service.audit(cur, action, g.user["id"], target,
+                          request.remote_addr or "", detail or {})
+
+
 # --------------------------------------------------------------------- projects
 @app.get("/api/projects")
+@ws.requires("project:list")
 def api_projects():
-    return jsonify(projects=list_projects(), jobs=list_jobs())
+    wids = _visible_wids()
+    projects = list_projects()
+    if wids is not None:
+        # §3：先過濾可見性、後排序截斷；未標記（遷移前）專案在 DB 模式一律不可見（fail-closed）
+        projects = [p for p in projects if p.get("workspace_id") in wids]
+        jobs = list_jobs(predicate=lambda j: _project_ws_ok(j.get("project_id"), wids))
+    else:
+        jobs = list_jobs()
+    return jsonify(projects=projects, jobs=jobs)
+
+
+def _project_ws_ok(pid, wids: set) -> bool:
+    if not isinstance(pid, str):
+        return False
+    try:
+        return _project_ws(pid) in wids  # 唯讀載入（不觸發惰性遷移落盤，§3）
+    except ws.AuthzError:
+        return False
+
+
+@app.delete("/api/projects/<pid>")
+@ws.requires("project:delete")
+def api_project_delete(pid: str):
+    """§4 新契約：hard delete（不可復原）——鎖內刪專案檔、全部 job 檔、media 目錄。"""
+    from reach_video.store import JOBS
+
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("delete", plan)  # 編號20：鎖內重讀後重驗（§3.1）
+        # F1/§5 audit-first：刪除前先寫稽核；DB 失敗 → 上拋、整體中止，不動專案檔
+        _s2_audit("project_delete", pid, {"project_id": pid})
+        for jf in JOBS.glob("*.json"):
+            try:
+                if json.loads(jf.read_text(encoding="utf-8")).get("project_id") == pid:
+                    jf.unlink(missing_ok=True)
+            except (OSError, ValueError):
+                continue
+        shutil.rmtree(media_dir(pid), ignore_errors=True)
+        (PROJECTS / f"{pid}.json").unlink(missing_ok=True)
+    return jsonify(ok=True)
+
+
+@app.post("/api/projects/<pid>/jobs/<jid>/cancel")
+@ws.requires("project:write")
+def api_job_cancel(pid: str, jid: str):
+    """§4 新契約：僅發起者可取消（owner 亦不可取消他人 job）；未開始→cancelled、執行中→cancelling。"""
+    with project_lock(pid):
+        try:
+            job = load_job(jid)
+        except (FileNotFoundError, ValueError):
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        if job.get("project_id") != pid:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        try:
+            _ws_reverify("write", load_project(pid))  # 編號13：鎖內重讀專案並重驗（§3.1）
+        except (FileNotFoundError, ValueError):
+            raise ws.not_found()  # 專案已刪 → job 一併視為不存在（§10 T4）
+        if job.get("created_by") != (g.user["id"] if g.get("user") else None):
+            return jsonify(error="僅發起者可取消"), 403
+        state = job.get("state")
+        if state in ("succeeded", "error", "cancelled"):
+            return jsonify(error="job_finished"), 409
+        job["state"] = "cancelled" if state == "queued" else "cancelling"
+        from reach_video.store import _atomic_write, JOBS
+
+        # F1/§5 audit-first：寫回前先寫稽核；DB 失敗 → 上拋、整體中止、不寫回
+        _s2_audit("job_cancel", jid, {"project_id": pid})
+        _atomic_write(JOBS / f"{jid}.json", job)
+    return jsonify(job=job)
+
+
+def _job_terminal_guard(jid: str, known: dict | None = None) -> dict | None:
+    """§4 worker 終態協定（polling 側）：已 cancelled／cancelling 或 job 檔已隨專案刪除
+    → 不再推進（不向 Provider 輪詢、不回寫、不重建）；回傳應回覆的 job，None = 未終結。
+
+    編號17：load_job 失敗（hard delete）視為已終結——以最後已知狀態回覆，不重建；
+    cancelling→cancelled 的落盤改在 project_lock 內重讀後寫（§3.1）。"""
+    try:
+        fresh = load_job(jid)
+    except (FileNotFoundError, ValueError):
+        return known
+    if fresh.get("state") in ("cancelled", "cancelling"):
+        if fresh.get("state") == "cancelling":
+            try:
+                with project_lock(fresh.get("project_id")):
+                    latest = load_job(jid)
+                    if latest.get("state") == "cancelling":
+                        latest["state"] = "cancelled"
+                        save_job(latest)
+                        fresh = latest
+            except (FileNotFoundError, ValueError):
+                pass
+        return fresh
+    return None
+
+
+def _job_apply(jid: str, known: dict, updates: dict) -> dict:
+    """§4 終態守衛（polling 寫回，編號18）：鎖內重讀 job 檔；檔案已隨 hard delete 消失
+    或已進終態（取消）→ 丟棄 updates、不重建不覆寫，回傳最後已知狀態。"""
+    try:
+        with project_lock(known.get("project_id")):  # F3：終態判定與寫回一併放鎖內
+            fresh = load_job(jid)
+            if fresh.get("state") not in ("queued", "running"):
+                return fresh  # 已進終態 → 丟棄 updates、不覆寫
+            fresh.update(updates)
+            save_job(fresh)
+            return fresh
+    except (FileNotFoundError, ValueError):
+        return known
 
 
 @app.post("/api/projects")
+@ws.requires("project:create")
 def api_project_create():
     # 登入後原地重送的身分比對（D23，關閉 Codex S1.1 r7 finding 的跨分頁登入競態）：
     # 重送請求帶 X-Expected-User；與目前 session 使用者不符（含空值／非數字）→ 409、
@@ -611,11 +939,28 @@ def api_project_create():
         character=str(body.get("character", "")).strip(),
         location=str(body.get("location", "")).strip(),
     )
-    save_project(plan)
+    # S2 §2.2 初建 ownership：S2a 預設落建立者 personal；body 帶 workspace_id（team）時
+    # 需對該 workspace 有 write 角色（非成員 404／viewer 403）。
+    twid = body.get("workspace_id")
+    if _visible_wids() is not None:
+        if isinstance(twid, str) and re.fullmatch(r"w_[0-9a-f]{10}", twid):
+            # §2.2：body 指定 team workspace → 須對該 workspace 有 write（非成員 404／viewer 403）
+            ws.authorize("write", twid)
+            plan["workspace_id"] = twid
+        elif twid is not None:
+            # 編號28：嚴格格式（排除 bool／"5"／亂值），不靜默回退 personal
+            return jsonify(error="workspace_id 無效"), 400
+        else:
+            me = _personal_wid()
+            if me is None:
+                return jsonify(error="個人工作區尚未建立"), 409
+            plan["workspace_id"] = me
+    save_project(plan, create=True)  # §2.2 入口：首次建立
     return jsonify(plan=plan)
 
 
 @app.get("/api/projects/<pid>")
+@ws.requires("project:read")
 def api_project_get(pid: str):
     try:
         plan = load_project(pid)
@@ -625,32 +970,35 @@ def api_project_get(pid: str):
 
 
 @app.patch("/api/projects/<pid>/shots/<sid>")
+@ws.requires("project:write")
 def api_shot_update(pid: str, sid: str):
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    shot = next((s for s in plan["shots"] if s["id"] == sid), None)
-    if not shot:
-        return jsonify(error="找不到鏡頭"), 404
-    if "positive_prompt" in body:
-        shot["positive_prompt"] = str(body["positive_prompt"]).strip()[:2000]
-    if "video_provider" in body:
-        allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy"}
-        if body["video_provider"] not in allowed:
-            return jsonify(error="unsupported video_provider"), 400
-        shot["video_provider"] = body["video_provider"]
-    if "camera" in body and body["camera"] in pipeline.CAMERAS:
-        shot["camera"] = body["camera"]
-        shot["camera_zh"] = pipeline.CAMERAS[body["camera"]]["zh"]
-    if "duration_seconds" in body:
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
         try:
-            shot["duration_seconds"] = max(1.0, min(30.0, float(body["duration_seconds"])))
-        except (TypeError, ValueError):
-            pass
-    save_project(plan)
-    return jsonify(shot=shot)
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        shot = next((s for s in plan["shots"] if s["id"] == sid), None)
+        if not shot:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        if "positive_prompt" in body:
+            shot["positive_prompt"] = str(body["positive_prompt"]).strip()[:2000]
+        if "video_provider" in body:
+            allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy"}
+            if body["video_provider"] not in allowed:
+                return jsonify(error="unsupported video_provider"), 400
+            shot["video_provider"] = body["video_provider"]
+        if "camera" in body and body["camera"] in pipeline.CAMERAS:
+            shot["camera"] = body["camera"]
+            shot["camera_zh"] = pipeline.CAMERAS[body["camera"]]["zh"]
+        if "duration_seconds" in body:
+            try:
+                shot["duration_seconds"] = max(1.0, min(30.0, float(body["duration_seconds"])))
+            except (TypeError, ValueError):
+                pass
+        save_project(plan)
+        return jsonify(shot=shot)
 
 
 def _save_generated_image(pid: str, data: bytes, url: str, prefix: str) -> str:
@@ -672,6 +1020,7 @@ def _image_bytes(provider: str, model: str, prompt: str) -> tuple[bytes, str]:
 
 
 @app.post("/api/projects/<pid>/characters")
+@ws.requires("project:write")
 def api_character_add(pid: str):
     """角色階段：產生角色設定圖（turnaround），使用者確認後才進劇本。"""
     body = request.get_json(silent=True) or {}
@@ -694,31 +1043,41 @@ def api_character_add(pid: str):
     except ProviderError as exc:
         return jsonify(error=str(exc)), 502
 
-    cid = f"C{len(plan.get('cast') or []) + 1}"
-    sheet = _save_generated_image(pid, data, url, f"sheet-{cid}")
-    entry = {"id": cid, "name": name, "description": desc, "sheet": sheet,
-             "status": "draft", "provider": provider, "model": model}
-    plan.setdefault("cast", []).append(entry)
-    plan["stage"] = "character"
-    save_project(plan)
-    return jsonify(character=entry, image_url=f"/media/{pid}/{sheet}")
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        cid = f"C{len(plan.get('cast') or []) + 1}"
+        sheet = _save_generated_image(pid, data, url, f"sheet-{cid}")
+        entry = {"id": cid, "name": name, "description": desc, "sheet": sheet,
+                 "status": "draft", "provider": provider, "model": model}
+        plan.setdefault("cast", []).append(entry)
+        plan["stage"] = "character"
+        save_project(plan)
+        return jsonify(character=entry, image_url=f"/media/{pid}/{sheet}")
 
 
 @app.post("/api/projects/<pid>/characters/<cid>/approve")
+@ws.requires("project:write")
 def api_character_approve(pid: str, cid: str):
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    for c in plan.get("cast") or []:
-        if c["id"] == cid:
-            c["status"] = "approved"
-            save_project(plan)
-            return jsonify(character=c)
-    return jsonify(error="找不到角色"), 404
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        for c in plan.get("cast") or []:
+            if c["id"] == cid:
+                c["status"] = "approved"
+                save_project(plan)
+                return jsonify(character=c)
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
 
 
 @app.post("/api/projects/<pid>/characters/<cid>/regenerate")
+@ws.requires("project:write")
 def api_character_regenerate(pid: str, cid: str):
     try:
         plan = load_project(pid)
@@ -726,7 +1085,7 @@ def api_character_regenerate(pid: str, cid: str):
         return jsonify(error="找不到專案"), 404
     target = next((c for c in plan.get("cast") or [] if c["id"] == cid), None)
     if not target:
-        return jsonify(error="找不到角色"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     prompt = (
         "character design sheet, full body, front / three-quarter / side / back views on a neutral grey background, "
         f"consistent proportions, {target['description']}, {plan.get('style', '')}, clean lighting, no text"
@@ -736,14 +1095,24 @@ def api_character_regenerate(pid: str, cid: str):
                                  target.get("model", "doubao-seedream-5.5"), prompt)
     except ProviderError as exc:
         return jsonify(error=str(exc)), 502
-    sheet = _save_generated_image(pid, data, url, f"sheet-{cid}")
-    target["sheet"] = sheet
-    target["status"] = "draft"
-    save_project(plan)
-    return jsonify(character=target, image_url=f"/media/{pid}/{sheet}")
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        target = next((c for c in plan.get("cast") or [] if c["id"] == cid), None)
+        if not target:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        sheet = _save_generated_image(pid, data, url, f"sheet-{cid}")
+        target["sheet"] = sheet
+        target["status"] = "draft"
+        save_project(plan)
+        return jsonify(character=target, image_url=f"/media/{pid}/{sheet}")
 
 
 @app.post("/api/projects/<pid>/script/expand")
+@ws.requires("project:write")
 def api_script_expand(pid: str):
     """劇本階段：依已確認角色產生劇本節拍與分鏡（LLM），並重置既有影像。"""
     body = request.get_json(silent=True) or {}
@@ -776,34 +1145,41 @@ def api_script_expand(pid: str):
     shots_tpl = data.get("shots") or []
     if not isinstance(shots_tpl, list) or len(shots_tpl) < 2:
         return jsonify(error="LLM 回傳的分鏡格式不正確"), 502
-    per = round(float(plan.get("duration_seconds", 24)) / len(shots_tpl), 2)
-    shots = []
-    for i, item in enumerate(shots_tpl):
-        cam = item.get("camera") if item.get("camera") in pipeline.CAMERAS else "locked"
-        shots.append({
-            "id": f"S{i + 1:02d}",
-            "beat": str(item.get("beat", ""))[:20],
-            "start_seconds": round(i * per, 2),
-            "duration_seconds": per,
-            "framing": str(item.get("framing", ""))[:120],
-            "camera": cam,
-            "camera_zh": pipeline.CAMERAS[cam]["zh"],
-            "action": str(item.get("action", ""))[:400],
-            "lighting": str(item.get("lighting", ""))[:200],
-            "character_ids": item.get("character_ids") or [],
-            "positive_prompt": str(item.get("positive_prompt") or item.get("action") or "")[:2000],
-            "negative_prompt": "blurry, distorted hands, extra limbs, watermark, text overlay",
-            "image": None, "video": None, "video_job": None, "video_provider": resolve("video", plan)[0],
-            "status": "planned",
-        })
-    plan["shots"] = shots
-    plan["script"] = {"beats": data.get("beats") or [], "synopsis": idea}
-    plan["stage"] = "storyboard"
-    save_project(plan)
-    return jsonify(plan=plan, source=f"{provider}/{model}")
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        per = round(float(plan.get("duration_seconds", 24)) / len(shots_tpl), 2)
+        shots = []
+        for i, item in enumerate(shots_tpl):
+            cam = item.get("camera") if item.get("camera") in pipeline.CAMERAS else "locked"
+            shots.append({
+                "id": f"S{i + 1:02d}",
+                "beat": str(item.get("beat", ""))[:20],
+                "start_seconds": round(i * per, 2),
+                "duration_seconds": per,
+                "framing": str(item.get("framing", ""))[:120],
+                "camera": cam,
+                "camera_zh": pipeline.CAMERAS[cam]["zh"],
+                "action": str(item.get("action", ""))[:400],
+                "lighting": str(item.get("lighting", ""))[:200],
+                "character_ids": item.get("character_ids") or [],
+                "positive_prompt": str(item.get("positive_prompt") or item.get("action") or "")[:2000],
+                "negative_prompt": "blurry, distorted hands, extra limbs, watermark, text overlay",
+                "image": None, "video": None, "video_job": None, "video_provider": resolve("video", plan)[0],
+                "status": "planned",
+            })
+        plan["shots"] = shots
+        plan["script"] = {"beats": data.get("beats") or [], "synopsis": idea}
+        plan["stage"] = "storyboard"
+        save_project(plan)
+        return jsonify(plan=plan, source=f"{provider}/{model}")
 
 
 @app.post("/api/projects/<pid>/script")
+@ws.requires("project:write")
 def api_project_script(pid: str):
     """用 LLM 重寫分鏡（六鏡），失敗時原樣保留。"""
     body = request.get_json(silent=True) or {}
@@ -826,6 +1202,14 @@ def api_project_script(pid: str):
         data = json.loads(clean)
         if not isinstance(data, list) or len(data) < 3:
             raise ValueError("LLM 回的 JSON 不是鏡頭陣列")
+    except (ProviderError, ValueError, json.JSONDecodeError) as exc:
+        return jsonify(error=str(exc)[:300]), 502
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
         per = round(plan["duration_seconds"] / len(data), 2)
         shots = []
         for i, item in enumerate(data):
@@ -852,8 +1236,6 @@ def api_project_script(pid: str):
         plan["shots"] = shots
         save_project(plan)
         return jsonify(plan=plan, source=f"{provider}/{model}")
-    except (ProviderError, ValueError, json.JSONDecodeError) as exc:
-        return jsonify(error=str(exc)[:300]), 502
 
 
 # --------------------------------------------------------------------- media gen
@@ -869,6 +1251,7 @@ def _ext_from_bytes(data: bytes, url: str = "") -> str:
 
 
 @app.post("/api/projects/<pid>/shots/<sid>/image")
+@ws.requires("project:write")
 def api_shot_image(pid: str, sid: str):
     body = request.get_json(silent=True) or {}
     try:
@@ -878,7 +1261,7 @@ def api_shot_image(pid: str, sid: str):
     provider, model = resolve("keyframe", plan, body)
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot:
-        return jsonify(error="找不到鏡頭"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
 
     prompt = pipeline.compile_prompt(shot, plan)
     size = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1024x1024", "4:3": "1024x768"}.get(
@@ -947,10 +1330,28 @@ def api_shot_image(pid: str, sid: str):
 
     name = f"{sid}-{uuid.uuid4().hex[:6]}{_ext_from_bytes(data, url)}"
     (media_dir(pid) / name).write_bytes(data)
-    shot["image"] = name
-    shot["status"] = "image_ready"
-    save_project(plan)
-    return jsonify(shot=shot, image_url=f"/media/{pid}/{name}", provider=provider, model=model)
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        shot = next((s for s in plan["shots"] if s["id"] == sid), None)
+        if not shot:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        shot["image"] = name
+        shot["status"] = "image_ready"
+        save_project(plan)
+        return jsonify(shot=shot, image_url=f"/media/{pid}/{name}", provider=provider, model=model)
+
+
+def _job_still_active(jid: str) -> bool:
+    """§4 worker 終態協定：job 檔仍在且狀態仍是 queued/running 才繼續（取消／隨專案
+    hard delete → False，編號16）。"""
+    try:
+        return load_job(jid).get("state") in ("queued", "running")
+    except (FileNotFoundError, ValueError):
+        return False
 
 
 def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: int, ratio: str, provider: str, steps: int | None = None) -> None:
@@ -973,22 +1374,44 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
             prompt, provider=provider, duration=duration, ratio=ratio,
             resolution="720P" if provider == "local-wan" else "720p", steps=steps,
         )
+        # §4 worker 終態協定：download 前重讀 job 檔——已取消或隨專案 hard delete → 丟棄結果
+        if not _job_still_active(job["id"]):
+            return
         data = providers.download(result["url"], timeout=900)
-        name = f"{sid}-{uuid.uuid4().hex[:6]}.mp4"
-        (media_dir(plan_id) / name).write_bytes(data)
-        job.update(state="succeeded", video=name, video_url=f"/media/{plan_id}/{name}", meta=result.get("meta"))
-        plan = load_project(plan_id)
-        shot = next((s for s in plan["shots"] if s["id"] == sid), None)
-        if shot:
-            shot["video"] = name
-            shot["status"] = "video_ready"
-            save_project(plan)
-    except Exception as exc:  # noqa: BLE001 — 任何失敗都要落成 job.error
-        job.update(state="error", message=str(exc)[:300])
-    save_job(job)
+        if not _job_still_active(job["id"]):  # 編號16：download 後再重讀一次終態
+            return
+        with project_lock(plan_id):  # §3.1：寫回前鎖內重讀 job 與 project
+            try:
+                fresh = load_job(job["id"])
+                plan = load_project(plan_id)
+            except (FileNotFoundError, ValueError):
+                return  # hard delete → 不重建 job 檔、不建 media 目錄、不回寫
+            if fresh.get("state") not in ("queued", "running"):
+                return  # 已取消 → 丟棄結果：不覆蓋取消狀態、不寫 media
+            name = f"{sid}-{uuid.uuid4().hex[:6]}.mp4"
+            (media_dir(plan_id) / name).write_bytes(data)
+            fresh.update(state="succeeded", video=name, video_url=f"/media/{plan_id}/{name}", meta=result.get("meta"))
+            save_job(fresh)
+            shot = next((s for s in plan["shots"] if s["id"] == sid), None)
+            if shot:
+                shot["video"] = name
+                shot["status"] = "video_ready"
+                save_project(plan)
+    except Exception as exc:  # noqa: BLE001 — 任何失敗都要落成 job.error（但不重建已刪除的 job）
+        with project_lock(plan_id):  # F2：與成功路徑同守衛——鎖內重讀 job 與 project
+            try:
+                fresh = load_job(job["id"])
+                load_project(plan_id)
+            except (FileNotFoundError, ValueError):
+                return  # hard delete → 不重建 job 檔、不建 media 目錄、不回寫
+            if fresh.get("state") not in ("queued", "running"):
+                return  # 已取消／終態 → 不覆寫
+            fresh.update(state="error", message=str(exc)[:300])
+            save_job(fresh)
 
 
 @app.post("/api/projects/<pid>/shots/<sid>/video")
+@ws.requires("project:write")
 def api_shot_video(pid: str, sid: str):
     body = request.get_json(silent=True) or {}
     provider = body.get("provider")
@@ -998,7 +1421,7 @@ def api_shot_video(pid: str, sid: str):
         return jsonify(error="找不到專案"), 404
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot:
-        return jsonify(error="找不到鏡頭"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
 
     route_provider, route_model = resolve("video", plan)
     provider = provider or shot.get("video_provider") or route_provider
@@ -1030,10 +1453,19 @@ def api_shot_video(pid: str, sid: str):
             "source_asset_version_ids": _shot_image_version_ids(shot),
             "note": "地端同步生成，5s 約 2–4 分鐘",
         }
-        save_job(job)
-        shot["video_job"] = job["id"]
-        shot["status"] = "video_queued"
-        save_project(plan)
+        with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_canvas_put）
+            try:
+                plan = load_project(pid)
+            except (FileNotFoundError, ValueError):
+                return jsonify(error="找不到專案"), 404
+            _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+            shot = next((s for s in plan["shots"] if s["id"] == sid), None)
+            if not shot:
+                raise ws.not_found()  # 編號32：統一 404 body（D34）
+            save_job(job)
+            shot["video_job"] = job["id"]
+            shot["status"] = "video_queued"
+            save_project(plan)
         threading.Thread(
             target=_local_wan_worker,
             args=(job, pid, sid, prompt, duration, plan.get("ratio", "16:9"), provider, steps),
@@ -1087,28 +1519,39 @@ def api_shot_video(pid: str, sid: str):
         "duration": duration,
         "source_asset_version_ids": _shot_image_version_ids(shot),
     }
-    save_job(job)
-    shot["video_job"] = job["id"]
-    shot["status"] = "video_queued"
-    save_project(plan)
-    return jsonify(job=job)
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        shot = next((s for s in plan["shots"] if s["id"] == sid), None)
+        if not shot:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        save_job(job)
+        shot["video_job"] = job["id"]
+        shot["status"] = "video_queued"
+        save_project(plan)
+        return jsonify(job=job)
 
 
 @app.get("/api/jobs/<jid>")
+@ws.requires("project:read")
 def api_job_status(jid: str):
     try:
         job = load_job(jid)
     except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到任務"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
+    guarded = _job_terminal_guard(jid, known=job)  # §4 終態守衛：已取消／檔案已刪 → 不再推進
+    if guarded is not None:
+        return jsonify(job=guarded)
     if job.get("provider") in ("local-wan", "local-ltx"):
         # 背景執行緒直接更新 job 檔；不需要向 Provider 輪詢
         return jsonify(job=job)
     try:
         state = providers.video_poll(job["provider"], job["task_id"], job.get("model"))
     except ProviderError as exc:
-        job["state"] = "error"
-        job["message"] = str(exc)[:300]
-        save_job(job)
+        job = _job_apply(jid, job, {"state": "error", "message": str(exc)[:300]})
         if job.get("node_id"):
             _canvas_job_finish(job)
         return jsonify(job=job)
@@ -1116,56 +1559,71 @@ def api_job_status(jid: str):
     if state["state"] == "succeeded":
         url = state.get("url")
         if not url:
-            job.update(state="error", message="模型回報成功但沒有 URL")
-            save_job(job)
+            job = _job_apply(jid, job, {"state": "error", "message": "模型回報成功但沒有 URL"})
             if job.get("node_id"):
                 _canvas_job_finish(job)
             return jsonify(job=job)
         try:
             data = providers.download(url, timeout=300)
         except ProviderError as exc:
-            job.update(state="error", message=str(exc)[:300])
-            save_job(job)
+            job = _job_apply(jid, job, {"state": "error", "message": str(exc)[:300]})
             if job.get("node_id"):
                 _canvas_job_finish(job)
             return jsonify(job=job)
-        vext = ".webm" if ".webm" in (url or "").lower() else ".mp4"
-        name = f"{job['shot_id']}-{uuid.uuid4().hex[:6]}{vext}"
-        (media_dir(job["project_id"]) / name).write_bytes(data)
-        job.update(state="succeeded", video=name, video_url=f"/media/{job['project_id']}/{name}")
-        try:
-            plan = load_project(job["project_id"])
-            shot = next((s for s in plan["shots"] if s["id"] == job["shot_id"]), None)
-            if shot:
-                shot["video"] = name
-                shot["status"] = "video_ready"
-                shot["video_meta"] = {
-                    "provider": job["provider"],
-                    "model": job.get("model"),
-                    "task_id": job.get("task_id"),
-                    "requested_seconds": job.get("duration"),
-                    "prompt": shot.get("positive_prompt"),
-                    "camera": shot.get("camera"),
-                    "camera_zh": shot.get("camera_zh"),
-                    "character_ids": shot.get("character_ids") or [],
-                    "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                    "file": name,
-                    "size_bytes": (media_dir(job["project_id"]) / name).stat().st_size,
-                }
-                save_project(plan)
-        except (FileNotFoundError, ValueError):
-            pass
+        guarded = _job_terminal_guard(jid, known=job)  # 下載期間被取消 → 丟棄、不寫 media（§4）
+        if guarded is not None:
+            return jsonify(job=guarded)
+        job = _job_finish_download(jid, job, url, data)
     else:
-        job["state"] = state["state"]
+        updates = {"state": state["state"]}
         if state.get("message"):
-            job["message"] = str(state["message"])[:300]
-    save_job(job)
+            updates["message"] = str(state["message"])[:300]
+        job = _job_apply(jid, job, updates)
     if job.get("node_id"):
         _canvas_job_finish(job)
     return jsonify(job=job)
 
 
+def _job_finish_download(jid: str, job: dict, url: str, data: bytes) -> dict:
+    """§4 終態協定（succeeded 寫回，編號18）：鎖內重讀 job 與 project；任一已隨 hard
+    delete 消失或 job 已進終態 → 丟棄結果（不重建 job 檔、不建 media 目錄、不回寫專案）。"""
+    pid = job["project_id"]
+    try:
+        with project_lock(pid):
+            fresh = load_job(jid)
+            plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return job
+    if fresh.get("state") not in ("queued", "running"):
+        return fresh
+    vext = ".webm" if ".webm" in (url or "").lower() else ".mp4"
+    name = f"{job['shot_id']}-{uuid.uuid4().hex[:6]}{vext}"
+    (media_dir(pid) / name).write_bytes(data)
+    fresh.update(state="succeeded", video=name, video_url=f"/media/{pid}/{name}")
+    save_job(fresh)
+    shot = next((s for s in plan["shots"] if s["id"] == job["shot_id"]), None)
+    if shot:
+        shot["video"] = name
+        shot["status"] = "video_ready"
+        shot["video_meta"] = {
+            "provider": job["provider"],
+            "model": job.get("model"),
+            "task_id": job.get("task_id"),
+            "requested_seconds": job.get("duration"),
+            "prompt": shot.get("positive_prompt"),
+            "camera": shot.get("camera"),
+            "camera_zh": shot.get("camera_zh"),
+            "character_ids": shot.get("character_ids") or [],
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "file": name,
+            "size_bytes": (media_dir(pid) / name).stat().st_size,
+        }
+        save_project(plan)
+    return fresh
+
+
 @app.post("/api/projects/<pid>/tts")
+@ws.requires("project:write")
 def api_project_tts(pid: str):
     body = request.get_json(silent=True) or {}
     voice = body.get("voice", "male-qn-qingse")
@@ -1173,32 +1631,47 @@ def api_project_tts(pid: str):
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
+    _voice_guard(plan)  # D29：專案綁他人的克隆音色 → 404
+    if isinstance(voice, str) and voices.is_clone(voice) and not (g.get("user") and voices.clone_owned_by(voice, g.user["id"])):
+        return jsonify(error="找不到專案"), 404  # D29：他人克隆 → 404（is_clone 已含目錄 cloned）
     provider, model = resolve("tts", plan, body)
     text = str(body.get("text") or plan.get("narration") or "").strip()
+    narration_fallback = False
     if not text:
         text = plan["idea"]
-        plan["narration"] = text
+        narration_fallback = True
     try:
         audio = providers.tts(provider, model, text[:2000], voice)
     except ProviderError as exc:
         return jsonify(error=str(exc)), 502
     name = f"narration-{uuid.uuid4().hex[:6]}.mp3"
     (media_dir(pid) / name).write_bytes(audio)
-    plan["narration_audio"] = name
-    save_project(plan)
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        if narration_fallback:
+            plan["narration"] = text
+        plan["narration_audio"] = name
+        save_project(plan)
     return jsonify(audio_url=f"/media/{pid}/{name}", bytes=len(audio))
 
 
 @app.post("/api/projects/<pid>/narration")
+@ws.requires("project:write")
 def api_project_narration(pid: str):
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    plan["narration"] = str(body.get("text", ""))[:2000]
-    save_project(plan)
-    return jsonify(ok=True, narration=plan["narration"])
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        plan["narration"] = str(body.get("text", ""))[:2000]
+        save_project(plan)
+        return jsonify(ok=True, narration=plan["narration"])
 
 
 # --------------------------------------------------------------------- media/docs
@@ -1206,29 +1679,33 @@ ALLOWED_UPLOAD_EXT = {".mp4", ".mov", ".webm", ".png", ".jpg", ".jpeg", ".webp",
 
 
 @app.post("/api/projects/<pid>/uploads")
+@ws.requires("project:write")
 def api_upload(pid: str):
     """上傳素材（影片/圖片/音訊）到專案的 media 目錄，回傳可直接播放的 URL。"""
-    try:
-        load_project(pid)  # 確認專案存在
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    files = request.files.getlist("files") or ([request.files["file"]] if "file" in request.files else [])
-    if not files:
-        return jsonify(error="沒有檔案"), 400
-    saved = []
-    dest_dir = media_dir(pid)
-    for f in files:
-        ext = Path(f.filename or "").suffix.lower()
-        if ext not in ALLOWED_UPLOAD_EXT:
-            return jsonify(error=f"不支援的格式：{ext or '(無副檔名)'}"), 400
-        name = f"upload-{uuid.uuid4().hex[:8]}{ext}"
-        f.save(dest_dir / name)
-        saved.append({"name": name, "url": f"/media/{pid}/{name}",
-                      "size": (dest_dir / name).stat().st_size})
-    return jsonify(uploads=saved)
+    with project_lock(pid):  # §3.1：寫入前鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)  # 確認專案存在
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        files = request.files.getlist("files") or ([request.files["file"]] if "file" in request.files else [])
+        if not files:
+            return jsonify(error="沒有檔案"), 400
+        saved = []
+        dest_dir = media_dir(pid)
+        for f in files:
+            ext = Path(f.filename or "").suffix.lower()
+            if ext not in ALLOWED_UPLOAD_EXT:
+                return jsonify(error=f"不支援的格式：{ext or '(無副檔名)'}"), 400
+            name = f"upload-{uuid.uuid4().hex[:8]}{ext}"
+            f.save(dest_dir / name)
+            saved.append({"name": name, "url": f"/media/{pid}/{name}",
+                          "size": (dest_dir / name).stat().st_size})
+        return jsonify(uploads=saved)
 
 
 @app.get("/api/projects/<pid>/uploads")
+@ws.requires("project:read")
 def api_uploads_list(pid: str):
     try:
         load_project(pid)
@@ -1246,10 +1723,14 @@ ASSET_TYPES = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "ima
 
 
 @app.get("/api/assets")
+@ws.requires("project:list")
 def api_assets():
     """素材庫：彙整所有專案 media 目錄下的圖片／影片／音訊（新到舊）。"""
+    wids = _visible_wids()  # §3：列表先過本人 workspace 集合過濾（fail-closed）
     items = []
     for proj in list_projects():
+        if wids is not None and proj.get("workspace_id") not in wids:
+            continue
         d = media_dir(proj["id"])
         for f in d.iterdir():
             kind = ASSET_TYPES.get(f.suffix.lower())
@@ -1511,6 +1992,7 @@ def _clean_canvas(raw: dict, old: dict) -> dict:
 
 
 @app.get("/api/projects/<pid>/canvas")
+@ws.requires("project:read")
 def api_canvas_get(pid: str):
     try:
         plan = load_project(pid)
@@ -1546,6 +2028,7 @@ def _canvas_text_context(plan: dict) -> str:
 
 
 @app.put("/api/projects/<pid>/canvas")
+@ws.requires("project:write")
 def api_canvas_put(pid: str):
     body = request.get_json(silent=True) or {}
     with project_lock(pid):
@@ -1553,6 +2036,7 @@ def api_canvas_put(pid: str):
             plan = load_project(pid)
         except (FileNotFoundError, ValueError):
             return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
         old = plan.get("canvas") or {}
         canvas = _clean_canvas(body, old)
         _track_diverged(old, canvas)
@@ -1758,6 +2242,7 @@ def _data_uri(path: Path) -> str:
 
 
 @app.post("/api/projects/<pid>/canvas/run")
+@ws.requires("project:write")
 def api_canvas_run(pid: str):
     """執行單一節點：文字／圖片／配音同步完成；影片建立任務後用 /api/jobs/<id> 輪詢。
 
@@ -1772,7 +2257,7 @@ def api_canvas_run(pid: str):
     canvas = plan.get("canvas") or {}
     node = next((n for n in canvas.get("nodes") or [] if n["id"] == nid), None)
     if not node:
-        return jsonify(error="找不到節點（請先儲存畫布）"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
 
     def commit(mutate):
         """F01：鎖內重讀並寫回節點。回傳 (plan, node)；節點消失回傳 (plan, None)。"""
@@ -1781,6 +2266,7 @@ def api_canvas_run(pid: str):
                 p = load_project(pid)
             except (FileNotFoundError, ValueError):
                 return None, None
+            _ws_reverify("write", p)  # 編號13：鎖內重讀後重驗（§3.1）
             n = next((n for n in (p.get("canvas") or {}).get("nodes") or [] if n["id"] == nid), None)
             if n is None:
                 return p, None
@@ -1950,6 +2436,7 @@ def _activate_version(shot: dict, kind: str, version: dict) -> None:
 
 
 @app.post("/api/projects/<pid>/canvas/<nid>/adopt")
+@ws.requires("project:write")
 def api_canvas_adopt(pid: str, nid: str):
     """把 Canvas 節點的生成成果採用為某分鏡的正式版本（image/video/audio）。
 
@@ -1966,11 +2453,12 @@ def api_canvas_adopt(pid: str, nid: str):
             plan = load_project(pid)
         except (FileNotFoundError, ValueError):
             return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
         if isinstance(rev, int) and not isinstance(rev, bool) and rev != int(plan.get("rev") or 0):
             return jsonify(error="專案已在其他分頁更新，請重新載入後再採用", conflict=True), 409
         node = next((n for n in (plan.get("canvas") or {}).get("nodes") or [] if n["id"] == nid), None)
         if not node:
-            return jsonify(error="找不到節點"), 404
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
         shot_id = str(body.get("shot_id") or node.get("shot_id") or "")
         shot = _find_shot(plan, shot_id)
         if not shot:
@@ -2025,6 +2513,7 @@ def api_canvas_adopt(pid: str, nid: str):
 
 
 @app.post("/api/projects/<pid>/canvas/<nid>/bind")
+@ws.requires("project:write")
 def api_canvas_bind(pid: str, nid: str):
     """把節點綁定到目標分鏡（未綁定節點「選擇目標分鏡」），null 解綁。只改節點 shot_id。"""
     body = request.get_json(silent=True) or {}
@@ -2036,9 +2525,10 @@ def api_canvas_bind(pid: str, nid: str):
             plan = load_project(pid)
         except (FileNotFoundError, ValueError):
             return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
         node = next((n for n in (plan.get("canvas") or {}).get("nodes") or [] if n["id"] == nid), None)
         if not node:
-            return jsonify(error="找不到節點"), 404
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
         if shot_id and not _find_shot(plan, shot_id):
             return jsonify(error="找不到目標分鏡"), 400
         node["shot_id"] = shot_id or None
@@ -2202,86 +2692,102 @@ def _canvas_brief(plan: dict) -> str:
 
 
 @app.get("/api/projects/<pid>/director")
+@ws.requires("project:read")
 def api_director_get(pid: str):
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    d = _director(plan)
-    convs = sorted((_director_summary(c) for c in d["conversations"].values()),
-                   key=lambda x: x["updated_at"], reverse=True)
-    active = d.get("active_conversation_id") or (convs[0]["id"] if convs else "")
-    return jsonify(conversations=convs, active_conversation_id=active,
-                   title=plan.get("title"), settings=d.get("settings") or {})
+    with project_lock(pid):  # §3.1：鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("read", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        d = _director(plan)
+        convs = sorted((_director_summary(c) for c in d["conversations"].values()),
+                       key=lambda x: x["updated_at"], reverse=True)
+        active = d.get("active_conversation_id") or (convs[0]["id"] if convs else "")
+        return jsonify(conversations=convs, active_conversation_id=active,
+                       title=plan.get("title"), settings=d.get("settings") or {})
 
 
 @app.post("/api/projects/<pid>/director")
+@ws.requires("project:write")
 def api_director_create(pid: str):
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    d = _director(plan)
-    conv = _director_new_conversation(plan, body.get("title") or "")
-    d["conversations"][conv["id"]] = conv
-    d["active_conversation_id"] = conv["id"]
-    save_project(plan)
-    return jsonify(conversation=conv)
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        d = _director(plan)
+        conv = _director_new_conversation(plan, body.get("title") or "")
+        d["conversations"][conv["id"]] = conv
+        d["active_conversation_id"] = conv["id"]
+        save_project(plan)
+        return jsonify(conversation=conv)
 
 
 @app.get("/api/projects/<pid>/director/<conv_id>")
+@ws.requires("project:read")
 def api_director_conv_get(pid: str, conv_id: str):
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    conv = _director(plan)["conversations"].get(conv_id)
-    if conv is None:
-        return jsonify(error="找不到對話"), 404
-    return jsonify(conversation=conv)
+    with project_lock(pid):  # §3.1：鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("read", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        conv = _director(plan)["conversations"].get(conv_id)
+        if conv is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        return jsonify(conversation=conv)
 
 
 @app.patch("/api/projects/<pid>/director/<conv_id>")
+@ws.requires("project:write")
 def api_director_conv_patch(pid: str, conv_id: str):
     """重新命名對話／綁定（或解除）作品 session／切換模式。"""
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    conv = _director(plan)["conversations"].get(conv_id)
-    if conv is None:
-        return jsonify(error="找不到對話"), 404
-    if "title" in body and str(body["title"]).strip():
-        conv["title"] = str(body["title"]).strip()[:60]
-    if "work_id" in body:
-        conv["work_id"] = str(body["work_id"])[:16]
-    if "mode" in body and body["mode"] in DIRECTOR_MODES:
-        conv["mode"] = body["mode"]
-    conv["updated_at"] = _director_now()
-    save_project(plan)
-    return jsonify(conversation=conv)
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        conv = _director(plan)["conversations"].get(conv_id)
+        if conv is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        if "title" in body and str(body["title"]).strip():
+            conv["title"] = str(body["title"]).strip()[:60]
+        if "work_id" in body:
+            conv["work_id"] = str(body["work_id"])[:16]
+        if "mode" in body and body["mode"] in DIRECTOR_MODES:
+            conv["mode"] = body["mode"]
+        conv["updated_at"] = _director_now()
+        save_project(plan)
+        return jsonify(conversation=conv)
 
 
 @app.delete("/api/projects/<pid>/director/<conv_id>")
+@ws.requires("project:write")
 def api_director_conv_delete(pid: str, conv_id: str):
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    d = _director(plan)
-    conv = d["conversations"].pop(conv_id, None)
-    if conv is None:
-        return jsonify(error="找不到對話"), 404
-    if d.get("active_conversation_id") == conv_id:
-        remaining = sorted(d["conversations"].values(), key=lambda c: c.get("updated_at", ""), reverse=True)
-        d["active_conversation_id"] = remaining[0]["id"] if remaining else ""
-    save_project(plan)
-    return jsonify(ok=True)
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        d = _director(plan)
+        conv = d["conversations"].pop(conv_id, None)
+        if conv is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        if d.get("active_conversation_id") == conv_id:
+            remaining = sorted(d["conversations"].values(), key=lambda c: c.get("updated_at", ""), reverse=True)
+            d["active_conversation_id"] = remaining[0]["id"] if remaining else ""
+        save_project(plan)
+        return jsonify(ok=True)
 
 
 @app.post("/api/projects/<pid>/director/<conv_id>/chat")
+@ws.requires("project:write")
 def api_director_chat(pid: str, conv_id: str):
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()[:8000]
@@ -2297,7 +2803,7 @@ def api_director_chat(pid: str, conv_id: str):
     d = _director(plan)
     conv = d["conversations"].get(conv_id)
     if conv is None:
-        return jsonify(error="找不到對話"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
 
     provider, model = resolve("script", plan)
     if "|" in str(body.get("model", "")):
@@ -2329,23 +2835,34 @@ def api_director_chat(pid: str, conv_id: str):
     except ProviderError as exc:
         return jsonify(error=str(exc)[:300]), 502
 
-    draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text))
-    now = _director_now()
-    shown = text or f"（上傳：{att_name or '故事原文'}）"
-    if attachment:
-        shown += f"\n📎 {att_name or '附件'}（{len(attachment)} 字）"
-    conv["messages"].append({"role": "user", "content": user_content, "display": shown, "mode": mode, "at": now})
-    conv["messages"].append({"role": "assistant", "content": reply, "mode": mode, "at": now,
-                             "model": f"{provider}/{model}", "draft": draft})
-    conv["messages"] = conv["messages"][-40:]
-    conv["mode"] = mode
-    conv["updated_at"] = now
-    d["active_conversation_id"] = conv_id
-    save_project(plan)
-    return jsonify(reply=conv["messages"][-1], user=conv["messages"][-2], settings=settings, draft=draft)
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        d = _director(plan)
+        conv = d["conversations"].get(conv_id)
+        if conv is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text))
+        now = _director_now()
+        shown = text or f"（上傳：{att_name or '故事原文'}）"
+        if attachment:
+            shown += f"\n📎 {att_name or '附件'}（{len(attachment)} 字）"
+        conv["messages"].append({"role": "user", "content": user_content, "display": shown, "mode": mode, "at": now})
+        conv["messages"].append({"role": "assistant", "content": reply, "mode": mode, "at": now,
+                                 "model": f"{provider}/{model}", "draft": draft})
+        conv["messages"] = conv["messages"][-40:]
+        conv["mode"] = mode
+        conv["updated_at"] = now
+        d["active_conversation_id"] = conv_id
+        save_project(plan)
+        return jsonify(reply=conv["messages"][-1], user=conv["messages"][-2], settings=settings, draft=draft)
 
 
 @app.post("/api/projects/<pid>/director/<conv_id>/to-workbench")
+@ws.requires("project:write")
 def api_director_to_workbench(pid: str, conv_id: str):
     """把導演對話的最後一份草稿（script/shots）經共享文件服務寫入 Workbench 作品 session（草稿）。
 
@@ -2353,47 +2870,49 @@ def api_director_to_workbench(pid: str, conv_id: str):
     - 內容更新沿用 api_wb_put 語意：已核准版本被內容編輯即退回 DRAFT。
     - 不建立第二份正式劇本／分鏡；正式送出 Canvas 一律走 api_wb_to_project。"""
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    d = _director(plan)
-    conv = d["conversations"].get(conv_id)
-    if conv is None:
-        return jsonify(error="找不到對話"), 404
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        d = _director(plan)
+        conv = d["conversations"].get(conv_id)
+        if conv is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
 
-    script = body.get("script")
-    shots = body.get("shots")
-    if script is None and shots is None:
-        draft = _director_last_draft(conv)
-        script, shots = draft["script"], draft["shots"]
-    shots = _wb_clean_shots(shots) if shots else []
-    if not shots and not str(script or "").strip():
-        return jsonify(error="這份對話還沒有可用的劇本或分鏡草稿"), 400
+        script = body.get("script")
+        shots = body.get("shots")
+        if script is None and shots is None:
+            draft = _director_last_draft(conv)
+            script, shots = draft["script"], draft["shots"]
+        shots = _wb_clean_shots(shots) if shots else []
+        if not shots and not str(script or "").strip():
+            return jsonify(error="這份對話還沒有可用的劇本或分鏡草稿"), 400
 
-    wid = conv.get("work_id")
-    ss = _wb(plan)["sessions"].get(wid) if wid else None
-    if ss is None:
-        cfg = d.get("settings") or {}
-        title = body.get("title") or conv.get("title") or (shots[0].get("title") if shots else "") or "AI 導演草稿"
-        wid, ss = _wb_new_session(plan, {"title": title, "skill": cfg.get("skill", ""),
-                                          "models": cfg.get("models", {}), "gen_mode": cfg.get("gen_mode", "manual")})
-        _wb(plan)["sessions"][wid] = ss
-    if script is not None:
-        ss["script"] = str(script)[:60000]
-    if shots:
-        ss["shots"] = shots
-    doc = _wb_document(plan, ss, wid)
-    if doc.get("status") == "APPROVED":
-        doc["status"] = "DRAFT"
-    doc["updated_at"] = _director_now()
-    ss["updated"] = _director_now()
-    ss["rev"] = _wb_rev(ss) + 1
-    conv["work_id"] = wid
-    conv["updated_at"] = _director_now()
-    d["active_conversation_id"] = conv_id
-    save_project(plan)
-    return jsonify(ok=True, session_id=wid, session=ss | {"id": wid})
+        wid = conv.get("work_id")
+        ss = _wb(plan)["sessions"].get(wid) if wid else None
+        if ss is None:
+            cfg = d.get("settings") or {}
+            title = body.get("title") or conv.get("title") or (shots[0].get("title") if shots else "") or "AI 導演草稿"
+            wid, ss = _wb_new_session(plan, {"title": title, "skill": cfg.get("skill", ""),
+                                              "models": cfg.get("models", {}), "gen_mode": cfg.get("gen_mode", "manual")})
+            _wb(plan)["sessions"][wid] = ss
+        if script is not None:
+            ss["script"] = str(script)[:60000]
+        if shots:
+            ss["shots"] = shots
+        doc = _wb_document(plan, ss, wid)
+        if doc.get("status") == "APPROVED":
+            doc["status"] = "DRAFT"
+        doc["updated_at"] = _director_now()
+        ss["updated"] = _director_now()
+        ss["rev"] = _wb_rev(ss) + 1
+        conv["work_id"] = wid
+        conv["updated_at"] = _director_now()
+        d["active_conversation_id"] = conv_id
+        save_project(plan)
+        return jsonify(ok=True, session_id=wid, session=ss | {"id": wid})
 
 
 # --------------------------------------------------------------------- Skill 工作台（劇本＋分鏡）
@@ -2583,6 +3102,7 @@ def _wb_clean_shots(items, old=None) -> list[dict]:
 
 
 @app.get("/api/projects/<pid>/workbench")
+@ws.requires("project:read")
 def api_wb_list(pid: str):
     try:
         plan = load_project(pid)
@@ -2610,31 +3130,38 @@ def _wb_new_session(plan: dict, body: dict) -> tuple[str, dict]:
 
 
 @app.post("/api/projects/<pid>/workbench")
+@ws.requires("project:write")
 def api_wb_create(pid: str):
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    sid, ss = _wb_new_session(plan, body)
-    _wb(plan)["sessions"][sid] = ss
-    save_project(plan)
-    return jsonify(session=ss | {"id": sid})
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        sid, ss = _wb_new_session(plan, body)
+        _wb(plan)["sessions"][sid] = ss
+        save_project(plan)
+        return jsonify(session=ss | {"id": sid})
 
 
 @app.get("/api/projects/<pid>/workbench/<sid>")
+@ws.requires("project:read")
 def api_wb_get(pid: str, sid: str):
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
-    if ss is None:
-        return jsonify(error="找不到工作階段"), 404
-    return jsonify(session=ss | {"id": sid})
+    with project_lock(pid):  # §3.1：鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("read", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+        if ss is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        return jsonify(session=ss | {"id": sid})
 
 
 @app.put("/api/projects/<pid>/workbench/<sid>")
+@ws.requires("project:write")
 def api_wb_put(pid: str, sid: str):
     """手動編輯劇本、分鏡、標題、模型與生成模式。"""
     body = request.get_json(silent=True) or {}
@@ -2643,9 +3170,10 @@ def api_wb_put(pid: str, sid: str):
             plan = load_project(pid)
         except (FileNotFoundError, ValueError):
             return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
         ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
         if ss is None:
-            return jsonify(error="找不到工作階段"), 404
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
         conflict = _wb_conflict(sid, ss, body)
         if conflict:
             return conflict
@@ -2683,6 +3211,7 @@ def api_wb_put(pid: str, sid: str):
 
 
 @app.post("/api/projects/<pid>/workbench/<sid>/shots/<int:index>/image")
+@ws.requires("project:write")
 def api_wb_shot_image(pid: str, sid: str, index: int):
     """工作台分鏡卡「產圖」：為某一鏡產生關鍵影格縮圖（沿用既有生圖核心，不改生成邏輯）。
 
@@ -2694,10 +3223,10 @@ def api_wb_shot_image(pid: str, sid: str, index: int):
         return jsonify(error="找不到專案"), 404
     ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
     if ss is None:
-        return jsonify(error="找不到工作階段"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     shots = ss.get("shots") or []
     if not (0 <= index < len(shots)):
-        return jsonify(error="找不到鏡頭"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     shot = shots[index]
     shot_id = shot.get("shot_id")
     prompt = (shot.get("prompt") or shot.get("desc") or "").strip()
@@ -2731,12 +3260,13 @@ def api_wb_shot_image(pid: str, sid: str, index: int):
             plan2 = load_project(pid)
         except (FileNotFoundError, ValueError):
             return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan2)  # 編號13：鎖內重讀後重驗（§3.1）
         ss2 = _wb(plan2)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
         if ss2 is None:
-            return jsonify(error="找不到工作階段"), 404
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
         shot2 = next((s for s in (ss2.get("shots") or []) if s.get("shot_id") == shot_id), None) if shot_id else None
         if shot2 is None:
-            return jsonify(error="找不到鏡頭（可能已刪除）"), 404
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
         version = _shot_version(shot2, "image", file=name, provider=provider, model=model,
                                 prompt=prompt, negative=negative,
                                 params={"ratio": ratio}, generation_id=gid)
@@ -2969,7 +3499,7 @@ def _to_project_preview(pid: str, sid: str, plan: dict, ss: dict, doc: dict, bod
         try:
             tplan = load_project(target_pid)
         except (FileNotFoundError, ValueError):
-            return {"error": "找不到目標專案"}, 404
+            return {"error": "找不到專案"}, 404
         target_title = tplan.get("title") or "—"
         cross = True
         ingested = _ingested(tplan, doc["document_id"], int(doc.get("revision") or 1), target_pid)
@@ -3007,16 +3537,27 @@ def _to_project_preview(pid: str, sid: str, plan: dict, ss: dict, doc: dict, bod
 
 
 @app.post("/api/projects/<pid>/workbench/<sid>/to-project/preview")
+@ws.requires("to-project")
 def api_wb_to_project_preview(pid: str, sid: str):
     """送入 Canvas 前的確認預覽（不 mutate、不呼叫付費 API；成本一律「費用未知」）。"""
     body = request.get_json(silent=True) or {}
+    if (body.get("mode") or "current") == "other":
+        tp = str(body.get("target_project_id") or "")
+        if tp and tp != pid:  # §4：目標 write 授權（read 語義亦不得洩漏目標標題）
+            try:
+                _safe(tp)  # 編號14：非法 pid → 404（不得因 store._safe ValueError 500）
+            except ValueError:
+                return jsonify(error="找不到專案"), 404
+            with project_lock(tp):
+                if _ws_target_auth(tp) is None:
+                    return jsonify(error="找不到專案"), 404
     try:
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
     ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
     if ss is None:
-        return jsonify(error="找不到工作階段"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     if not ss.get("shots"):
         return jsonify(error="還沒有分鏡表"), 400
     doc = _wb_document(plan, ss, sid)
@@ -3027,6 +3568,7 @@ def api_wb_to_project_preview(pid: str, sid: str):
 
 
 @app.post("/api/projects/<pid>/workbench/<sid>/to-project")
+@ws.requires("to-project")
 def api_wb_to_project(pid: str, sid: str):
     """mode=current：加到目前專案畫布；mode=other：複製到另一專案畫布（永不搬移來源）；
     mode=new：建立新專案（預設複製，明確 move=true 才搬移）。冪等：同一文件版本重送會略過。"""
@@ -3037,7 +3579,7 @@ def api_wb_to_project(pid: str, sid: str):
         return jsonify(error="找不到專案"), 404
     ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
     if ss is None:
-        return jsonify(error="找不到工作階段"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     if not ss.get("shots"):
         return jsonify(error="還沒有分鏡表"), 400
     doc = _wb_document(plan, ss, sid)
@@ -3048,48 +3590,80 @@ def api_wb_to_project(pid: str, sid: str):
         if not target_pid or target_pid == pid:
             return jsonify(error="請選擇與目前專案不同的目標專案"), 400
         try:
-            tplan = load_project(target_pid)
-        except (FileNotFoundError, ValueError):
-            return jsonify(error="找不到目標專案"), 404
-        hit = _ingested(tplan, doc["document_id"], int(doc.get("revision") or 1), target_pid)
-        if hit:
-            if hit.get("content_hash") == _wb_content_hash(ss):
-                return jsonify(ok=True, pid=target_pid, shots=0, created=False, cross_project=True, already=True,
-                               message="此工作階段已送過此專案畫布（同一版本），已略過重複節點。")
-            n = _wb_sync_existing(tplan, hit, ss)
-            hit["content_hash"] = _wb_content_hash(ss)
+            _safe(target_pid)  # 編號14：非法 pid → 404（不得因 store._safe ValueError 500）
+        except ValueError:
+            return jsonify(error="找不到專案"), 404
+        with _locks_for(pid, target_pid):  # §3.1/§4：pid 字典序雙鎖，鎖內重讀並驗證
+            if _ws_target_auth(target_pid) is None:  # 編號14：目標驗證先於 load_project
+                return jsonify(error="找不到專案"), 404
+            try:
+                tplan = load_project(target_pid)  # 鎖內重讀（§4：不信任 hook 時的舊值）
+            except (FileNotFoundError, ValueError):
+                return jsonify(error="找不到專案"), 404
+            try:
+                plan = load_project(pid)  # 編號14：來源鎖內重讀（§4）
+            except (FileNotFoundError, ValueError):
+                return jsonify(error="找不到專案"), 404
+            _ws_reverify("read", plan)
+            ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+            if ss is None:
+                raise ws.not_found()  # 編號32：統一 404 body（D34）
+            if not ss.get("shots"):
+                return jsonify(error="還沒有分鏡表"), 400
+            doc = _wb_document(plan, ss, sid)
+            hit = _ingested(tplan, doc["document_id"], int(doc.get("revision") or 1), target_pid)
+            if hit:
+                if hit.get("content_hash") == _wb_content_hash(ss):
+                    return jsonify(ok=True, pid=target_pid, shots=0, created=False, cross_project=True, already=True,
+                                   message="此工作階段已送過此專案畫布（同一版本），已略過重複節點。")
+                n = _wb_sync_existing(tplan, hit, ss)
+                hit["content_hash"] = _wb_content_hash(ss)
+                save_project(tplan)
+                return jsonify(ok=True, pid=target_pid, shots=n, created=False, cross_project=True, updated=True,
+                               message=f"分鏡已更新：同步了 {n} 鏡的提示詞到目標畫布既有節點。")
+            # 惰性升級落盤：舊 session 首次 mode=other 時剛補的 document 若只留在記憶體，下次重送會再生成
+            # 新的 document_id，導致 _ingested 永不命中而重複建立節點。這裡把來源 plan 存回，冪等才成立。
+            save_project(plan)
+            canvas = tplan.get("canvas") or _empty_canvas()
+            res = _wb_canvas_nodes(ss, canvas, target_pid)
+            tplan["canvas"] = canvas
+            _record_source(tplan, source_pid=pid, sid=sid, doc=doc, target_pid=target_pid, node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
             save_project(tplan)
-            return jsonify(ok=True, pid=target_pid, shots=n, created=False, cross_project=True, updated=True,
-                           message=f"分鏡已更新：同步了 {n} 鏡的提示詞到目標畫布既有節點。")
-        # 惰性升級落盤：舊 session 首次 mode=other 時剛補的 document 若只留在記憶體，下次重送會再生成
-        # 新的 document_id，導致 _ingested 永不命中而重複建立節點。這裡把來源 plan 存回，冪等才成立。
-        save_project(plan)
-        canvas = tplan.get("canvas") or _empty_canvas()
-        res = _wb_canvas_nodes(ss, canvas, target_pid)
-        tplan["canvas"] = canvas
-        _record_source(tplan, source_pid=pid, sid=sid, doc=doc, target_pid=target_pid, node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
-        save_project(tplan)
-        return jsonify(ok=True, pid=target_pid, shots=res["pairs"], created=False, cross_project=True,
-                       node_ids=res["node_ids"], compose_id=res["compose_id"])
+            return jsonify(ok=True, pid=target_pid, shots=res["pairs"], created=False, cross_project=True,
+                           node_ids=res["node_ids"], compose_id=res["compose_id"])
 
     if mode != "new":
-        hit = _ingested(plan, doc["document_id"], int(doc.get("revision") or 1), pid)
-        if hit:
-            if hit.get("content_hash") == _wb_content_hash(ss):
-                return jsonify(ok=True, pid=pid, shots=0, created=False, already=True,
-                               message="此工作階段已送過此畫布（同一版本），已略過重複節點。")
-            n = _wb_sync_existing(plan, hit, ss)
-            hit["content_hash"] = _wb_content_hash(ss)
+        # F3-a：mode=current 會 mutate 目前專案畫布——必須 project_lock→鎖內重讀→
+        # _ws_reverify("write")（hook 只預檢 read；viewer 不得寫回）→動作→save_project
+        with project_lock(pid):
+            try:
+                plan = load_project(pid)  # 鎖內重讀（§3.1：不信任 hook 時的舊值）
+            except (FileNotFoundError, ValueError):
+                return jsonify(error="找不到專案"), 404
+            _ws_reverify("write", plan)
+            ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+            if ss is None:
+                raise ws.not_found()  # 編號32：統一 404 body（D34）
+            if not ss.get("shots"):
+                return jsonify(error="還沒有分鏡表"), 400
+            doc = _wb_document(plan, ss, sid)
+            hit = _ingested(plan, doc["document_id"], int(doc.get("revision") or 1), pid)
+            if hit:
+                if hit.get("content_hash") == _wb_content_hash(ss):
+                    return jsonify(ok=True, pid=pid, shots=0, created=False, already=True,
+                                   message="此工作階段已送過此畫布（同一版本），已略過重複節點。")
+                n = _wb_sync_existing(plan, hit, ss)
+                hit["content_hash"] = _wb_content_hash(ss)
+                save_project(plan)
+                return jsonify(ok=True, pid=pid, shots=n, created=False, updated=True,
+                               message=f"分鏡已更新：同步了 {n} 鏡的提示詞到既有節點（不新增節點、保留已生成素材）。")
+            canvas = plan.get("canvas") or _empty_canvas()
+            res = _wb_canvas_nodes(ss, canvas, pid)
+            plan["canvas"] = canvas
+            _record_source(plan, source_pid=pid, sid=sid, doc=doc, target_pid=pid, node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
             save_project(plan)
-            return jsonify(ok=True, pid=pid, shots=n, created=False, updated=True,
-                           message=f"分鏡已更新：同步了 {n} 鏡的提示詞到既有節點（不新增節點、保留已生成素材）。")
-        canvas = plan.get("canvas") or _empty_canvas()
-        res = _wb_canvas_nodes(ss, canvas, pid)
-        plan["canvas"] = canvas
-        _record_source(plan, source_pid=pid, sid=sid, doc=doc, target_pid=pid, node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
-        save_project(plan)
-        return jsonify(ok=True, pid=pid, shots=res["pairs"], created=False,
-                       node_ids=res["node_ids"], compose_id=res["compose_id"])
+            return jsonify(ok=True, pid=pid, shots=res["pairs"], created=False,
+                           node_ids=res["node_ids"], compose_id=res["compose_id"])
 
     vm = (ss.get("models") or {}).get("video") or ""
     vprov = vm.split("|")[0] if "|" in vm else "minimax"
@@ -3119,7 +3693,19 @@ def api_wb_to_project(pid: str, sid: str):
                                "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")}
     _wb(new)["sessions"][sid] = copy_ss
     _record_source(new, source_pid=pid, sid=sid, doc=doc, target_pid=new["id"], node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
-    save_project(new)
+    # §2.2 初建 ownership（編號19）：workspace_id 由伺服器端決定——取來源專案鎖內現值，
+    # 並驗證請求者對該 workspace 的 write（viewer 不得在該 workspace 建立專案）。
+    if not iam_http._dev_anonymous():  # S1 dev anon：不標記 workspace_id
+        try:
+            with project_lock(pid):
+                src = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", src)
+        new["workspace_id"] = src.get("workspace_id")
+        if new["workspace_id"] is None:
+            raise ws.not_found()  # C1：來源未標記 → fail-closed
+    save_project(new, create=True)  # mode=new：新專案首次建立
     if moved:
         _wb(plan)["sessions"].pop(sid, None)
         save_project(plan)
@@ -3128,17 +3714,21 @@ def api_wb_to_project(pid: str, sid: str):
 
 
 @app.delete("/api/projects/<pid>/workbench/<sid>")
+@ws.requires("project:write")
 def api_wb_delete(pid: str, sid: str):
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    _wb(plan)["sessions"].pop(sid, None)
-    save_project(plan)
-    return jsonify(ok=True)
+    with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        _wb(plan)["sessions"].pop(sid, None)
+        save_project(plan)
+        return jsonify(ok=True)
 
 
 @app.post("/api/projects/<pid>/workbench/<sid>/chat")
+@ws.requires("project:write")
 def api_wb_chat(pid: str, sid: str):
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()[:8000]
@@ -3150,7 +3740,7 @@ def api_wb_chat(pid: str, sid: str):
         return jsonify(error="找不到專案"), 404
     ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
     if ss is None:
-        return jsonify(error="找不到工作階段"), 404
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
     conflict = _wb_conflict(sid, ss, body)
     if conflict:
         return conflict
@@ -3196,34 +3786,37 @@ def api_wb_chat(pid: str, sid: str):
             updated.append("shots")
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     # 生成耗時可能達數分鐘，寫入前重新載入並再驗一次 rev，避免覆寫生成期間其他分頁的編輯
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
-    if ss is None:
-        return jsonify(error="找不到工作階段"), 404
-    conflict = _wb_conflict(sid, ss, body)
-    if conflict:
-        return conflict
-    if parts.get("script"):
-        ss["script"] = parts["script"][:60000]
-    if parts.get("shots"):
-        data = _wb_json(parts["shots"])
-        shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
-        if shots:
-            ss["shots"] = shots
-    ss["messages"].append({"role": "user", "content": text, "at": now})
-    ss["messages"].append({"role": "assistant", "content": reply, "text": parts["text"], "questions": questions,
-                           "updated": updated, "at": now, "model": f"{provider}/{model}"})
-    ss["messages"] = ss["messages"][-60:]
-    ss["updated"] = now
-    ss["rev"] = _wb_rev(ss) + 1
-    save_project(plan)
-    return jsonify(session=ss | {"id": sid})
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+        ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+        if ss is None:
+            raise ws.not_found()  # 編號32：統一 404 body（D34）
+        conflict = _wb_conflict(sid, ss, body)
+        if conflict:
+            return conflict
+        if parts.get("script"):
+            ss["script"] = parts["script"][:60000]
+        if parts.get("shots"):
+            data = _wb_json(parts["shots"])
+            shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
+            if shots:
+                ss["shots"] = shots
+        ss["messages"].append({"role": "user", "content": text, "at": now})
+        ss["messages"].append({"role": "assistant", "content": reply, "text": parts["text"], "questions": questions,
+                               "updated": updated, "at": now, "model": f"{provider}/{model}"})
+        ss["messages"] = ss["messages"][-60:]
+        ss["updated"] = now
+        ss["rev"] = _wb_rev(ss) + 1
+        save_project(plan)
+        return jsonify(session=ss | {"id": sid})
 
 
 @app.get("/api/projects/<pid>/report")
+@ws.requires("project:read")
 def api_project_report(pid: str):
     """每支影片／每個角色的製作說明（Markdown）。"""
     try:
@@ -3265,12 +3858,14 @@ def api_project_report(pid: str):
 
 
 @app.get("/media/<pid>/<name>")
+@ws.requires("project:read")
 def media_file(pid: str, name: str):
+    # D34（編號32）：非成員與「檔案不存在」的 404 body 須完全一致 → 統一走 ws.not_found
     if not re.fullmatch(r"[a-f0-9]{10}", pid) or "/" in name or ".." in name:
-        abort(404)
+        raise ws.not_found()
     directory = DATA / "media" / pid
-    if not directory.is_dir():
-        abort(404)
+    if not directory.is_dir() or not (directory / name).is_file():
+        raise ws.not_found()
     return send_from_directory(directory, name)
 
 
@@ -3291,6 +3886,38 @@ def api_doc(slug: str):
     if not path.is_file():
         return jsonify(error="找不到文件"), 404
     return jsonify(slug=slug, markdown=path.read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ S2 啟動檢查（D16a，設計 §7a）
+# 必須在全部路由註冊完成之後（模組尾端）：python app.py／waitress/WSGI import／
+# app.test_client() 三種載入都會執行此處 → 缺政策宣告的啟動即失敗。
+ws.EXACT_PUBLIC.update({
+    "/", "/docs", "/docs/", "/skills", "/skills/", "/api/skills", "/api/docs",
+    "/api/config", "/api/comfy/models", "/studio", "/assets", "/canvas", "/workbench",
+    "/director", "/plugins", "/plugin", "/libtv", "/api-page",
+    "/login", "/api/auth/login", "/api/auth/register", "/api/auth/redeem",
+})
+ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/plugins/")
+
+# IAM bp 端點政策（請求時由 iam gate 執行登入/admin 檢查；此處為 D16a 宣告，§7c/§13）
+ws.POLICIES.update({
+    "iam.logout": "self", "iam.me": "self", "iam.change_password": "self",
+    "iam.sessions": "self", "iam.revoke": "self", "iam.reset_notice_ack": "self",
+    "iam.admin_users": "account:admin", "iam.admin_user_update": "account:admin",
+    "iam.admin_invite": "account:admin", "iam.admin_reset": "account:admin",
+    "iam.admin_audit": "account:admin",
+})
+
+
+@app.errorhandler(ws.AuthzError)
+def _ws_authz_error(exc: ws.AuthzError):
+    """I4：404 走既有統一錯誤語義；403 同格式（D34：僅保證狀態碼與 body 一致）。"""
+    if exc.status == 404:
+        return jsonify(error="找不到專案"), 404
+    return jsonify(error="權限不足"), 403
+
+
+ws.verify_route_declarations(app)
 
 
 if __name__ == "__main__":
