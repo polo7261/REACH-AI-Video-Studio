@@ -287,6 +287,21 @@ def redeem():
     return jsonify({"user": user})
 
 
+@bp.post("/api/auth/reset-notice-ack")
+def reset_notice_ack():
+    """D28 c／D35（self）：本人點擊「我知道了」後清除重設提示；版本 CAS，0 列 → 409。
+
+    notice id 為該次 reset 的 audit_logs password_reset 記錄 id（設計 §6）；
+    非字串欄位經 _body 正規化為空字串 → service 以 400 拒絕。
+    """
+    body = _body()
+    try:
+        service.clear_reset_notice(g.user, body.get("id", ""))
+    except service.IamError as exc:
+        return jsonify({"error": exc.message}), exc.status
+    return jsonify({"ok": True})
+
+
 # ---- 管理 API（admin 以上）
 def _need_admin():
     return None if _is_admin(g.user) else (jsonify({"error": "權限不足：需要管理員"}), 403)

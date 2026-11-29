@@ -21,9 +21,9 @@ from urllib.parse import urlencode
 
 import requests
 
-from .config import PROVIDERS, ROOT, env
+from .config import PROVIDERS, ROOT, WORKFLOWS_DIR, env
 
-WORKFLOW_DIR = ROOT / "workflows" / "comfyui"
+WORKFLOW_DIR = WORKFLOWS_DIR / "comfyui"
 CLIENT_ID = f"reach-{uuid.uuid4().hex[:8]}"
 DEFAULT_PROVIDER = "local-comfy"
 _FULL = re.compile(r"^\{\{(\w+)\}\}$")

@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATH = ROOT / ".env"
 DATA = Path(os.environ.get("REACH_DATA_DIR") or ROOT / "data").expanduser().resolve()  # E2E 隔離 server 以 REACH_DATA_DIR 指定獨立 data 目錄
+WORKFLOWS_DIR = Path(os.environ.get("REACH_WORKFLOWS_DIR") or ROOT / "workflows").expanduser().resolve()  # S2：ComfyUI workflow 匯入目錄（測試隔離可指向暫存；設計 §7c）
 PROJECTS = DATA / "projects"
 JOBS = DATA / "jobs"
 MEDIA = DATA / "media"

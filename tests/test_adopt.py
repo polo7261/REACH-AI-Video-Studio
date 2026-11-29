@@ -88,7 +88,7 @@ class AdoptTest(unittest.TestCase):
         node["output"] = {"type": kind, "file": file, "url": f"/media/{pid}/{file}", "generation_id": gid}
         node["ran"] = {"provider": "volcano", "model": "m", "generation_id": gid}
         node["status"] = "done"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         (self.store.media_dir(pid) / file).write_bytes(b"\x89PNG-fake")  # F07：媒體需實體存在
 
     def _rev(self, pid):
@@ -113,7 +113,7 @@ class AdoptTest(unittest.TestCase):
         img["prompt"] = "canvas-edited-prompt"
         img["model"] = "volcano|doubao"
         img["_diverged_fields"] = ["prompt", "model"]
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         shots = ss["shots"]
@@ -163,7 +163,7 @@ class AdoptTest(unittest.TestCase):
         node = next(n for n in plan["canvas"]["nodes"] if n["id"] == nid)
         node["output"] = {"type": "image", "file": "a.png", "url": f"/media/{pid}/a.png"}
         node["ran"] = {"generation_id": "gA"}
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         self._adopt(pid, nid, "image", shot_id, self._rev(pid))
         shot = self._shot_by_id(pid, shot_id)
         self.assertEqual(len(shot["image_versions"]), 2, "再採用歷史版不應新增版本")
@@ -250,7 +250,7 @@ class AdoptTest(unittest.TestCase):
         node["output"] = {"type": "image", "file": "x.png", "url": "/media/aaaaaaaaaa/x.png"}
         node["ran"] = {"generation_id": "g1"}
         node["status"] = "done"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         r = self._adopt(pid, nid, "image", shot_id, self._rev(pid))
         self.assertEqual(r.status_code, 400)
         self.assertIn("不屬於", r.get_json()["error"])
@@ -267,7 +267,7 @@ class AdoptTest(unittest.TestCase):
                   "params": {}, "output": None, "status": "idle"}
         plan["canvas"]["nodes"].append(custom)
         before_nodes = len(plan["canvas"]["nodes"])
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         ss = self.client.get(f"/api/projects/{pid}/workbench/{sid}", headers=H).get_json()["session"]
         shots = ss["shots"]
@@ -308,7 +308,7 @@ class AdoptTest(unittest.TestCase):
         vid["mode"] = "i2v"
         vid["model"] = "minimax|MiniMax-H3"
         vid["prompt"] = "影片提示"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         (self.store.media_dir(pid) / "up.png").write_bytes(b"\x89PNG-fake")
 
         with mock.patch.object(self.appmod.providers, "video_create", return_value={"task_id": "t1"}) as vc:
@@ -330,7 +330,7 @@ class AdoptTest(unittest.TestCase):
                 {"asset_version_id": "av_active", "file": "active.png"},
             ],
         }]
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
 
         with mock.patch.object(self.appmod.providers, "video_create", return_value={"task_id": "t1"}) as vc:
             r = self.client.post(f"/api/projects/{pid}/shots/S01/video", json={}, headers=H)
@@ -472,7 +472,7 @@ class AdoptTest(unittest.TestCase):
         node["job_id"] = "job_new"
         node["ran"] = {"generation_id": "g_new"}
         node["status"] = "running"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         self.appmod._canvas_job_finish({
             "id": "job_old", "project_id": pid, "node_id": nid,
             "generation_id": "g_old", "state": "succeeded",
@@ -491,7 +491,7 @@ class AdoptTest(unittest.TestCase):
         node["job_id"] = "job_x"
         node["ran"] = {"generation_id": "g_new"}
         node["status"] = "running"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         self.appmod._canvas_job_finish({
             "id": "job_x", "project_id": pid, "node_id": nid,
             "generation_id": "g_old", "state": "succeeded",
@@ -509,7 +509,7 @@ class AdoptTest(unittest.TestCase):
         node["job_id"] = "job_x"
         node["ran"] = {"generation_id": "g_x"}
         node["status"] = "running"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         self.appmod._canvas_job_finish({
             "id": "job_x", "project_id": pid, "node_id": nid,
             "generation_id": "g_x", "state": "succeeded",
@@ -529,7 +529,7 @@ class AdoptTest(unittest.TestCase):
         node["job_id"] = "job_x"
         node["ran"] = {"generation_id": "g_x"}
         node["status"] = "running"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         gen = {"provider": "minimax", "model": "h3", "prompt": "vid-prompt", "negative": "",
                "params": {}, "source_asset_version_ids": ["g_first"], "source_job_id": "job_x"}
         self.appmod._canvas_job_finish({
@@ -564,7 +564,7 @@ class AdoptTest(unittest.TestCase):
                            "source_job_id": None},
         }
         node["ran"] = {"provider": "volcano", "model": "m", "generation_id": "g1"}
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         r = self._adopt(pid, nid, "image", shot["shot_id"], self._rev(pid))
         self.assertEqual(r.status_code, 200, r.get_json())
         v = self._shot_by_id(pid, shot["shot_id"])["image_versions"][0]
@@ -582,7 +582,7 @@ class AdoptTest(unittest.TestCase):
         node["output"] = {"type": "image", "file": "x.png", "url": f"/media/{pid}/x.png"}
         node["ran"] = {"generation_id": "g1"}
         node["status"] = "error"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         r = self._adopt(pid, nid, "image", shot["shot_id"], self._rev(pid))
         self.assertEqual(r.status_code, 400)
         self.assertIn("尚未成功", r.get_json()["error"])
@@ -596,7 +596,7 @@ class AdoptTest(unittest.TestCase):
         node["output"] = {"type": "image", "file": "x.png", "url": f"/media/{pid}/x.png"}
         node["ran"] = {"provider": "volcano", "model": "m"}  # 無 generation_id
         node["status"] = "done"
-        self.store.save_project(plan)
+        self.store.save_project(plan, create=True)
         r = self._adopt(pid, nid, "image", shot["shot_id"], self._rev(pid))
         self.assertEqual(r.status_code, 400)
         self.assertIn("生成來源", r.get_json()["error"])
@@ -609,7 +609,7 @@ class AdoptTest(unittest.TestCase):
         node["output"] = {"type": "image", "file": "ghost.png", "url": f"/media/{pid}/ghost.png"}
         node["ran"] = {"generation_id": "g1"}
         node["status"] = "done"
-        self.store.save_project(plan)  # 不寫檔案
+        self.store.save_project(plan, create=True)  # 不寫檔案
         r = self._adopt(pid, nid, "image", shot["shot_id"], self._rev(pid))
         self.assertEqual(r.status_code, 400)
         self.assertIn("素材不屬於", r.get_json()["error"])

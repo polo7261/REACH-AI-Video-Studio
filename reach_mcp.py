@@ -60,7 +60,7 @@ def tool_create_project(args: dict) -> dict:
         character=str(args.get("character", "")).strip(),
         location=str(args.get("location", "")).strip(),
     )
-    save_project(plan)
+    save_project(plan, create=True)  # §2.2 入口：MCP 建新專案
     return {"project_id": plan.get("id"), "title": plan.get("title"), "shots": len(plan.get("shots", [])), "plan": plan}
 
 
