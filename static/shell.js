@@ -6,7 +6,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 導演", "nav.canvas": "無限畫布", "nav.timeline": "時間軸剪輯", "tag.soon": "即將推出",
       "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件", "nav.logout": "登出",
             "acct.guest": "訪客", "acct.noLogin": "尚未登入", "acct.login": "登入", "acct.register": "申請帳號", "acct.keys": "API 與網址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
+      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.identityChanged": "帳號已變更，請重新操作", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
       "tag.paid": "付費", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，讓你的 Agent 開始創作",
@@ -87,7 +87,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 导演", "nav.canvas": "无限画布", "nav.timeline": "时间轴剪辑", "tag.soon": "即将推出",
       "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档", "nav.logout": "登出",
             "acct.guest": "访客", "acct.noLogin": "尚未登录", "acct.login": "登录", "acct.register": "申请帐号", "acct.keys": "API 与网址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
+      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.identityChanged": "账号已变更，请重新操作", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
       "tag.paid": "付费", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，让你的 Agent 开始创作",
@@ -168,7 +168,7 @@
       "nav.workbench": "Skill Workbench", "nav.director": "AI Director", "nav.canvas": "Canvas", "nav.timeline": "Timeline", "tag.soon": "Soon",
       "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs", "nav.logout": "Log out",
             "acct.guest": "Guest", "acct.noLogin": "Not signed in", "acct.login": "Sign in", "acct.register": "Request an account", "acct.keys": "APIs & Endpoints", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender Plugin",
-      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
+      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.identityChanged": "Account changed — please try again", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
       "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
       "tag.paid": "Paid", "tag.soon": "Coming soon",
       "reach.heroTitle": "REACH Video Plugin. Let your Agent start creating.",
@@ -314,10 +314,22 @@
     const open = menu.hidden;
     menu.hidden = !open; btn.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
   });
+  // 登出時清除舊版 hero 草稿殘留 key（"reach:hero-idea" 與先前命名空間方案的 "reach:hero-idea:*"）。
+  // 草稿暫存機制已依 D17 移除（登入改為原地重送），此清除僅為清掉舊版分頁可能殘留的資料。
+  const DRAFT_PREFIX = "reach:hero-idea:";
+  const draftClearAll = () => {
+    try {
+      const doomed = [DRAFT_PREFIX.slice(0, -1)];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(DRAFT_PREFIX)) doomed.push(k);
+      }
+      doomed.forEach((k) => { try { sessionStorage.removeItem(k); } catch (e) {} });
+    } catch (e) {}
+  };
   document.getElementById("logout-btn")?.addEventListener("click", async () => {
     try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
-    // 清除未送出的 hero 草稿：草稿 key 綁 sessionStorage，不綁使用者；不清除會讓下一位登入者看到前一位的輸入。
-    try { sessionStorage.removeItem("reach:hero-idea"); } catch (e) {}
+    draftClearAll();
     location.reload();  // 登出後留在此頁（匿名可瀏覽）
   });
 
@@ -326,15 +338,24 @@
 
   // 登入／註冊彈窗：表單直接內嵌，不再使用獨立 /login 頁
   let authMask = null;
+  let currentMaskToken = null;  // 彈窗實例 token：關閉/取代即失效，在途回應據此丟棄（D21）
+  let loginChain = Promise.resolve();  // 跨彈窗登入序列化：前一個登入完整結束前，後到的登入不得送出（r6 finding / D22）
   const authPost = async (path, data) => {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: JSON.stringify(data) });
     const body = await r.json().catch(() => ({}));
     return { ok: r.ok, body };
   };
-  const showAuth = (reg = false) => {
-    if (authMask) { authMask.remove(); authMask = null; }
-    authMask = document.createElement("div");
-    authMask.className = "auth-mask";
+  const showAuth = (reg = false, opts = null) => {
+    if (authMask) { authMask.remove(); authMask = null; }  // 舊彈窗被取代：其 token 失效，在途回應將被丟棄
+    // onSuccess（hero 401 流程的登入後原地重送）與 token 綁定「這個」彈窗實例：
+    // 關閉/取代後在途的登入回應不得觸發建立／reload，也不得誤用另一個彈窗的 callback
+    // （Codex S1.1 r5 finding 3 / D21）。
+    currentMaskToken = {};
+    const token = currentMaskToken;
+    const onSuccess = typeof opts?.onSuccess === "function" ? opts.onSuccess : null;
+    const mask = document.createElement("div");
+    authMask = mask;
+    mask.className = "auth-mask";
     authMask.innerHTML =
       '<div class="auth-pop card" role="dialog" aria-modal="true" aria-label="auth">' +
       '<h3>' + t("auth.title") + '</h3>' +
@@ -363,40 +384,70 @@
       '</div>' +
       '<button type="button" class="auth-later" id="auth-later">' + t("auth.later") + '</button>' +
       '</div>';
-    document.body.appendChild(authMask);
-    const close = () => { authMask?.remove(); authMask = null; };
+    document.body.appendChild(mask);
+    const close = () => { currentMaskToken = null; mask.remove(); if (authMask === mask) authMask = null; };
     const mode = (m) => {
-      authMask.querySelector("#auth-login").hidden = m === "reg";
-      authMask.querySelector("#auth-reg").hidden = m !== "reg";
-      authMask.querySelector("[data-swap=reg]").hidden = m === "reg";
-      authMask.querySelector("[data-swap=login]").hidden = m !== "reg";
+      mask.querySelector("#auth-login").hidden = m === "reg";
+      mask.querySelector("#auth-reg").hidden = m !== "reg";
+      mask.querySelector("[data-swap=reg]").hidden = m === "reg";
+      mask.querySelector("[data-swap=login]").hidden = m !== "reg";
     };
     mode(reg ? "reg" : "login");
-    authMask.addEventListener("click", (e) => {
-      if (e.target === authMask || e.target.id === "auth-later") return close();
+    mask.addEventListener("click", (e) => {
+      if (e.target === mask || e.target.id === "auth-later") return close();
       const swap = e.target.closest("[data-swap]");
       if (swap) return mode(swap.dataset.swap);
       if (e.target.closest("[data-google]")) {
-        const err = authMask.querySelector(".auth-form:not([hidden]) .auth-err");
+        const err = mask.querySelector(".auth-form:not([hidden]) .auth-err");
         if (err) { err.textContent = t("auth.googleSoon"); err.hidden = false; }
       }
     });
-    const wire = (sel, fn) => authMask.querySelector(sel).addEventListener("submit", async (e) => {
+    let busy = false;  // 提交鎖（Codex S1.1 r5 finding 2 / D21）：送出中不得重複提交
+    const wire = (sel, fn) => mask.querySelector(sel).addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (busy) return;
+      busy = true;
+      const btn = e.target.querySelector("[type=submit]");
+      if (btn) btn.disabled = true;
       const err = e.target.querySelector(".auth-err");
       err.hidden = true;
-      const fd = new FormData(e.target);
-      const res = await fn(fd);
-      if (!res.ok) { err.textContent = res.body.error || t("auth.failed"); err.hidden = false; }
+      try {
+        const fd = new FormData(e.target);
+        const res = await fn(fd);
+        if (token !== currentMaskToken) return;  // 回應抵達時彈窗已關閉/被取代 → 丟棄，不觸發任何 callback
+        if (!res.ok) { err.textContent = res.body.error || t("auth.failed"); err.hidden = false; }
+      } finally {
+        busy = false;
+        if (btn) btn.disabled = false;
+      }
     });
     wire("#auth-login", async (fd) => {
-      const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
-      if (res.ok) location.reload();  // 重新載入以套用 g.user 登入態
-      return res;
+      // 跨彈窗登入序列化（Codex S1.1 r6 finding / D22）：前一個登入完整結束後才送出，
+      // 避免舊回應的 Set-Cookie 在新登入之後落地、使 callback 以舊 session 重送。
+      // 鎖在彈窗關閉／被取代時保留，由 finally 釋放；排到時彈窗已關閉（token 失效）→ 不送出。
+      const prev = loginChain;
+      let release;
+      loginChain = new Promise((r) => { release = r; });
+      try {
+        await prev;
+        if (token !== currentMaskToken) return { ok: false, body: {} };
+        const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
+        if (res.ok && token === currentMaskToken) {
+          close();
+          const uid = res.body?.user?.id;
+          if (uid != null) {
+            // 原地重送（hero 401 流程）：session cookie 已設，POST 帶 X-Requested-With 通過 CSRF；
+            // onSuccess 由 token/提交鎖保證每個彈窗生命週期最多執行 1 次。
+            if (onSuccess) onSuccess(uid);
+            else location.reload();  // 重新載入以套用 g.user 登入態
+          } else location.reload();  // 回應缺少 user.id：保守 fallback
+        }
+        return res;
+      } finally { release(); }
     });
     wire("#auth-reg", async (fd) => {
       const res = await authPost("/api/auth/register", { email: fd.get("email"), password: fd.get("password"), display_name: fd.get("display_name") });
-      if (res.ok) { close(); alert(res.body.message || t("auth.pending")); }
+      if (res.ok && token === currentMaskToken) { close(); alert(res.body.message || t("auth.pending")); }
       return res;
     });
   };

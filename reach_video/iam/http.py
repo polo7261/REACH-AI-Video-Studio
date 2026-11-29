@@ -97,8 +97,14 @@ def _deny(status: int, message: str):
         return jsonify({"error": message}), status
     if status == 401:
         # next 必須做 query encoding：來源路徑含 query（?pid=…&tab=…）時未編碼會被瀏覽器截斷成只剩第一個參數。
-        # quote 後由 login_page 的 request.args 自動解碼，解碼後仍會過 _safe_next，open redirect 防護不放寬。
-        return redirect("/login?next=" + quote(_safe_next(request.full_path.rstrip("?")), safe="/"))
+        # 目標以「原始編碼形式」重組：request.path 是 WSGI 解碼後的路徑，須重新編碼，否則路徑中的 %23、%3F
+        # 會在往返後變成 fragment／query 分隔符（Codex S1 複審 r2 finding 4）；query_string 本身即原始位元組，直接保留。
+        # 不可用 rstrip("?")：query 值本身可能以「?」結尾（/studio?idea=why?）會被誤刪，改以 query_string 有無判斷。
+        # quote 後由 login_page 的 request.args 自動解碼一次得到原始編碼形式，再過 _safe_next，open redirect 防護不放寬。
+        # 已知限制：WSGI PATH_INFO 已解碼，路徑中編碼的「/」（%2F）無法與真實斜線區分，往返後會成為路徑分段。
+        path = quote(request.path, safe="/")
+        target = path + "?" + request.query_string.decode("latin-1") if request.query_string else path
+        return redirect("/login?next=" + quote(_safe_next(target), safe="/"))
     return message, status
 
 

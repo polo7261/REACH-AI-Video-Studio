@@ -1,0 +1,762 @@
+diff --git a/app.py b/app.py
+index 4c29d26..66acd18 100644
+--- a/app.py
++++ b/app.py
+@@ -584,6 +584,15 @@ def api_projects():
+ 
+ @app.post("/api/projects")
+ def api_project_create():
++    # 登入後原地重送的身分比對（D23，關閉 Codex S1.1 r7 finding 的跨分頁登入競態）：
++    # 重送請求帶 X-Expected-User；與目前 session 使用者不符（含空值／非數字）→ 409、
++    # 不建立任何東西。沒帶 header → 行為不變。CSRF 維持 _csrf_ok（X-Requested-With），
++    # 本 header 不放寬任何檢查、不新增儲存。
++    expected = request.headers.get("X-Expected-User")
++    if expected is not None:
++        current_uid = str(g.user["id"]) if g.user and g.user.get("id") is not None else None
++        if current_uid is None or expected != current_uid:
++            return jsonify(error="identity_changed"), 409
+     body = request.get_json(silent=True) or {}
+     idea = str(body.get("idea", "")).strip()
+     if not idea:
+diff --git a/reach_video/iam/http.py b/reach_video/iam/http.py
+index 5c36bc3..4dbaf57 100644
+--- a/reach_video/iam/http.py
++++ b/reach_video/iam/http.py
+@@ -97,8 +97,14 @@ def _deny(status: int, message: str):
+         return jsonify({"error": message}), status
+     if status == 401:
+         # next 必須做 query encoding：來源路徑含 query（?pid=…&tab=…）時未編碼會被瀏覽器截斷成只剩第一個參數。
+-        # quote 後由 login_page 的 request.args 自動解碼，解碼後仍會過 _safe_next，open redirect 防護不放寬。
+-        return redirect("/login?next=" + quote(_safe_next(request.full_path.rstrip("?")), safe="/"))
++        # 目標以「原始編碼形式」重組：request.path 是 WSGI 解碼後的路徑，須重新編碼，否則路徑中的 %23、%3F
++        # 會在往返後變成 fragment／query 分隔符（Codex S1 複審 r2 finding 4）；query_string 本身即原始位元組，直接保留。
++        # 不可用 rstrip("?")：query 值本身可能以「?」結尾（/studio?idea=why?）會被誤刪，改以 query_string 有無判斷。
++        # quote 後由 login_page 的 request.args 自動解碼一次得到原始編碼形式，再過 _safe_next，open redirect 防護不放寬。
++        # 已知限制：WSGI PATH_INFO 已解碼，路徑中編碼的「/」（%2F）無法與真實斜線區分，往返後會成為路徑分段。
++        path = quote(request.path, safe="/")
++        target = path + "?" + request.query_string.decode("latin-1") if request.query_string else path
++        return redirect("/login?next=" + quote(_safe_next(target), safe="/"))
+     return message, status
+ 
+ 
+diff --git a/static/home.js b/static/home.js
+index 1890696..1a2b8b6 100644
+--- a/static/home.js
++++ b/static/home.js
+@@ -4,17 +4,6 @@
+   const t = (k) => window.REACH.t(k);
+   const STEP_KEY = { script: "tool.script", character: "tool.character", keyframe: "tool.keyframe", video: "tool.video", tts: "tool.tts" };
+   let cfg = null, projects = [];
+-  const IDEA_KEY = "reach:hero-idea";
+-  // sessionStorage 可能被瀏覽器禁用（無痕／隱私模式讀寫拋 SecurityError）；草稿暫存是輔助功能，
+-  // 任何存取失敗都必須吞掉，不得中斷首頁初始化（Codex R2 複審 blocker B1）。
+-  const draft = {
+-    get: () => { try { return sessionStorage.getItem(IDEA_KEY); } catch { return null; } },
+-    set: (v) => { try { sessionStorage.setItem(IDEA_KEY, v); } catch {} },
+-    clear: () => { try { sessionStorage.removeItem(IDEA_KEY); } catch {} },
+-  };
+-  const ideaEl = $("#hero-idea");
+-  // 登入成功會 location.reload()，先把未送出的想法暫存，reload 後還原，避免輸入被清掉。
+-  if (ideaEl) ideaEl.value = draft.get() || "";
+ 
+   function toast(msg, isErr = false) {
+     const el = document.createElement("div");
+@@ -22,19 +11,33 @@
+     document.body.appendChild(el); setTimeout(() => el.remove(), isErr ? 6000 : 3000);
+   }
+ 
+-  async function start() {
++  // 匿名送出 → 401：開啟登入彈窗並帶 onSuccess；登入成功後 shell.js 呼叫 onSuccess(uid) 以
++  // textarea 目前的值原地重送，取代先前的草稿暫存＋reload（D17 簡化方案；r2–r4 草稿類
++  // findings 因機制移除而關閉）。重送帶 X-Expected-User（D23，Codex S1.1 r7 finding 的
++  // 伺服器端關閉）：與 session 使用者不符 → 409 → toast＋reload，不保留 textarea。
++  // CSRF：POST 帶 X-Requested-With 即通過 gate 的 header 檢查（_csrf_ok），登入回應已設
++  // session cookie，重送不需任何 token、不放寬 CSRF。
++  async function start(expectedUid = null) {
+     const idea = $("#hero-idea").value.trim();
+     if (!idea) { toast(t("common.needIdea"), true); $("#hero-idea").focus(); return; }
+     const btn = $("#hero-start"); btn.disabled = true;
+     try {
+       const res = await fetch("/api/projects", {
+-        method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
++        method: "POST",
++        headers: {
++          "Content-Type": "application/json", "X-Requested-With": "fetch",
++          ...(typeof expectedUid === "string" || typeof expectedUid === "number" ? { "X-Expected-User": String(expectedUid) } : {}),
++        },
+         body: JSON.stringify({ idea }),
+       });
+-      if (res.status === 401) { window.REACH?.showAuth?.(); btn.disabled = false; return; }
++      if (res.status === 401) { window.REACH?.showAuth?.(false, { onSuccess: (uid) => start(uid) }); btn.disabled = false; return; }
++      if (res.status === 409) {
++        toast(t("auth.identityChanged"), true);  // 帳號已變更：不保留 textarea，重新開始
++        location.reload();
++        return;
++      }
+       const body = await res.json();
+       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+-      draft.clear();
+       location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
+     } catch (err) { toast(err.message, true); btn.disabled = false; }
+   }
+@@ -63,8 +66,7 @@
+       </a>`).join("");
+   }
+ 
+-  ideaEl?.addEventListener("input", () => draft.set(ideaEl.value));
+-  $("#hero-start").addEventListener("click", start);
++  $("#hero-start").addEventListener("click", () => start());  // 明確無參數：不可把 Event 物件當 expectedUid（r8 finding）
+   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
+   window.REACH.onLang(() => { renderModels(); renderRecent(); });
+ 
+diff --git a/static/shell.js b/static/shell.js
+index 2a2c3a7..f5535dc 100644
+--- a/static/shell.js
++++ b/static/shell.js
+@@ -6,7 +6,7 @@
+       "nav.workbench": "Skill 工作台", "nav.director": "AI 導演", "nav.canvas": "無限畫布", "nav.timeline": "時間軸剪輯", "tag.soon": "即將推出",
+       "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件", "nav.logout": "登出",
+             "acct.guest": "訪客", "acct.noLogin": "尚未登入", "acct.login": "登入", "acct.register": "申請帳號", "acct.keys": "API 與網址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
+-      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
++      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.identityChanged": "帳號已變更，請重新操作", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
+       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
+       "tag.paid": "付費", "tag.soon": "待推出",
+       "reach.heroTitle": "REACH Video Plugin，讓你的 Agent 開始創作",
+@@ -87,7 +87,7 @@
+       "nav.workbench": "Skill 工作台", "nav.director": "AI 导演", "nav.canvas": "无限画布", "nav.timeline": "时间轴剪辑", "tag.soon": "即将推出",
+       "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档", "nav.logout": "登出",
+             "acct.guest": "访客", "acct.noLogin": "尚未登录", "acct.login": "登录", "acct.register": "申请帐号", "acct.keys": "API 与网址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
+-      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
++      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.identityChanged": "账号已变更，请重新操作", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
+       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
+       "tag.paid": "付费", "tag.soon": "待推出",
+       "reach.heroTitle": "REACH Video Plugin，让你的 Agent 开始创作",
+@@ -168,7 +168,7 @@
+       "nav.workbench": "Skill Workbench", "nav.director": "AI Director", "nav.canvas": "Canvas", "nav.timeline": "Timeline", "tag.soon": "Soon",
+       "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs", "nav.logout": "Log out",
+             "acct.guest": "Guest", "acct.noLogin": "Not signed in", "acct.login": "Sign in", "acct.register": "Request an account", "acct.keys": "APIs & Endpoints", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender Plugin",
+-      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
++      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.identityChanged": "Account changed — please try again", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
+       "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
+       "tag.paid": "Paid", "tag.soon": "Coming soon",
+       "reach.heroTitle": "REACH Video Plugin. Let your Agent start creating.",
+@@ -314,10 +314,22 @@
+     const open = menu.hidden;
+     menu.hidden = !open; btn.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
+   });
++  // 登出時清除舊版 hero 草稿殘留 key（"reach:hero-idea" 與先前命名空間方案的 "reach:hero-idea:*"）。
++  // 草稿暫存機制已依 D17 移除（登入改為原地重送），此清除僅為清掉舊版分頁可能殘留的資料。
++  const DRAFT_PREFIX = "reach:hero-idea:";
++  const draftClearAll = () => {
++    try {
++      const doomed = [DRAFT_PREFIX.slice(0, -1)];
++      for (let i = 0; i < sessionStorage.length; i++) {
++        const k = sessionStorage.key(i);
++        if (k && k.startsWith(DRAFT_PREFIX)) doomed.push(k);
++      }
++      doomed.forEach((k) => { try { sessionStorage.removeItem(k); } catch (e) {} });
++    } catch (e) {}
++  };
+   document.getElementById("logout-btn")?.addEventListener("click", async () => {
+     try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
+-    // 清除未送出的 hero 草稿：草稿 key 綁 sessionStorage，不綁使用者；不清除會讓下一位登入者看到前一位的輸入。
+-    try { sessionStorage.removeItem("reach:hero-idea"); } catch (e) {}
++    draftClearAll();
+     location.reload();  // 登出後留在此頁（匿名可瀏覽）
+   });
+ 
+@@ -326,15 +338,24 @@
+ 
+   // 登入／註冊彈窗：表單直接內嵌，不再使用獨立 /login 頁
+   let authMask = null;
++  let currentMaskToken = null;  // 彈窗實例 token：關閉/取代即失效，在途回應據此丟棄（D21）
++  let loginChain = Promise.resolve();  // 跨彈窗登入序列化：前一個登入完整結束前，後到的登入不得送出（r6 finding / D22）
+   const authPost = async (path, data) => {
+     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: JSON.stringify(data) });
+     const body = await r.json().catch(() => ({}));
+     return { ok: r.ok, body };
+   };
+-  const showAuth = (reg = false) => {
+-    if (authMask) { authMask.remove(); authMask = null; }
+-    authMask = document.createElement("div");
+-    authMask.className = "auth-mask";
++  const showAuth = (reg = false, opts = null) => {
++    if (authMask) { authMask.remove(); authMask = null; }  // 舊彈窗被取代：其 token 失效，在途回應將被丟棄
++    // onSuccess（hero 401 流程的登入後原地重送）與 token 綁定「這個」彈窗實例：
++    // 關閉/取代後在途的登入回應不得觸發建立／reload，也不得誤用另一個彈窗的 callback
++    // （Codex S1.1 r5 finding 3 / D21）。
++    currentMaskToken = {};
++    const token = currentMaskToken;
++    const onSuccess = typeof opts?.onSuccess === "function" ? opts.onSuccess : null;
++    const mask = document.createElement("div");
++    authMask = mask;
++    mask.className = "auth-mask";
+     authMask.innerHTML =
+       '<div class="auth-pop card" role="dialog" aria-modal="true" aria-label="auth">' +
+       '<h3>' + t("auth.title") + '</h3>' +
+@@ -363,40 +384,70 @@
+       '</div>' +
+       '<button type="button" class="auth-later" id="auth-later">' + t("auth.later") + '</button>' +
+       '</div>';
+-    document.body.appendChild(authMask);
+-    const close = () => { authMask?.remove(); authMask = null; };
++    document.body.appendChild(mask);
++    const close = () => { currentMaskToken = null; mask.remove(); if (authMask === mask) authMask = null; };
+     const mode = (m) => {
+-      authMask.querySelector("#auth-login").hidden = m === "reg";
+-      authMask.querySelector("#auth-reg").hidden = m !== "reg";
+-      authMask.querySelector("[data-swap=reg]").hidden = m === "reg";
+-      authMask.querySelector("[data-swap=login]").hidden = m !== "reg";
++      mask.querySelector("#auth-login").hidden = m === "reg";
++      mask.querySelector("#auth-reg").hidden = m !== "reg";
++      mask.querySelector("[data-swap=reg]").hidden = m === "reg";
++      mask.querySelector("[data-swap=login]").hidden = m !== "reg";
+     };
+     mode(reg ? "reg" : "login");
+-    authMask.addEventListener("click", (e) => {
+-      if (e.target === authMask || e.target.id === "auth-later") return close();
++    mask.addEventListener("click", (e) => {
++      if (e.target === mask || e.target.id === "auth-later") return close();
+       const swap = e.target.closest("[data-swap]");
+       if (swap) return mode(swap.dataset.swap);
+       if (e.target.closest("[data-google]")) {
+-        const err = authMask.querySelector(".auth-form:not([hidden]) .auth-err");
++        const err = mask.querySelector(".auth-form:not([hidden]) .auth-err");
+         if (err) { err.textContent = t("auth.googleSoon"); err.hidden = false; }
+       }
+     });
+-    const wire = (sel, fn) => authMask.querySelector(sel).addEventListener("submit", async (e) => {
++    let busy = false;  // 提交鎖（Codex S1.1 r5 finding 2 / D21）：送出中不得重複提交
++    const wire = (sel, fn) => mask.querySelector(sel).addEventListener("submit", async (e) => {
+       e.preventDefault();
++      if (busy) return;
++      busy = true;
++      const btn = e.target.querySelector("[type=submit]");
++      if (btn) btn.disabled = true;
+       const err = e.target.querySelector(".auth-err");
+       err.hidden = true;
+-      const fd = new FormData(e.target);
+-      const res = await fn(fd);
+-      if (!res.ok) { err.textContent = res.body.error || t("auth.failed"); err.hidden = false; }
++      try {
++        const fd = new FormData(e.target);
++        const res = await fn(fd);
++        if (token !== currentMaskToken) return;  // 回應抵達時彈窗已關閉/被取代 → 丟棄，不觸發任何 callback
++        if (!res.ok) { err.textContent = res.body.error || t("auth.failed"); err.hidden = false; }
++      } finally {
++        busy = false;
++        if (btn) btn.disabled = false;
++      }
+     });
+     wire("#auth-login", async (fd) => {
+-      const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
+-      if (res.ok) location.reload();  // 重新載入以套用 g.user 登入態
+-      return res;
++      // 跨彈窗登入序列化（Codex S1.1 r6 finding / D22）：前一個登入完整結束後才送出，
++      // 避免舊回應的 Set-Cookie 在新登入之後落地、使 callback 以舊 session 重送。
++      // 鎖在彈窗關閉／被取代時保留，由 finally 釋放；排到時彈窗已關閉（token 失效）→ 不送出。
++      const prev = loginChain;
++      let release;
++      loginChain = new Promise((r) => { release = r; });
++      try {
++        await prev;
++        if (token !== currentMaskToken) return { ok: false, body: {} };
++        const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
++        if (res.ok && token === currentMaskToken) {
++          close();
++          const uid = res.body?.user?.id;
++          if (uid != null) {
++            // 原地重送（hero 401 流程）：session cookie 已設，POST 帶 X-Requested-With 通過 CSRF；
++            // onSuccess 由 token/提交鎖保證每個彈窗生命週期最多執行 1 次。
++            if (onSuccess) onSuccess(uid);
++            else location.reload();  // 重新載入以套用 g.user 登入態
++          } else location.reload();  // 回應缺少 user.id：保守 fallback
++        }
++        return res;
++      } finally { release(); }
+     });
+     wire("#auth-reg", async (fd) => {
+       const res = await authPost("/api/auth/register", { email: fd.get("email"), password: fd.get("password"), display_name: fd.get("display_name") });
+-      if (res.ok) { close(); alert(res.body.message || t("auth.pending")); }
++      if (res.ok && token === currentMaskToken) { close(); alert(res.body.message || t("auth.pending")); }
+       return res;
+     });
+   };
+diff --git a/tests/test_home_draft_storage.js b/tests/test_home_draft_storage.js
+index 72deb6b..52e40a9 100644
+--- a/tests/test_home_draft_storage.js
++++ b/tests/test_home_draft_storage.js
+@@ -1,6 +1,6 @@
+-// S1-R2-B1 回歸：sessionStorage 被瀏覽器禁用時，home.js 不得中斷初始化；
+-// 草稿還原／暫存／清除在儲存可用時仍運作。
+-// S1-F1 回歸：登出必須清除未送出的 hero 草稿（草稿不綁使用者，不清除會跨帳號殘留）。
++// D17 簡化方案回歸：hero 草稿的 sessionStorage 暫存／還原／認領機制已移除。
++// 新行為：匿名送出 → 401 → showAuth({ onSuccess: retry })；登入成功原地重送（不 reload）。
++// 保留：登出清除舊版殘留 key（"reach:hero-idea" 與 "reach:hero-idea:*"）。
+ //   node --test tests/test_home_draft_storage.js
+ "use strict";
+ 
+@@ -13,98 +13,337 @@ const SOURCE = fs.readFileSync("static/home.js", "utf8");
+ const SHELL_SOURCE = fs.readFileSync("static/shell.js", "utf8");
+ 
+ class Element {
+-  constructor() { this.value = ""; this.handlers = {}; this.children = {}; }
++  constructor() { this.value = ""; this.handlers = {}; this.children = {}; this.dataset = {}; this.hidden = false; this.textContent = ""; this.innerHTML = ""; }
+   addEventListener(k, v) { this.handlers[k] = v; }
+-  setAttribute() {} focus() {} remove() {} appendChild() {}
++  setAttribute() {} focus() {} remove() {} appendChild() {} closest() { return null; }
+   querySelector(k) { return (this.children[k] ||= new Element()); }
+ }
+ 
+-function harness(storage, fetchImpl) {
++class FormDataStub {
++  get(k) { return k === "email" ? "a@b.c" : "pw"; }
++}
++
++const mapStorage = () => { const data = new Map(); return { data,
++  storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k), key: (i) => [...data.keys()][i] ?? null, get length() { return data.size; } } }; };
++
++const recorder = (impl) => {
++  const calls = [];
++  const fetchImpl = async (path, options = {}) => {
++    calls.push({ path, method: options.method || "GET", body: options.body || null, headers: options.headers || {} });
++    return impl(path, options);
++  };
++  return { calls, fetchImpl };
++};
++const postedProjects = (calls) => calls.filter((c) => c.path === "/api/projects" && c.method === "POST");
++
++// --- home.js：401 → showAuth({onSuccess}) → 原地重送
++function homeHarness(fetchImpl) {
+   const els = Object.fromEntries(["#hero-idea", "#hero-start", "#model-strip", "#recent"].map((k) => [k, new Element()]));
++  const { data, storage } = mapStorage();
++  const authCalls = [];
+   const ctx = {
+-    console, setTimeout() {},
++    console, setTimeout() {}, FormData: FormDataStub,
+     document: { querySelector: (s) => els[s], querySelectorAll: () => [], getElementById: () => null, createElement: () => new Element(), body: { appendChild() {} } },
+     sessionStorage: storage,
+     localStorage: { getItem: () => null, setItem() {} },
+-    location: { pathname: "/", href: "", reload() {} },
+-    window: { REACH: { t: (x) => x, showAuth() {}, onLang() {} } },
++    location: { pathname: "/", href: "", reload() { ctx.reloaded = true; } },
++    window: { REACH: { t: (x) => x, onLang() {}, showAuth: (reg, opts) => authCalls.push({ reg, opts }) } },
+     fetch: fetchImpl,
+   };
++  ctx.reloaded = false;
+   vm.createContext(ctx);
+   vm.runInContext(SOURCE, ctx);
+-  return { ctx, els };
++  return { ctx, els, data, authCalls };
+ }
+ 
+-test("sessionStorage 禁用（讀寫清除皆拋 SecurityError）→ 初始化完成且事件已註冊", () => {
+-  const blocked = { getItem() { throw new Error("SecurityError: storage is disabled"); },
+-                    setItem() { throw new Error("SecurityError: storage is disabled"); },
+-                    removeItem() { throw new Error("SecurityError: storage is disabled"); } };
+-  const h = harness(blocked, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }));
+-  assert.equal(typeof h.els["#hero-start"].handlers.click, "function", "「開始創作」事件必須已註冊");
+-  assert.equal(h.els["#hero-idea"].value, "");
+-});
+-
+-test("儲存可用 → reload 後草稿還原；建立成功後清除並導向 /studio", async () => {
+-  const data = new Map();
+-  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+-  let h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) }));
+-  h.els["#hero-idea"].value = "unsent draft";
+-  h.els["#hero-idea"].handlers.input();
+-  assert.equal(data.get("reach:hero-idea"), "unsent draft");
+-  h = harness(storage, async () => ({ status: 200, ok: true, json: async () => ({ projects: [] }) })); // 模擬 reload
+-  assert.equal(h.els["#hero-idea"].value, "unsent draft", "草稿應被還原");
+-  h.els["#hero-idea"].value = "新的想法";
+-  h.els["#hero-idea"].handlers.input();
+-  h = harness(storage, async (path, options) => {
+-    assert.equal(options.headers["X-Requested-With"], "fetch");
+-    return { status: 200, ok: true, json: async () => ({ plan: { id: "aaaaaaaaaa" } }) };
++const okResp = (body) => ({ status: 200, ok: true, json: async () => body });
++
++test("匿名輸入 → 401 → showAuth 帶 onSuccess；sessionStorage 全程未寫入", async () => {
++  const rec = recorder((path) => (path === "/api/projects" ? { status: 401, ok: false, json: async () => ({}) } : okResp({})));
++  const h = homeHarness(rec.fetchImpl);
++  h.els["#hero-idea"].value = "雨夜紙鶴";
++  await h.els["#hero-start"].handlers.click();
++  assert.equal(h.authCalls.length, 1, "401 必須開啟登入彈窗");
++  assert.equal(typeof h.authCalls[0].opts.onSuccess, "function", "彈窗必須帶 onSuccess 供登入後重送");
++  assert.equal(postedProjects(rec.calls).length, 1);
++  assert.equal(h.data.size, 0, "sessionStorage 不得寫入任何 hero 文字");
++  assert.equal(h.ctx.reloaded, false, "401 當下不得 reload");
++});
++
++test("登入成功 → onSuccess 原地重送：以同一段文字再送 1 次建立請求、不 reload", async () => {
++  let projectCount = 0;
++  const rec = recorder((path, options) => {
++    if (path === "/api/projects" && options?.method === "POST" && projectCount++ === 0) {
++      return { status: 401, ok: false, json: async () => ({}) };
++    }
++    return okResp({ plan: { id: "aaaaaaaaaa" } });
+   });
++  const h = homeHarness(rec.fetchImpl);
++  h.els["#hero-idea"].value = "雨夜紙鶴";
++  await h.els["#hero-start"].handlers.click();          // 第一次：401 → 開彈窗
++  assert.equal(h.authCalls.length, 1);
++  await h.authCalls[0].opts.onSuccess(7);               // 模擬 shell.js 登入成功後帶 uid 呼叫 onSuccess
++  const posts = postedProjects(rec.calls);
++  assert.equal(posts.length, 2, "整個流程只送 2 次建立請求：1 次 401 + 登入後 1 次重送");
++  assert.equal(JSON.parse(posts[1].body).idea, "雨夜紙鶴", "重送必須用 textarea 目前的值");
++  assert.equal(posts[1].headers["X-Expected-User"], "7", "重送必須帶 X-Expected-User（D23）");
++  assert.equal(h.ctx.location.href, "/studio?pid=aaaaaaaaaa", "建立成功導向 /studio");
++  assert.equal(h.ctx.reloaded, false, "登入後原地重送，不得 reload");
++  assert.equal(h.data.size, 0, "sessionStorage 不得寫入 hero 文字");
++});
++
++test("r8-D23：重送收到 409（帳號已變更）→ toast、reload、不導向 /studio", async () => {
++  let projectCount = 0;
++  const rec = recorder((path, options) => {
++    if (path === "/api/projects" && options?.method === "POST" && projectCount++ === 0) {
++      return { status: 401, ok: false, json: async () => ({}) };
++    }
++    return { status: 409, ok: false, json: async () => ({ error: "identity_changed" }) };
++  });
++  const h = homeHarness(rec.fetchImpl);
++  h.els["#hero-idea"].value = "雨夜紙鶴";
++  await h.els["#hero-start"].handlers.click();
++  await h.authCalls[0].opts.onSuccess(9);   // r7 時序：登入回應宣稱 uid 9，但伺服器 session 已是別人
++  const posts = postedProjects(rec.calls);
++  assert.equal(posts.length, 2);
++  assert.equal(posts[1].headers["X-Expected-User"], "9", "重送必須帶 X-Expected-User");
++  assert.equal(h.ctx.reloaded, true, "409 必須 reload（textarea 不保留）");
++  assert.notEqual(h.ctx.location.href, "/studio?pid=aaaaaaaaaa", "409 不得導向 /studio");
++});
++
++test("r8-f1：一般送出（click 傳入 Event 物件）不得帶 X-Expected-User、正常建立", async () => {
++  const rec = recorder((path) => (path === "/api/projects" ? okResp({ plan: { id: "aaaaaaaaaa" } }) : okResp({})));
++  const h = homeHarness(rec.fetchImpl);
++  h.els["#hero-idea"].value = "雨夜紙鶴";
++  await h.els["#hero-start"].handlers.click({ type: "click" });  // 瀏覽器會把 Event 傳給 handler
++  const posts = postedProjects(rec.calls);
++  assert.equal(posts.length, 1);
++  assert.equal("X-Expected-User" in posts[0].headers, false, "一般送出不得帶 X-Expected-User");
++  assert.equal(h.ctx.location.href, "/studio?pid=aaaaaaaaaa", "已登入者一般送出必須正常導向 /studio");
++  assert.equal(h.ctx.reloaded, false, "不得誤觸 409 reload");
++});
++
++test("D25：start 收到 Event 物件（防呆）→ 不得帶 X-Expected-User", async () => {
++  let projectCount = 0;
++  const rec = recorder((path, options) => {
++    if (path === "/api/projects" && options?.method === "POST" && projectCount++ === 0) {
++      return { status: 401, ok: false, json: async () => ({}) };
++    }
++    return okResp({ plan: { id: "aaaaaaaaaa" } });
++  });
++  const h = homeHarness(rec.fetchImpl);
++  h.els["#hero-idea"].value = "雨夜紙鶴";
++  await h.els["#hero-start"].handlers.click(new Event("click"));  // 綁定已改為無參數呼叫 start
++  assert.equal("X-Expected-User" in postedProjects(rec.calls)[0].headers, false);
++  await h.authCalls[0].opts.onSuccess(new Event("x"));            // Event 直接傳入 start（防呆路徑）
++  const posts = postedProjects(rec.calls);
++  assert.equal(posts.length, 2);
++  assert.equal("X-Expected-User" in posts[1].headers, false, "Event 物件不得被當成 X-Expected-User");
++  assert.equal(h.ctx.location.href, "/studio?pid=aaaaaaaaaa", "防呆不得影響正常重送流程");
++});
++
++test("401 後未登入（關閉彈窗）→ 不再送出、文字留在 textarea、按鈕復原", async () => {
++  const rec = recorder((path) => (path === "/api/projects" ? { status: 401, ok: false, json: async () => ({}) } : okResp({})));
++  const h = homeHarness(rec.fetchImpl);
++  h.els["#hero-idea"].value = "還沒登入的想法";
+   await h.els["#hero-start"].handlers.click();
+-  assert.equal(h.ctx.location.href, "/studio?pid=aaaaaaaaaa");
+-  assert.equal(data.has("reach:hero-idea"), false, "建立成功後應清除草稿");
++  await new Promise((r) => setTimeout(r, 0));           // 給任何意外重送機會
++  assert.equal(postedProjects(rec.calls).length, 1, "未登入不得重送");
++  assert.equal(h.els["#hero-idea"].value, "還沒登入的想法", "文字必須留在 textarea");
++  assert.equal(h.els["#hero-start"].disabled, false, "按鈕必須復原");
++  assert.equal(h.ctx.reloaded, false);
+ });
+ 
+-// --- S1-F1：登出必須清除 hero 草稿（草稿不綁使用者；不清除會讓下一位登入者看到前一位的輸入）
++// --- shell.js：登出行為與登入 onSuccess 分流
+ function shellHarness(storage, fetchImpl) {
+   const handlers = {};
+   const logoutBtn = { addEventListener: (k, v) => { handlers[k] = v; }, hidden: false, dataset: {}, setAttribute() {}, focus() {}, remove() {} };
++  const created = [];
++  const winHandlers = {};
++  const lsdata = new Map();
+   const ctx = {
+-    console, setTimeout() {},
++    console, setTimeout() {}, FormData: FormDataStub,
+     document: {
+       documentElement: { dataset: {}, lang: "" },
+       getElementById: (id) => (id === "logout-btn" ? logoutBtn : null),
+       querySelectorAll: () => [],
+       addEventListener() {},
+-      createElement: () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, querySelector: () => null, remove() {} }),
++      createElement: () => { const el = new Element(); created.push(el); return el; },
+       body: { appendChild() {} },
+     },
+     sessionStorage: storage,
+-    localStorage: { getItem: () => null, setItem() {} },
++    localStorage: { getItem: (k) => lsdata.get(k) ?? null, setItem: (k, v) => lsdata.set(k, v) },
+     location: { pathname: "/studio", href: "", reload() { ctx.reloaded = true; } },
+-    window: {},
++    window: { addEventListener: (k, v) => { (winHandlers[k] ||= []).push(v); } },
+     fetch: fetchImpl,
+   };
+   ctx.reloaded = false;
++  ctx.created = created;
+   vm.createContext(ctx);
+   vm.runInContext(SHELL_SOURCE, ctx);
+   return { ctx, handlers };
+ }
+ 
+-test("登出 → 清除 reach:hero-idea 草稿（下一位登入者不得看到前一位的未送出輸入）", async () => {
+-  const data = new Map([["reach:hero-idea", "前一位使用者的未送出想法"]]);
+-  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
++const loginVia = async (mask) => {
++  await mask.querySelector("#auth-login").handlers.submit({ preventDefault() {}, target: mask.querySelector("#auth-login") });
++};
++
++test("登出 → 清除舊版殘留 key（reach:hero-idea 與 reach:hero-idea:*）", async () => {
++  const { data, storage } = mapStorage();
++  data.set("reach:hero-idea", "舊版殘留");
++  data.set("reach:hero-idea:anon", "命名空間方案殘留");
++  data.set("reach:hero-idea:u5", "命名空間方案殘留");
++  data.set("reach:other", "不得誤刪");
+   const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({}) }));
+   assert.equal(typeof h.handlers.click, "function", "登出按鈕必須已綁事件");
+   await h.handlers.click();
+-  assert.equal(data.has("reach:hero-idea"), false, "登出後草稿必須清除");
++  assert.equal(data.has("reach:hero-idea"), false, "舊版 key 必須清除");
++  assert.equal(data.has("reach:hero-idea:anon"), false, "舊命名空間 key 必須清除");
++  assert.equal(data.has("reach:hero-idea:u5"), false, "舊命名空間 key 必須清除");
++  assert.equal(data.get("reach:other"), "不得誤刪", "無關 key 不得誤刪");
+   assert.equal(h.ctx.reloaded, true, "登出後仍應 reload");
+ });
+ 
+ test("登出且 sessionStorage 被禁用 → 不得拋錯，仍須完成登出流程", async () => {
+-  const blocked = { getItem() { throw new Error("SecurityError: storage is disabled"); },
+-                    setItem() { throw new Error("SecurityError: storage is disabled"); },
+-                    removeItem() { throw new Error("SecurityError: storage is disabled"); } };
++  const blocked = { getItem() { throw new Error("SecurityError"); }, setItem() { throw new Error("SecurityError"); },
++                    removeItem() { throw new Error("SecurityError"); } };
+   const h = shellHarness(blocked, async () => ({ status: 200, ok: true, json: async () => ({}) }));
+   await h.handlers.click();
+   assert.equal(h.ctx.reloaded, true, "儲存不可用時登出仍應完成");
+ });
++
++test("登入成功（無 onSuccess，選單／/login 頁）→ 照舊 location.reload", async () => {
++  const { storage } = mapStorage();
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({ user: { id: 5 } }) }));
++  h.ctx.window.REACH.showAuth();  // 無 opts
++  const mask = h.ctx.created.at(-1);
++  await loginVia(mask);
++  assert.equal(h.ctx.reloaded, true, "無 onSuccess 時登入後必須 reload");
++});
++
++test("登入成功（有 onSuccess）→ 呼叫 onSuccess 一次、不 reload、彈窗關閉", async () => {
++  const { storage } = mapStorage();
++  let called = 0;
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({ user: { id: 5 } }) }));
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called++; } });
++  const mask = h.ctx.created.at(-1);
++  await loginVia(mask);
++  assert.equal(called, 1, "登入成功必須呼叫 onSuccess");
++  assert.equal(h.ctx.reloaded, false, "有 onSuccess 時不得 reload");
++});
++
++test("登入失敗 → 不呼叫 onSuccess、不 reload、顯示錯誤、文字流程不受影響", async () => {
++  const { storage } = mapStorage();
++  let called = 0;
++  const h = shellHarness(storage, async () => ({ status: 401, ok: false, json: async () => ({ error: "帳號或密碼錯誤" }) }));
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called++; } });
++  const mask = h.ctx.created.at(-1);
++  await loginVia(mask);
++  assert.equal(called, 0, "登入失敗不得呼叫 onSuccess");
++  assert.equal(h.ctx.reloaded, false, "登入失敗不得 reload");
++  const err = mask.querySelector("#auth-login").children[".auth-err"];
++  assert.equal(err.hidden, false, "必須顯示錯誤訊息");
++  assert.match(err.textContent, /帳號或密碼錯誤/);
++});
++
++// --- Codex S1.1 r5 finding 2：提交鎖；finding 3：token 隔離
++const submitEv = (form) => ({ preventDefault() {}, target: form });
++
++test("r6-f2：雙擊登入 → 只送 1 次登入、只呼叫 1 次 onSuccess（=只建 1 個專案）", async () => {
++  const { storage } = mapStorage();
++  let logins = 0, called = 0;
++  const h = shellHarness(storage, async (path) => {
++    if (path === "/api/auth/login") { logins++; return { status: 200, ok: true, json: async () => ({ user: { id: 5 } }) }; }
++    return { status: 200, ok: true, json: async () => ({}) };
++  });
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called++; } });  // onSuccess 模擬 start() 重送建立專案
++  const mask = h.ctx.created.at(-1);
++  const form = mask.querySelector("#auth-login");
++  await Promise.all([form.handlers.submit(submitEv(form)), form.handlers.submit(submitEv(form))]);  // 雙擊
++  assert.equal(logins, 1, "提交鎖必須讓雙擊只送 1 次登入");
++  assert.equal(called, 1, "onSuccess 每個彈窗生命週期最多執行 1 次（=只建 1 個專案）");
++  assert.equal(h.ctx.reloaded, false);
++});
++
++test("r6-f3：開彈窗 → 關閉 → 在途登入回應才回來 → 不觸發 callback、不 reload", async () => {
++  const { storage } = mapStorage();
++  let called = 0;
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({ user: { id: 5 } }) }));
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called++; } });
++  const mask = h.ctx.created.at(-1);
++  const form = mask.querySelector("#auth-login");
++  const pending = form.handlers.submit(submitEv(form));  // 送出中（在途回應）
++  mask.handlers.click({ target: mask, id: "" });         // 使用者關閉彈窗
++  await pending;                                          // 在途回應此時才回來
++  assert.equal(called, 0, "已關閉彈窗的回應不得觸發建立專案");
++  assert.equal(h.ctx.reloaded, false, "已關閉彈窗的回應不得 reload");
++});
++
++test("r6-f3：開第二個彈窗 → 第一個彈窗的回應不得觸發第二個的 callback", async () => {
++  const { storage } = mapStorage();
++  let called1 = 0, called2 = 0;
++  const h = shellHarness(storage, async () => ({ status: 200, ok: true, json: async () => ({ user: { id: 5 } }) }));
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called1++; } });
++  const mask1 = h.ctx.created.at(-1);
++  const form1 = mask1.querySelector("#auth-login");
++  const pending1 = form1.handlers.submit(submitEv(form1));  // 彈窗一：送出中（在途回應）
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called2++; } });  // 開啟彈窗二（取代一）
++  await pending1;  // 彈窗一的在途回應回來
++  assert.equal(called1, 0, "舊彈窗回應不得觸發舊 callback");
++  assert.equal(called2, 0, "舊彈窗回應不得誤用新彈窗的 callback");
++  assert.equal(h.ctx.reloaded, false);
++});
++
++// --- Codex S1.1 r6 finding：跨彈窗登入序列化（D22）
++test("r7-f6：跨彈窗登入序列化 — 前一個登入完整結束前，後到的登入不得送出", async () => {
++  const { storage } = mapStorage();
++  let called1 = 0, called2 = 0;
++  const pending = [];  // 每個送出的登入請求一個 resolver，由測試控制回應時序
++  const h = shellHarness(storage, () => new Promise((res) => pending.push(res)));
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called1++; } });
++  const mask1 = h.ctx.created.at(-1);
++  const form1 = mask1.querySelector("#auth-login");
++  const p1 = form1.handlers.submit(submitEv(form1));           // A 登入送出（在途）
++  await Promise.resolve();
++  assert.equal(pending.length, 1, "A 的登入請求已送出");
++  mask1.handlers.click({ target: mask1, id: "" });             // 關閉 A
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called2++; } });  // 開 B
++  const mask2 = h.ctx.created.at(-1);
++  const form2 = mask2.querySelector("#auth-login");
++  const p2 = form2.handlers.submit(submitEv(form2));           // B 送出 → 必須排隊
++  await Promise.resolve();
++  assert.equal(pending.length, 1, "A 未完整結束前，B 的登入請求不得送出");
++  pending[0]({ status: 200, ok: true, json: async () => ({ user: { id: 6 } }) });  // A 回應完成
++  await p1;
++  for (let i = 0; i < 5; i++) await Promise.resolve();         // 讓 B 的佇列接續執行
++  assert.equal(pending.length, 2, "A 完整結束後，B 的登入請求才送出");
++  pending[1]({ status: 200, ok: true, json: async () => ({ user: { id: 7 } }) });  // B 回應完成
++  await p2;
++  assert.equal(called1, 0, "A 的回應不得觸發 A 的 callback（彈窗已關閉）");
++  assert.equal(called2, 1, "B 的 callback 在 B 自己的 session 下執行一次");
++  assert.equal(h.ctx.reloaded, false);
++});
++
++test("r7-f6：排隊中的登入在其彈窗被關閉後 → 請求不送出、無 callback", async () => {
++  const { storage } = mapStorage();
++  let called = 0;
++  const pending = [];
++  const h = shellHarness(storage, () => new Promise((res) => pending.push(res)));
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called++; } });
++  const mask1 = h.ctx.created.at(-1);
++  const form1 = mask1.querySelector("#auth-login");
++  const p1 = form1.handlers.submit(submitEv(form1));           // A 登入送出
++  await Promise.resolve();                                     // 讓 A 的請求實際送出
++  mask1.handlers.click({ target: mask1, id: "" });             // 關閉 A
++  h.ctx.window.REACH.showAuth(false, { onSuccess: () => { called++; } });  // 開 B
++  const mask2 = h.ctx.created.at(-1);
++  const form2 = mask2.querySelector("#auth-login");
++  const p2 = form2.handlers.submit(submitEv(form2));           // B 排隊中
++  mask2.handlers.click({ target: mask2, id: "" });             // 關閉 B
++  pending[0]({ status: 200, ok: true, json: async () => ({ user: { id: 6 } }) });  // A 完成
++  await p1; await p2;
++  for (let i = 0; i < 10; i++) await Promise.resolve();
++  assert.equal(pending.length, 1, "B 已關閉 → B 的登入請求不送出");
++  assert.equal(called, 0, "無任何 callback");
++  assert.equal(h.ctx.reloaded, false);
++});
+diff --git a/tests/test_iam.py b/tests/test_iam.py
+index 4629636..e36c118 100644
+--- a/tests/test_iam.py
++++ b/tests/test_iam.py
+@@ -205,6 +205,48 @@ class IamTest(unittest.TestCase):
+         self.assertEqual(self.c.post("/api/auth/logout", headers=H).status_code, 200)
+         self.assertEqual(self.c.get("/api/projects").status_code, 401)
+ 
++    # --- S1.1 r7 finding（D23）：登入後重送路徑的伺服器端身分比對（X-Expected-User）
++    def _project_count(self, client=None):
++        return len((client or self.c).get("/api/projects").get_json()["projects"])
++
++    def test_project_create_expected_user_match_creates(self):
++        self.login(self.c)
++        n0 = self._project_count()
++        r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": "1"})
++        self.assertEqual(r.status_code, 200)
++        self.assertEqual(self._project_count(), n0 + 1)
++
++    def test_project_create_expected_user_mismatch_409_no_create(self):
++        self.login(self.c)
++        n0 = self._project_count()
++        r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": "999"})
++        self.assertEqual(r.status_code, 409)
++        self.assertEqual(r.get_json()["error"], "identity_changed")
++        self.assertEqual(self._project_count(), n0)
++
++    def test_project_create_expected_user_other_login_uid_409(self):
++        # r7 時序模擬：callback 帶另一個登入（uid 1）的身分，但 cookie 已是 member（uid 2）
++        m = self.member()
++        n0 = self._project_count(m)
++        r = m.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": "1"})
++        self.assertEqual(r.status_code, 409)
++        self.assertEqual(self._project_count(m), n0)
++
++    def test_project_create_without_expected_user_unchanged(self):
++        self.login(self.c)
++        n0 = self._project_count()
++        r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers=H)
++        self.assertEqual(r.status_code, 200)
++        self.assertEqual(self._project_count(), n0 + 1)
++
++    def test_project_create_expected_user_empty_or_nonnumeric_409(self):
++        self.login(self.c)
++        n0 = self._project_count()
++        for bad in ("", "abc"):
++            r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": bad})
++            self.assertEqual(r.status_code, 409, bad)
++        self.assertEqual(self._project_count(), n0)
++
+     def test_csrf_blocks_cross_origin_write(self):
+         self.login(self.c)
+         r = self.c.post("/api/auth/logout", headers={"Origin": "http://evil.example"})
+@@ -302,6 +344,28 @@ class IamTest(unittest.TestCase):
+         self.assertTrue(back.headers["Location"].endswith("/studio?pid=aaaaaaaaaa&tab=voices"),
+                         back.headers["Location"])
+ 
++    def test_login_redirect_keeps_trailing_question_mark_in_query_value(self):
++        """F3-2：query 值以「?」結尾不可被誤刪（/studio?idea=why? 須原樣保留，Codex finding 2）。"""
++        r = self.c.get("/studio?idea=why?")
++        self.assertEqual(r.status_code, 302)
++        self.assertIn("next=/studio%3Fidea%3Dwhy%3F", r.headers["Location"], r.headers["Location"])
++        self.login(self.c)
++        back = self.c.get(r.headers["Location"])
++        self.assertEqual(back.status_code, 302)
++        self.assertTrue(back.headers["Location"].endswith("/studio?idea=why?"), back.headers["Location"])
++
++    def test_login_redirect_preserves_encoded_path_characters(self):
++        """F3-3：路徑中已編碼字元（%23）往返後不得變成 fragment 分隔符（Codex r2 finding 4）。"""
++        r = self.c.get("/media/aaaaaaaaaa/a%23b.png?download=1")
++        self.assertEqual(r.status_code, 302)
++        self.assertIn("next=/media/aaaaaaaaaa/a%2523b.png%3Fdownload%3D1", r.headers["Location"],
++                      r.headers["Location"])
++        self.login(self.c)
++        back = self.c.get(r.headers["Location"])
++        self.assertEqual(back.status_code, 302)
++        self.assertTrue(back.headers["Location"].endswith("/media/aaaaaaaaaa/a%23b.png?download=1"),
++                        back.headers["Location"])
++
+     def test_login_next_encoded_external_host_still_blocked(self):
+         """F3：編碼過的 //evil.com 登入後仍必須被 _safe_next 擋回 /（open redirect 防護不放寬）。"""
+         self.login(self.c)

@@ -4,17 +4,6 @@
   const t = (k) => window.REACH.t(k);
   const STEP_KEY = { script: "tool.script", character: "tool.character", keyframe: "tool.keyframe", video: "tool.video", tts: "tool.tts" };
   let cfg = null, projects = [];
-  const IDEA_KEY = "reach:hero-idea";
-  // sessionStorage 可能被瀏覽器禁用（無痕／隱私模式讀寫拋 SecurityError）；草稿暫存是輔助功能，
-  // 任何存取失敗都必須吞掉，不得中斷首頁初始化（Codex R2 複審 blocker B1）。
-  const draft = {
-    get: () => { try { return sessionStorage.getItem(IDEA_KEY); } catch { return null; } },
-    set: (v) => { try { sessionStorage.setItem(IDEA_KEY, v); } catch {} },
-    clear: () => { try { sessionStorage.removeItem(IDEA_KEY); } catch {} },
-  };
-  const ideaEl = $("#hero-idea");
-  // 登入成功會 location.reload()，先把未送出的想法暫存，reload 後還原，避免輸入被清掉。
-  if (ideaEl) ideaEl.value = draft.get() || "";
 
   function toast(msg, isErr = false) {
     const el = document.createElement("div");
@@ -22,19 +11,33 @@
     document.body.appendChild(el); setTimeout(() => el.remove(), isErr ? 6000 : 3000);
   }
 
-  async function start() {
+  // 匿名送出 → 401：開啟登入彈窗並帶 onSuccess；登入成功後 shell.js 呼叫 onSuccess(uid) 以
+  // textarea 目前的值原地重送，取代先前的草稿暫存＋reload（D17 簡化方案；r2–r4 草稿類
+  // findings 因機制移除而關閉）。重送帶 X-Expected-User（D23，Codex S1.1 r7 finding 的
+  // 伺服器端關閉）：與 session 使用者不符 → 409 → toast＋reload，不保留 textarea。
+  // CSRF：POST 帶 X-Requested-With 即通過 gate 的 header 檢查（_csrf_ok），登入回應已設
+  // session cookie，重送不需任何 token、不放寬 CSRF。
+  async function start(expectedUid = null) {
     const idea = $("#hero-idea").value.trim();
     if (!idea) { toast(t("common.needIdea"), true); $("#hero-idea").focus(); return; }
     const btn = $("#hero-start"); btn.disabled = true;
     try {
       const res = await fetch("/api/projects", {
-        method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json", "X-Requested-With": "fetch",
+          ...(typeof expectedUid === "string" || typeof expectedUid === "number" ? { "X-Expected-User": String(expectedUid) } : {}),
+        },
         body: JSON.stringify({ idea }),
       });
-      if (res.status === 401) { window.REACH?.showAuth?.(); btn.disabled = false; return; }
+      if (res.status === 401) { window.REACH?.showAuth?.(false, { onSuccess: (uid) => start(uid) }); btn.disabled = false; return; }
+      if (res.status === 409) {
+        toast(t("auth.identityChanged"), true);  // 帳號已變更：不保留 textarea，重新開始
+        location.reload();
+        return;
+      }
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      draft.clear();
       location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
     } catch (err) { toast(err.message, true); btn.disabled = false; }
   }
@@ -63,8 +66,7 @@
       </a>`).join("");
   }
 
-  ideaEl?.addEventListener("input", () => draft.set(ideaEl.value));
-  $("#hero-start").addEventListener("click", start);
+  $("#hero-start").addEventListener("click", () => start());  // 明確無參數：不可把 Event 物件當 expectedUid（r8 finding）
   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
   window.REACH.onLang(() => { renderModels(); renderRecent(); });
 

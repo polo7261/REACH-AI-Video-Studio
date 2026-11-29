@@ -584,6 +584,15 @@ def api_projects():
 
 @app.post("/api/projects")
 def api_project_create():
+    # 登入後原地重送的身分比對（D23，關閉 Codex S1.1 r7 finding 的跨分頁登入競態）：
+    # 重送請求帶 X-Expected-User；與目前 session 使用者不符（含空值／非數字）→ 409、
+    # 不建立任何東西。沒帶 header → 行為不變。CSRF 維持 _csrf_ok（X-Requested-With），
+    # 本 header 不放寬任何檢查、不新增儲存。
+    expected = request.headers.get("X-Expected-User")
+    if expected is not None:
+        current_uid = str(g.user["id"]) if g.user and g.user.get("id") is not None else None
+        if current_uid is None or expected != current_uid:
+            return jsonify(error="identity_changed"), 409
     body = request.get_json(silent=True) or {}
     idea = str(body.get("idea", "")).strip()
     if not idea:

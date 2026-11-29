@@ -205,6 +205,48 @@ class IamTest(unittest.TestCase):
         self.assertEqual(self.c.post("/api/auth/logout", headers=H).status_code, 200)
         self.assertEqual(self.c.get("/api/projects").status_code, 401)
 
+    # --- S1.1 r7 finding（D23）：登入後重送路徑的伺服器端身分比對（X-Expected-User）
+    def _project_count(self, client=None):
+        return len((client or self.c).get("/api/projects").get_json()["projects"])
+
+    def test_project_create_expected_user_match_creates(self):
+        self.login(self.c)
+        n0 = self._project_count()
+        r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": "1"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self._project_count(), n0 + 1)
+
+    def test_project_create_expected_user_mismatch_409_no_create(self):
+        self.login(self.c)
+        n0 = self._project_count()
+        r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": "999"})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json()["error"], "identity_changed")
+        self.assertEqual(self._project_count(), n0)
+
+    def test_project_create_expected_user_other_login_uid_409(self):
+        # r7 時序模擬：callback 帶另一個登入（uid 1）的身分，但 cookie 已是 member（uid 2）
+        m = self.member()
+        n0 = self._project_count(m)
+        r = m.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": "1"})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(self._project_count(m), n0)
+
+    def test_project_create_without_expected_user_unchanged(self):
+        self.login(self.c)
+        n0 = self._project_count()
+        r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self._project_count(), n0 + 1)
+
+    def test_project_create_expected_user_empty_or_nonnumeric_409(self):
+        self.login(self.c)
+        n0 = self._project_count()
+        for bad in ("", "abc"):
+            r = self.c.post("/api/projects", json={"idea": "雨夜紙鶴"}, headers={**H, "X-Expected-User": bad})
+            self.assertEqual(r.status_code, 409, bad)
+        self.assertEqual(self._project_count(), n0)
+
     def test_csrf_blocks_cross_origin_write(self):
         self.login(self.c)
         r = self.c.post("/api/auth/logout", headers={"Origin": "http://evil.example"})
@@ -300,6 +342,28 @@ class IamTest(unittest.TestCase):
         back = self.c.get(location)
         self.assertEqual(back.status_code, 302)
         self.assertTrue(back.headers["Location"].endswith("/studio?pid=aaaaaaaaaa&tab=voices"),
+                        back.headers["Location"])
+
+    def test_login_redirect_keeps_trailing_question_mark_in_query_value(self):
+        """F3-2：query 值以「?」結尾不可被誤刪（/studio?idea=why? 須原樣保留，Codex finding 2）。"""
+        r = self.c.get("/studio?idea=why?")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("next=/studio%3Fidea%3Dwhy%3F", r.headers["Location"], r.headers["Location"])
+        self.login(self.c)
+        back = self.c.get(r.headers["Location"])
+        self.assertEqual(back.status_code, 302)
+        self.assertTrue(back.headers["Location"].endswith("/studio?idea=why?"), back.headers["Location"])
+
+    def test_login_redirect_preserves_encoded_path_characters(self):
+        """F3-3：路徑中已編碼字元（%23）往返後不得變成 fragment 分隔符（Codex r2 finding 4）。"""
+        r = self.c.get("/media/aaaaaaaaaa/a%23b.png?download=1")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("next=/media/aaaaaaaaaa/a%2523b.png%3Fdownload%3D1", r.headers["Location"],
+                      r.headers["Location"])
+        self.login(self.c)
+        back = self.c.get(r.headers["Location"])
+        self.assertEqual(back.status_code, 302)
+        self.assertTrue(back.headers["Location"].endswith("/media/aaaaaaaaaa/a%23b.png?download=1"),
                         back.headers["Location"])
 
     def test_login_next_encoded_external_host_still_blocked(self):
