@@ -1,0 +1,359 @@
+diff --git a/app.py b/app.py
+index edf50de..4c29d26 100644
+--- a/app.py
++++ b/app.py
+@@ -415,7 +415,17 @@ def api_comfy_import():
+ @app.get("/api/voices")
+ def api_voices():
+     data = voices.catalog(refresh=request.args.get("refresh") == "1")
+-    return jsonify(**data, emotions=voices.EMOTIONS)
++    # 公開端點不洩漏私人克隆音色：僅「已登入者」可見 cloned。fail-closed——DB 未設定或登入態無法驗證時一律剝除。
++    # 登入態沿用 gate 已解析的 g.user（gate 內已 try-catch），不得在此二次查詢：
++    # PG 暫時不可用時二次查詢會拋例外使公開端點 500（Codex R2 複審 blocker B4）。
++    if not getattr(g, "user", None):
++        data = {**data, "cloned": []}
++    resp = jsonify(**data, emotions=voices.EMOTIONS)
++    # 快取隔離：登入者回應含 cloned，若上游代理/CDN 依 URL 快取 GET，匿名請求可能直接命中該回應而繞過剝除。
++    # no-store 禁止共用快取；Vary: Cookie 讓快取層依身分分桶。
++    resp.headers["Cache-Control"] = "private, no-store"
++    resp.headers["Vary"] = "Cookie"
++    return resp
+ 
+ 
+ @app.post("/api/voices/clone")
+diff --git a/reach_video/iam/http.py b/reach_video/iam/http.py
+index e207d0d..5c36bc3 100644
+--- a/reach_video/iam/http.py
++++ b/reach_video/iam/http.py
+@@ -6,7 +6,7 @@ import os
+ import re
+ import time
+ from collections import defaultdict, deque
+-from urllib.parse import urlsplit
++from urllib.parse import quote, urlsplit
+ 
+ from flask import Blueprint, Flask, g, jsonify, redirect, render_template, request
+ 
+@@ -14,29 +14,29 @@ from . import db, service
+ from .service import IamError
+ 
+ COOKIE = "reach_session"
+-PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/me", "/api/auth/redeem", "/api/auth/register", "/favicon.ico"}
+-PUBLIC_PREFIXES = ("/static/",)
++# 匿名可存取的「公開」端點（Public Allowlist）：登入／註冊／兌換，以及服務行銷／文件／設定頁需要的唯讀資料。
++# 其餘 /api/* 一律 default-deny（需登入）。
++PUBLIC_PATHS = {
++    "/login",
++    "/favicon.ico",
++    "/api/auth/login",
++    "/api/auth/register",
++    "/api/auth/redeem",
++    "/api/config",           # 公開設定（key_mask 由 redact 移除）
++    "/api/voices",           # 公開聲音目錄
++    "/api/comfy/models",     # 本機 ComfyUI 模型清單
++    "/api/skills",
++    "/api/docs",
++}
++PUBLIC_PREFIXES = ("/static/", "/api/skills/", "/api/docs/")
+ # 僅 admin 以上：供應商金鑰與路由設定
+ ADMIN_ONLY = ("/api/providers", "/api/routing", "/api/config/local", "/api/config/test")
+ ADMIN_ONLY_METHODS = {"/api/routing": {"PUT"}}
+ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+-# 需要帳戶的「生成」動作（會呼叫外部付費模型）：出圖、出片、畫布執行、配音、旁白、劇本擴寫、AI 對話、聲音複製／試聽、供應商測試
+-GEN_PATH_RE = re.compile(
+-    r"^/api/(config/test|voices/clone)$"
+-    r"|^/api/projects$"  # 一句話建專案＝自動規劃分鏡，視為生成
+-    r"|/characters$"
+-    r"|/characters/[^/]+/regenerate$"
+-    r"|/shots/[^/]+/(image|video)$"
+-    r"|/canvas/run$"
+-    r"|/canvas/[^/]+/audio-plan$"
+-    r"|/(tts|narration)$"
+-    r"|/voices/preview$"
+-    r"|/script/expand$"
+-    r"|/director/chat$"
+-    r"|/workbench/[^/]+/chat$"
+-)
+-# F08：Adopt／Bind 是會改寫分鏡版本／身份關聯的 mutation，需登入身份（非付費生成，但同樣要求帳戶）。
+-AUTH_MUTATION_RE = re.compile(r"/canvas/[^/]+/(adopt|bind)$")
++# 需登入的應用頁面（匿名 → 302 /login）。其餘頁面（首頁／文件／插件／下載）公開。
++PRIVATE_PAGES = ("/studio", "/assets", "/canvas", "/workbench", "/director")
++# 需登入的資源前綴：專案素材媒體檔依 THREAT_MODEL 僅登入者可讀（專案級授權於 S2 再補）。
++LOGIN_PREFIXES = ("/media/",)
+ LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
+ REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
+ 
+@@ -96,7 +96,9 @@ def _deny(status: int, message: str):
+     if request.path.startswith("/api/"):
+         return jsonify({"error": message}), status
+     if status == 401:
+-        return redirect("/login?next=" + _safe_next(request.full_path.rstrip("?")))
++        # next 必須做 query encoding：來源路徑含 query（?pid=…&tab=…）時未編碼會被瀏覽器截斷成只剩第一個參數。
++        # quote 後由 login_page 的 request.args 自動解碼，解碼後仍會過 _safe_next，open redirect 防護不放寬。
++        return redirect("/login?next=" + quote(_safe_next(request.full_path.rstrip("?")), safe="/"))
+     return message, status
+ 
+ 
+@@ -106,12 +108,26 @@ def _secure_cookie() -> bool:
+     return os.environ.get("APP_ENV", "production") != "development" and os.environ.get("COOKIE_SECURE", "true").lower() != "false"
+ 
+ 
++def _private_page(path: str) -> bool:
++    return any(path == p or path.startswith(p + "/") for p in PRIVATE_PAGES)
++
++
+ def gate():
+-    """每個請求必經：匿名可瀏覽；「生成」動作與管理 API 需登入（allowlist 例外）。"""
++    """Default-deny gate：所有 /api/* 預設要求登入，只有 Public Allowlist 例外。
++
++    非 API 頁面：首頁／文件／插件／下載公開可瀏覽；studio/assets/canvas/workbench/director
++    等應用頁面需登入（匿名 → 302 /login）。"""
+     g.user = None
+     g.session_id = None
+     path = request.path
+     if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
++        # 公開端點仍解析有效 Session（僅在 DB 已設定時），讓 redact() 能對 owner/admin 保留 key_mask；
++        # DB 未設定或解析失敗時一律按匿名處理（fail-closed：遮蔽，公開頁不得 500）。
++        if db.configured():
++            try:
++                g.user = service.session_user(request.cookies.get(COOKIE, ""))
++            except Exception:
++                g.user = None
+         return None
+     if _dev_anonymous():
+         return None
+@@ -127,12 +143,10 @@ def gate():
+             return _deny(403, "權限不足：需要管理員")
+         return None
+     if not user:
+-        # 唯一關卡：匿名者可瀏覽頁面與操作資料，但「生成」動作與 Adopt／Bind 需先登入／註冊
+-        if request.method not in SAFE_METHODS:
+-            if AUTH_MUTATION_RE.search(path):
+-                return _deny(401, "請先登入後再採用")
+-            if GEN_PATH_RE.search(path):
+-                return _deny(401, "請先登入後再生成")
++        if path.startswith("/api/"):
++            return _deny(401, "請先登入")
++        if path.startswith(LOGIN_PREFIXES) or _private_page(path):
++            return _deny(401, "請先登入")
+     return None
+ 
+ 
+@@ -181,8 +195,16 @@ def _body() -> dict:
+ 
+ @bp.get("/login")
+ def login_page():
+-    """登入頁已取消：登入／註冊改由右上角帳戶選單的彈出視窗處理。"""
+-    return redirect(_safe_next(request.args.get("next", "/")))
++    """未登入 → 顯示首頁（內含登入彈窗）；已登入 → 回 next。"""
++    user = getattr(g, "user", None)
++    if user is None and db.configured():
++        try:
++            user = service.session_user(request.cookies.get(COOKIE, ""))
++        except Exception:
++            user = None  # DB 異常時按未登入處理；公開頁不得因殘留 cookie 而 500
++    if user:
++        return redirect(_safe_next(request.args.get("next", "/")))
++    return render_template("home.html")
+ 
+ 
+ @bp.post("/api/auth/login")
+diff --git a/static/home.js b/static/home.js
+index ea472b7..1890696 100644
+--- a/static/home.js
++++ b/static/home.js
+@@ -4,6 +4,17 @@
+   const t = (k) => window.REACH.t(k);
+   const STEP_KEY = { script: "tool.script", character: "tool.character", keyframe: "tool.keyframe", video: "tool.video", tts: "tool.tts" };
+   let cfg = null, projects = [];
++  const IDEA_KEY = "reach:hero-idea";
++  // sessionStorage 可能被瀏覽器禁用（無痕／隱私模式讀寫拋 SecurityError）；草稿暫存是輔助功能，
++  // 任何存取失敗都必須吞掉，不得中斷首頁初始化（Codex R2 複審 blocker B1）。
++  const draft = {
++    get: () => { try { return sessionStorage.getItem(IDEA_KEY); } catch { return null; } },
++    set: (v) => { try { sessionStorage.setItem(IDEA_KEY, v); } catch {} },
++    clear: () => { try { sessionStorage.removeItem(IDEA_KEY); } catch {} },
++  };
++  const ideaEl = $("#hero-idea");
++  // 登入成功會 location.reload()，先把未送出的想法暫存，reload 後還原，避免輸入被清掉。
++  if (ideaEl) ideaEl.value = draft.get() || "";
+ 
+   function toast(msg, isErr = false) {
+     const el = document.createElement("div");
+@@ -23,6 +34,7 @@
+       if (res.status === 401) { window.REACH?.showAuth?.(); btn.disabled = false; return; }
+       const body = await res.json();
+       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
++      draft.clear();
+       location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
+     } catch (err) { toast(err.message, true); btn.disabled = false; }
+   }
+@@ -51,6 +63,7 @@
+       </a>`).join("");
+   }
+ 
++  ideaEl?.addEventListener("input", () => draft.set(ideaEl.value));
+   $("#hero-start").addEventListener("click", start);
+   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
+   window.REACH.onLang(() => { renderModels(); renderRecent(); });
+diff --git a/static/shell.js b/static/shell.js
+index c53113b..2a2c3a7 100644
+--- a/static/shell.js
++++ b/static/shell.js
+@@ -316,6 +316,8 @@
+   });
+   document.getElementById("logout-btn")?.addEventListener("click", async () => {
+     try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
++    // 清除未送出的 hero 草稿：草稿 key 綁 sessionStorage，不綁使用者；不清除會讓下一位登入者看到前一位的輸入。
++    try { sessionStorage.removeItem("reach:hero-idea"); } catch (e) {}
+     location.reload();  // 登出後留在此頁（匿名可瀏覽）
+   });
+ 
+@@ -407,4 +409,6 @@
+ 
+   window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
+   applyLang();
++  // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。
++  if (location.pathname === "/login") showAuth();
+ })();
+diff --git a/tests/test_iam.py b/tests/test_iam.py
+index 3b8fd9d..f9fa2ec 100644
+--- a/tests/test_iam.py
++++ b/tests/test_iam.py
+@@ -1,6 +1,8 @@
+ """IAM Phase 1 測試：需要 Postgres（TEST_DATABASE_URL，預設指向 Docker 的 reach_iam_test）。"""
+ import os
++import tempfile
+ import unittest
++from pathlib import Path
+ from unittest import mock
+ 
+ TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
+@@ -71,6 +73,94 @@ class IamTest(unittest.TestCase):
+         for path in (adopt, bind):
+             self.assertNotEqual(self.c.post(path, json={}, headers=H).status_code, 401, path)
+ 
++    def test_media_requires_login(self):
++        """S1-01／S1-F4：/media/* 僅登入者可讀；登入後必須真的進 handler 取到檔案。
++
++        舊斷言用「登入後 404」當證據，但「路由不存在」同樣回 404，無法證明有過 gate、進 handler。
++        現以暫存目錄放一個真檔案：登入後必須 200 且 body 與寫入 bytes 完全相等。"""
++        import app as appmod
++        payload = b"reach-s1-media-payload-\x00\xff"
++        with tempfile.TemporaryDirectory() as tmp:
++            media_dir = Path(tmp) / "media" / "aaaaaaaaaa"
++            media_dir.mkdir(parents=True)
++            (media_dir / "x.txt").write_bytes(payload)
++            with mock.patch.object(appmod, "DATA", Path(tmp)):
++                r = self.c.get("/media/aaaaaaaaaa/x.txt")
++                self.assertEqual(r.status_code, 302)
++                self.assertIn("/login", r.headers["Location"])
++                self.login(self.c)
++                got = self.c.get("/media/aaaaaaaaaa/x.txt")
++                try:
++                    self.assertEqual(got.status_code, 200)
++                    self.assertEqual(got.get_data(), payload)
++                finally:
++                    got.close()  # send_from_directory 的檔案句柄需關閉，否則 ResourceWarning
++
++    def test_public_voices_hides_cloned_from_anonymous(self):
++        """S1-02：公開 /api/voices 不洩漏私人克隆音色；登入後才可見 cloned。"""
++        fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
++                   "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
++                   "source": "fallback"}
++        with mock.patch("reach_video.voices.catalog", return_value=fixture):
++            anon_resp = self.client_factory().get("/api/voices")
++        anon = anon_resp.get_json()
++        self.assertEqual(anon["cloned"], [])
++        self.assertEqual([v["id"] for v in anon["builtin"]], ["v1"])
++        self.login(self.c)
++        with mock.patch("reach_video.voices.catalog", return_value=fixture):
++            got_resp = self.c.get("/api/voices")
++        got = got_resp.get_json()
++        self.assertEqual([v["id"] for v in got["cloned"]], ["clone-abc"])
++        # S1-F2：兩種身分的回應都不得被共用快取（登入者含 cloned），且快取層須依 Cookie 分桶。
++        for resp in (anon_resp, got_resp):
++            self.assertIn("no-store", resp.headers.get("Cache-Control", ""))
++            self.assertIn("Cookie", resp.headers.get("Vary", ""))
++
++    def test_public_voices_hides_cloned_when_db_unconfigured(self):
++        """S1-02b：DB 未設定時，公開 /api/voices 仍剝除 cloned（fail-closed，不得 fail-open 洩漏）。"""
++        fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
++                   "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
++                   "source": "fallback"}
++        with mock.patch("reach_video.voices.catalog", return_value=fixture), \
++                mock.patch.object(self.http.db, "configured", return_value=False):
++            anon = self.client_factory().get("/api/voices").get_json()
++        self.assertEqual(anon["cloned"], [])
++        self.assertEqual([v["id"] for v in anon["builtin"]], ["v1"])
++
++    def test_login_page_without_db_and_stale_cookie_is_200(self):
++        """S1-R2-B2：DB 未設定但瀏覽器殘留 session cookie，公開 /login 不得 500（按未登入處理）。"""
++        with mock.patch.dict(os.environ, {"DATABASE_URL": ""}):
++            c = self.client_factory()
++            c.set_cookie(self.http.COOKIE, "stale-cookie")
++            self.assertEqual(c.get("/login").status_code, 200)
++
++    def test_public_voices_survives_session_resolution_failure(self):
++        """S1-R2-B4：DB 暫時不可用＋帶 session cookie，公開 /api/voices 仍 200 且 cloned=[]（不得 500）。"""
++        fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
++                   "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
++                   "source": "fallback"}
++        with mock.patch("reach_video.voices.catalog", return_value=fixture), \
++                mock.patch.object(self.http.service, "session_user", side_effect=RuntimeError("pg down")):
++            c = self.client_factory()
++            c.set_cookie(self.http.COOKIE, "some-cookie")
++            r = c.get("/api/voices")
++        self.assertEqual(r.status_code, 200)
++        self.assertEqual(r.get_json()["cloned"], [])
++        self.assertEqual([v["id"] for v in r.get_json()["builtin"]], ["v1"])
++
++    def test_config_key_mask_owner_sees_member_and_anonymous_hidden(self):
++        """S1-R2-B3：/api/config 已在公開 allowlist，redact 仍須依身分：owner 可見 key_mask、member／匿名剝除。"""
++        import app as appmod
++        with mock.patch.object(appmod, "public_config", return_value={"providers": [{"key_mask": "MASK"}]}):
++            self.login(self.c)
++            owner = self.c.get("/api/config").get_json()
++            self.assertEqual(owner["providers"][0]["key_mask"], "MASK")
++            anon = self.client_factory().get("/api/config").get_json()
++            self.assertNotIn("key_mask", anon["providers"][0])
++        m = self.member()
++        with mock.patch.object(appmod, "public_config", return_value={"providers": [{"key_mask": "MASK"}]}):
++            self.assertNotIn("key_mask", m.get("/api/config").get_json()["providers"][0])
++
+     # --- login
+     def test_bootstrap_only_once_and_no_default_password(self):
+         with self.assertRaises(self.service.IamError):
+@@ -192,6 +282,32 @@ class IamTest(unittest.TestCase):
+             self.assertEqual(self.http._safe_next(bad), "/", bad)
+         self.assertEqual(self.http._safe_next("/studio?x=1"), "/studio?x=1")
+ 
++    # --- S1-F3：next 必須 query encoding，否則來源參數在登入後遺失
++    def test_login_redirect_encodes_next_query(self):
++        """F3：匿名受保護頁 → /login?next=…，next 內的 query 必須編碼（否則只剩第一個參數）。"""
++        r = self.c.get("/studio?pid=aaaaaaaaaa&tab=voices")
++        self.assertEqual(r.status_code, 302)
++        self.assertIn("/login", r.headers["Location"])
++        self.assertIn("next=/studio%3Fpid%3Daaaaaaaaaa%26tab%3Dvoices", r.headers["Location"])
++
++    def test_login_redirect_restores_full_query_after_login(self):
++        """F3：登入後依 next 導回完整來源（含所有 query 參數）。"""
++        r = self.c.get("/studio?pid=aaaaaaaaaa&tab=voices")
++        location = r.headers["Location"]
++        self.login(self.c)
++        back = self.c.get(location)
++        self.assertEqual(back.status_code, 302)
++        self.assertTrue(back.headers["Location"].endswith("/studio?pid=aaaaaaaaaa&tab=voices"),
++                        back.headers["Location"])
++
++    def test_login_next_encoded_external_host_still_blocked(self):
++        """F3：編碼過的 //evil.com 登入後仍必須被 _safe_next 擋回 /（open redirect 防護不放寬）。"""
++        self.login(self.c)
++        r = self.c.get("/login?next=%2F%2Fevil.com")
++        self.assertEqual(r.status_code, 302)
++        self.assertNotIn("evil.com", r.headers["Location"])
++        self.assertTrue(r.headers["Location"].endswith("/"), r.headers["Location"])
++
+     def test_reset_token_revoked_when_target_role_changes(self):
+         inv = self.service.create_invitation(self.owner | {"system_role": "owner"}, "a@example.com", "admin")
+         admin = self.service.get_user(self.service.redeem(inv["token"], PW)["id"])
