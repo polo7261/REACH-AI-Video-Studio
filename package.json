@@ -1,0 +1,28 @@
+{
+  "name": "reach-ai-video-studio",
+  "version": "1.0.0",
+  "description": "一句話 → 分鏡 → 關鍵影格 → 影片 → 配音。本機影片工作室，獨立於 `REACH-AI-Image`。",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/polo7261/REACH-AI-Video-Studio.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/polo7261/REACH-AI-Video-Studio/issues"
+  },
+  "homepage": "https://github.com/polo7261/REACH-AI-Video-Studio#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

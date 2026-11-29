@@ -35,6 +35,8 @@ GEN_PATH_RE = re.compile(
     r"|/director/chat$"
     r"|/workbench/[^/]+/chat$"
 )
+# F08：Adopt／Bind 是會改寫分鏡版本／身份關聯的 mutation，需登入身份（非付費生成，但同樣要求帳戶）。
+AUTH_MUTATION_RE = re.compile(r"/canvas/[^/]+/(adopt|bind)$")
 LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
 REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
 
@@ -125,9 +127,12 @@ def gate():
             return _deny(403, "權限不足：需要管理員")
         return None
     if not user:
-        # 唯一關卡：匿名者可瀏覽頁面與操作資料，但「生成」動作需先登入／註冊
-        if request.method not in SAFE_METHODS and GEN_PATH_RE.search(path):
-            return _deny(401, "請先登入後再生成")
+        # 唯一關卡：匿名者可瀏覽頁面與操作資料，但「生成」動作與 Adopt／Bind 需先登入／註冊
+        if request.method not in SAFE_METHODS:
+            if AUTH_MUTATION_RE.search(path):
+                return _deny(401, "請先登入後再採用")
+            if GEN_PATH_RE.search(path):
+                return _deny(401, "請先登入後再生成")
     return None
 
 

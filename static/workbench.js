@@ -3,8 +3,9 @@
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const st = { pid: null, sid: null, ss: null, cfg: null, tab: "script", edit: false, busy: false, ask: null, saveT: null,
-               projects: [], suggestIgnore: new Set(), collapsed: false };
+  const st = { pid: null, sid: null, ss: null, cfg: null, tab: "script", edit: false, editShot: null, busy: false, ask: null, saveT: null,
+               projects: [], suggestIgnore: new Set(), mode: "dual", swap: false, split: 400, view: "card", openMode: "current",
+               dirty: false, pendingPatch: null, chatModel: "" };
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
   function toast(msg, isErr = false) {
@@ -14,8 +15,76 @@
   async function api(path, opt = {}) {
     const res = await fetch(path, { headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, ...opt });
     let body = null; try { body = await res.json(); } catch { body = null; }
-    if (!res.ok) { if (res.status === 401) window.REACH?.showAuth?.(); throw new Error((body && body.error) || `HTTP ${res.status}`); }
+    if (!res.ok) {
+      if (res.status === 401) window.REACH?.showAuth?.();
+      const err = new Error((body && body.error) || `HTTP ${res.status}`);
+      err.status = res.status; err.body = body;
+      throw err;
+    }
     return body;
+  }
+  function handleConflict(err) {
+    // 409：先把本地草稿（劇本/分鏡）快照到 localStorage，再讓使用者二選一
+    let latest = null;
+    try { latest = (err && err.body && err.body.session) || null; } catch {}
+    if (st.ss && st.sid) {
+      const draft = {};
+      if (typeof st.ss.script === "string" && st.ss.script) draft.script = st.ss.script;
+      if (Array.isArray(st.ss.shots) && st.ss.shots.length) draft.shots = st.ss.shots;
+      if (Object.keys(draft).length) {
+        try { store.set(`reach.wb.draft.${st.sid}`, { ...draft, at: Date.now() }); } catch {}
+      }
+    }
+    const d = dialog({
+      title: "內容衝突",
+      okText: "載入最新版",
+      bodyHtml: `<p style="margin:0 0 6px;font-size:13px">此工作階段已在其他分頁更新，你的本機編輯已先備份到這台瀏覽器（<code>reach.wb.draft.${esc(st.sid || "")}</code>）。要以哪一版為準？</p>
+        <p class="muted" style="font-size:12px;margin:0">「載入最新版」＝放棄本機編輯、以其他分頁的內容為準；「保留我的草稿」＝以本機內容為準，下次儲存時覆蓋過去。</p>
+        <div class="wb-pop-f" style="justify-content:flex-start"><button type="button" class="small btn-danger" data-keep>保留我的草稿</button></div>`,
+      onOk: async (close) => {
+        close();
+        await openSession(st.sid, { flush: false });
+        toast("已載入最新版；你的草稿已備份。");
+      },
+    });
+    d.el.querySelector("[data-keep]").onclick = async () => {
+      if (latest && typeof latest.rev === "number") { st.ss.rev = latest.rev; }
+      clearTimeout(st.saveT); st.saveT = null; st.pendingPatch = null; st.dirty = false;
+      setSaveState(null);  // 保留本機版＝沒有未送出的變更，header 不該殘留「未儲存變更…」
+      d.close();
+      toast("已保留你的草稿（下次儲存將以此為準）");
+      updateHeader();
+    };
+  }
+  async function putSession(patch) {
+    const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "PUT", body: JSON.stringify({ ...patch, rev: st.ss && st.ss.rev }) });
+    st.ss.rev = r.session.rev;
+    st.ss.updated = r.session.updated;
+    if ("script" in patch) st.ss.script = r.session.script;
+    if ("shots" in patch) st.ss.shots = r.session.shots;
+    if ("title" in patch) st.ss.title = r.session.title;
+    if ("gen_mode" in patch) st.ss.gen_mode = r.session.gen_mode;
+    if ("models" in patch) st.ss.models = r.session.models;
+    return r;
+  }
+  // ---- 未儲存變更追蹤：save()/putShots() 記下最新 patch，導航前 flush 同步送出（防 5a 遺失）
+  function rememberPending(patchFn) { st.pendingPatch = patchFn; st.dirty = true; setSaveState("未儲存變更…"); }
+  function hasPendingSave() { return !!st.saveT && !!st.pendingPatch; }
+  async function flushPendingSave() {
+    if (!hasPendingSave()) return false;
+    clearTimeout(st.saveT); st.saveT = null;
+    const patchFn = st.pendingPatch; st.pendingPatch = null;
+    try {
+      await putSession(patchFn());
+      st.dirty = false;
+      setSaveState("已儲存"); setTimeout(() => setSaveState(null), 1600);
+      return true;
+    } catch (e) {
+      st.pendingPatch = patchFn;  // 放回，之後可重試
+      if (e.status === 409) toast("衝突：最新內容已由其他分頁更新；你的編輯仍在畫面上。", true);
+      else toast(e.message, true);
+      return false;
+    }
   }
   function md(src) {
     const blocks = String(src || "").split(/```/);
@@ -24,10 +93,10 @@
       const lines = esc(b).split("\n"); let html = "", list = false;
       const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
       for (const ln of lines) {
-        const h = ln.match(/^(#{1,4})\s+(.*)/), li = ln.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+        const h = ln.match(/^(#{1,6})\s+(.*)/), li = ln.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
         if (li) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(li[1])}</li>`; continue; }
         if (list) { html += "</ul>"; list = false; }
-        if (h) { const lv = Math.min(4, h[1].length + 2); html += `<h${lv}>${inline(h[2])}</h${lv}>`; }
+        if (h) { const lv = Math.min(6, h[1].length + 2); html += `<h${lv}>${inline(h[2])}</h${lv}>`; }
         else if (/^\s*>\s?/.test(ln)) html += `<p class="muted">${inline(ln.replace(/^\s*&gt;\s?/, ""))}</p>`;
         else if (ln.trim()) html += `<p>${inline(ln)}</p>`;
       }
@@ -37,6 +106,10 @@
   }
   const modelName = (v) => (v || "").split("|")[1] || "";
   const projTitle = (pid) => (st.projects.find((p) => p.id === (pid || st.pid)) || {}).title || "—";
+  // 分鏡卡縮圖／「產圖」按鈕；縮圖是卡片上的亮點，按鈕維持安靜的描邊樣式。點縮圖可就地展開該鏡編輯欄位。
+  const shotImgHtml = (x, i) => x.image
+    ? `<img src="/media/${st.pid}/${esc(x.image)}" alt="" loading="lazy" data-editimg="${i}" title="點擊編輯此分鏡"><button type="button" class="ghost small wb-shot-gen" data-gen="${i}">重新產圖</button>`
+    : `<span class="wb-shot-img-ph" data-editimg="${i}" title="點擊編輯此分鏡">分鏡圖</span><button type="button" class="ghost small wb-shot-gen" data-gen="${i}">產圖</button>`;
 
   // ---------------------------------------------------------------- Dialog（共用）
   function dialog({ title, bodyHtml, okText = "確認", okClass = "", onOk, onCancel }) {
@@ -62,18 +135,28 @@
   }
 
   // ---------------------------------------------------------------- Header（專案／工作階段切換＋作品名稱＋狀態）
+  const STATUS_TXT = { DRAFT: "草稿", IN_REVIEW: "審核中", APPROVED: "已核准", SUPERSEDED: "已取代" };
   function updateHeader() {
     if (st.pid) $("#wb-project").value = st.pid;
     if (st.ss) $("#wb-session").value = st.sid;
     $("#wb-work-name").textContent = st.ss ? (st.ss.title || "未命名作品") : "—";
-    const stEl = $("#wb-status");
+    const p = st.projects.find((x) => x.id === st.pid);
+    const cp = $("#wb-crumb-project");
+    cp.textContent = p ? p.title : "—";
+    cp.href = p ? `/studio?pid=${encodeURIComponent(p.id)}` : "/studio";
+    const meta = $("#wb-doc-meta"), stEl = $("#wb-status");
+    $("#wb-skill-name").textContent = st.ss ? (st.ss.skill_name || "自由創作") : "";
     if (st.ss) {
-      const n = (st.ss.shots || []).length, has = !!st.ss.script;
-      stEl.textContent = [has ? "有劇本" : "無劇本", n ? `${n} 鏡` : "無分鏡"].join(" · ");
-      stEl.hidden = false;
-    } else stEl.hidden = true;
-    $("#wb-canvas-here").textContent = `加入〈${esc(projTitle())}〉畫布`;
-    $("#wb-canvas-here").disabled = !st.pid;
+      const doc = st.ss.document || {};
+      const n = (st.ss.shots || []).length;
+      const statusTxt = STATUS_TXT[doc.status] || (doc.status ? doc.status : "草稿");
+      const revTxt = doc.revision ? `第 ${doc.revision} 版` : "";
+      stEl.textContent = [statusTxt, revTxt, n ? `${n} 鏡` : "無分鏡"].filter(Boolean).join(" · ");
+      stEl.hidden = false; meta.hidden = false;
+    } else { stEl.hidden = true; meta.hidden = true; }
+    const ch = $("#wb-canvas-here");
+    ch.textContent = "送入 Canvas…";
+    ch.disabled = !st.pid || !st.ss;
   }
 
   // ---------------------------------------------------------------- 左：設定列
@@ -87,8 +170,8 @@
     chips.push(`<span class="wb-set btn" id="wb-mode" title="切換生成模式"><i>模式</i>${s.gen_mode === "auto" ? "自動（少提問）" : "手動（先提問）"} ⇄</span>`);
     el.innerHTML = chips.join("");
     $("#wb-mode").onclick = async () => {
-      try { const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "PUT", body: JSON.stringify({ gen_mode: s.gen_mode === "auto" ? "manual" : "auto" }) }); st.ss = r.session; renderSets(); }
-      catch (e) { toast(e.message, true); }
+      try { await putSession({ gen_mode: s.gen_mode === "auto" ? "manual" : "auto" }); renderSets(); }
+      catch (e) { if (e.status === 409) handleConflict(); else toast(e.message, true); }
     };
   }
 
@@ -102,11 +185,11 @@
     } else {
       box.innerHTML = ms.map((m, i) => {
         if (m.role === "user") return `<div class="wb-m user">${esc(m.content)}</div>`;
-        const notes = (m.updated || []).map((k) => `<button type="button" data-goto="${k}">✓ 已更新${k === "script" ? "劇本" : "分鏡表"}</button>`).join("");
+        const notes = (m.updated || []).map((k) => `<button type="button" data-goto="${k}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>已更新${k === "script" ? "劇本" : "分鏡表"}</button>`).join("");
         const answered = m.questions && m.questions.length && i < ms.length - 1;
-        return `<div class="wb-m ai"><div class="md">${md(m.text || (m.updated && m.updated.length ? "" : m.content))}</div>
-          ${m.questions && m.questions.length ? `<div class="wb-asked">❓ 已詢問 ${m.questions.length} 題${answered ? "" : "（請在下方作答）"}：${m.questions.map((q) => `<b>${esc(q.q)}</b>`).join("、")}</div>` : ""}
-          ${notes ? `<div class="wb-note">${notes}</div>` : ""}</div>`;
+        return `<div class="wb-m ai"><span class="wb-ai-ava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><div class="wb-ai-body"><div class="md">${md(m.text || (m.updated && m.updated.length ? "" : m.content))}</div>
+          ${m.questions && m.questions.length ? `<div class="wb-asked">已詢問 ${m.questions.length} 題${answered ? "" : "（請在下方作答）"}：${m.questions.map((q) => `<b>${esc(q.q)}</b>`).join("、")}</div>` : ""}
+          ${notes ? `<div class="wb-note">${notes}</div>` : ""}</div></div>`;
       }).join("") + (st.busy ? `<div class="wb-think"><i></i>AI 正在依 Skill 思考…（長劇本可能需要 1–2 分鐘）</div>` : "");
     }
     box.querySelectorAll("[data-goto]").forEach((b) => b.onclick = () => setTab(b.dataset.goto === "script" ? "script" : "shots"));
@@ -155,29 +238,74 @@
     text = (text ?? $("#wb-text").value).trim();
     if (!text || st.busy || !st.sid) return;
     st.busy = true; $("#wb-send").disabled = true;
+    await flushPendingSave();  // 先把最後一筆編輯送出，之後的比對才有意義
     st.ss.messages = [...(st.ss.messages || []), { role: "user", content: text }];
     if (text === $("#wb-text").value.trim()) $("#wb-text").value = "";
     renderMsgs();
+    // 記下送出時的內容；生成期間若使用者又編輯，回應後只合併 messages/rev，不覆蓋本地 script/shots
+    const before = { script: st.ss.script, shots: JSON.stringify(st.ss.shots || []) };
     try {
-      const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}/chat`, { method: "POST", body: JSON.stringify({ text }) });
-      st.ss = r.session;
+      const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}/chat`, { method: "POST", body: JSON.stringify({ text, rev: st.ss && st.ss.rev, ...(st.chatModel ? { model: st.chatModel } : {}) }) });
+      const localDirty = st.ss.script !== before.script || JSON.stringify(st.ss.shots || []) !== before.shots;
+      st.ss.messages = r.session.messages;
+      st.ss.rev = r.session.rev; st.ss.updated = r.session.updated;
+      if (localDirty) {
+        // 保留本機（生成期間使用者又編輯的內容仍在 st.ss 上，不覆蓋）
+        toast("AI 已更新對話；你在生成期間的編輯已保留。");
+      } else {
+        st.ss.script = r.session.script; st.ss.shots = r.session.shots;
+      }
       const last = st.ss.messages[st.ss.messages.length - 1];
-      if (last.updated && last.updated.includes("shots") && !last.updated.includes("script")) setTab("shots");
+      const editing = st.edit || st.editShot != null;
+      if (editing) {  // 編輯中不強制跳轉，改在目標 tab 上提示紅點
+        if (last.updated && last.updated.length) flagTabUpdate(last.updated);
+        renderDoc();
+      }
+      else if (last.updated && last.updated.includes("shots") && !last.updated.includes("script")) setTab("shots");
       else if (last.updated && last.updated.length) setTab(st.tab === "shots" && last.updated.includes("shots") ? "shots" : "script");
       else renderDoc();
       refreshSessions();
     } catch (e) {
-      st.ss.messages.pop(); $("#wb-text").value = text; toast(e.message, true);
+      if (e.status === 409 && e.body && e.body.conflict) { handleConflict(e); }
+      else { st.ss.messages.pop(); $("#wb-text").value = text; toast(e.message, true); }
     } finally { st.busy = false; $("#wb-send").disabled = false; renderMsgs(); updateHeader(); }
+  }
+  // AI 更新了某個 tab，但使用者正在編輯：在 tab 上掛紅點提示，使用者點過即清除
+  function flagTabUpdate(keys) {
+    document.querySelectorAll("#wb-tabs button").forEach((b) => {
+      const k = b.dataset.tab;
+      if (keys.includes(k) && k !== st.tab) b.classList.add("has-update");
+    });
   }
 
   // ---------------------------------------------------------------- 右：作品編輯器（劇本／分鏡）
-  function setTab(t) { st.tab = t; st.edit = false; document.querySelectorAll("#wb-tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === t); b.setAttribute("aria-selected", String(b.dataset.tab === t)); }); renderDoc(); }
+  function setTab(t) {
+    st.tab = t;  // 編輯態（st.edit / st.editShot）刻意保留：切回來不丟焦點與游標
+    document.querySelectorAll("#wb-tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === t); b.classList.remove("has-update"); b.setAttribute("aria-selected", String(b.dataset.tab === t)); });
+    renderDoc();
+  }
+  function setSaveState(state) {
+    const el = $("#wb-save-state");
+    const btn = $("#wb-save-btn");
+    if (!state) { el.hidden = true; if (btn) btn.hidden = true; return; }
+    el.hidden = false; el.textContent = state;
+    // 「未儲存變更…」時顯示手動儲存按鈕；其他狀態（已儲存／失敗）隱藏
+    if (btn) btn.hidden = state !== "未儲存變更…";
+  }
   function save(patch, quiet = true) {
+    setSaveState("未儲存變更…");
+    rememberPending(() => patch);
     clearTimeout(st.saveT);
     st.saveT = setTimeout(async () => {
-      try { const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "PUT", body: JSON.stringify(patch) }); st.ss.script = r.session.script; if (!quiet) toast("已儲存"); }
-      catch (e) { toast(e.message, true); }
+      try {
+        await putSession(patch);
+        st.dirty = false; st.pendingPatch = null;
+        setSaveState("已儲存"); setTimeout(() => setSaveState(null), 1600);
+        if (!quiet) toast("已儲存");
+      } catch (e) {
+        if (e.status === 409) handleConflict(e);
+        else { setSaveState("儲存失敗"); setTimeout(() => setSaveState(null), 2400); toast(e.message, true); }
+      }
     }, 500);
   }
   function detectTitle(script) {
@@ -187,10 +315,34 @@
     const first = t.split("\n").map((x) => x.trim()).find(Boolean);
     return first && first.length <= 40 && !/^[#>\-*`【]/.test(first) ? first : null;
   }
+  // ---- 衝突備份草稿：409 時已把本機編輯存進 localStorage；開啟工作階段若備份與伺服器
+  // 內容不同，顯示還原入口（之前是寫了沒人讀的死備份）。
+  function draftBackup() {
+    if (!st.sid) return null;
+    try { return store.get(`reach.wb.draft.${st.sid}`, null); } catch { return null; }
+  }
+  function draftDiffers(b) {
+    if (!b || !st.ss) return false;
+    if (typeof b.script === "string" && b.script !== st.ss.script) return true;
+    if (Array.isArray(b.shots) && JSON.stringify(b.shots) !== JSON.stringify(st.ss.shots || [])) return true;
+    return false;
+  }
+  function dropDraftBackup() {
+    try { localStorage.removeItem(`reach.wb.draft.${st.sid}`); } catch {}
+    const el = $("#wb-draft-restore"); if (el) el.hidden = true;
+  }
+  function maybeShowDraftBackup() {
+    const el = $("#wb-draft-restore"); if (!el) return;
+    const b = draftBackup();
+    if (!draftDiffers(b)) { el.hidden = true; return; }
+    const at = b.at ? new Date(b.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    el.innerHTML = `<span>↺ 有本機備份草稿${at ? "（" + esc(at) + "）" : ""}，點此還原</span><em data-discard title="捨棄備份">✕</em>`;
+    el.hidden = false;
+  }
   function renderSuggest() {
     const el = $("#wb-suggest"), s = st.ss;
     const t = s && s.script ? detectTitle(s.script) : null;
-    const key = s ? s.updated + "|" + t : "";
+    const key = s ? st.sid + "|" + t : "";
     if (!t || !s || t === s.title || st.suggestIgnore.has(key)) { el.hidden = true; return; }
     el.hidden = false;
     el.innerHTML = `<div class="wb-suggest-h">💡 AI 在劇本開頭偵測到標題，建議用作作品名稱</div>
@@ -204,8 +356,8 @@
         <button type="button" class="ghost small" id="wb-suggest-no" aria-label="忽略建議">忽略</button>
         <button type="button" class="small" id="wb-suggest-yes">採用「${esc(t)}」</button>
       </div>`;
-    $("#wb-suggest-yes").onclick = async () => { await renameTo(t); el.hidden = true; };
-    $("#wb-suggest-no").onclick = () => { st.suggestIgnore.add(key); el.hidden = true; };
+    $("#wb-suggest-yes").onclick = async () => { await renameTo(t); };
+    $("#wb-suggest-no").onclick = () => { st.suggestIgnore.add(key); store.set("reach.wb.suggestIgnore", [...st.suggestIgnore]); renderSuggest(); };
   }
   function renderDoc() {
     const s = st.ss, body = $("#wb-doc");
@@ -217,6 +369,8 @@
     if (st.tab === "script") {
       if (!s.script) { body.innerHTML = `<div class="wb-blank"><b>劇本還沒產生</b>在左邊跟 AI 聊聊你的想法，<br>回答完它的提問後，劇本會出現在這裡。</div>`; return; }
       if (st.edit) {
+        const ta = $("#wb-script-ta");
+        if (ta && ta.value === s.script) return;  // 內容未變不重建，保留游標與焦點
         body.innerHTML = `<div class="wb-script"><textarea id="wb-script-ta">${esc(s.script)}</textarea></div>`;
         $("#wb-script-ta").oninput = (e) => { s.script = e.target.value; save({ script: s.script }); };
       } else body.innerHTML = `<div class="wb-script md">${md(s.script)}</div>`;
@@ -225,25 +379,87 @@
     const shots = s.shots || [];
     if (!shots.length) { body.innerHTML = `<div class="wb-blank"><b>分鏡表還沒產生</b>劇本確定後，請 AI「依劇本拆成分鏡表」。<br>每一鏡都會附圖片提示詞與運鏡，可一鍵建立到畫布。</div>`; return; }
     const total = shots.reduce((t, x) => t + (+x.seconds || 0), 0);
-    const F = (label, k, x, i, mono) => st.edit
+    const F = (label, k, x, i, mono) => (st.edit || st.editShot === i)
       ? `<label class="wb-f"><span>${label}</span><textarea data-i="${i}" data-k="${k}" rows="${mono ? 3 : 2}">${esc(x[k])}</textarea></label>`
       : x[k] ? `<div class="wb-f"><span>${label}</span><div class="${mono ? "mono" : ""}">${esc(x[k])}</div></div>` : "";
-    body.innerHTML = `<div class="wb-shots"><div class="muted" style="font-size:12.5px">共 ${shots.length} 鏡 · 約 ${total} 秒</div>` + shots.map((x, i) => `
+    const num = (i) => `<span class="wb-shot-no">${String(i + 1).padStart(2, "0")}</span>`;
+    const secView = (x) => `<span class="wb-shot-sec">${x.seconds} 秒</span>`;
+    const shotTitle = (x, i) => esc(x.title || `分鏡 ${i + 1}`);
+    const mvBtns = (x, i) => `<button type="button" data-mv="${i}:-1" title="上移" ${i ? "" : "disabled"}>↑</button><button type="button" data-mv="${i}:1" title="下移" ${i < shots.length - 1 ? "" : "disabled"}>↓</button><button type="button" data-del="${i}" title="刪除">✕</button>`;
+    let inner;
+    if (st.edit) {
+      inner = shots.map((x, i) => `
       <div class="wb-shot">
-        <div class="wb-shot-no">${String(i + 1).padStart(2, "0")}<small>${st.edit ? `<input class="wb-sec" type="number" min="4" max="10" data-i="${i}" data-k="seconds" value="${x.seconds}">` : `${x.seconds} 秒`}</small></div>
-        <div>
-          <div class="wb-shot-h">${st.edit ? `<input data-i="${i}" data-k="title" value="${esc(x.title)}">
-              <button type="button" data-mv="${i}:-1" title="上移" ${i ? "" : "disabled"}>↑</button><button type="button" data-mv="${i}:1" title="下移" ${i < shots.length - 1 ? "" : "disabled"}>↓</button><button type="button" data-del="${i}" title="刪除">✕</button>`
-            : `<b>${esc(x.title || `分鏡 ${i + 1}`)}</b>`}</div>
+        <div class="wb-shot-side">${num(i)}<input class="wb-sec" type="number" min="4" max="10" data-i="${i}" data-k="seconds" value="${x.seconds}" aria-label="秒數"></div>
+        <div class="wb-shot-main">
+          <div class="wb-shot-h"><input data-i="${i}" data-k="title" value="${shotTitle(x, i)}">${mvBtns(x, i)}</div>
           ${F("畫面", "desc", x, i)}${F("運鏡光線", "camera", x, i)}${F("圖片提示詞", "prompt", x, i, true)}${F("負面提示詞", "negative", x, i, true)}${F("影片運動", "motion", x, i, true)}
         </div>
-      </div>`).join("") + (st.edit ? `<button type="button" class="ghost" id="wb-add-shot">＋ 新增一鏡</button>` : "") + "</div>";
+      </div>`).join("") + `<button type="button" class="ghost" id="wb-add-shot">＋ 新增一鏡</button>`;
+    } else if (st.view === "list") {
+      inner = shots.map((x, i) => `<div class="wb-shot-row">${num(i)}<b>${shotTitle(x, i)}</b>${secView(x)}<span class="wb-shot-desc">${esc(x.desc || "")}</span>${x.image ? `<img class="wb-shot-row-img" src="/media/${st.pid}/${esc(x.image)}" alt="" loading="lazy">` : ""}<button type="button" class="ghost small wb-shot-gen" data-gen="${i}">${x.image ? "重新產圖" : "產圖"}</button></div>`).join("");
+    } else {
+      inner = shots.map((x, i) => st.editShot === i
+        ? `<div class="wb-shot wb-shot-card wb-shot-edit">
+            <div class="wb-shot-side">${num(i)}<input class="wb-sec" type="number" min="4" max="10" data-i="${i}" data-k="seconds" value="${x.seconds}" aria-label="秒數"></div>
+            <div class="wb-shot-main">
+              <div class="wb-shot-h"><input data-i="${i}" data-k="title" value="${shotTitle(x, i)}"></div>
+              ${F("畫面", "desc", x, i)}${F("運鏡光線", "camera", x, i)}${F("圖片提示詞", "prompt", x, i, true)}${F("負面提示詞", "negative", x, i, true)}${F("影片運動", "motion", x, i, true)}
+              <button type="button" class="ghost small" data-done="${i}">完成</button>
+            </div>
+            <div class="wb-shot-img" data-img="${i}">${shotImgHtml(x, i)}</div>
+          </div>`
+        : `<div class="wb-shot wb-shot-card">
+            <div class="wb-shot-side">${num(i)}${secView(x)}</div>
+            <div class="wb-shot-main">
+              <div class="wb-shot-h"><b>${shotTitle(x, i)}</b></div>
+              ${F("畫面", "desc", x, i)}${F("運鏡光線", "camera", x, i)}
+              <button type="button" class="wb-shot-more" data-toggle="${i}" aria-expanded="false">展開提示詞</button>
+              <div class="wb-shot-prompts" hidden>${F("圖片提示詞", "prompt", x, i, true)}${F("負面提示詞", "negative", x, i, true)}${F("影片運動", "motion", x, i, true)}</div>
+            </div>
+            <div class="wb-shot-img" data-img="${i}">${shotImgHtml(x, i)}</div>
+          </div>`).join("");
+    }
+    body.innerHTML = `<div class="wb-shots">${st.edit ? `<div class="wb-shots-meta">共 ${shots.length} 鏡 · 約 ${total} 秒</div>` : `<div class="wb-shots-bar"><span class="wb-shots-meta">共 ${shots.length} 鏡 · 約 ${total} 秒</span><div class="wb-view" role="group" aria-label="分鏡顯示方式"><button type="button" data-view="card" class="${st.view === "card" ? "on" : ""}" aria-pressed="${st.view === "card"}">卡片</button><button type="button" data-view="list" class="${st.view === "list" ? "on" : ""}" aria-pressed="${st.view === "list"}">列表</button></div></div>`}${inner}</div>`;
+    const putShots = () => { setSaveState("未儲存變更…"); rememberPending(() => ({ shots: s.shots })); clearTimeout(st.saveT); st.saveT = setTimeout(() => putSession({ shots: s.shots }).then(() => { updateHeader(); st.dirty = false; st.pendingPatch = null; setSaveState("已儲存"); setTimeout(() => setSaveState(null), 1600); }).catch((e) => { if (e.status === 409) handleConflict(e); else { setSaveState("儲存失敗"); setTimeout(() => setSaveState(null), 2400); toast(e.message, true); } }), 600); };
     if (st.edit) {
-      const put = () => { clearTimeout(st.saveT); st.saveT = setTimeout(() => api(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "PUT", body: JSON.stringify({ shots: s.shots }) }).then(() => updateHeader()).catch((e) => toast(e.message, true)), 600); };
-      body.querySelectorAll("[data-k]").forEach((el) => el.oninput = () => { const x = s.shots[+el.dataset.i]; x[el.dataset.k] = el.dataset.k === "seconds" ? Math.max(4, Math.min(10, +el.value || 5)) : el.value; put(); });
-      body.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => { const [i, d] = b.dataset.mv.split(":").map(Number); [s.shots[i], s.shots[i + d]] = [s.shots[i + d], s.shots[i]]; put(); renderDoc(); });
-      body.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { s.shots.splice(+b.dataset.del, 1); put(); renderDoc(); });
-      $("#wb-add-shot").onclick = () => { s.shots.push({ title: `分鏡 ${s.shots.length + 1}`, seconds: 5, desc: "", camera: "", prompt: "", negative: "", motion: "" }); put(); renderDoc(); };
+      body.querySelectorAll("[data-k]").forEach((el) => el.oninput = () => { const x = s.shots[+el.dataset.i]; x[el.dataset.k] = el.dataset.k === "seconds" ? Math.max(4, Math.min(10, +el.value || 5)) : el.value; putShots(); });
+      body.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => { const [i, d] = b.dataset.mv.split(":").map(Number); [s.shots[i], s.shots[i + d]] = [s.shots[i + d], s.shots[i]]; putShots(); renderDoc(); });
+      body.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { s.shots.splice(+b.dataset.del, 1); putShots(); renderDoc(); });
+      $("#wb-add-shot").onclick = () => { s.shots.push({ title: `分鏡 ${s.shots.length + 1}`, seconds: 5, desc: "", camera: "", prompt: "", negative: "", motion: "" }); putShots(); renderDoc(); };
+    } else {
+      body.querySelectorAll("[data-editimg]").forEach((el) => el.onclick = () => { st.editShot = st.editShot === +el.dataset.editimg ? null : +el.dataset.editimg; renderDoc(); });
+      body.querySelectorAll("[data-done]").forEach((b) => b.onclick = () => { st.editShot = null; renderDoc(); });
+      body.querySelectorAll("[data-k]").forEach((el) => el.oninput = () => { const x = s.shots[+el.dataset.i]; x[el.dataset.k] = el.dataset.k === "seconds" ? Math.max(4, Math.min(10, +el.value || 5)) : el.value; putShots(); });
+      body.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = () => { const box = b.nextElementSibling; const open = box.hidden; box.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "收合提示詞" : "展開提示詞"; });
+      body.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => { st.view = b.dataset.view; st.editShot = null; store.set("reach.wb.view", st.view); renderDoc(); });
+      body.querySelectorAll("[data-gen]").forEach((b) => b.onclick = () => genShotImage(+b.dataset.gen));
+    }
+  }
+
+  // ---------------------------------------------------------------- 分鏡「產圖」
+  async function genShotImage(i) {
+    const s = st.ss, shots = s && s.shots;
+    if (!s || !shots || !shots[i]) return;
+    const btn = document.querySelector(`[data-gen="${i}"]`);
+    if (btn) { btn.disabled = true; btn.textContent = "產圖中…"; }
+    try {
+      const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}/shots/${i}/image`, { method: "POST", body: JSON.stringify({}) });
+      shots[i].image = r.shot.image;
+      shots[i].status = r.shot.status;
+      if (typeof r.rev === "number") st.ss.rev = r.rev;
+      const img = document.querySelector(`[data-img="${i}"]`);
+      if (img) {
+        img.innerHTML = shotImgHtml(shots[i], i);
+        img.querySelector("[data-gen]").onclick = () => genShotImage(i);
+        img.querySelector("[data-editimg]").onclick = () => { st.editShot = st.editShot === i ? null : i; renderDoc(); };
+      }
+      else renderDoc();
+      toast("分鏡圖已產生");
+    } catch (e) {
+      if (e.status === 409) handleConflict();
+      else toast(e.message, true);
+      if (btn) { btn.disabled = false; btn.textContent = shots[i].image ? "重新產圖" : "產圖"; }
     }
   }
 
@@ -251,9 +467,11 @@
   async function renameTo(t) {
     t = String(t || "").trim().slice(0, 60);
     if (!t || !st.sid || t === st.ss.title) return;
-    const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "PUT", body: JSON.stringify({ title: t }) });
-    st.ss = r.session; updateHeader(); renderSuggest(); refreshSessions();
-    toast(`作品名稱已改為「${t}」`);
+    try {
+      await putSession({ title: t });
+      updateHeader(); renderSuggest(); refreshSessions();
+      toast(`作品名稱已改為「${t}」`);
+    } catch (e) { if (e.status === 409) handleConflict(); else throw e; }
   }
   $("#wb-rename").onclick = () => {
     if (!st.ss) return;
@@ -279,6 +497,7 @@
 
   // ---------------------------------------------------------------- 匯出／送到畫布
   $("#wb-export").onclick = () => {
+    const m = $("#wb-more-menu"); m && (m.hidden = true);
     const s = st.ss; if (!s) return;
     const shots = (s.shots || []).map((x, i) => `## 分鏡 ${i + 1}：${x.title}（${x.seconds} 秒）\n- 畫面：${x.desc}\n- 運鏡光線：${x.camera}\n- 圖片提示詞：${x.prompt}\n- 負面提示詞：${x.negative}\n- 影片運動：${x.motion}`).join("\n\n");
     const blob = new Blob([`${s.script || ""}\n\n---\n\n# 分鏡表\n\n${shots}\n`], { type: "text/markdown" });
@@ -303,17 +522,17 @@
         <label class="wb-df">新專案名稱<input id="wb-d-title" value="${esc(defProject)}" placeholder="預設同作品名稱" maxlength="60"></label>
         <label class="wb-df">來源專案<input value="${esc(projTitle())}" disabled></label>
         <div class="wb-df-radios" role="radiogroup" aria-label="搬移方式">
-          <label><input type="radio" name="wb-copy" value="0" checked><div><b>搬移</b>：此工作階段（含對話、劇本、分鏡）整組移到新專案，來源專案不再保留。</div></label>
-          <label><input type="radio" name="wb-copy" value="1"><div><b>複製</b>：新專案取得分鏡與劇本副本，來源專案完整保留此工作階段。</div></label>
+          <label><input type="radio" name="wb-copy" value="copy" checked><div><b>複製</b>：新專案取得分鏡與劇本副本，來源專案完整保留此工作階段。（預設）</div></label>
+          <label><input type="radio" name="wb-copy" value="move"><div><b>搬移</b>：此工作階段（含對話、劇本、分鏡）整組移到新專案，來源專案不再保留。</div></label>
         </div>`,
       onOk: async (close, btn) => {
         const work = $("#wb-d-work", btn.closest(".wb-pop")).value.trim();
         const title = $("#wb-d-title", btn.closest(".wb-pop")).value.trim() || work;
         if (!title) throw new Error("請填新專案名稱");
-        const copy = d.el.querySelector('input[name=wb-copy]:checked')?.value === "1";
+        const move = d.el.querySelector('input[name=wb-copy]:checked')?.value === "move";
         btn.disabled = true; btn.textContent = "建立中…";
         if (work && work !== s.title) { try { await renameTo(work); } catch (e) {} }
-        await doToProject("new", { title, copy });
+        await doToProject("new", { title, move });
         close();
       },
     });
@@ -323,19 +542,108 @@
       const r = await api(`/api/projects/${st.pid}/workbench/${st.sid}/to-project`, { method: "POST", body: JSON.stringify({ mode, ...extra }) });
       if (r.created) store.set("reach.wb.last", { pid: r.pid, sid: r.sid });
       const t = document.createElement("div"); t.className = "toast";
-      t.innerHTML = (r.created ? `已${r.moved ? "搬移並建立" : "複製"}專案「${esc(r.title)}」：${r.shots} 個分鏡` : `已加入 ${r.shots} 組「圖片 → 影片」節點`)
+      if (r.updated) t.textContent = r.message || "分鏡已更新：同步到既有節點。";
+      else if (r.already) t.textContent = r.message || "此作品已送過此畫布（同一版本），已略過重複節點。";
+      else t.innerHTML = (r.created ? `已${r.moved ? "搬移並建立" : "複製"}專案「${esc(r.title)}」：${r.shots} 個分鏡` : `已加入 ${r.shots} 組「圖片 → 影片」節點`)
         + `　<a href="/canvas?pid=${encodeURIComponent(r.pid)}" style="color:inherit;text-decoration:underline">開啟畫布 →</a>`
         + (r.created ? `　<a href="/studio?pid=${encodeURIComponent(r.pid)}" style="color:inherit;text-decoration:underline">專案工作室 →</a>` : "");
       document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
-      if (r.created && r.moved) setTimeout(() => { location.href = `/workbench?pid=${encodeURIComponent(r.pid)}&sid=${encodeURIComponent(r.sid)}`; }, 1500);
+      if (r.created && r.moved) setTimeout(async () => { await flushPendingSave(); location.href = `/workbench?pid=${encodeURIComponent(r.pid)}&sid=${encodeURIComponent(r.sid)}`; }, 1500);
       else if (r.created) { await refreshProjects(); st.pid = r.pid; $("#wb-project").value = r.pid; await openSession(r.sid); }
-      else renderDoc();
+      else { renderDoc(); updateHeader(); }
     } catch (e) { toast(e.message, true); }
   }
+  // ---------------------------------------------------------------- 送入 Canvas（來源＋三目標＋預覽）
+  async function sendToCanvas() {
+    const s = st.ss, shots = (s && s.shots) || [];
+    if (!s) { toast("請先選擇工作階段", true); return; }
+    if (!shots.length) { toast("還沒有分鏡表", true); return; }
+    await flushPendingSave();
+    const others = st.projects.filter((p) => p.id !== st.pid);
+    const otherOpts = others.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join("");
+    const doc = s.document || {};
+    const statusLabel = STATUS_TXT[doc.status] || (doc.status ? doc.status : "草稿");
+    const d = dialog({
+      title: "送入 Canvas",
+      okText: "送入 Canvas",
+      bodyHtml: `
+        <div class="wb-pv-src">
+          <div><span>來源作品</span><b>${esc(s.title || "未命名作品")}</b></div>
+          <div><span>Skill</span><b>${esc(s.skill_name || "自由創作")}</b></div>
+          <div><span>狀態</span><b>${esc(statusLabel)}${doc.revision ? ` · 第 ${doc.revision} 版` : ""}</b></div>
+          <div><span>分鏡</span><b>${shots.length} 鏡</b></div>
+        </div>
+        <div class="wb-df-radios" role="radiogroup" aria-label="目標畫布">
+          <label><input type="radio" name="wb-c-target" value="current" checked><div><b>目前專案</b>：加入〈${esc(projTitle())}〉的畫布</div></label>
+          <label><input type="radio" name="wb-c-target" value="other" ${others.length ? "" : "disabled"}><div><b>其他既有專案</b>
+            <select id="wb-c-other" ${others.length ? "" : "disabled"} style="width:100%;margin-top:4px">${others.length ? otherOpts : `<option value="">（無其他專案）</option>`}</select></div></label>
+          <label><input type="radio" name="wb-c-target" value="new"><div><b>建立新專案</b>
+            <input id="wb-c-newname" placeholder="新專案名稱（預設同作品名稱）" style="width:100%;margin-top:4px" maxlength="60"></div></label>
+        </div>
+        <div class="wb-pv" id="wb-c-preview"><span class="muted">計算中…</span></div>`,
+      onOk: async (close, btn) => {
+        const mode = d.el.querySelector('input[name=wb-c-target]:checked')?.value;
+        const extra = {};
+        if (mode === "other") { extra.target_project_id = $("#wb-c-other", d.el).value; if (!extra.target_project_id) throw new Error("請選擇目標專案"); }
+        if (mode === "new") { extra.title = $("#wb-c-newname", d.el).value.trim() || s.title || "Skill 專案"; }
+        btn.disabled = true; btn.textContent = "送入中…";
+        await doToProject(mode, extra);
+        close();
+      },
+    });
+    const el = d.el;
+    const cur = () => el.querySelector('input[name=wb-c-target]:checked')?.value;
+    const sync = () => {
+      const v = cur();
+      $("#wb-c-other", el).disabled = v !== "other";
+      $("#wb-c-newname", el).disabled = v !== "new";
+      loadPreview(el, v);
+    };
+    el.querySelectorAll('input[name=wb-c-target]').forEach((r) => r.onchange = sync);
+    $("#wb-c-other", el).onchange = () => loadPreview(el, "other");
+    $("#wb-c-newname", el).oninput = () => cur() === "new" && loadPreview(el, "new");
+    sync();
+  }
+  async function loadPreview(el, mode) {
+    const box = $("#wb-c-preview", el);
+    box.innerHTML = `<span class="muted">計算中…</span>`;
+    const body = { mode };
+    if (mode === "other") body.target_project_id = $("#wb-c-other", el).value;
+    if (mode === "new") { const t = $("#wb-c-newname", el).value.trim(); if (t) body.title = t; }
+    try {
+      const { preview } = await api(`/api/projects/${st.pid}/workbench/${st.sid}/to-project/preview`, { method: "POST", body: JSON.stringify(body) });
+      renderPreview(box, preview);
+    } catch (e) {
+      box.innerHTML = `<span class="wb-pv-err">${esc(e.message)}</span>`;
+    }
+  }
+  function renderPreview(box, p) {
+    const cross = p.cross_project ? `<em class="wb-pv-cross">跨專案</em>` : "";
+    const conf = (p.conflicts && p.conflicts.length) ? p.conflicts.map((c) => `<li>${esc(c)}</li>`).join("") : "<li>無衝突</li>";
+    box.innerHTML = `
+      <div class="wb-pv-grid">
+        <div><span>目標</span><b>${esc(p.target.project_title)}${cross}</b></div>
+        <div><span>版本</span><b>第 ${p.source.revision} 版</b></div>
+        <div><span>分鏡</span><b>${p.source.shot_count} 鏡</b></div>
+        <div><span>新增節點</span><b>${p.new_nodes}</b></div>
+        <div><span>更新節點</span><b>${p.updated_nodes}</b></div>
+        <div><span>費用</span><b>${esc(p.cost)}</b></div>
+      </div>
+      <ul class="wb-pv-conf">${conf}</ul>`;
+  }
   async function refreshProjects() { const { projects } = await api("/api/projects"); st.projects = projects || []; return st.projects; }
-  $("#wb-canvas").onclick = () => toProject("new");
-  $("#wb-canvas-here").onclick = () => toProject("current");
-  $("#wb-edit").onclick = () => { st.edit = !st.edit; renderDoc(); };
+  // 專案下拉：有工作階段的排前面並帶計數，其餘歸「其他專案」——避免誤入沒有內容的專案
+  function projectOptions(selectedPid) {
+    const opt = (p) => `<option value="${esc(p.id)}" ${p.id === selectedPid ? "selected" : ""}>${esc(p.title)}${p.wb ? ` · ${p.wb} 工作階段` : ""}</option>`;
+    const withS = st.projects.filter((p) => (p.wb || 0) > 0);
+    const rest = st.projects.filter((p) => !(p.wb > 0));
+    const grp = (label, arr) => (arr.length ? `<optgroup label="${label}">${arr.map(opt).join("")}</optgroup>` : "");
+    return grp("有工作階段", withS) + grp("其他專案", rest);
+  }
+  const pickProjectWithSessions = () => (st.projects.find((p) => (p.wb || 0) > 0) || st.projects[0] || {}).id || null;
+  $("#wb-canvas").onclick = () => { const m = $("#wb-more-menu"); m && (m.hidden = true); toProject("new"); };
+  $("#wb-canvas-here").onclick = () => sendToCanvas();
+  $("#wb-edit").onclick = () => { st.edit = !st.edit; st.editShot = null; renderDoc(); };
   document.querySelectorAll("#wb-tabs button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
 
   // ---------------------------------------------------------------- 工作階段
@@ -344,12 +652,45 @@
     $("#wb-session").innerHTML = sessions.length ? sessions.map((x) => `<option value="${x.id}" ${x.id === st.sid ? "selected" : ""}>${esc(x.title)}${x.shots ? ` · ${x.shots} 鏡` : ""}</option>`).join("") : `<option value="">（尚無工作階段）</option>`;
     return sessions;
   }
-  async function openSession(sid) {
+  // ---------------------------------------------------------------- 對話模型切換（送 chat 時以 body.model 覆寫全域路由）
+  const wbModelBtn = $("#wb-model-btn"), wbModelMenu = $("#wb-model-menu");
+  const wbChatModels = () => !st.cfg ? [] : st.cfg.providers.flatMap((p) => p.models.filter((m) => m.kind === "text" && m.status !== "license").map((m) => ({ v: `${p.id}|${m.id}`, id: m.id, p, m })));
+  function renderModelChip() {
+    if (!$("#wb-model")) return;
+    const list = wbChatModels();
+    const cur = st.chatModel || (st.cfg ? `${st.cfg.routing.script.provider}|${st.cfg.routing.script.model}` : "");
+    const hit = list.find((x) => x.v === cur);
+    $("#wb-model").textContent = hit ? hit.id : (cur.split("|")[1] || "模型");
+  }
+  function renderModelMenu() {
+    const route = st.cfg ? `${st.cfg.routing.script.provider}|${st.cfg.routing.script.model}` : "";
+    wbModelMenu.innerHTML = `<button type="button" role="menuitem" data-v="" class="${!st.chatModel ? "on" : ""}">跟隨全域路由（${esc(route.split("|")[1] || "—")}）</button>`
+      + wbChatModels().map((x) => `<button type="button" role="menuitem" data-v="${esc(x.v)}" class="${st.chatModel === x.v ? "on" : ""}">${esc(x.id)}<em class="chip ${x.m.status === "ok" ? "ok" : ""}">${x.m.status === "ok" ? "已實測" : "未實測"}</em></button>`).join("");
+    wbModelMenu.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
+      st.chatModel = b.dataset.v;
+      store.set("reach.wb.chatModel", st.chatModel || null);
+      renderModelChip();
+      wbModelMenu.hidden = true; wbModelBtn.setAttribute("aria-expanded", "false");
+      toast(st.chatModel ? `對話模型：${st.chatModel.split("|")[1]}` : "對話模型：跟隨全域路由");
+    });
+  }
+  wbModelBtn.onclick = (e) => {
+    e.stopPropagation();
+    // 行內樣式釘住向上彈出，避免舊快取 CSS 仍往下開
+    Object.assign(wbModelMenu.style, { top: "auto", bottom: "calc(100% + 6px)", left: "0", right: "auto" });
+    wbModelMenu.hidden = !wbModelMenu.hidden;
+    wbModelBtn.setAttribute("aria-expanded", String(!wbModelMenu.hidden));
+    if (!wbModelMenu.hidden) renderModelMenu();
+  };
+  document.addEventListener("click", (e) => { if (!wbModelMenu.hidden && !e.target.closest(".menu-wrap")) { wbModelMenu.hidden = true; wbModelBtn.setAttribute("aria-expanded", "false"); } });
+  async function openSession(sid, opts = {}) {
+    if (opts.flush !== false) await flushPendingSave();  // 切換工作階段前送出最後一筆編輯
     const { session } = await api(`/api/projects/${st.pid}/workbench/${sid}`);
-    st.sid = sid; st.ss = session; st.ask = null; st.edit = false;
+    st.sid = sid; st.ss = session; st.ask = null; st.edit = false; st.editShot = null; st.dirty = false; st.pendingPatch = null;
     history.replaceState(null, "", `/workbench?pid=${st.pid}&sid=${sid}`);
     store.set("reach.wb.last", { pid: st.pid, sid });
     renderSets(); renderMsgs(); updateHeader();
+    maybeShowDraftBackup();
     setTab(session.script ? "script" : (session.shots || []).length ? "shots" : "script");
     $("#wb-text").focus();
   }
@@ -359,12 +700,90 @@
     return session;
   }
   $("#wb-session").onchange = (e) => e.target.value && openSession(e.target.value);
-  $("#wb-project").onchange = (e) => { if (e.target.value) location.href = `/workbench?pid=${encodeURIComponent(e.target.value)}`; };
+  // 刪除目前工作階段（後端 DELETE 已存在；按鈕由 js 插入 wb-head，template 不動）
+  // 手動儲存按鈕：立即送出 pending patch，不等 500ms debounce
+  (function initSaveBtn() {
+    const btn = $("#wb-save-btn"); if (!btn) return;
+    btn.addEventListener("click", async () => {
+      if (!st.sid || !hasPendingSave()) return;
+      btn.disabled = true; btn.textContent = "儲存中…";
+      await flushPendingSave();
+      btn.disabled = false; btn.textContent = "儲存";
+    });
+  })();
+
+  // 還原／捨棄衝突備份草稿（chip 事件，元素在 template header）
+  (function initDraftRestore() {
+    const el = $("#wb-draft-restore"); if (!el) return;
+    el.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-discard]")) { dropDraftBackup(); toast("已捨棄本機備份草稿"); return; }
+      const b = draftBackup(); if (!b || !st.ss) return;
+      if (typeof b.script === "string") st.ss.script = b.script;
+      if (Array.isArray(b.shots)) st.ss.shots = b.shots;
+      dropDraftBackup();
+      renderDoc(); renderMsgs(); updateHeader();
+      setTab(typeof b.script === "string" && b.script ? "script" : "shots");
+      save({ ...(typeof b.script === "string" ? { script: st.ss.script } : {}),
+             ...(Array.isArray(b.shots) ? { shots: st.ss.shots } : {}) }, false);
+    });
+  })();
+
+  (function initSessionDelete() {
+    const sel = $("#wb-session");
+    const field = sel.closest(".wb-head-field") || sel.parentElement;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "icon-btn xs"; btn.id = "wb-session-del";
+    btn.title = "刪除目前工作階段"; btn.setAttribute("aria-label", "刪除目前工作階段");
+    btn.innerHTML = `<svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`;
+    field.insertAdjacentElement("afterend", btn);
+    btn.onclick = deleteSession;
+  })();
+  async function deleteSession() {
+    if (!st.ss || !st.sid) return;
+    const title = st.ss.title || "未命名";
+    const d = dialog({
+      title: "刪除工作階段",
+      okText: "刪除",
+      bodyHtml: `<p style="margin:0;font-size:13px">確定刪除「<b>${esc(title)}</b>」？其對話、劇本與分鏡表將一併移除，此操作無法復原。</p>`,
+      onOk: async (close, btnEl) => {
+        btnEl.disabled = true; btnEl.textContent = "刪除中…";
+        clearTimeout(st.saveT); st.saveT = null; st.pendingPatch = null; st.dirty = false;
+        await api(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "DELETE" });
+        try { localStorage.removeItem(`reach.wb.draft.${st.sid}`); } catch {}
+        close();
+        toast(`已刪除「${title}」`);
+        st.ss = null; st.sid = null;
+        const sessions = await refreshSessions();
+        if (sessions.length) await openSession(sessions[0].id);
+        else { $("#wb-session").innerHTML = `<option value="">（尚無工作階段）</option>`; renderEmptySession(); updateHeader(); }
+      },
+    });
+    d.el.querySelector("[data-ok]").classList.add("btn-danger");
+  }
+  // 切換專案：目前分頁（預設）或新分頁；只帶 pid，不重複建立 Session（新分頁會開啟既有工作階段）
+  $("#wb-project").onchange = async (e) => {
+    if (!e.target.value) return;
+    const url = `/workbench?pid=${encodeURIComponent(e.target.value)}`;
+    if (st.openMode === "tab") { await flushPendingSave(); window.open(url, "_blank"); e.target.value = st.pid; }
+    else {
+      e.target.value = st.pid;  // 尚未真的離開，先把 select 顯示拉回原專案
+      await flushPendingSave();  // 導航前送出最後一筆編輯（失敗仍會跳轉，內容已留在伺服器畫面外備份）
+      location.href = url;
+    }
+  };
 
   // ---------------------------------------------------------------- ＋：選擇 Skill／開始新工作階段
   const newBtn = $("#wb-new"), newMenu = $("#wb-new-menu");
   newBtn.onclick = (e) => { e.stopPropagation(); newMenu.hidden = !newMenu.hidden; newBtn.setAttribute("aria-expanded", String(!newMenu.hidden)); };
   document.addEventListener("click", (e) => { if (newMenu && !newMenu.hidden && !e.target.closest(".menu-wrap")) { newMenu.hidden = true; newBtn.setAttribute("aria-expanded", "false"); } });
+
+  // ---------------------------------------------------------------- 更多選單（匯出／建立專案）
+  const moreBtn = $("#wb-more"), moreMenu = $("#wb-more-menu");
+  moreBtn.onclick = (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; moreBtn.setAttribute("aria-expanded", String(!moreMenu.hidden)); };
+  document.addEventListener("click", (e) => { if (moreMenu && !moreMenu.hidden && !e.target.closest(".menu-wrap")) { moreMenu.hidden = true; moreBtn.setAttribute("aria-expanded", "false"); } });
+
+  // ---------------------------------------------------------------- 行動版切換（對話／作品）＝ 版面模式
+  document.querySelectorAll("#wb-mobile-nav [data-mview]").forEach((b) => b.onclick = () => setMode(b.dataset.mview === "doc" ? "doc" : "ai"));
   $("#wb-new-blank").onclick = async () => {
     newMenu.hidden = true;
     if (!st.pid) { toast("請先選擇或建立專案", true); return; }
@@ -382,43 +801,84 @@
   };
   $("#wb-new-skill").onclick = () => { newMenu.hidden = true; location.href = "/skills/"; };
 
-  // ---------------------------------------------------------------- 收合與拖曳
-  function applySplit(px) {
-    const w = Math.max(280, Math.min(px, window.innerWidth * 0.6));
-    $("#wb").style.gridTemplateColumns = `${w}px 6px 1fr`;
-    store.set("reach.wb.split", w);
+  // ---------------------------------------------------------------- 版面模式（雙欄／只看 AI／只看劇本）與拖曳
+  function applyLayout() {
+    const main = $("#wb-main"); if (!main) return;
+    main.classList.toggle("mode-dual", st.mode === "dual");
+    main.classList.toggle("mode-ai", st.mode === "ai");
+    main.classList.toggle("mode-doc", st.mode === "doc");
+    main.classList.toggle("swap", st.swap);
+    main.style.gridTemplateColumns = st.mode === "dual" ? (st.swap ? `1fr 8px ${st.split}px` : `${st.split}px 8px 1fr`) : "1fr";
+    document.querySelectorAll("#wb-bar [data-mode]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.mode === st.mode);
+      b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode));
+    });
+    const swapBtn = $("#wb-swap");
+    swapBtn.disabled = st.mode !== "dual";
+    swapBtn.setAttribute("aria-pressed", String(st.swap));
+    $("#wb-chat-toggle").hidden = st.mode !== "dual";
+    $("#wb-uncollapse").hidden = st.mode !== "doc";
+    document.querySelectorAll("#wb-mobile-nav [data-mview]").forEach((b) => {
+      b.classList.toggle("on", (b.dataset.mview === "doc") === (st.mode === "doc"));
+    });
   }
+  function setMode(mode) { st.mode = mode; store.set("reach.wb.mode", mode); applyLayout(); }
+  function applySplit(px) {
+    // 左右對稱：兩欄最小都保留 280px，拖到中間即左右等寬
+    st.split = Math.max(280, Math.min(px, window.innerWidth - 280));
+    store.set("reach.wb.split", st.split);
+    applyLayout();
+  }
+  const splitDir = () => (st.swap ? -1 : 1);
+  document.querySelectorAll("#wb-bar [data-mode]").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+  $("#wb-swap").onclick = () => { st.swap = !st.swap; store.set("reach.wb.swap", st.swap); applyLayout(); };
+  // ---------------------------------------------------------------- 工作台開啟方式（目前分頁／新分頁）
+  function applyOpenMode() {
+    const b = $("#wb-openmode"); if (!b) return;
+    b.classList.toggle("on", st.openMode === "tab");
+    b.setAttribute("aria-pressed", String(st.openMode === "tab"));
+  }
+  $("#wb-openmode").onclick = () => { st.openMode = st.openMode === "tab" ? "current" : "tab"; store.set("reach.wb.openMode", st.openMode); applyOpenMode(); };
   $("#wb-split").addEventListener("pointerdown", (e) => {
+    if (st.mode !== "dual") return;
     e.preventDefault();
-    const startX = e.clientX, startW = $("#wb-chat-col").getBoundingClientRect().width;
-    const move = (ev) => applySplit(startW + ev.clientX - startX);
+    const startX = e.clientX, startW = $("#wb-chat-col").getBoundingClientRect().width, d = splitDir();
+    const move = (ev) => applySplit(startW + d * (ev.clientX - startX));
     const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   });
   $("#wb-split").addEventListener("keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    applySplit($("#wb-chat-col").getBoundingClientRect().width + (e.key === "ArrowRight" ? 16 : -16));
+    const step = (e.key === "ArrowRight" ? 16 : -16) * splitDir();
+    applySplit($("#wb-chat-col").getBoundingClientRect().width + step);
   });
-  function setCollapsed(v) {
-    st.collapsed = v;
-    $("#wb").classList.toggle("collapsed", v);
-    $("#wb-chat-toggle").title = v ? "展開對話區" : "收合對話區";
-    $("#wb-uncollapse").hidden = !v;
-    store.set("reach.wb.collapsed", v);
-  }
-  $("#wb-chat-toggle").onclick = () => setCollapsed(!st.collapsed);
-  $("#wb-uncollapse").onclick = () => setCollapsed(false);
+  $("#wb-chat-toggle").onclick = () => setMode("doc");
+  $("#wb-uncollapse").onclick = () => setMode("dual");
+
+  // ---------------------------------------------------------------- 離開保護：有未儲存變更時提示，並用 keepalive 盡力送出
+  window.addEventListener("beforeunload", (e) => {
+    if (!st.dirty || !hasPendingSave()) return;
+    try {  // 一般 fetch 會被頁面卸載取消，keepalive 才送得出去
+      const patch = st.pendingPatch();
+      fetch(`/api/projects/${st.pid}/workbench/${st.sid}`, { method: "PUT", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: JSON.stringify({ ...patch, rev: st.ss && st.ss.rev }), keepalive: true });
+    } catch {}
+    e.preventDefault();
+    e.returnValue = "";  // 觸發瀏覽器原生「確定離開？」確認
+  });
 
   // ---------------------------------------------------------------- 空狀態
   function renderEmptyProject() {
     $("#wb-project").innerHTML = ""; $("#wb-session").innerHTML = "";
     $("#wb-work-name").textContent = "—"; $("#wb-status").hidden = true;
+    $("#wb-doc-meta").hidden = true; $("#wb-skill-name").textContent = "";
     $("#wb-msgs").innerHTML = `<div class="wb-empty"><b>還沒有專案</b>先建立一個專案，或直接從 Skill 庫開始新的工作階段。</div>`;
     $("#wb-doc").innerHTML = `<div class="wb-blank"><b>尚未有專案</b>建立專案後，這裡會顯示劇本與分鏡表。</div>`;
     $("#wb-sets").innerHTML = "";
   }
   function renderEmptySession() {
+    $("#wb-work-name").textContent = "—"; $("#wb-status").hidden = true;
+    $("#wb-doc-meta").hidden = true; $("#wb-skill-name").textContent = "";
     $("#wb-msgs").innerHTML = `<div class="wb-empty"><b>尚無工作階段</b>按「＋」開始，或從 Skill 庫選擇技能。</div>`;
     $("#wb-doc").innerHTML = `<div class="wb-blank"><b>尚未選擇工作階段</b>從左上角選擇專案與工作階段，或按「＋」開始。</div>`;
   }
@@ -427,7 +887,7 @@
   async function confirmIncoming(incoming) {
     const skillLabel = incoming.skill_name || "自由創作";
     const defName = (incoming.text || "").slice(0, 16) || skillLabel;
-    const opts = st.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join("");
+    const opts = projectOptions(null);
     const d = dialog({
       title: "開始新工作階段",
       okText: "確認開始",
@@ -454,7 +914,7 @@
         }
         const w = $("#wb-d-work", d.el).value.trim();
         st.pid = pid;
-        $("#wb-project").innerHTML = st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === pid ? "selected" : ""}>${esc(p.title)}</option>`).join("");
+        $("#wb-project").innerHTML = projectOptions(pid);
         btn.disabled = true; btn.textContent = "建立中…";
         await createSession({ skill: incoming.skill || "", models: incoming.models || {}, gen_mode: incoming.gen_mode || "manual", ...(w ? { title: w } : {}) });
         close(); updateHeader();
@@ -471,16 +931,23 @@
     d.el.querySelectorAll('input[name=wb-target]').forEach((r) => r.onchange = sync);
     return d;
   }
-  async function renderEmpty() { await refreshProjects(); if (!st.projects.length) renderEmptyProject(); else { st.pid = st.projects[0].id; $("#wb-project").innerHTML = st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === st.pid ? "selected" : ""}>${esc(p.title)}</option>`).join(""); const sessions = await refreshSessions(); sessions.length ? await openSession(sessions[0].id) : renderEmptySession(); } }
+  async function renderEmpty() { await refreshProjects(); if (!st.projects.length) renderEmptyProject(); else { st.pid = pickProjectWithSessions(); $("#wb-project").innerHTML = projectOptions(st.pid); const sessions = await refreshSessions(); sessions.length ? await openSession(sessions[0].id) : renderEmptySession(); } }
 
   // ---------------------------------------------------------------- 啟動
   async function boot() {
     const [cfg, list] = await Promise.all([api("/api/config"), api("/api/projects")]);
     st.cfg = cfg; st.projects = list.projects || [];
-    $("#wb-model").textContent = `對話模型：${cfg.routing.script.model}`;
-    const savedSplit = store.get("reach.wb.split", 0);
-    if (savedSplit >= 280) applySplit(savedSplit);
-    setCollapsed(!!store.get("reach.wb.collapsed", false));
+    st.suggestIgnore = new Set(store.get("reach.wb.suggestIgnore", []));
+    st.chatModel = store.get("reach.wb.chatModel", "");
+    st.view = store.get("reach.wb.view", "card");
+    renderModelChip();
+    st.split = store.get("reach.wb.split", 0);
+    if (!(st.split >= 280)) st.split = 400;
+    const savedMode = store.get("reach.wb.mode", "dual");
+    st.mode = ["dual", "ai", "doc"].includes(savedMode) ? savedMode : "dual";
+    st.swap = !!store.get("reach.wb.swap", false);
+    st.openMode = store.get("reach.wb.openMode", "current");
+    applyLayout(); applyOpenMode();
     const q = new URLSearchParams(location.search), last = store.get("reach.wb.last", {});
     let incoming = null;
     try { incoming = JSON.parse(sessionStorage.getItem("reach.workbench.new") || "null"); sessionStorage.removeItem("reach.workbench.new"); } catch {}
@@ -488,7 +955,8 @@
       const qpid = q.get("pid");
       if (qpid && st.projects.some((p) => p.id === qpid)) {  // 深連結明確指定 → 直接歸屬
         st.pid = qpid;
-        $("#wb-project").innerHTML = st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === qpid ? "selected" : ""}>${esc(p.title)}</option>`).join("");
+       
+        $("#wb-project").innerHTML = projectOptions(qpid);
         await createSession({ skill: incoming.skill || "", models: incoming.models || {}, gen_mode: incoming.gen_mode || "manual" });
         if (incoming.text) send(incoming.text);
       } else {
@@ -496,12 +964,16 @@
       }
       return;
     }
-    let pid = q.get("pid") || last.pid;
+    let pid = q.get("pid") || null;
     if (pid && !st.projects.some((p) => p.id === pid)) pid = null;
-    if (!pid && st.projects.length) pid = st.projects[0].id;
+    if (!pid) {
+      const lastP = last.pid ? st.projects.find((p) => p.id === last.pid) : null;
+      pid = (lastP && (lastP.wb || 0) > 0 ? lastP.id : null) || pickProjectWithSessions();
+    }
     if (!st.projects.length) { renderEmptyProject(); return; }
     st.pid = pid;
-    $("#wb-project").innerHTML = st.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === pid ? "selected" : ""}>${esc(p.title)}</option>`).join("");
+    $("#wb-project").innerHTML = projectOptions(pid);
+   
     const sessions = await refreshSessions();
     const sid = q.get("sid") || (last.pid === pid ? last.sid : null);
     if (sid && sessions.some((x) => x.id === sid)) await openSession(sid);

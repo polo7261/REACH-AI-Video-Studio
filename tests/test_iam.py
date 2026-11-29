@@ -58,6 +58,19 @@ class IamTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"DATABASE_URL": "", "APP_ENV": "development"}):
             self.assertNotEqual(self.client_factory().get("/api/config").status_code, 503)
 
+    def test_adopt_bind_require_login(self):
+        """F08：Adopt／Bind 需登入身份（專案 ACL 未完成不能免除登入）。"""
+        adopt = "/api/projects/aaaaaaaaaa/canvas/N1/adopt"
+        bind = "/api/projects/aaaaaaaaaa/canvas/N1/bind"
+        # 匿名：gate 直接 401，不進 handler
+        for path in (adopt, bind):
+            r = self.c.post(path, json={}, headers=H)
+            self.assertEqual(r.status_code, 401, path)
+        # 登入後：已過 gate（不再 401；此處因專案不存在回 404）
+        self.login(self.c)
+        for path in (adopt, bind):
+            self.assertNotEqual(self.c.post(path, json={}, headers=H).status_code, 401, path)
+
     # --- login
     def test_bootstrap_only_once_and_no_default_password(self):
         with self.assertRaises(self.service.IamError):
@@ -285,6 +298,56 @@ class IamTest(unittest.TestCase):
     def test_production_cookie_is_secure_by_default(self):
         r = self.login(self.c)
         self.assertIn("Secure", r.headers["Set-Cookie"])
+
+
+class IamGateMutationTest(unittest.TestCase):
+    """F08：Adopt／Bind 需登入身份。不需 Postgres——直接對 gate 的 mutation policy 測行為。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.env = mock.patch.dict(os.environ, {"DATABASE_URL": "", "APP_ENV": "production"})
+        cls.env.start()
+        from reach_video.iam import http
+        cls.http = http
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.stop()
+
+    def _gate(self, path, method="POST"):
+        import app as appmod
+        with appmod.app.test_request_context(path, method=method,
+                                             headers={"X-Requested-With": "fetch"}):
+            return self.http.gate()
+
+    def _anon_production(self):
+        """模擬已設 DB、但 session 匿名（session_user 回 None）。"""
+        stack = mock.patch.object(self.http.db, "configured", return_value=True)
+        stack2 = mock.patch.object(self.http.service, "session_user", return_value=None)
+        return stack, stack2
+
+    def test_anonymous_adopt_bind_denied(self):
+        stack, stack2 = self._anon_production()
+        with stack, stack2:
+            for path in ("/api/projects/aaaaaaaaaa/canvas/N1/adopt",
+                         "/api/projects/aaaaaaaaaa/canvas/N1/bind"):
+                resp = self._gate(path)
+                self.assertEqual(resp[1], 401, path)
+
+    def test_logged_in_adopt_bind_allowed_through_gate(self):
+        user = {"session_id": "s1", "system_role": "member"}
+        with mock.patch.object(self.http.db, "configured", return_value=True), \
+                mock.patch.object(self.http.service, "session_user", return_value=user):
+            for path in ("/api/projects/aaaaaaaaaa/canvas/N1/adopt",
+                         "/api/projects/aaaaaaaaaa/canvas/N1/bind"):
+                self.assertIsNone(self._gate(path), path)
+
+    def test_generation_paths_still_denied_anonymously(self):
+        """回歸：既有生成動作的匿名擋法不因 F08 改動而失效。"""
+        stack, stack2 = self._anon_production()
+        with stack, stack2:
+            self.assertEqual(self._gate("/api/canvas/run")[1], 401)
+            self.assertEqual(self._gate("/api/projects")[1], 401)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@
     loading_orbit: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"ul-i ul-loading-orbit\" role=\"img\" aria-label=\"Loading\"><circle cx=\"12\" cy=\"12\" r=\"8\" opacity=\".18\"/><g class=\"g\"><path class=\"a\" d=\"M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16\" pathLength=\"100\" stroke-dasharray=\"85 95\" stroke-dashoffset=\"55\"/></g></svg>"
   };
   const ul = (k, size = 14) => ULICON[k].replace('<svg ', `<svg width="${size}" height="${size}" `);
-  const STATUS = { ok: ["ok", "已實測"], quota: ["warn", "額度上限"], untested: ["", "未實測"], builtin: ["use", "內建"], license: ["err", "條款限制"] };
+  const STATUS = { ok: ["ok", "已實測"], quota: ["warn", "需付費開通"], untested: ["", "未實測"], builtin: ["use", "內建"], license: ["err", "條款限制"] };
   const KIND = { text: "文字", image: "圖片", video: "影片", tts: "語音", music: "音樂" };
   const SCOPE = { cloud: "雲端", local: "地端" };
   const NUM = ["①", "②", "③", "④", "⑤", "⑥", "⑦"];
@@ -102,7 +102,7 @@
   const expanded = new Set(), editing = new Set();
   const statusOf = (p) => {
     const sts = p.models.map((m) => m.status);
-    if (sts.includes("quota")) return ["warn", "額度上限"];
+    if (sts.includes("quota")) return ["warn", "需付費開通"];
     if (sts.includes("ok")) return ["ok", "已連線"];
     if (p.key_editable && p.key_state === "missing") return ["warn", "未設金鑰"];
     if (sts.length && sts.every((s) => s === "license")) return ["err", "條款限制"];
@@ -128,7 +128,7 @@
             <b style="font-size:14px">${esc(p.name)}</b>
             ${p.note ? `<div class="muted" style="font-size:11.5px">${esc(p.note)}</div>` : ""}
           </div>
-          <span class="chip ${st[0]}" style="gap:6px">${ul({ "已連線": "verify", "額度上限": "retry", "未設金鑰": "key" }[st[1]] ?? "connecting")}${st[1]}</span>
+          <span class="chip ${st[0]}" style="gap:6px">${ul({ "已連線": "verify", "需付費開通": "retry", "未設金鑰": "key" }[st[1]] ?? "connecting")}${st[1]}</span>
           <span class="muted" style="flex:none;transform:rotate(${open ? 0 : -90}deg);transition:transform .15s">${svg(CHEV, 16)}</span>
         </div>
         ${!open ? "" : `

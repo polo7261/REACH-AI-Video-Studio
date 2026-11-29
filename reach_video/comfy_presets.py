@@ -369,10 +369,36 @@ def _minimax_h3_r2v(hi: bool = False) -> dict:
     }
 
 
+def _z_image_turbo() -> dict:
+    """Z-Image Turbo bf16：8 步 cfg 1（負向走 ConditioningZeroOut）、res_multistep/simple、shift 3。"""
+    return {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "default"}},
+        "2": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["1", 0], "shift": 3}},
+        "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b.safetensors", "type": "lumina2", "device": "default"}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{prompt}}", "clip": ["3", 0]}},
+        "5": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["4", 0]}},
+        "6": {"class_type": "EmptySD3LatentImage", "inputs": {"width": "{{width}}", "height": "{{height}}", "batch_size": 1}},
+        "7": {"class_type": "KSampler", "inputs": {"seed": "{{seed}}", "steps": "{{steps}}", "cfg": 1.0,
+                                                    "sampler_name": "res_multistep", "scheduler": "simple", "denoise": 1.0,
+                                                    "model": ["2", 0], "positive": ["4", 0], "negative": ["5", 0],
+                                                    "latent_image": ["6", 0]}},
+        "8": {"class_type": "VAELoader", "inputs": {"vae_name": "ae.safetensors"}},
+        "9": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["8", 0]}},
+        "10": {"class_type": "SaveImage", "inputs": {"images": ["9", 0], "filename_prefix": "REACH/z-image-turbo"}},
+    }
+
+
 # 預設 workflow（不依賴字典順序；comfyui.default() 讀這裡，缺件才退回第一個）
 DEFAULT_BY_KIND: dict[str, str] = {"image": "flux2-dev", "video": "wan22-i2v"}
 
 PRESETS: dict[str, dict] = {
+    "z-image-turbo": {
+        "kind": "image", "note": "內建｜Z-Image Turbo bf16，8 步 cfg 1；T4 上秒級出圖，負向詞走 ZeroOut（免填）",
+        "requires": {"diffusion_models": ["z_image_turbo_bf16.safetensors"],
+                     "text_encoders": ["qwen_3_4b.safetensors"], "vae": ["ae.safetensors"]},
+        "defaults": {"steps": 8, "width": 1024, "height": 1024},
+        "size_multiple": 16, "timeout": 900, "build": _z_image_turbo,
+    },
     "flux2-dev": {
         "kind": "image", "note": "內建｜Flux.2 Dev fp8，20 步，品質優先",
         "requires": {"diffusion_models": ["flux2_dev_fp8mixed.safetensors"],

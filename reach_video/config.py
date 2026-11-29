@@ -122,7 +122,7 @@ PROVIDERS: dict[str, dict] = {
     },
     "local-comfy": {
         "scope": "local",
-        "name": "地端 ComfyUI（192.168.0.240）",
+        "name": "ComfyUI（Colab 隧道／地端）",
         "base_url": env("COMFYUI_BASE_URL", "http://192.168.0.240:8188"),
         "base_env": "COMFYUI_BASE_URL",
         "kind": "comfyui",

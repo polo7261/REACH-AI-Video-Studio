@@ -16,3 +16,9 @@ artifacts/
 
 # stray redirect / screenshot artifacts
 out:
+
+# node / playwright
+node_modules/
+test-results/
+playwright-report/
+

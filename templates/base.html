@@ -10,7 +10,7 @@
 </script>
 <link rel="stylesheet" href="{{ asset('app.css') }}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 {% from "_icons.html" import icon %}
 {% set settings_open = active in ("api", "docs") %}
 {% set plugins_open = active in ("plugins", "plugins-cli", "plugin", "blender") %}
@@ -33,7 +33,6 @@
       <a class="soon" title="規劃中">{{ icon("timeline") }}<span data-i18n="nav.timeline">時間軸剪輯</span><span class="tag" data-i18n="tag.soon">即將推出</span></a>
       <div class="settings-toggle {{ 'open' if plugins_open }}" id="plugins-toggle">
         <a class="plug-main" href="/plugin" title="REACH Video Plugin">
-          <span class="when-dark"><img src="{{ asset('plugin-logo-white.png') }}" width="17" height="17" alt="" style="display:block"></span><span class="when-light"><img src="{{ asset('plugin-logo-black.png') }}" width="17" height="17" alt="" style="display:block"></span>
           <span data-i18n="nav.plugins">插件</span>
         </a>
         <button class="chev" id="plugins-chevron" type="button" aria-expanded="{{ 'true' if plugins_open else 'false' }}" aria-controls="plugins-menu" title="展開／收合">{{ icon("chevron", 14) }}</button>

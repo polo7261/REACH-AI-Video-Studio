@@ -18,7 +18,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, send_from_directory
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory
 
 from reach_video import pipeline, providers, voices
 from reach_video.config import DATA, PROJECTS, load_routing, public_config, resolve, save_routing, valid_choice
@@ -29,6 +29,7 @@ from reach_video.store import (
     load_job,
     load_project,
     media_dir,
+    project_lock,
     save_job,
     save_project,
 )
@@ -75,10 +76,12 @@ def download_blender():
     return redirect("/plugins")
 
 
-@app.get("/download/skill/reach-video")
-def download_skill_reach_video():
-    """把 skills/reach-video（Agent Skill 手冊）即時打包成 zip；永遠是伺服器上的最新版。"""
-    src = ROOT / "skills" / "reach-video"
+@app.get("/download/skill/<slug>")
+def download_skill(slug: str):
+    """把 skills/<slug>（Agent Skill 手冊）即時打包成 zip；永遠是伺服器上的最新版。"""
+    if not re.fullmatch(r"[\w-]+", slug):
+        abort(404)
+    src = ROOT / "skills" / slug
     if not src.is_dir():
         abort(404)
     buf = io.BytesIO()
@@ -88,7 +91,7 @@ def download_skill_reach_video():
                 z.write(p, arcname=p.relative_to(ROOT).as_posix())
     buf.seek(0)
     return send_file(buf, mimetype="application/zip", as_attachment=True,
-                     download_name="reach-video-skill.zip")
+                     download_name=f"{slug}-skill.zip")
 
 
 # --------------------------------------------------------------------- pages
@@ -1005,6 +1008,7 @@ def api_shot_video(pid: str, sid: str):
             "state": "running",
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "duration": duration,
+            "source_asset_version_ids": _shot_image_version_ids(shot),
             "note": "地端同步生成，5s 約 2–4 分鐘",
         }
         save_job(job)
@@ -1062,6 +1066,7 @@ def api_shot_video(pid: str, sid: str):
         "state": "queued",
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "duration": duration,
+        "source_asset_version_ids": _shot_image_version_ids(shot),
     }
     save_job(job)
     shot["video_job"] = job["id"]
@@ -1246,6 +1251,11 @@ CANVAS_RATIOS = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1024x1024", "4:
                  "3:4": "768x1024", "21:9": "1512x648"}
 _NODE_ID = re.compile(r"N\d{1,5}")
 _MEDIA_NAME = re.compile(r"[A-Za-z0-9._-]{1,80}")
+_KIND_EXTS = {
+    "image": {".png", ".jpg", ".jpeg", ".webp", ".gif"},
+    "video": {".mp4", ".webm", ".mov", ".m4v"},
+    "audio": {".mp3", ".wav", ".m4a", ".ogg"},
+}
 
 
 def _clean_params(kind: str, params: dict) -> dict:
@@ -1462,6 +1472,12 @@ def _clean_canvas(raw: dict, old: dict) -> dict:
             "params": _clean_params(kind, params),
             "output": prev.get("output"), "status": prev.get("status", "idle"),
             "message": prev.get("message"), "job_id": prev.get("job_id"),
+            "ran": prev.get("ran"),
+            # 伺服器管理的欄位：client 不管理，從既有節點保留
+            "shot_id": prev.get("shot_id"),
+            "_source_shot_id": prev.get("_source_shot_id"),
+            "_source_rev": prev.get("_source_rev"),
+            "_diverged_fields": list(prev.get("_diverged_fields") or []),
         })
     ids = {n["id"] for n in nodes}
     edges, seen = [], set()
@@ -1484,16 +1500,46 @@ def api_canvas_get(pid: str):
     return jsonify(canvas=plan.get("canvas") or _default_canvas(), title=plan.get("title"))
 
 
+def _canvas_text_context(plan: dict) -> str:
+    """畫布文字節點沒有上游時的專案脈絡：作品腳本＋現有分鏡。
+
+    實際案例（N3）：節點未連接上游，prompt 只有「請補完分鏡 8」，模型沒有任何依據，
+    只能憑空杜撰世界觀。把工作台各作品的腳本與分鏡清單帶進 prompt，「補完第 N 鏡」
+    這類指示才有對象。回傳空字串代表專案沒有可用的脈絡（維持原行為）。"""
+    parts = [f"專案：{str(plan.get('title') or '').strip()}"]
+    if str(plan.get("idea") or "").strip():
+        parts.append(f"故事構想：{str(plan['idea']).strip()}")
+    sessions = sorted(((plan.get("workbench") or {}).get("sessions") or {}).values(),
+                      key=lambda s: str(s.get("updated") or ""))
+    for ss in sessions:
+        name = str(ss.get("title") or "未命名作品")
+        script = str(ss.get("script") or "").strip()
+        if script:
+            parts.append(f"【作品：{name}】劇本：\n{script[:8000]}")
+        shots = ss.get("shots") or []
+        if shots:
+            lines = []
+            for i, s in enumerate(shots, 1):
+                d = str(s.get("desc") or s.get("prompt") or "").strip()[:100]
+                lines.append(f"{i}. {str(s.get('title') or '')}（{s.get('seconds', 5)}秒）{('— ' + d) if d else ''}")
+            parts.append(f"【作品：{name}】現有分鏡：\n" + "\n".join(lines))
+    return "\n\n".join(parts) if len(parts) > 1 else ""
+
+
 @app.put("/api/projects/<pid>/canvas")
 def api_canvas_put(pid: str):
     body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
-    plan["canvas"] = _clean_canvas(body, plan.get("canvas") or {})
-    save_project(plan)
-    return jsonify(canvas=plan["canvas"])
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        old = plan.get("canvas") or {}
+        canvas = _clean_canvas(body, old)
+        _track_diverged(old, canvas)
+        plan["canvas"] = canvas
+        save_project(plan)
+        return jsonify(canvas=plan["canvas"])
 
 
 def _canvas_upstream(canvas: dict, nid: str) -> tuple[list[str], list[str]]:
@@ -1520,6 +1566,170 @@ def _canvas_model(node: dict, plan: dict) -> tuple[str, str]:
     return resolve(step, plan)
 
 
+def _who() -> str:
+    u = getattr(g, "user", None) or {}
+    return u.get("display_name") or u.get("email") or "訪客"
+
+
+def _shot_version(shot: dict, kind: str, *, file: str, provider: str = "", model: str = "",
+                  prompt: str = "", negative: str = "", params: dict | None = None,
+                  generation_id: str = "", source_node_id: str | None = None,
+                  source_job_id: str | None = None, source_asset_version_ids: list[str] | None = None) -> dict:
+    """建立一筆 AssetVersion 紀錄。metadata 依實際能力保存，無值留空、不捏造。"""
+    return {
+        "asset_version_id": f"av_{uuid.uuid4().hex[:12]}",
+        "generation_id": generation_id or f"g_{uuid.uuid4().hex[:12]}",
+        "asset_type": kind,
+        "shot_id": shot.get("shot_id"),
+        "file": file,
+        "source_node_id": source_node_id,
+        "source_job_id": source_job_id,
+        "source_asset_version_ids": list(source_asset_version_ids or []),
+        "provider": provider or "",
+        "model": model or "",
+        "prompt": prompt or "",
+        "negative": negative or "",
+        "params": params or {},
+        "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "adopted_at": None,
+        "adopted_by": None,
+    }
+
+
+def _find_shot(plan: dict, shot_id: str) -> dict | None:
+    for ss in ((plan.get("workbench") or {}).get("sessions") or {}).values():
+        for s in (ss.get("shots") or []):
+            if isinstance(s, dict) and s.get("shot_id") == shot_id:
+                return s
+    return None
+
+
+def _find_version(shot: dict, kind: str, *, generation_id: str = "", asset_version_id: str = "") -> dict | None:
+    for v in (shot.get(f"{kind}_versions") or []):
+        if generation_id and v.get("generation_id") == generation_id:
+            return v
+        if asset_version_id and v.get("asset_version_id") == asset_version_id:
+            return v
+    return None
+
+
+def _media_file_ok(pid: str, file: str) -> bool:
+    """驗證單一素材檔名合法、存在於本專案媒體根內且為一般檔案（含 symlink 逃逸防護）。"""
+    file = str(file or "")
+    if not _MEDIA_NAME.fullmatch(file) or file in (".", "..") or "/" in file or "\\" in file:
+        return False
+    try:
+        path = (media_dir(pid) / file).resolve()
+    except (OSError, ValueError):
+        return False
+    try:
+        path.relative_to(media_dir(pid).resolve())
+    except ValueError:
+        return False  # symlink 指向媒體根外
+    return path.is_file()
+
+
+def _media_scope_ok(pid: str, node: dict) -> bool:
+    """F07：驗證輸出素材確實存在於本專案媒體根內、為一般檔案（含 symlink 逃逸防護）。"""
+    out = node.get("output") or {}
+    file = str(out.get("file") or "")
+    if not _media_file_ok(pid, file):
+        return False
+    url = str(out.get("url") or "")
+    if url:
+        m = re.search(r"/media/([a-f0-9]{10})/", url)
+        if m and m.group(1) != pid:
+            return False
+    return True
+
+
+def _active_version(shot: dict, kind: str) -> dict | None:
+    """正式（active）版本的 version 紀錄：優先 active_*_version_id（F09 唯一指標），
+    無指標時退回 file 比對（取最後一筆，相容 legacy/Studio 分鏡）。"""
+    versions = shot.get(f"{kind}_versions") or []
+    if not versions:
+        return None
+    active_id = shot.get(f"active_{kind}_version_id")
+    if active_id:
+        for v in versions:
+            if isinstance(v, dict) and v.get("asset_version_id") == active_id:
+                return v
+    file = shot.get(kind)
+    if file:
+        matches = [v for v in versions if isinstance(v, dict) and v.get("file") == file]
+        if matches:
+            return matches[-1]
+    return None
+
+
+def _shot_image_version_ids(shot: dict) -> list[str]:
+    """分鏡目前正式圖對應的版本 id（active 唯一指標；無紀錄 → 空清單）。"""
+    active = _active_version(shot, "image")
+    return [active["asset_version_id"]] if active and active.get("asset_version_id") else []
+
+
+def _canvas_image_source_ids(canvas: dict, nid: str, limit: int | None = None) -> list[str]:
+    """上游圖片節點的 generation_id（依邊序）；limit 限制張數（I2V 首幀 = 1、圖生圖 refs = 4）。"""
+    by_id = {n["id"]: n for n in (canvas.get("nodes") or [])}
+    out = []
+    for e in (canvas.get("edges") or []):
+        if e["to"] != nid:
+            continue
+        up = by_id.get(e["from"]) or {}
+        o = up.get("output") or {}
+        if o.get("type") != "image" or not _MEDIA_NAME.fullmatch(o.get("file") or ""):
+            continue
+        gid = (up.get("ran") or {}).get("generation_id") or o.get("generation_id")
+        if gid:
+            out.append(gid)
+        if limit and len(out) >= limit:
+            break
+    return out
+
+
+def _canvas_video_sources(canvas: dict, nid: str, mode: str = "t2v") -> list[str]:
+    """影片節點「實際傳給 Provider」的上游圖片 generation_id（F10：只記實際使用者）。
+
+    I2V 只傳邊序第一張有效圖片（images[0]）作為首幀；T2V 不傳任何圖片。故 I2V 回傳首幀
+    那一張的 gid、其餘忽略；T2V 回傳空清單，不再從整張圖收集所有上游圖。"""
+    if mode != "i2v":
+        return []
+    return _canvas_image_source_ids(canvas, nid, limit=1)
+
+
+def _video_source_updated(shot: dict, video_version: dict) -> bool:
+    """推導「正式圖是否已偏離該影片生成時實際使用的來源圖」（不落 flag，避免漂移）。
+
+    影片 version.source_asset_version_ids 記的是生成時實際來源圖的 id——Workbench I2V 記
+    asset_version_id、Canvas I2V 記上游候選圖 generation_id。目前正式圖版本的任一 id 出現在其中
+    → 一致（False）；否則來源已更新（True）。無來源紀錄或不含版本時保守回傳 False。
+
+    正式圖以 active_*_version_id 唯一指認（F09），無指標時退回 file 比對。"""
+    src = set(video_version.get("source_asset_version_ids") or [])
+    if not src:
+        return False
+    active = _active_version(shot, "image")
+    if not active:
+        return False
+    if active.get("asset_version_id") in src or active.get("generation_id") in src:
+        return False
+    return True
+
+
+def _track_diverged(old: dict, canvas: dict) -> None:
+    """把 Canvas 端相較既有節點改動的 prompt/model/mode/params 累積進 _diverged_fields。"""
+    prev_nodes = {n["id"]: n for n in (old or {}).get("nodes") or []}
+    for n in (canvas.get("nodes") or []):
+        prev = prev_nodes.get(n["id"])
+        if not prev:
+            continue
+        diverged = set(n.get("_diverged_fields") or [])
+        for field in ("prompt", "model", "mode", "params"):
+            if prev.get(field) != n.get(field):
+                diverged.add(field)
+        n["_diverged_fields"] = sorted(diverged)
+
+
 def _data_uri(path: Path) -> str:
     import base64 as _b64c
 
@@ -1530,7 +1740,10 @@ def _data_uri(path: Path) -> str:
 
 @app.post("/api/projects/<pid>/canvas/run")
 def api_canvas_run(pid: str):
-    """執行單一節點：文字／圖片／配音同步完成；影片建立任務後用 /api/jobs/<id> 輪詢。"""
+    """執行單一節點：文字／圖片／配音同步完成；影片建立任務後用 /api/jobs/<id> 輪詢。
+
+    Provider 呼叫在鎖外執行；任何寫回（F01）都在 project_lock 內重讀節點後才 save，
+    避免以請求開始時的舊快照覆蓋並發提交。"""
     body = request.get_json(silent=True) or {}
     nid = str(body.get("node_id", ""))
     try:
@@ -1542,17 +1755,30 @@ def api_canvas_run(pid: str):
     if not node:
         return jsonify(error="找不到節點（請先儲存畫布）"), 404
 
+    def commit(mutate):
+        """F01：鎖內重讀並寫回節點。回傳 (plan, node)；節點消失回傳 (plan, None)。"""
+        with project_lock(pid):
+            try:
+                p = load_project(pid)
+            except (FileNotFoundError, ValueError):
+                return None, None
+            n = next((n for n in (p.get("canvas") or {}).get("nodes") or [] if n["id"] == nid), None)
+            if n is None:
+                return p, None
+            mutate(n)
+            save_project(p)
+            return p, n
+
     if node["kind"] == "compose":
         try:
             out = _compose_run(pid, canvas, node)
         except (RuntimeError, OSError, ValueError) as exc:
-            node.update(status="error", message=str(exc)[:300])
-            save_project(plan)
-            return jsonify(error=str(exc)[:300], node=node), 400
-        node.update(output=out, status="done", message=None, job_id=None,
-                    ran={"provider": "ffmpeg", "model": out["transition"], "at": time.strftime("%Y-%m-%d %H:%M:%S")})
-        save_project(plan)
-        return jsonify(node=node)
+            _p, n = commit(lambda n: n.update(status="error", message=str(exc)[:300]))
+            return jsonify(error=str(exc)[:300], node=n), 400
+        _p, n = commit(lambda n: n.update(output=out, status="done", message=None, job_id=None,
+                                          ran={"provider": "ffmpeg", "model": out["transition"],
+                                               "at": time.strftime("%Y-%m-%d %H:%M:%S")}))
+        return jsonify(node=n)
 
     texts, images = _canvas_upstream(canvas, nid)
     prompt = "\n".join([*texts, node.get("prompt", "")]).strip()
@@ -1562,18 +1788,30 @@ def api_canvas_run(pid: str):
     params = node.get("params") or {}
     ratio = params.get("ratio") if params.get("ratio") in CANVAS_RATIOS else "16:9"
 
-    def done(output: dict):
-        node.update(output=output, status="done", message=None, job_id=None,
-                    ran={"provider": provider, "model": model, "at": time.strftime("%Y-%m-%d %H:%M:%S")})
-        save_project(plan)
-        return jsonify(node=node)
+    def done(output: dict, *, negative: str = "", src_ids: list[str] | None = None,
+             params: dict | None = None):
+        gid = f"g_{uuid.uuid4().hex[:12]}"
+        gen = {"provider": provider, "model": model, "prompt": prompt, "negative": negative,
+               "params": params or {}, "source_asset_version_ids": list(src_ids or []),
+               "source_job_id": None}
+        output = {**output, "generation_id": gid, "generation": gen}
+        _p, n = commit(lambda n: n.update(output=output, status="done", message=None, job_id=None,
+                                          ran={"provider": provider, "model": model, "generation_id": gid,
+                                               "at": time.strftime("%Y-%m-%d %H:%M:%S")}))
+        return jsonify(node=n)
 
     try:
         if node["kind"] == "text":
             system = "你是影片編劇與提示詞工程師。依需求直接輸出內容，不要多餘說明。"
+            user_prompt = prompt
+            if not texts:
+                ctx = _canvas_text_context(plan)
+                if ctx:
+                    user_prompt = (f"以下是本專案的脈絡資料：\n\n{ctx}\n\n---\n"
+                                   f"請依據上述脈絡執行使用者指示：{node.get('prompt', '')}")
             text = providers.chat(provider, model, [{"role": "system", "content": system},
-                                                    {"role": "user", "content": prompt}], max_tokens=1500)
-            return done({"type": "text", "text": text.strip()})
+                                                    {"role": "user", "content": user_prompt}], max_tokens=1500)
+            return done({"type": "text", "text": text.strip()}, params={"max_tokens": 1500})
 
         if node["kind"] == "image":
             refs = [_data_uri(media_dir(pid) / f) for f in images[:4]] if provider in ("volcano", "volcano-plan", "local-comfy") else None
@@ -1588,13 +1826,17 @@ def api_canvas_run(pid: str):
             else:
                 raise ProviderError(provider, "回應沒有圖片")
             name = _save_generated_image(pid, data, url, f"canvas-{nid}")
-            return done({"type": "image", "file": name, "url": f"/media/{pid}/{name}"})
+            return done({"type": "image", "file": name, "url": f"/media/{pid}/{name}"},
+                        src_ids=_canvas_image_source_ids(canvas, nid, limit=4) if refs else [],
+                        params={"ratio": ratio, "size": CANVAS_RATIOS[ratio]})
 
         if node["kind"] == "audio":
-            audio = providers.tts(provider, model, prompt[:2000], params.get("voice") or "male-qn-qingse")
+            voice = params.get("voice") or "male-qn-qingse"
+            audio = providers.tts(provider, model, prompt[:2000], voice)
             name = f"canvas-{nid}-{uuid.uuid4().hex[:6]}.mp3"
             (media_dir(pid) / name).write_bytes(audio)
-            return done({"type": "audio", "file": name, "url": f"/media/{pid}/{name}"})
+            return done({"type": "audio", "file": name, "url": f"/media/{pid}/{name}"},
+                        params={"voice": voice})
 
         # video
         if provider in ("local-wan", "local-ltx"):
@@ -1618,38 +1860,171 @@ def api_canvas_run(pid: str):
                                          resolution=resolution, ratio=ratio, first_frame_data_uri=first_frame,
                                          generate_audio=params.get("audio", True) is not False)
     except ProviderError as exc:
-        node.update(status="error", message=str(exc)[:300])
-        save_project(plan)
-        return jsonify(error=str(exc)[:300], node=node), 502
+        _p, n = commit(lambda n: n.update(status="error", message=str(exc)[:300]))
+        return jsonify(error=str(exc)[:300], node=n), 502
     except (KeyError, ValueError, OSError) as exc:
         return jsonify(error=f"執行失敗：{exc}"[:300]), 500
 
+    gid = f"g_{uuid.uuid4().hex[:12]}"
+    src_ids = _canvas_video_sources(canvas, nid, node.get("mode") or "t2v")
+    gen = {"provider": provider, "model": model, "prompt": prompt, "negative": "",
+           "params": {"ratio": ratio, "duration": duration, "resolution": resolution,
+                      "audio": params.get("audio", True) is not False},
+           "source_asset_version_ids": list(src_ids or []),
+           "source_job_id": None}  # 先建 job 再回填 id（下方）
     job = {"id": uuid.uuid4().hex[:12], "kind": "video", "provider": provider, "model": model,
            "project_id": pid, "shot_id": nid, "node_id": nid, "task_id": created["task_id"],
-           "state": "queued", "created_at": time.strftime("%Y-%m-%d %H:%M:%S"), "duration": duration}
+           "state": "queued", "created_at": time.strftime("%Y-%m-%d %H:%M:%S"), "duration": duration,
+           "generation_id": gid, "source_asset_version_ids": src_ids}
+    gen["source_job_id"] = job["id"]
+    job["generation"] = gen
     save_job(job)
-    node.update(status="running", message=None, job_id=job["id"])
-    save_project(plan)
-    return jsonify(node=node, job=job)
+    _p, n = commit(lambda n: n.update(status="running", message=None, job_id=job["id"],
+                                      ran={"generation_id": gid}))
+    return jsonify(node=n, job=job)
 
 
 def _canvas_job_finish(job: dict) -> None:
-    """影片任務結束時，把結果寫回畫布節點。"""
-    try:
-        plan = load_project(job["project_id"])
-    except (FileNotFoundError, ValueError):
-        return
-    node = next((n for n in (plan.get("canvas") or {}).get("nodes") or [] if n["id"] == job["node_id"]), None)
-    if not node:
-        return
-    if job.get("state") == "succeeded":
-        node.update(status="done", message=None,
-                    output={"type": "video", "file": job["video"], "url": job["video_url"]})
-    elif job.get("state") in ("error", "failed"):
-        node.update(status="error", message=job.get("message"))
-    else:
-        return
-    save_project(plan)
+    """影片任務結束時，把結果寫回畫布節點。
+
+    stale-job 守衛（F06）：鎖內重讀，僅當節點目前的 job_id 與 generation_id 仍對應本 job 時才
+    寫回；舊 job 的 completion 只記入 job 檔，不覆蓋新成果。"""
+    pid = job["project_id"]
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return
+        node = next((n for n in (plan.get("canvas") or {}).get("nodes") or [] if n["id"] == job.get("node_id")), None)
+        if not node:
+            return
+        if node.get("job_id") != job.get("id"):
+            return  # 已非目前 job（新 job 已接手）→ 不寫回
+        if job.get("generation_id") and (node.get("ran") or {}).get("generation_id") != job["generation_id"]:
+            return
+        if job.get("state") == "succeeded":
+            gid = job.get("generation_id") or f"g_{uuid.uuid4().hex[:12]}"
+            node.update(status="done", message=None, job_id=None,
+                        output={"type": "video", "file": job["video"], "url": job["video_url"],
+                                "generation_id": gid,
+                                "source_asset_version_ids": list(job.get("source_asset_version_ids") or []),
+                                "generation": job.get("generation")},
+                        ran={"provider": job.get("provider"), "model": job.get("model"),
+                             "generation_id": gid, "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        elif job.get("state") in ("error", "failed"):
+            node.update(status="error", message=job.get("message"))
+        else:
+            return
+        save_project(plan)
+
+
+def _activate_version(shot: dict, kind: str, version: dict) -> None:
+    """把版本標為 active、記錄採用者／時間（一般採用與 F12 歷史還原共用）。"""
+    version["adopted_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    version["adopted_by"] = _who()
+    shot[kind] = version["file"]
+    shot[f"active_{kind}_version_id"] = version["asset_version_id"]
+    if kind == "image":
+        shot["status"] = "image_ready"
+    elif kind == "video":
+        shot["status"] = "video_ready"
+
+
+@app.post("/api/projects/<pid>/canvas/<nid>/adopt")
+def api_canvas_adopt(pid: str, nid: str):
+    """把 Canvas 節點的生成成果採用為某分鏡的正式版本（image/video/audio）。
+
+    純指標變更：不重新生成、不搬檔、不呼叫 Provider。冪等以 generation_id 判斷；採用歷史
+    版本只切回 active，不新增重複版本。OCC：body.rev 與 plan.rev 不符 → 409（鎖內重讀）。
+    F12：body.asset_version_id 可明確還原既有版本（不需竄改節點生成紀錄）。"""
+    body = request.get_json(silent=True) or {}
+    kind = str(body.get("kind") or "")
+    if kind not in ("image", "video", "audio"):
+        return jsonify(error="kind 必須是 image / video / audio"), 400
+    rev = body.get("rev")
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        if isinstance(rev, int) and not isinstance(rev, bool) and rev != int(plan.get("rev") or 0):
+            return jsonify(error="專案已在其他分頁更新，請重新載入後再採用", conflict=True), 409
+        node = next((n for n in (plan.get("canvas") or {}).get("nodes") or [] if n["id"] == nid), None)
+        if not node:
+            return jsonify(error="找不到節點"), 404
+        shot_id = str(body.get("shot_id") or node.get("shot_id") or "")
+        shot = _find_shot(plan, shot_id)
+        if not shot:
+            return jsonify(error="找不到目標分鏡（請先選擇目標分鏡）"), 400
+        av_id = str(body.get("asset_version_id") or "")
+        if av_id:
+            # F12：明確版本 ID 還原歷史——不需讀節點 output／竄改節點生成紀錄。
+            version = _find_version(shot, kind, asset_version_id=av_id)
+            if not version:
+                return jsonify(error="找不到目標版本"), 400
+            vfile = str(version.get("file") or "")
+            if not _media_file_ok(pid, vfile):
+                return jsonify(error="版本素材不屬於本專案媒體範圍，拒絕還原"), 400
+            if kind in _KIND_EXTS and Path(vfile).suffix.lower() not in _KIND_EXTS[kind]:
+                return jsonify(error="版本素材檔案類型與版本類型不符"), 400
+            _activate_version(shot, kind, version)
+            save_project(plan)
+            return jsonify(ok=True, shot_id=shot.get("shot_id"), kind=kind, version=version)
+        out = node.get("output") or {}
+        if out.get("type") != kind:
+            return jsonify(error=f"節點輸出類型不是 {kind}（請先生成）"), 400
+        if node.get("status") != "done":
+            return jsonify(error="節點尚未成功生成，無法採用"), 400
+        if not _media_scope_ok(pid, node):
+            return jsonify(error="素材不屬於本專案媒體範圍，拒絕採用"), 400
+        file = str(out.get("file") or "")
+        if not _MEDIA_NAME.fullmatch(file):
+            return jsonify(error="輸出檔名不合法"), 400
+        path = (media_dir(pid) / file).resolve()
+        if kind in _KIND_EXTS and path.suffix.lower() not in _KIND_EXTS[kind]:
+            return jsonify(error="素材檔案類型與節點類型不符"), 400
+        ran = node.get("ran") or {}
+        gid = ran.get("generation_id") or out.get("generation_id")
+        if not gid:
+            return jsonify(error="此節點缺少生成來源紀錄，無法採用"), 400
+        gen = out.get("generation") or {}
+        versions = shot.setdefault(f"{kind}_versions", [])
+        version = _find_version(shot, kind, generation_id=gid)
+        if not version:
+            version = _shot_version(
+                shot, kind, file=file,
+                provider=gen.get("provider") or ran.get("provider") or "",
+                model=gen.get("model") or ran.get("model") or "",
+                prompt=gen.get("prompt") or "", negative=gen.get("negative") or "",
+                params=gen.get("params") or {}, generation_id=gid,
+                source_node_id=nid, source_job_id=gen.get("source_job_id"),
+                source_asset_version_ids=gen.get("source_asset_version_ids") or out.get("source_asset_version_ids"))
+            versions.append(version)
+        _activate_version(shot, kind, version)
+        save_project(plan)
+        return jsonify(ok=True, shot_id=shot.get("shot_id"), kind=kind, version=version)
+
+
+@app.post("/api/projects/<pid>/canvas/<nid>/bind")
+def api_canvas_bind(pid: str, nid: str):
+    """把節點綁定到目標分鏡（未綁定節點「選擇目標分鏡」），null 解綁。只改節點 shot_id。"""
+    body = request.get_json(silent=True) or {}
+    shot_id = body.get("shot_id")
+    if shot_id is not None:
+        shot_id = str(shot_id)
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        node = next((n for n in (plan.get("canvas") or {}).get("nodes") or [] if n["id"] == nid), None)
+        if not node:
+            return jsonify(error="找不到節點"), 404
+        if shot_id and not _find_shot(plan, shot_id):
+            return jsonify(error="找不到目標分鏡"), 400
+        node["shot_id"] = shot_id or None
+        save_project(plan)
+        return jsonify(node=node)
 
 
 # --------------------------------------------------------------------- AI 導演（對話）
@@ -1670,8 +2045,96 @@ DIRECTOR_MODES = {
 }
 
 
-def _director_state(plan: dict) -> dict:
-    return plan.setdefault("director", {"messages": []})
+def _director_now() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _director_new_conversation(plan: dict, title: str = "") -> dict:
+    """建立一則新的導演對話：具備穩定 id，並可關聯（可選）一個 Workbench 作品 session（work_id）。"""
+    return {
+        "id": uuid.uuid4().hex[:10],
+        "project_id": plan.get("id", ""),
+        "work_id": "",          # 關聯的 Workbench 作品（session sid），未綁定前為空
+        "title": str(title)[:60],
+        "mode": "original",
+        "messages": [],
+        "created_at": _director_now(),
+        "updated_at": _director_now(),
+    }
+
+
+def _director(plan: dict) -> dict:
+    """Director 資料容器：conversations（1 Project → 多對話）＋ settings（專案層預設）＋ active_conversation_id。
+
+    惰性升級：舊版 plan["director"] = {"messages": [...]}（專案層 flat 清單）會保留為單一對話，不刪除任何歷史。"""
+    d = plan.setdefault("director", {})
+    if not isinstance(d, dict):
+        d = plan["director"] = {}
+    d.setdefault("conversations", {})
+    d.setdefault("settings", {})
+    if "messages" in d and not d["conversations"]:
+        legacy = d.pop("messages") or []
+        conv = _director_new_conversation(plan, "舊對話")
+        conv["id"] = "legacy0001"  # 穩定 id：避免每次讀取都重新生成，直到首次寫入才正式落盤
+        conv["messages"] = legacy
+        if legacy:
+            conv["created_at"] = legacy[0].get("at") or conv["created_at"]
+            conv["updated_at"] = legacy[-1].get("at") or conv["updated_at"]
+        d["conversations"][conv["id"]] = conv
+        d.setdefault("active_conversation_id", conv["id"])
+    return d
+
+
+def _director_summary(conv: dict) -> dict:
+    msgs = conv.get("messages") or []
+    first_user = next((m for m in msgs if m.get("role") == "user"), None)
+    return {
+        "id": conv.get("id"),
+        "title": conv.get("title") or "未命名對話",
+        "work_id": conv.get("work_id", ""),
+        "mode": conv.get("mode", "original"),
+        "created_at": conv.get("created_at", ""),
+        "updated_at": conv.get("updated_at", ""),
+        "preview": (first_user.get("display") or first_user.get("content") or "")[:60] if first_user else "",
+        "message_count": len(msgs),
+    }
+
+
+def _director_last_draft(conv: dict) -> dict:
+    for m in reversed(conv.get("messages") or []):
+        if m.get("role") == "assistant" and isinstance(m.get("draft"), dict):
+            return {"script": m["draft"].get("script") or "", "shots": m["draft"].get("shots") or []}
+    return {"script": "", "shots": []}
+
+
+def _director_requested_shots(text: str) -> int | None:
+    m = re.search(r"(\d+)\s*(?:鏡|shot|shots|分鏡)", text or "", re.I)
+    return int(m.group(1)) if m and 1 <= int(m.group(1)) <= 200 else None
+
+
+def _director_requested_duration(text: str) -> int | None:
+    m = re.search(r"(\d+)\s*秒", text or "")
+    return int(m.group(1)) if m else None
+
+
+def _director_parse(reply: str, requested_shots: int | None = None, requested_duration: int | None = None) -> dict:
+    """用共享的 Workbench 解析器（_wb_blocks/_wb_json/_wb_clean_shots）解析導演回覆的 script/shots。
+
+    回傳結構化草稿＋診斷（鏡數／總片長／警示）；避免前端用脆弱 Markdown 正則數鏡，也絕不靜默漏鏡。"""
+    parts = _wb_blocks(reply)
+    script = parts.get("script") or ""
+    shots: list[dict] = []
+    if parts.get("shots"):
+        data = _wb_json(parts["shots"])
+        shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
+    total = round(sum(float(x.get("seconds") or 5) for x in shots), 1)
+    warnings: list[str] = []
+    if requested_shots and requested_shots != len(shots):
+        warnings.append(f"你要求 {requested_shots} 鏡，AI 只產出 {len(shots)} 鏡，請要求補足，不要以少代多。")
+    if requested_duration is not None and shots and abs(total - requested_duration) > 0.5:
+        warnings.append(f"你要求片長約 {requested_duration} 秒，實際分鏡合計 {total} 秒。")
+    return {"script": script, "shots": shots, "shot_count": len(shots),
+            "total_duration": total, "warnings": warnings}
 
 
 def _director_settings(body: dict, state: dict) -> dict:
@@ -1725,23 +2188,82 @@ def api_director_get(pid: str):
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
-    state = _director_state(plan)
-    return jsonify(messages=state["messages"], title=plan.get("title"), settings=state.get("settings") or {})
+    d = _director(plan)
+    convs = sorted((_director_summary(c) for c in d["conversations"].values()),
+                   key=lambda x: x["updated_at"], reverse=True)
+    active = d.get("active_conversation_id") or (convs[0]["id"] if convs else "")
+    return jsonify(conversations=convs, active_conversation_id=active,
+                   title=plan.get("title"), settings=d.get("settings") or {})
 
 
-@app.delete("/api/projects/<pid>/director")
-def api_director_reset(pid: str):
+@app.post("/api/projects/<pid>/director")
+def api_director_create(pid: str):
+    body = request.get_json(silent=True) or {}
     try:
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
-    plan["director"] = {"messages": []}
+    d = _director(plan)
+    conv = _director_new_conversation(plan, body.get("title") or "")
+    d["conversations"][conv["id"]] = conv
+    d["active_conversation_id"] = conv["id"]
+    save_project(plan)
+    return jsonify(conversation=conv)
+
+
+@app.get("/api/projects/<pid>/director/<conv_id>")
+def api_director_conv_get(pid: str, conv_id: str):
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    conv = _director(plan)["conversations"].get(conv_id)
+    if conv is None:
+        return jsonify(error="找不到對話"), 404
+    return jsonify(conversation=conv)
+
+
+@app.patch("/api/projects/<pid>/director/<conv_id>")
+def api_director_conv_patch(pid: str, conv_id: str):
+    """重新命名對話／綁定（或解除）作品 session／切換模式。"""
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    conv = _director(plan)["conversations"].get(conv_id)
+    if conv is None:
+        return jsonify(error="找不到對話"), 404
+    if "title" in body and str(body["title"]).strip():
+        conv["title"] = str(body["title"]).strip()[:60]
+    if "work_id" in body:
+        conv["work_id"] = str(body["work_id"])[:16]
+    if "mode" in body and body["mode"] in DIRECTOR_MODES:
+        conv["mode"] = body["mode"]
+    conv["updated_at"] = _director_now()
+    save_project(plan)
+    return jsonify(conversation=conv)
+
+
+@app.delete("/api/projects/<pid>/director/<conv_id>")
+def api_director_conv_delete(pid: str, conv_id: str):
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    d = _director(plan)
+    conv = d["conversations"].pop(conv_id, None)
+    if conv is None:
+        return jsonify(error="找不到對話"), 404
+    if d.get("active_conversation_id") == conv_id:
+        remaining = sorted(d["conversations"].values(), key=lambda c: c.get("updated_at", ""), reverse=True)
+        d["active_conversation_id"] = remaining[0]["id"] if remaining else ""
     save_project(plan)
     return jsonify(ok=True)
 
 
-@app.post("/api/projects/<pid>/director/chat")
-def api_director_chat(pid: str):
+@app.post("/api/projects/<pid>/director/<conv_id>/chat")
+def api_director_chat(pid: str, conv_id: str):
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()[:8000]
     mode = body.get("mode") if body.get("mode") in DIRECTOR_MODES else "original"
@@ -1753,7 +2275,10 @@ def api_director_chat(pid: str):
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
-    state = _director_state(plan)
+    d = _director(plan)
+    conv = d["conversations"].get(conv_id)
+    if conv is None:
+        return jsonify(error="找不到對話"), 404
 
     provider, model = resolve("script", plan)
     if "|" in str(body.get("model", "")):
@@ -1761,7 +2286,7 @@ def api_director_chat(pid: str):
         if valid_choice("script", prov, mid):
             provider, model = prov, mid
 
-    settings = _director_settings(body, state)
+    settings = _director_settings(body, d)
     system = DIRECTOR_MODES[mode]
     if settings["skill"]:
         system += "\n\n" + _skill_prompt(settings["skill"])
@@ -1778,23 +2303,78 @@ def api_director_chat(pid: str):
     if attachment:
         user_content += f"\n\n【附件：{att_name or '故事原文'}】\n{attachment}"
 
-    history = [{"role": m["role"], "content": m["content"][:6000]} for m in state["messages"][-12:]]
+    history = [{"role": m["role"], "content": m["content"][:6000]} for m in conv["messages"][-12:]]
     messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": user_content}]
     try:
         reply = providers.chat(provider, model, messages, max_tokens=8000, timeout=300).strip()
     except ProviderError as exc:
         return jsonify(error=str(exc)[:300]), 502
 
-    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text))
+    now = _director_now()
     shown = text or f"（上傳：{att_name or '故事原文'}）"
     if attachment:
         shown += f"\n📎 {att_name or '附件'}（{len(attachment)} 字）"
-    state["messages"].append({"role": "user", "content": user_content, "display": shown, "mode": mode, "at": now})
-    state["messages"].append({"role": "assistant", "content": reply, "mode": mode, "at": now,
-                              "model": f"{provider}/{model}"})
-    state["messages"] = state["messages"][-40:]
+    conv["messages"].append({"role": "user", "content": user_content, "display": shown, "mode": mode, "at": now})
+    conv["messages"].append({"role": "assistant", "content": reply, "mode": mode, "at": now,
+                             "model": f"{provider}/{model}", "draft": draft})
+    conv["messages"] = conv["messages"][-40:]
+    conv["mode"] = mode
+    conv["updated_at"] = now
+    d["active_conversation_id"] = conv_id
     save_project(plan)
-    return jsonify(reply=state["messages"][-1], user=state["messages"][-2], settings=settings)
+    return jsonify(reply=conv["messages"][-1], user=conv["messages"][-2], settings=settings, draft=draft)
+
+
+@app.post("/api/projects/<pid>/director/<conv_id>/to-workbench")
+def api_director_to_workbench(pid: str, conv_id: str):
+    """把導演對話的最後一份草稿（script/shots）經共享文件服務寫入 Workbench 作品 session（草稿）。
+
+    - 已綁定 work_id 且 session 存在 → 更新；否則新建 session 並綁定。
+    - 內容更新沿用 api_wb_put 語意：已核准版本被內容編輯即退回 DRAFT。
+    - 不建立第二份正式劇本／分鏡；正式送出 Canvas 一律走 api_wb_to_project。"""
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    d = _director(plan)
+    conv = d["conversations"].get(conv_id)
+    if conv is None:
+        return jsonify(error="找不到對話"), 404
+
+    script = body.get("script")
+    shots = body.get("shots")
+    if script is None and shots is None:
+        draft = _director_last_draft(conv)
+        script, shots = draft["script"], draft["shots"]
+    shots = _wb_clean_shots(shots) if shots else []
+    if not shots and not str(script or "").strip():
+        return jsonify(error="這份對話還沒有可用的劇本或分鏡草稿"), 400
+
+    wid = conv.get("work_id")
+    ss = _wb(plan)["sessions"].get(wid) if wid else None
+    if ss is None:
+        cfg = d.get("settings") or {}
+        title = body.get("title") or conv.get("title") or (shots[0].get("title") if shots else "") or "AI 導演草稿"
+        wid, ss = _wb_new_session(plan, {"title": title, "skill": cfg.get("skill", ""),
+                                          "models": cfg.get("models", {}), "gen_mode": cfg.get("gen_mode", "manual")})
+        _wb(plan)["sessions"][wid] = ss
+    if script is not None:
+        ss["script"] = str(script)[:60000]
+    if shots:
+        ss["shots"] = shots
+    doc = _wb_document(plan, ss, wid)
+    if doc.get("status") == "APPROVED":
+        doc["status"] = "DRAFT"
+    doc["updated_at"] = _director_now()
+    ss["updated"] = _director_now()
+    ss["rev"] = _wb_rev(ss) + 1
+    conv["work_id"] = wid
+    conv["updated_at"] = _director_now()
+    d["active_conversation_id"] = conv_id
+    save_project(plan)
+    return jsonify(ok=True, session_id=wid, session=ss | {"id": wid})
 
 
 # --------------------------------------------------------------------- Skill 工作台（劇本＋分鏡）
@@ -1820,16 +2400,91 @@ WB_PROTOCOL = """你在 REACH AI Video Studio 的「Skill 工作台」，目標�
 5. 不要使用受版權保護的角色名稱或品牌，改用原創描述。"""
 
 _WB_ID = re.compile(r"[a-f0-9]{8}")
+_SHOT_ID = re.compile(r"sh_[a-f0-9]{12}")
 
 
 def _wb(plan: dict) -> dict:
     return plan.setdefault("workbench", {"sessions": {}})
 
 
+_DOC_STATUSES = ("DRAFT", "IN_REVIEW", "APPROVED", "SUPERSEDED")
+
+
+def _wb_document(plan: dict, ss: dict, sid: str) -> dict:
+    """取（或惰性建立）工作階段的文件登錄；欄位直接掛在 ss["document"]，隨 session 搬移。
+
+    project_id 一律同步為目前 owning project（搬移後會更新）。"""
+    doc = ss.get("document")
+    if isinstance(doc, dict) and doc.get("document_id"):
+        doc.setdefault("revision", 1)
+        doc.setdefault("status", "DRAFT")
+        doc["project_id"] = plan.get("id", "")
+        return doc
+    doc = {
+        "document_id": uuid.uuid4().hex[:12],
+        "project_id": plan.get("id", ""),
+        "source_session_id": sid,
+        "revision": 1,
+        "status": "DRAFT",
+        "created_at": ss.get("created") or time.strftime("%Y-%m-%d %H:%M:%S"),
+        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    ss["document"] = doc
+    return doc
+
+
 def _wb_summary(sid: str, ss: dict) -> dict:
+    doc = ss.get("document") or {}
     return {"id": sid, "title": ss.get("title") or "未命名", "skill": ss.get("skill", ""),
             "skill_name": ss.get("skill_name", ""), "updated": ss.get("updated", ""),
-            "shots": len(ss.get("shots") or []), "has_script": bool(ss.get("script"))}
+            "shots": len(ss.get("shots") or []), "has_script": bool(ss.get("script")),
+            "document_id": doc.get("document_id", ""), "status": doc.get("status", "DRAFT"),
+            "revision": int(doc.get("revision") or 1)}
+
+
+def _canvas_sources(plan: dict) -> list[dict]:
+    """跨專案／畫布來源關聯清單；獨立於 plan["canvas"]，避免 _clean_canvas 清掉欄位。"""
+    return plan.setdefault("canvas_sources", [])
+
+
+def _ingested(plan: dict, doc_id: str, revision: int, target_pid: str) -> dict | None:
+    for s in _canvas_sources(plan):
+        if (s.get("source_document_id") == doc_id
+                and int(s.get("source_revision") or 0) == int(revision or 0)
+                and s.get("target_project_id") == target_pid):
+            return s
+    return None
+
+
+def _record_source(plan: dict, *, source_pid: str, sid: str, doc: dict, target_pid: str, node_ids: list[str], content_hash: str = "") -> None:
+    _canvas_sources(plan).append({
+        "source_project_id": source_pid,
+        "source_session_id": sid,
+        "source_document_id": doc["document_id"],
+        "source_revision": int(doc.get("revision") or 1),
+        "target_project_id": target_pid,
+        "node_ids": node_ids,
+        "content_hash": content_hash,  # 內容指紋：分鏡改了但版本號沒動時靠它辨識
+        "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    })
+
+
+def _empty_canvas() -> dict:
+    return {"nodes": [], "edges": [], "viewport": {"x": 0, "y": 0, "k": 1}}
+
+
+def _wb_rev(ss: dict) -> int:
+    return int(ss.get("rev") or 0)
+
+
+def _wb_conflict(sid: str, ss: dict, body: dict):
+    """樂觀併發控制：client 帶的 rev 與目前不同 → 409，避免多分頁靜默覆寫。
+
+    只在使用者送出整數 rev 時檢查（缺省時相容舊 client 與既有測試）。"""
+    if isinstance(body.get("rev"), int) and not isinstance(body.get("rev"), bool) and body["rev"] != _wb_rev(ss):
+        return jsonify(error="此工作階段已在其他分頁更新，請重新載入後再繼續", conflict=True,
+                       session=ss | {"id": sid}), 409
+    return None
 
 
 def _wb_blocks(text: str) -> dict:
@@ -1858,8 +2513,16 @@ def _wb_json(raw: str):
     return None
 
 
-def _wb_clean_shots(items) -> list[dict]:
+def _wb_clean_shots(items, old=None) -> list[dict]:
+    """清洗 client 送來的分鏡陣列；以穩定 shot_id 對應既有資料（不靠陣列位置）。
+
+    創作欄位（title/desc/camera/prompt/negative/motion/seconds/status）由 client 編輯；
+    managed 欄位（shot_id/image/video/audio/*_versions/active_*）一律由 server 既有資料保留，
+    client 傳入值忽略（F03：禁止偽造／清除正式版本，媒體採用只能經驗證服務）。"""
+    old_map = {str(s.get("shot_id")): s for s in (old or [])
+               if isinstance(s, dict) and s.get("shot_id")}
     shots = []
+    seen: set[str] = set()
     for x in (items or [])[:40]:
         if not isinstance(x, dict):
             continue
@@ -1867,8 +2530,36 @@ def _wb_clean_shots(items) -> list[dict]:
             sec = max(4, min(10, int(float(x.get("seconds") or 5))))
         except (TypeError, ValueError):
             sec = 5
+        sid = x.get("shot_id")
+        if sid in (None, ""):
+            sid = None
+            prev_shot: dict = {}
+        elif not old_map:
+            # 無既有分鏡可對應（全新產生，如 AI 草稿）：client 帶的 ID 不採用，server 重建
+            sid = None
+            prev_shot = {}
+        else:
+            sid = str(sid)
+            if not _SHOT_ID.fullmatch(sid) or sid not in old_map or sid in seen:
+                raise ValueError("分鏡識別碼不存在或重複，請重新載入後再編輯")
+            prev_shot = old_map[sid]
+        if sid:
+            seen.add(sid)
+
         shots.append({k: str(x.get(k) or "")[:3000] for k in ("title", "desc", "camera", "prompt", "negative", "motion")}
-                     | {"seconds": sec})
+                     | {"seconds": sec,
+                        "status": str(x.get("status") or "")[:40],
+                        "shot_id": sid or f"sh_{uuid.uuid4().hex[:12]}",
+                        # managed：僅從 server 既有資料保留，client 傳入一律忽略
+                        "image": str(prev_shot.get("image") or "")[:200],
+                        "video": prev_shot.get("video"),
+                        "audio": prev_shot.get("audio"),
+                        "image_versions": list(prev_shot.get("image_versions") or []),
+                        "video_versions": list(prev_shot.get("video_versions") or []),
+                        "audio_versions": list(prev_shot.get("audio_versions") or []),
+                        "active_image_version_id": prev_shot.get("active_image_version_id"),
+                        "active_video_version_id": prev_shot.get("active_video_version_id"),
+                        "active_audio_version_id": prev_shot.get("active_audio_version_id")})
     return [s for s in shots if s["prompt"] or s["desc"]]
 
 
@@ -1883,16 +2574,11 @@ def api_wb_list(pid: str):
     return jsonify(sessions=items)
 
 
-@app.post("/api/projects/<pid>/workbench")
-def api_wb_create(pid: str):
-    body = request.get_json(silent=True) or {}
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
+def _wb_new_session(plan: dict, body: dict) -> tuple[str, dict]:
+    """建立新的工作台作品 session（共享給 api_wb_create 與 Director→Workbench）。回傳 (sid, ss)。"""
     sid = uuid.uuid4().hex[:8]
     ss = {"title": str(body.get("title") or "")[:60], "messages": [], "script": "", "shots": [],
-          "created": time.strftime("%Y-%m-%d %H:%M:%S")}
+          "rev": 0, "created": time.strftime("%Y-%m-%d %H:%M:%S")}
     _director_settings(body, ss)  # 共用：skill / models / gen_mode 檢查
     ss.update(ss.pop("settings"))
     info = _skill_dirs().get(ss["skill"]) if ss["skill"] else None
@@ -1900,6 +2586,18 @@ def api_wb_create(pid: str):
     if not ss["title"]:
         ss["title"] = ss["skill_name"] or "自由創作"
     ss["updated"] = ss["created"]
+    _wb_document(plan, ss, sid)  # 建立文件登錄（document_id/revision/status）
+    return sid, ss
+
+
+@app.post("/api/projects/<pid>/workbench")
+def api_wb_create(pid: str):
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    sid, ss = _wb_new_session(plan, body)
     _wb(plan)["sessions"][sid] = ss
     save_project(plan)
     return jsonify(session=ss | {"id": sid})
@@ -1921,6 +2619,56 @@ def api_wb_get(pid: str, sid: str):
 def api_wb_put(pid: str, sid: str):
     """手動編輯劇本、分鏡、標題、模型與生成模式。"""
     body = request.get_json(silent=True) or {}
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+        if ss is None:
+            return jsonify(error="找不到工作階段"), 404
+        conflict = _wb_conflict(sid, ss, body)
+        if conflict:
+            return conflict
+        doc = _wb_document(plan, ss, sid)
+        content_changed = any(k in body for k in ("script", "shots", "title", "models", "gen_mode"))
+        if content_changed and doc.get("status") == "APPROVED":
+            doc["status"] = "DRAFT"  # 已核准版本再被編輯 → 退回草稿
+        if "status" in body and str(body["status"]) in _DOC_STATUSES:
+            new_status = str(body["status"])
+            if new_status == "APPROVED":
+                doc["revision"] = int(doc.get("revision") or 1) + 1
+                doc["approved_revision"] = doc["revision"]
+                doc["approved_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                u = getattr(g, "user", None) or {}
+                doc["approved_by"] = u.get("display_name") or u.get("email") or "訪客"
+            doc["status"] = new_status
+        doc["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        if "script" in body:
+            ss["script"] = str(body["script"])[:60000]
+        if "shots" in body:
+            try:
+                ss["shots"] = _wb_clean_shots(body["shots"], ss.get("shots"))
+            except ValueError as exc:
+                return jsonify(error=str(exc)), 400
+        if "title" in body:
+            ss["title"] = str(body["title"])[:60] or ss.get("title")
+        if "models" in body or "gen_mode" in body:
+            tmp = {"settings": {"skill": ss.get("skill", ""), "models": ss.get("models", {}), "gen_mode": ss.get("gen_mode", "manual")}}
+            _director_settings({k: body[k] for k in ("models", "gen_mode") if k in body}, tmp)
+            ss["models"], ss["gen_mode"] = tmp["settings"]["models"], tmp["settings"]["gen_mode"]
+        ss["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        ss["rev"] = _wb_rev(ss) + 1
+        save_project(plan)
+        return jsonify(session=ss | {"id": sid})
+
+
+@app.post("/api/projects/<pid>/workbench/<sid>/shots/<int:index>/image")
+def api_wb_shot_image(pid: str, sid: str, index: int):
+    """工作台分鏡卡「產圖」：為某一鏡產生關鍵影格縮圖（沿用既有生圖核心，不改生成邏輯）。
+
+    生成（Provider 呼叫）放鎖外；寫回時鎖內重讀、以 shot_id 定位（F01/F02），避免並發
+    reorder 或舊快照覆蓋。"""
     try:
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
@@ -1928,19 +2676,62 @@ def api_wb_put(pid: str, sid: str):
     ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
     if ss is None:
         return jsonify(error="找不到工作階段"), 404
-    if "script" in body:
-        ss["script"] = str(body["script"])[:60000]
-    if "shots" in body:
-        ss["shots"] = _wb_clean_shots(body["shots"])
-    if "title" in body:
-        ss["title"] = str(body["title"])[:60] or ss.get("title")
-    if "models" in body or "gen_mode" in body:
-        tmp = {"settings": {"skill": ss.get("skill", ""), "models": ss.get("models", {}), "gen_mode": ss.get("gen_mode", "manual")}}
-        _director_settings({k: body[k] for k in ("models", "gen_mode") if k in body}, tmp)
-        ss["models"], ss["gen_mode"] = tmp["settings"]["models"], tmp["settings"]["gen_mode"]
-    ss["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    save_project(plan)
-    return jsonify(session=ss | {"id": sid})
+    shots = ss.get("shots") or []
+    if not (0 <= index < len(shots)):
+        return jsonify(error="找不到鏡頭"), 404
+    shot = shots[index]
+    shot_id = shot.get("shot_id")
+    prompt = (shot.get("prompt") or shot.get("desc") or "").strip()
+    if not prompt:
+        return jsonify(error="此鏡沒有提示詞，無法產圖"), 400
+    negative = shot.get("negative") or ""
+    ratio = plan.get("ratio") or "16:9"
+
+    provider, model = _canvas_model({"kind": "image", "model": (ss.get("models") or {}).get("image") or ""}, plan)
+    size = CANVAS_RATIOS.get(ratio, "1280x720")
+    try:
+        result = providers.image(provider, model, prompt, size=size)
+        if result.get("b64"):
+            import base64 as _b64wb
+
+            data = _b64wb.b64decode(result["b64"])
+            url = ""
+        else:
+            url = result.get("url") or ""
+            if not url:
+                raise ProviderError(provider, "回應沒有圖片")
+            data = providers.download(url)
+    except ProviderError as exc:
+        return jsonify(error=str(exc)), 502
+
+    name = _save_generated_image(pid, data, url, f"wb-{sid}-{index}")
+    gid = f"g_{uuid.uuid4().hex[:12]}"
+
+    with project_lock(pid):
+        try:
+            plan2 = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        ss2 = _wb(plan2)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+        if ss2 is None:
+            return jsonify(error="找不到工作階段"), 404
+        shot2 = next((s for s in (ss2.get("shots") or []) if s.get("shot_id") == shot_id), None) if shot_id else None
+        if shot2 is None:
+            return jsonify(error="找不到鏡頭（可能已刪除）"), 404
+        version = _shot_version(shot2, "image", file=name, provider=provider, model=model,
+                                prompt=prompt, negative=negative,
+                                params={"ratio": ratio}, generation_id=gid)
+        if not shot2.get("image"):  # 首次產圖即採用（維持「產圖即見」），之後都是候選
+            version["adopted_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            version["adopted_by"] = _who()
+        shot2.setdefault("image_versions", []).append(version)
+        shot2["image"] = name
+        shot2["active_image_version_id"] = version["asset_version_id"]
+        shot2["status"] = "image_ready"
+        ss2["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        ss2["rev"] = _wb_rev(ss2) + 1
+        save_project(plan2)
+        return jsonify(shot=shot2, image_url=f"/media/{pid}/{name}", provider=provider, model=model, rev=_wb_rev(ss2))
 
 
 _CAM_KEYS = [("子彈", "bullet_time"), ("柯克", "dolly_zoom"), ("甩", "whip_pan"), ("航拍", "drone"), ("無人機", "drone"),
@@ -1973,21 +2764,148 @@ def _wb_plan_shots(ss: dict, video_provider: str) -> list[dict]:
     return out
 
 
-def _wb_canvas_nodes(ss: dict, canvas: dict) -> int:
-    """把工作台分鏡加進畫布（圖片 → 影片），最後接一個合成節點。回傳新增組數。"""
+def _wb_content_hash(ss: dict) -> str:
+    """工作台分鏡內容指紋：script + shots。用來判斷「改了分鏡但版本號沒動」的情況。
+
+    排除伺服器管理的身份/版本欄位（shot_id / video / audio / image / *_versions /
+    active_*_version_id），避免採用或版本變更觸發無謂重送、進而覆蓋 Canvas 實驗成果。
+    與 _wb_clean_shots 的 managed 欄位一致（F03）。"""
+    import hashlib
+
+    _managed = ("shot_id", "video", "audio", "image",
+                "image_versions", "video_versions", "audio_versions",
+                "active_image_version_id", "active_video_version_id",
+                "active_audio_version_id")
+    clean = []
+    for s in ss.get("shots") or []:
+        if not isinstance(s, dict):
+            clean.append(s)
+            continue
+        clean.append({k: v for k, v in s.items() if k not in _managed})
+    payload = json.dumps({"script": ss.get("script") or "", "shots": clean},
+                         ensure_ascii=False, sort_keys=True)
+    return hashlib.sha1(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _wb_node_specs(ss: dict) -> list:
+    """依分鏡產生 (畫面節點, 影片節點, 分鏡) 規格；不帶 id／座標／生成結果。
+
+    每組帶 source shot_id 與來源 rev，供建立/重送時反引分鏡（shot↔node 對應不靠順序）。"""
+    models = ss.get("models") or {}
+    vm, im = models.get("video") or "", models.get("image") or ""
+    src_rev = _wb_rev(ss)
+    specs = []
+    for i, x in enumerate(ss.get("shots") or []):
+        t = f"分鏡 {i + 1}"
+        sid = str(x.get("shot_id") or "") or None
+        img = {"kind": "image", "title": f"{t}・畫面",
+               "shot_id": sid, "_source_shot_id": sid, "_source_rev": src_rev,
+               "prompt": x.get("prompt") or x.get("desc", ""), "model": im, "mode": "t2i",
+               "params": {"ratio": "16:9"}}
+        vid = {"kind": "video", "title": f"{t}・{(x.get('title') or '影片')[:20]}",
+               "shot_id": sid, "_source_shot_id": sid, "_source_rev": src_rev,
+               "prompt": "\n".join(v for v in (x.get("motion"), x.get("prompt") or x.get("desc")) if v),
+               "model": vm,
+               "mode": "i2v" if ("|MiniMax-H3" in vm or vm.startswith("local-comfy|")) else "t2v",
+               "params": {"ratio": "16:9", "duration": max(2, min(30, int(x.get("seconds") or 5))),
+                          "resolution": "768P"}}
+        specs.append((img, vid, x))
+    return specs
+
+
+_CONFIG_GROUP = ("prompt", "model", "mode", "params")
+
+
+def _sync_node(n: dict, spec: dict, shot: dict) -> None:
+    """就地更新既有節點，但 generation-config 為相依群組（F11）：任一分歧 → 整組保留
+    Canvas 端，不與來源部分混用（避免 Canvas 的 draft prompt 配上來源的新 model/params
+    這種未經驗證的混合）。未分歧的群組才整組同步。"""
+    n["title"] = spec["title"]
+    n["_source_shot_id"] = shot.get("shot_id")
+    diverged = set(n.get("_diverged_fields") or [])
+    if diverged & set(_CONFIG_GROUP):
+        return  # 群組有分歧：整組保留，_source_rev 不推進（未視為同步成功）
+    for field in ("prompt", "model", "mode"):
+        n[field] = spec[field]
+    n["params"] = {**(n.get("params") or {}), **spec["params"]}
+    n["_source_rev"] = spec.get("_source_rev")
+
+
+def _wb_sync_existing(plan: dict, record: dict, ss: dict) -> int:
+    """分鏡被編輯後重送：依 shot_id 對到既有節點，就地更新未分歧欄位。
+
+    不新增節點、不動已生成的 output/status。回傳實際同步到的鏡數。
+
+    F04：shot↔node 對應只在此次 record 的節點集合內找（不把畫布上其他自訂／實驗副本
+    誤當 canonical）。找不到 shot_id 對應時，只有「未綁定身份」的 legacy 節點才允許
+    一次性按位置遷移；位置上的節點若已綁到別鏡則略過，不覆寫。"""
+    nodes = {n["id"]: n for n in (plan.get("canvas") or {}).get("nodes") or []}
+    ids = [i for i in record.get("node_ids") or [] if i in nodes]
+    record_ids = set(ids)
+    specs = _wb_node_specs(ss)
+    img_by_sid = {n.get("_source_shot_id") or n.get("shot_id"): n
+                  for n in nodes.values() if n["id"] in record_ids and n["kind"] == "image"
+                  and (n.get("_source_shot_id") or n.get("shot_id"))}
+    vid_by_sid = {n.get("_source_shot_id") or n.get("shot_id"): n
+                  for n in nodes.values() if n["id"] in record_ids and n["kind"] == "video"
+                  and (n.get("_source_shot_id") or n.get("shot_id"))}
+    updated = 0
+    for k, (img, vid, shot) in enumerate(specs):
+        sid = shot.get("shot_id")
+        n_img = img_by_sid.get(sid) if sid else None
+        n_vid = vid_by_sid.get(sid) if sid else None
+        # F04：找不到 shot_id 對應時，僅「未綁定身份」的 legacy 節點允許一次性按位置遷移；
+        # 位置上的節點若已綁到別鏡（有 shot_id/_source_shot_id），略過不覆寫。
+        if n_img is None and k * 2 < len(ids):
+            cand = nodes.get(ids[k * 2])
+            if cand is not None and not (cand.get("_source_shot_id") or cand.get("shot_id")):
+                n_img = cand
+        if n_vid is None and k * 2 + 1 < len(ids):
+            cand = nodes.get(ids[k * 2 + 1])
+            if cand is not None and not (cand.get("_source_shot_id") or cand.get("shot_id")):
+                n_vid = cand
+        did = False
+        for n, spec in ((n_img, img), (n_vid, vid)):
+            if n is not None:
+                _sync_node(n, spec, shot)
+                did = True
+        # 分鏡卡在工坊產了圖、畫布該鏡還空著 → 補上縮圖（已有輸出則保留畫布的）
+        _f = shot.get("image")
+        if _f and _MEDIA_NAME.fullmatch(str(_f)) and n_img is not None and not n_img.get("output"):
+            n_img["output"] = {"type": "image", "file": _f, "url": f"/media/{plan['id']}/{_f}"}
+            n_img["status"] = "done"
+            did = True
+        if did:
+            updated += 1
+    return updated
+
+
+def _wb_canvas_nodes(ss: dict, canvas: dict, pid: str = "") -> dict:
+    """把工作台分鏡加進畫布（圖片 → 影片），最後接（或併入既有）合成節點。
+
+    回傳 {"pairs": int, "node_ids": [新增節點 id], "compose_id": str|None}。合成節點已存在時
+    改為併入（擴充 clips），不再每次新增一個，避免重複合成節點。"""
     shots = ss.get("shots") or []
     nodes, edges = canvas.setdefault("nodes", []), canvas.setdefault("edges", [])
     nxt = max([0] + [int(n["id"][1:]) for n in nodes if n["id"][1:].isdigit()])
     y0 = (max(n["y"] for n in nodes) + 360) if nodes else 0
     models = ss.get("models") or {}
     vm, im = models.get("video") or "", models.get("image") or ""
-    vids = []
+    vids, added_ids = [], []
+    src_rev = _wb_rev(ss)
     for i, x in enumerate(shots):
         y, t = y0 + i * 300, f"分鏡 {i + 1}"
+        sid = str(x.get("shot_id") or "") or None
         img = {"id": f"N{nxt + 1}", "kind": "image", "title": f"{t}・畫面", "x": 0, "y": y,
+               "shot_id": sid, "_source_shot_id": sid, "_source_rev": src_rev,
                "prompt": x.get("prompt") or x.get("desc", ""), "model": im, "mode": "t2i",
                "params": {"ratio": "16:9"}, "output": None, "status": "idle"}
+        _f = x.get("image")
+        if _f and _MEDIA_NAME.fullmatch(str(_f)):
+            img["output"] = {"type": "image", "file": _f, "url": f"/media/{pid}/{_f}"}
+            img["status"] = "done"  # 工作台「產圖」的縮圖一併帶進畫布
         vid = {"id": f"N{nxt + 2}", "kind": "video", "title": f"{t}・{(x.get('title') or '影片')[:20]}", "x": 460, "y": y,
+               "shot_id": sid, "_source_shot_id": sid, "_source_rev": src_rev,
                "prompt": "\n".join(v for v in (x.get("motion"), x.get("prompt") or x.get("desc")) if v), "model": vm,
                "mode": "i2v" if ("|MiniMax-H3" in vm or vm.startswith("local-comfy|")) else "t2v",
                "params": {"ratio": "16:9", "duration": max(2, min(30, int(x.get("seconds") or 5))), "resolution": "768P"},
@@ -1995,21 +2913,83 @@ def _wb_canvas_nodes(ss: dict, canvas: dict) -> int:
         nxt += 2
         nodes += [img, vid]
         edges.append({"from": img["id"], "to": vid["id"]})
-        vids.append(vid["id"])
+        vids.append(vid["id"]); added_ids += [img["id"], vid["id"]]
+    compose_id = None
     if vids:
-        nxt += 1
-        cmp_ = {"id": f"N{nxt}", "kind": "compose", "title": "影片合成", "x": 920,
-                "y": y0 + (len(vids) - 1) * 150, "prompt": "", "model": "", "mode": "",
-                "params": {"transition": "cut", "tdur": 0.5, "clips": [{"id": v, "on": True, "cut_in": 0.0, "cut_out": 0.0} for v in vids]},
-                "output": None, "status": "idle"}
-        nodes.append(cmp_)
-        edges += [{"from": v, "to": cmp_["id"]} for v in vids]
-    return len(vids)
+        cmp_ = next((n for n in nodes if n["kind"] == "compose"), None)
+        if cmp_:
+            clips = list((cmp_.get("params") or {}).get("clips") or [])
+            have = {c.get("id") for c in clips if isinstance(c, dict)}
+            for v in vids:
+                if v not in have:
+                    clips.append({"id": v, "on": True, "cut_in": 0.0, "cut_out": 0.0})
+            cmp_["params"] = {**(cmp_.get("params") or {}), "clips": clips}
+        else:
+            nxt += 1
+            cmp_ = {"id": f"N{nxt}", "kind": "compose", "title": "影片合成", "x": 920,
+                    "y": y0 + (len(vids) - 1) * 150, "prompt": "", "model": "", "mode": "",
+                    "params": {"transition": "cut", "tdur": 0.5, "clips": [{"id": v, "on": True, "cut_in": 0.0, "cut_out": 0.0} for v in vids]},
+                    "output": None, "status": "idle"}
+            nodes.append(cmp_)
+        compose_id = cmp_["id"]
+        for v in vids:
+            if not any(e["from"] == v and e["to"] == compose_id for e in edges):
+                edges.append({"from": v, "to": compose_id})
+    return {"pairs": len(vids), "node_ids": added_ids, "compose_id": compose_id}
 
 
-@app.post("/api/projects/<pid>/workbench/<sid>/to-project")
-def api_wb_to_project(pid: str, sid: str):
-    """mode=new：以這個 Skill 對話建立新專案（分鏡表＋畫布，對話一起搬過去）；mode=current：加到目前專案畫布。"""
+def _to_project_preview(pid: str, sid: str, plan: dict, ss: dict, doc: dict, body: dict) -> tuple[dict, int] | tuple[None, None]:
+    """計算送入 Canvas 的預覽（不 mutate、不呼叫付費 API）。回傳 (preview, status) 或 (None, None)。"""
+    shots = ss.get("shots") or []
+    n_shots = len(shots)
+    mode = body.get("mode") or "current"
+    if mode == "other":
+        target_pid = str(body.get("target_project_id") or "")
+        if not target_pid or target_pid == pid:
+            return {"error": "請選擇與目前專案不同的目標專案"}, 400
+        try:
+            tplan = load_project(target_pid)
+        except (FileNotFoundError, ValueError):
+            return {"error": "找不到目標專案"}, 404
+        target_title = tplan.get("title") or "—"
+        cross = True
+        ingested = _ingested(tplan, doc["document_id"], int(doc.get("revision") or 1), target_pid)
+        has_compose = any(n.get("kind") == "compose" for n in (tplan.get("canvas") or {}).get("nodes") or [])
+    elif mode == "new":
+        target_pid = None
+        target_title = (str(body.get("title") or "") or ss.get("title") or "Skill 專案")[:60]
+        cross = True
+        ingested = None
+        has_compose = False
+    else:
+        target_pid = pid
+        target_title = plan.get("title") or "—"
+        cross = False
+        ingested = _ingested(plan, doc["document_id"], int(doc.get("revision") or 1), pid)
+        has_compose = any(n.get("kind") == "compose" for n in (plan.get("canvas") or {}).get("nodes") or [])
+
+    if ingested:
+        new_nodes, updated_nodes = 0, 0
+        conflicts = [f"此工作階段（版本 {doc.get('revision')}）已送過目標畫布，重送不會重複新增節點"]
+    else:
+        new_nodes = n_shots * 2 + (0 if has_compose else 1)
+        updated_nodes = 1 if has_compose else 0
+        conflicts = ["將併入既有合成節點"] if has_compose else []
+    preview = {
+        "source": {"project_id": pid, "project_title": plan.get("title") or "—", "session_id": sid,
+                   "document_id": doc["document_id"], "revision": int(doc.get("revision") or 1),
+                   "status": doc.get("status", "DRAFT"), "work_title": ss.get("title") or "未命名",
+                   "skill_name": ss.get("skill_name", ""), "shot_count": n_shots},
+        "target": {"mode": mode, "project_id": target_pid, "project_title": target_title},
+        "new_nodes": new_nodes, "updated_nodes": updated_nodes, "conflicts": conflicts,
+        "cross_project": cross, "cost": "費用未知",
+    }
+    return preview, None
+
+
+@app.post("/api/projects/<pid>/workbench/<sid>/to-project/preview")
+def api_wb_to_project_preview(pid: str, sid: str):
+    """送入 Canvas 前的確認預覽（不 mutate、不呼叫付費 API；成本一律「費用未知」）。"""
     body = request.get_json(silent=True) or {}
     try:
         plan = load_project(pid)
@@ -2020,13 +3000,77 @@ def api_wb_to_project(pid: str, sid: str):
         return jsonify(error="找不到工作階段"), 404
     if not ss.get("shots"):
         return jsonify(error="還沒有分鏡表"), 400
+    doc = _wb_document(plan, ss, sid)
+    preview, status = _to_project_preview(pid, sid, plan, ss, doc, body)
+    if status:
+        return jsonify(preview), status
+    return jsonify(preview=preview)
 
-    if body.get("mode") != "new":
-        canvas = plan.get("canvas") or {"nodes": [], "edges": [], "viewport": {"x": 0, "y": 0, "k": 1}}
-        n = _wb_canvas_nodes(ss, canvas)
-        plan["canvas"] = canvas
+
+@app.post("/api/projects/<pid>/workbench/<sid>/to-project")
+def api_wb_to_project(pid: str, sid: str):
+    """mode=current：加到目前專案畫布；mode=other：複製到另一專案畫布（永不搬移來源）；
+    mode=new：建立新專案（預設複製，明確 move=true 才搬移）。冪等：同一文件版本重送會略過。"""
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+    if ss is None:
+        return jsonify(error="找不到工作階段"), 404
+    if not ss.get("shots"):
+        return jsonify(error="還沒有分鏡表"), 400
+    doc = _wb_document(plan, ss, sid)
+    mode = body.get("mode") or "current"
+
+    if mode == "other":
+        target_pid = str(body.get("target_project_id") or "")
+        if not target_pid or target_pid == pid:
+            return jsonify(error="請選擇與目前專案不同的目標專案"), 400
+        try:
+            tplan = load_project(target_pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到目標專案"), 404
+        hit = _ingested(tplan, doc["document_id"], int(doc.get("revision") or 1), target_pid)
+        if hit:
+            if hit.get("content_hash") == _wb_content_hash(ss):
+                return jsonify(ok=True, pid=target_pid, shots=0, created=False, cross_project=True, already=True,
+                               message="此工作階段已送過此專案畫布（同一版本），已略過重複節點。")
+            n = _wb_sync_existing(tplan, hit, ss)
+            hit["content_hash"] = _wb_content_hash(ss)
+            save_project(tplan)
+            return jsonify(ok=True, pid=target_pid, shots=n, created=False, cross_project=True, updated=True,
+                           message=f"分鏡已更新：同步了 {n} 鏡的提示詞到目標畫布既有節點。")
+        # 惰性升級落盤：舊 session 首次 mode=other 時剛補的 document 若只留在記憶體，下次重送會再生成
+        # 新的 document_id，導致 _ingested 永不命中而重複建立節點。這裡把來源 plan 存回，冪等才成立。
         save_project(plan)
-        return jsonify(ok=True, pid=pid, shots=n, created=False)
+        canvas = tplan.get("canvas") or _empty_canvas()
+        res = _wb_canvas_nodes(ss, canvas, target_pid)
+        tplan["canvas"] = canvas
+        _record_source(tplan, source_pid=pid, sid=sid, doc=doc, target_pid=target_pid, node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
+        save_project(tplan)
+        return jsonify(ok=True, pid=target_pid, shots=res["pairs"], created=False, cross_project=True,
+                       node_ids=res["node_ids"], compose_id=res["compose_id"])
+
+    if mode != "new":
+        hit = _ingested(plan, doc["document_id"], int(doc.get("revision") or 1), pid)
+        if hit:
+            if hit.get("content_hash") == _wb_content_hash(ss):
+                return jsonify(ok=True, pid=pid, shots=0, created=False, already=True,
+                               message="此工作階段已送過此畫布（同一版本），已略過重複節點。")
+            n = _wb_sync_existing(plan, hit, ss)
+            hit["content_hash"] = _wb_content_hash(ss)
+            save_project(plan)
+            return jsonify(ok=True, pid=pid, shots=n, created=False, updated=True,
+                           message=f"分鏡已更新：同步了 {n} 鏡的提示詞到既有節點（不新增節點、保留已生成素材）。")
+        canvas = plan.get("canvas") or _empty_canvas()
+        res = _wb_canvas_nodes(ss, canvas, pid)
+        plan["canvas"] = canvas
+        _record_source(plan, source_pid=pid, sid=sid, doc=doc, target_pid=pid, node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
+        save_project(plan)
+        return jsonify(ok=True, pid=pid, shots=res["pairs"], created=False,
+                       node_ids=res["node_ids"], compose_id=res["compose_id"])
 
     vm = (ss.get("models") or {}).get("video") or ""
     vprov = vm.split("|")[0] if "|" in vm else "minimax"
@@ -2041,15 +3085,27 @@ def api_wb_to_project(pid: str, sid: str):
                      "source": "workbench", "skill": ss.get("skill", "")}
     new["stage"] = "storyboard"
     canvas = {"nodes": [], "edges": [], "viewport": {"x": 0, "y": 0, "k": 0.6}}
-    n = _wb_canvas_nodes(ss, canvas)
+    res = _wb_canvas_nodes(ss, canvas, new["id"])
     new["canvas"] = canvas
-    _wb(new)["sessions"][sid] = ss
-    save_project(new)
-    moved = not body.get("copy")  # 預設搬移（相容舊行為）；copy=true 時原專案保留副本
+    # 安全複製優先：預設不搬移；僅明確 move=true（或舊 copy=false）才把來源 Session 搬走。
+    moved = bool(body.get("move")) or (body.get("copy") is False)
+    copy_ss = json.loads(json.dumps(ss))  # 新專案持有獨立副本，避免共享可變結構
     if moved:
-        _wb(plan)["sessions"].pop(sid, None)  # 對話搬到新專案
+        copy_ss["document"]["project_id"] = new["id"]
+    else:
+        copy_ss["document"] = {"document_id": uuid.uuid4().hex[:12], "project_id": new["id"],
+                               "source_session_id": sid, "revision": 1,
+                               "status": doc.get("status", "DRAFT"),
+                               "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                               "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    _wb(new)["sessions"][sid] = copy_ss
+    _record_source(new, source_pid=pid, sid=sid, doc=doc, target_pid=new["id"], node_ids=res["node_ids"], content_hash=_wb_content_hash(ss))
+    save_project(new)
+    if moved:
+        _wb(plan)["sessions"].pop(sid, None)
         save_project(plan)
-    return jsonify(ok=True, pid=new["id"], sid=sid, title=new["title"], shots=n, created=True, moved=moved)
+    return jsonify(ok=True, pid=new["id"], sid=sid, title=new["title"], shots=res["pairs"],
+                   created=True, moved=moved, node_ids=res["node_ids"], compose_id=res["compose_id"])
 
 
 @app.delete("/api/projects/<pid>/workbench/<sid>")
@@ -2076,6 +3132,9 @@ def api_wb_chat(pid: str, sid: str):
     ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
     if ss is None:
         return jsonify(error="找不到工作階段"), 404
+    conflict = _wb_conflict(sid, ss, body)
+    if conflict:
+        return conflict
 
     provider, model = resolve("script", plan)
     if "|" in str(body.get("model", "")):
@@ -2110,20 +3169,37 @@ def api_wb_chat(pid: str, sid: str):
             questions.append({"q": str(q["q"])[:200], "options": [str(o)[:120] for o in (q.get("options") or [])[:6]]})
     updated = []
     if parts.get("script"):
-        ss["script"] = parts["script"][:60000]
         updated.append("script")
     if parts.get("shots"):
         data = _wb_json(parts["shots"])
         shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
         if shots:
-            ss["shots"] = shots
             updated.append("shots")
     now = time.strftime("%Y-%m-%d %H:%M:%S")
+    # 生成耗時可能達數分鐘，寫入前重新載入並再驗一次 rev，避免覆寫生成期間其他分頁的編輯
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    ss = _wb(plan)["sessions"].get(sid) if _WB_ID.fullmatch(sid) else None
+    if ss is None:
+        return jsonify(error="找不到工作階段"), 404
+    conflict = _wb_conflict(sid, ss, body)
+    if conflict:
+        return conflict
+    if parts.get("script"):
+        ss["script"] = parts["script"][:60000]
+    if parts.get("shots"):
+        data = _wb_json(parts["shots"])
+        shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
+        if shots:
+            ss["shots"] = shots
     ss["messages"].append({"role": "user", "content": text, "at": now})
     ss["messages"].append({"role": "assistant", "content": reply, "text": parts["text"], "questions": questions,
                            "updated": updated, "at": now, "model": f"{provider}/{model}"})
     ss["messages"] = ss["messages"][-60:]
     ss["updated"] = now
+    ss["rev"] = _wb_rev(ss) + 1
     save_project(plan)
     return jsonify(session=ss | {"id": sid})
 

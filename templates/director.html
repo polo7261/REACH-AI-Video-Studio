@@ -10,6 +10,12 @@
       <a class="icon-btn sm" id="dr-open-canvas" href="/canvas" title="開啟畫布">
         <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 8.5v7M8.5 12h7"/></svg></a>
     </div>
+    <div class="dr-side-title">對話 <span class="muted" id="dr-conv-count"></span></div>
+    <div class="dr-conv-bar">
+      <input type="text" id="dr-conv-search" placeholder="搜尋對話" autocomplete="off">
+      <button class="icon-btn sm" id="dr-conv-add" title="新對話" type="button">＋</button>
+    </div>
+    <div class="dr-convs" id="dr-convs"></div>
     <div class="dr-side-title">專案素材 <span class="muted" id="dr-asset-count"></span></div>
     <div class="dr-assets" id="dr-assets"><div class="muted">…</div></div>
   </aside>
@@ -33,7 +39,6 @@
         <h2>讓 AI 導演協助你的無限創意</h2>
         <div class="dr-starts">
           <button type="button" data-start="canvas"><span>感知畫布開始創作</span><small>讀取目前畫布節點，建議下一步</small></button>
-          <button type="button" data-start="preset"><span>從熱門題材開始劇本原創</span><small>選題材、受眾、畫風與集數</small></button>
           <button type="button" data-start="upload"><span>上傳故事來改編</span><small>支援 .txt / .md / .fountain</small></button>
           <button type="button" data-start="oneline"><span>一句話生成分鏡</span><small>產出分鏡並可一鍵建立到畫布</small></button>
           <button type="button" data-start="optimize"><span>批次優化提示詞</span><small>逐一改寫畫布節點的提示詞</small></button>
@@ -55,8 +60,6 @@
         <div class="dr-box-bar">
           <button class="icon-btn sm" type="button" id="dr-upload" title="上傳故事／劇本（.txt .md .fountain）">
             <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          <button class="icon-btn sm" type="button" id="dr-preset" title="劇本設定器">
-            <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
           <label class="dr-canvas-toggle" title="把畫布節點當作對話背景"><input type="checkbox" id="dr-use-canvas"> 感知畫布</label>
           <button type="button" class="cvp-btn" id="dr-model"><span>模型</span></button>
           <span style="flex:1"></span>
@@ -68,32 +71,6 @@
     </div>
     <div class="cv-pop" id="dr-pop" hidden></div>
   </section>
-</div>
-
-<div class="dr-modal" id="dr-modal" hidden>
-  <div class="dr-modal-inner">
-    <section class="dr-hot" id="dr-hot">
-      <h3>熱門題材 Top 8</h3>
-      <div id="dr-hot-list"></div>
-    </section>
-    <section class="dr-setter">
-      <div class="dr-setter-head"><h3>劇本設定器</h3><button class="icon-btn sm" type="button" data-close title="關閉">✕</button></div>
-      <div class="dr-pick">
-        <div class="dr-genres" id="dr-genres"></div>
-        <div class="dr-orb">
-          <div class="dr-orb-main" id="dr-orb-main"></div>
-          <button type="button" class="dr-orb-fuse" id="dr-orb-fuse"></button>
-        </div>
-      </div>
-      <div class="dr-opts" id="dr-opts"></div>
-      <div class="dr-setter-foot">
-        <label class="dr-switch"><input type="checkbox" id="dr-show-hot" checked><span></span> 展示熱門題材</label>
-        <span style="flex:1"></span>
-        <button class="ghost" type="button" data-close>取消</button>
-        <button type="button" id="dr-confirm">確認</button>
-      </div>
-    </section>
-  </div>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('director.js') }}"></script>{% endblock %}

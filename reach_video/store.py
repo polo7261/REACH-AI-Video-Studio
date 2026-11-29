@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
+import threading
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .config import JOBS, MEDIA, PROJECTS
 
@@ -25,8 +28,92 @@ def _atomic_write(path: Path, obj: Any) -> None:
     os.replace(tmp, path)
 
 
+# per-project 寫入鎖：讓「rev 檢查 → mutate → save」落在同一原子操作範圍。
+# 用 RLock（可重入），load_project 的惰性遷移與 caller 的顯式持鎖可安全疊加。
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+@contextlib.contextmanager
+def project_lock(pid: str) -> Iterator[None]:
+    pid = _safe(pid)
+    with _LOCKS_GUARD:
+        lock = _LOCKS.setdefault(pid, threading.RLock())
+    with lock:
+        yield
+
+
+def _legacy_version(shot: dict, kind: str, file: str) -> dict:
+    """既有素材的穩定 legacy 版本紀錄：identity 確定性、metadata 留空不捏造 generation。"""
+    return {
+        "asset_version_id": f"av_legacy_{shot.get('shot_id', '')}",
+        "generation_id": "",  # 未知，不捏造
+        "asset_type": kind,
+        "shot_id": shot.get("shot_id"),
+        "file": file,
+        "source_node_id": None,
+        "source_job_id": None,
+        "source_asset_version_ids": [],
+        "provider": "",
+        "model": "",
+        "prompt": "",
+        "negative": "",
+        "params": {},
+        "created_at": "",
+        "adopted_at": None,
+        "adopted_by": None,
+    }
+
+
+def _migrate_plan(plan: dict) -> bool:
+    """加法式惰性升級：只補「缺的欄位」，不搬動/不刪任何既有資料。回傳是否變更。
+
+    本階段（B1＋C1a）針對工作台分鏡補 shot_id / video / audio / *_versions、
+    active_*_version_id（F09：active 唯一指標，保留 file 為相容 alias），以及既有 active
+    素材的 legacy 版本（F13：可穩定回復，不捏造 generation metadata）。"""
+    changed = False
+    if not isinstance(plan.get("rev"), int) or isinstance(plan.get("rev"), bool):
+        plan["rev"] = 0
+        changed = True
+    sessions = ((plan.get("workbench") or {}).get("sessions")) or {}
+    for ss in sessions.values():
+        if not isinstance(ss, dict):
+            continue
+        for shot in (ss.get("shots") or []):
+            if not isinstance(shot, dict):
+                continue
+            if not shot.get("shot_id"):
+                shot["shot_id"] = f"sh_{uuid.uuid4().hex[:12]}"
+                changed = True
+            for kind in ("image", "video", "audio"):
+                versions_key = f"{kind}_versions"
+                active_key = f"active_{kind}_version_id"
+                if kind in ("video", "audio") and kind not in shot:
+                    shot[kind] = None
+                    changed = True
+                if versions_key not in shot:
+                    shot[versions_key] = []
+                    changed = True
+                if not shot.get(active_key):
+                    file = shot.get(kind)
+                    if isinstance(file, str) and file and not shot.get(versions_key):
+                        # 既有 active 素材沒有版本紀錄 → 建立穩定 legacy 版本
+                        shot[versions_key] = [_legacy_version(shot, kind, file)]
+                        shot[active_key] = shot[versions_key][0]["asset_version_id"]
+                        changed = True
+                    elif shot.get(versions_key):
+                        # 有版本但沒 active 指標 → 由 file 對應；多筆同檔取最後（最新）
+                        matches = [v for v in shot[versions_key]
+                                   if isinstance(v, dict) and v.get("file") == file]
+                        if matches:
+                            shot[active_key] = matches[-1].get("asset_version_id")
+                            changed = True
+    return changed
+
+
 def save_project(plan: dict) -> dict:
     pid = _safe(plan["id"])
+    plan["rev"] = int(plan.get("rev") or 0) + 1
     _atomic_write(PROJECTS / f"{pid}.json", plan)
     return plan
 
@@ -35,7 +122,15 @@ def load_project(pid: str) -> dict:
     path = PROJECTS / f"{_safe(pid)}.json"
     if not path.is_file():
         raise FileNotFoundError(pid)
-    return json.loads(path.read_text(encoding="utf-8"))
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    if _migrate_plan(plan):
+        # 需要遷移：在寫入鎖內重新讀取再遷移，避免並發遷移互相覆寫、shot_id 漂移。
+        with project_lock(plan.get("id") or pid):
+            fresh = json.loads(path.read_text(encoding="utf-8"))
+            if _migrate_plan(fresh):
+                _atomic_write(path, fresh)
+            return fresh
+    return plan
 
 
 def list_projects() -> list[dict]:
@@ -59,6 +154,7 @@ def list_projects() -> list[dict]:
                 "created_at": plan.get("created_at"),
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
                 "shots": len(shots),
+                "wb": len(((plan.get("workbench") or {}).get("sessions")) or {}),
                 "images": sum(1 for s in shots if s.get("image")),
                 "videos": sum(1 for s in shots if s.get("video")),
                 "cover": cover,

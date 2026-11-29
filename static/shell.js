@@ -308,6 +308,12 @@
     const open = menu.hidden;
     menu.hidden = !open; wrap?.classList.toggle("open", open); e.currentTarget.setAttribute("aria-expanded", String(open));
   });
+  // 「設定」展開／收合子選單（API 與網址、技術文件）
+  document.getElementById("settings-toggle")?.addEventListener("click", () => {
+    const btn = document.getElementById("settings-toggle"), menu = document.getElementById("settings-menu");
+    const open = menu.hidden;
+    menu.hidden = !open; btn.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open));
+  });
   document.getElementById("logout-btn")?.addEventListener("click", async () => {
     try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
     location.reload();  // 登出後留在此頁（匿名可瀏覽）

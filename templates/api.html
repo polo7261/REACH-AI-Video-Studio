@@ -12,6 +12,28 @@
       <div id="flow" class="flow">載入中…</div>
     </section>
 
+    <h3 style="margin:20px 0 10px">Colab 雲端算力 <span class="muted" style="font-weight:400;font-size:12px">（Google AI Pro 附 100 CU／月；連線即計時，不用時記得斷線）</span></h3>
+    <div class="grid three">
+      <div class="card">
+        <h3 style="margin-top:0">Colab T4 <span id="colab-t4-status" class="chip">偵測中…</span></h3>
+        <table class="cmd-table" style="width:100%">
+          <tr><td class="muted">GPU</td><td>Tesla T4 · 15GB GDDR6（Turing）</td></tr>
+          <tr><td class="muted">費率</td><td>約 1.1–1.6 CU／小時</td></tr>
+          <tr><td class="muted">現況</td><td>ComfyUI 0.46.0 運行中；Z-Image-Turbo 出圖實測 45.8s；Wan2.2 5B 影片（建置中）</td></tr>
+          <tr><td class="muted">定位</td><td>機動出圖＋草稿影片；240 忙時的備援算力</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Colab G4 <span class="chip warn">未連線</span></h3>
+        <table class="cmd-table" style="width:100%">
+          <tr><td class="muted">GPU</td><td>RTX PRO 6000 Blackwell · 96GB GDDR7（與 240 同級）</td></tr>
+          <tr><td class="muted">費率</td><td>約 6.7–10.05 CU／小時</td></tr>
+          <tr><td class="muted">能力</td><td>Wan 14B／MiniMax H3／LTX 2.5 重影片引擎全開得動，含原生音訊</td></tr>
+          <tr><td class="muted">切換</td><td>Colab 執行階段選單 → G4；換好說一聲，自動重部署＋重接隧道</td></tr>
+        </table>
+      </div>
+    </div>
+
     <div class="tabs" id="tabs">
       <button class="tab active" data-tab="cloud">雲端</button>
       <button class="tab" data-tab="local">地端</button>
@@ -19,4 +41,17 @@
     <div id="providers" class="grid three"></div>
     <div id="add-view" style="display:none"></div>
 {% endblock %}
-{% block scripts %}<link rel="stylesheet" href="{{ asset('ul-icons.css') }}"><script src="{{ asset('api.js') }}"></script>{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="{{ asset('ul-icons.css') }}"><script src="{{ asset('api.js') }}"></script>
+<script>
+(async () => {
+  const el = document.getElementById("colab-t4-status");
+  if (!el) return;
+  try {
+    const res = await fetch("/api/comfy/models");
+    const body = await res.json();
+    if (body.ok) { el.textContent = "線上"; el.classList.add("ok"); }
+    else { el.textContent = "離線"; el.classList.add("err"); }
+  } catch { el.textContent = "離線"; el.classList.add("err"); }
+})();
+</script>
+{% endblock %}
