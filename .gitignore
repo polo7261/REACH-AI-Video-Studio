@@ -8,7 +8,11 @@ outputs/
 exports/
 dist/
 logs/
-artifacts/
+# artifacts：截圖等本地產物不入版控；僅放行 R2 退修報告（交 Codex 複審的證據文件）
+artifacts/*
+!artifacts/workbench-redesign/
+artifacts/workbench-redesign/*
+!artifacts/workbench-redesign/r2-fix-report.md
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
@@ -22,3 +26,6 @@ node_modules/
 test-results/
 playwright-report/
 
+
+# playwright e2e login state / credentials（不入版控）
+tests/.auth/
