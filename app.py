@@ -3259,7 +3259,7 @@ def api_project_report(pid: str):
             "",
         ]
     text = "\n".join(lines)
-    out = ROOT / "data" / "projects" / f"{pid}-report.md"
+    out = DATA / "projects" / f"{pid}-report.md"
     out.write_text(text, encoding="utf-8")
     return jsonify(markdown=text, path=str(out))
 

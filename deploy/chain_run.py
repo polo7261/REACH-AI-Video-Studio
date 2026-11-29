@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]  # 專案根目錄（macOS／Linux 皆可）
+sys.path.insert(0, str(ROOT))  # deploy 腳本：使 reach_video 可 import
+from reach_video import config as cfg  # noqa: E402  DATA 由 REACH_DATA_DIR 或預設 ROOT/data
 BASE = "http://127.0.0.1:35350"
 PID = "0355f16150"
 H = {"Content-Type": "application/json", "X-Requested-With": "fetch"}
@@ -57,7 +60,7 @@ def main() -> int:
     out = ROOT / "exports"
     work = Path("/tmp/chain")
     work.mkdir(parents=True, exist_ok=True)
-    media = ROOT / "data" / "media" / PID
+    media = cfg.DATA / "media" / PID
     plan = requests.get(f"{BASE}/api/projects/{PID}", timeout=30).json()["plan"]
     clips = [s["video"] for s in plan["shots"] if s.get("video")]
     print("clips:", clips, flush=True)

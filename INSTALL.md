@@ -90,6 +90,8 @@ bash install_server.sh --port 35350 --service
   （Linux: systemd `reach-ai-video.service`；macOS: launchd）
 - 安裝完會印出員工連線網址（內網 IP）與防火牆開放指令（`sudo ufw allow 35350/tcp`）
 - 埠可用 `--port` 改，之後也能直接改 `.env` 的 `REACH_PORT`
+- data 目錄可用環境變數 `REACH_DATA_DIR` 指定（預設 `<repo>/data`；隔離測試 server 以此指向
+  獨立資料目錄，相對路徑會轉為絕對路徑；僅認處理程序環境變數）
 - 移除服務：`bash install_server.sh --uninstall`
 - 個人單機版（App 跑在自己電腦）與 Server 版（公司行號）安裝時的畫面會標明版別
 
