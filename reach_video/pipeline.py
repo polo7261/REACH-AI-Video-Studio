@@ -124,5 +124,5 @@ def timeline(plan: dict[str, Any]) -> list[dict[str, Any]]:
             "camera": s["camera_zh"],
             "status": s["status"],
         }
-        for s in plan["shots"]
+        for s in plan.get("shots", [])
     ]
