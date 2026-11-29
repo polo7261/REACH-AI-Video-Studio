@@ -1,0 +1,11 @@
+{
+ "cn": "REACH算力池",
+ "skillKey": "reach-compute-pool-8f2a7c1d5b9e4a6f",
+ "version": "1.0.0",
+ "description": "用多个Gmail账号把Colab GPU变成REACH可切换算力池：自动部署ComfyUI、拉模型、起隧道、接线REACH，支持T4/G4、回收后快速重部署。",
+ "cn_tc": "REACH 算力池",
+ "desc_tc": "用多個 Gmail 帳號把 Colab GPU 變成 REACH 的可切換算力池：每帳號一節點，自動部署 ComfyUI、拉模型、起隧道、接線 REACH；支援 T4/G4 機型、VM 回收後快速重部署、卡片即時顯示線上／離線。",
+ "cn_sc": "REACH算力池",
+ "desc_sc": "用多个Gmail账号把Colab GPU变成REACH可切换算力池：每账号一节点，自动部署ComfyUI、拉模型、起隧道、接线REACH；支持T4/G4机型、VM回收后快速重部署、卡片即时显示在线/离线。",
+ "desc_en": "Turn multiple Gmail accounts' Google Colab GPUs into a switchable compute pool for REACH: one node per account with automated ComfyUI deploy, model pull, tunnel and wiring; T4/G4 aware with fast redeploy."
+}
