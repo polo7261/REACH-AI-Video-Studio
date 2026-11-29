@@ -165,8 +165,9 @@ test("serverIsolationReady：config.py 已含 REACH_DATA_DIR → true；未含�
     fs.writeFileSync(withoutIt, 'DATA = ROOT / "data"\n');
     assert.equal(require("./e2e.isolation-guard.js").serverIsolationReady(withoutIt), false);
     assert.equal(require("./e2e.isolation-guard.js").serverIsolationReady(path.join(dir, "missing.py")), false);
-    // 現行 repo 事實：config.py 尚未支援 REACH_DATA_DIR → 寫入型 E2E 必須 Blocked
-    assert.equal(require("./e2e.isolation-guard.js").serverIsolationReady(), false);
+    // commit E（736a6e9）後：config.py 已支援 REACH_DATA_DIR（config.DATA 隨環境變數指向隔離路徑）
+    // → 服務端隔離機制就緒，寫入型 E2E 解除 Blocked（行為面由 tests/test_config_data_dir.py 驗證）
+    assert.equal(require("./e2e.isolation-guard.js").serverIsolationReady(), true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
