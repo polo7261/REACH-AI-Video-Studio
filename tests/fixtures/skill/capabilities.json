@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "note": "測試用假資料（tests/fixtures/skill/capabilities.json）：乾淨 checkout 缺 gitignored 的 skills/reach-video/data/ 時，test_skill.py 改用本檔驗證結構邏輯；dimensions 與模型名與正式 schema 一致，值全為虛構。",
+  "dimensions": ["kind", "input_modes", "default_resolution", "size_multiple", "max_resolution", "fps", "default_frames", "frame_multiple", "duration_seconds", "steps", "guidance", "needs_first_frame", "supports_last_frame", "reference_images", "negative_prompt", "seed_control", "audio", "character_consistency"],
+  "models": {
+    "local-comfy": {
+      "kind": "fake", "input_modes": "fake", "default_resolution": "fake", "size_multiple": "fake",
+      "max_resolution": "fake", "fps": "fake", "default_frames": "fake", "frame_multiple": "fake",
+      "duration_seconds": "fake", "steps": "fake", "guidance": "fake", "needs_first_frame": "fake",
+      "supports_last_frame": "fake", "reference_images": "fake", "negative_prompt": "fake",
+      "seed_control": "fake", "audio": "fake", "character_consistency": "fake"
+    },
+    "flux2-dev": {
+      "kind": "fake", "input_modes": "fake", "default_resolution": "fake", "size_multiple": "fake",
+      "max_resolution": "fake", "fps": "fake", "default_frames": "fake", "frame_multiple": "fake",
+      "duration_seconds": "fake", "steps": "fake", "guidance": "fake", "needs_first_frame": "fake",
+      "supports_last_frame": "fake", "reference_images": "fake", "negative_prompt": "fake",
+      "seed_control": "fake", "audio": "fake", "character_consistency": "fake"
+    },
+    "flux2-turbo": {
+      "kind": "fake", "input_modes": "fake", "default_resolution": "fake", "size_multiple": "fake",
+      "max_resolution": "fake", "fps": "fake", "default_frames": "fake", "frame_multiple": "fake",
+      "duration_seconds": "fake", "steps": "fake", "guidance": "fake", "needs_first_frame": "fake",
+      "supports_last_frame": "fake", "reference_images": "fake", "negative_prompt": "fake",
+      "seed_control": "fake", "audio": "fake", "character_consistency": "fake"
+    },
+    "wan22-i2v": {
+      "kind": "fake", "input_modes": "fake", "default_resolution": "fake", "size_multiple": "fake",
+      "max_resolution": "fake", "fps": "fake", "default_frames": "fake", "frame_multiple": "fake",
+      "duration_seconds": "fake", "steps": "fake", "guidance": "fake", "needs_first_frame": "fake",
+      "supports_last_frame": "fake", "reference_images": "fake", "negative_prompt": "fake",
+      "seed_control": "fake", "audio": "fake", "character_consistency": "fake"
+    }
+  }
+}

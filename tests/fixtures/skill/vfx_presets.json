@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "note": "測試用假資料（tests/fixtures/skill/vfx_presets.json）：乾淨 checkout 缺 gitignored 的 skills/reach-video/data/ 時，test_skill.py 改用本檔驗證結構邏輯；欄位名與正式 schema 一致，內容全為虛構。",
+  "fields": ["zh", "en", "scenes", "camera", "subject", "environment", "positive", "negative", "model_caps", "limits", "duration_edit"],
+  "caveat": "fixture-fake",
+  "presets": {
+    "fake-a": {
+      "zh": "假效果甲",
+      "en": "Fake Effect A",
+      "scenes": "測試情境",
+      "camera": "測試運鏡",
+      "subject": "測試主體",
+      "environment": "測試環境",
+      "positive": "fake positive prompt",
+      "negative": "fake negative prompt",
+      "model_caps": "fake-caps",
+      "limits": "fake-limits",
+      "duration_edit": "fake-duration"
+    },
+    "fake-b": {
+      "zh": "假效果乙",
+      "en": "Fake Effect B",
+      "scenes": "測試情境二",
+      "camera": "測試運鏡二",
+      "subject": "測試主體二",
+      "environment": "測試環境二",
+      "positive": "fake positive prompt b",
+      "negative": "fake negative prompt b",
+      "model_caps": "fake-caps-b",
+      "limits": "fake-limits-b",
+      "duration_edit": "fake-duration-b"
+    }
+  }
+}
