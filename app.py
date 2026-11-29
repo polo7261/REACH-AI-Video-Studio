@@ -415,7 +415,17 @@ def api_comfy_import():
 @app.get("/api/voices")
 def api_voices():
     data = voices.catalog(refresh=request.args.get("refresh") == "1")
-    return jsonify(**data, emotions=voices.EMOTIONS)
+    # 公開端點不洩漏私人克隆音色：僅「已登入者」可見 cloned。fail-closed——DB 未設定或登入態無法驗證時一律剝除。
+    # 登入態沿用 gate 已解析的 g.user（gate 內已 try-catch），不得在此二次查詢：
+    # PG 暫時不可用時二次查詢會拋例外使公開端點 500（Codex R2 複審 blocker B4）。
+    if not getattr(g, "user", None):
+        data = {**data, "cloned": []}
+    resp = jsonify(**data, emotions=voices.EMOTIONS)
+    # 快取隔離：登入者回應含 cloned，若上游代理/CDN 依 URL 快取 GET，匿名請求可能直接命中該回應而繞過剝除。
+    # no-store 禁止共用快取；Vary: Cookie 讓快取層依身分分桶。
+    resp.headers["Cache-Control"] = "private, no-store"
+    resp.headers["Vary"] = "Cookie"
+    return resp
 
 
 @app.post("/api/voices/clone")

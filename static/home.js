@@ -4,6 +4,17 @@
   const t = (k) => window.REACH.t(k);
   const STEP_KEY = { script: "tool.script", character: "tool.character", keyframe: "tool.keyframe", video: "tool.video", tts: "tool.tts" };
   let cfg = null, projects = [];
+  const IDEA_KEY = "reach:hero-idea";
+  // sessionStorage 可能被瀏覽器禁用（無痕／隱私模式讀寫拋 SecurityError）；草稿暫存是輔助功能，
+  // 任何存取失敗都必須吞掉，不得中斷首頁初始化（Codex R2 複審 blocker B1）。
+  const draft = {
+    get: () => { try { return sessionStorage.getItem(IDEA_KEY); } catch { return null; } },
+    set: (v) => { try { sessionStorage.setItem(IDEA_KEY, v); } catch {} },
+    clear: () => { try { sessionStorage.removeItem(IDEA_KEY); } catch {} },
+  };
+  const ideaEl = $("#hero-idea");
+  // 登入成功會 location.reload()，先把未送出的想法暫存，reload 後還原，避免輸入被清掉。
+  if (ideaEl) ideaEl.value = draft.get() || "";
 
   function toast(msg, isErr = false) {
     const el = document.createElement("div");
@@ -23,6 +34,7 @@
       if (res.status === 401) { window.REACH?.showAuth?.(); btn.disabled = false; return; }
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      draft.clear();
       location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
     } catch (err) { toast(err.message, true); btn.disabled = false; }
   }
@@ -51,6 +63,7 @@
       </a>`).join("");
   }
 
+  ideaEl?.addEventListener("input", () => draft.set(ideaEl.value));
   $("#hero-start").addEventListener("click", start);
   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
   window.REACH.onLang(() => { renderModels(); renderRecent(); });

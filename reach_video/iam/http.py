@@ -6,7 +6,7 @@ import os
 import re
 import time
 from collections import defaultdict, deque
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from flask import Blueprint, Flask, g, jsonify, redirect, render_template, request
 
@@ -14,29 +14,29 @@ from . import db, service
 from .service import IamError
 
 COOKIE = "reach_session"
-PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/me", "/api/auth/redeem", "/api/auth/register", "/favicon.ico"}
-PUBLIC_PREFIXES = ("/static/",)
+# 匿名可存取的「公開」端點（Public Allowlist）：登入／註冊／兌換，以及服務行銷／文件／設定頁需要的唯讀資料。
+# 其餘 /api/* 一律 default-deny（需登入）。
+PUBLIC_PATHS = {
+    "/login",
+    "/favicon.ico",
+    "/api/auth/login",
+    "/api/auth/register",
+    "/api/auth/redeem",
+    "/api/config",           # 公開設定（key_mask 由 redact 移除）
+    "/api/voices",           # 公開聲音目錄
+    "/api/comfy/models",     # 本機 ComfyUI 模型清單
+    "/api/skills",
+    "/api/docs",
+}
+PUBLIC_PREFIXES = ("/static/", "/api/skills/", "/api/docs/")
 # 僅 admin 以上：供應商金鑰與路由設定
 ADMIN_ONLY = ("/api/providers", "/api/routing", "/api/config/local", "/api/config/test")
 ADMIN_ONLY_METHODS = {"/api/routing": {"PUT"}}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-# 需要帳戶的「生成」動作（會呼叫外部付費模型）：出圖、出片、畫布執行、配音、旁白、劇本擴寫、AI 對話、聲音複製／試聽、供應商測試
-GEN_PATH_RE = re.compile(
-    r"^/api/(config/test|voices/clone)$"
-    r"|^/api/projects$"  # 一句話建專案＝自動規劃分鏡，視為生成
-    r"|/characters$"
-    r"|/characters/[^/]+/regenerate$"
-    r"|/shots/[^/]+/(image|video)$"
-    r"|/canvas/run$"
-    r"|/canvas/[^/]+/audio-plan$"
-    r"|/(tts|narration)$"
-    r"|/voices/preview$"
-    r"|/script/expand$"
-    r"|/director/chat$"
-    r"|/workbench/[^/]+/chat$"
-)
-# F08：Adopt／Bind 是會改寫分鏡版本／身份關聯的 mutation，需登入身份（非付費生成，但同樣要求帳戶）。
-AUTH_MUTATION_RE = re.compile(r"/canvas/[^/]+/(adopt|bind)$")
+# 需登入的應用頁面（匿名 → 302 /login）。其餘頁面（首頁／文件／插件／下載）公開。
+PRIVATE_PAGES = ("/studio", "/assets", "/canvas", "/workbench", "/director")
+# 需登入的資源前綴：專案素材媒體檔依 THREAT_MODEL 僅登入者可讀（專案級授權於 S2 再補）。
+LOGIN_PREFIXES = ("/media/",)
 LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
 REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
 
@@ -96,7 +96,9 @@ def _deny(status: int, message: str):
     if request.path.startswith("/api/"):
         return jsonify({"error": message}), status
     if status == 401:
-        return redirect("/login?next=" + _safe_next(request.full_path.rstrip("?")))
+        # next 必須做 query encoding：來源路徑含 query（?pid=…&tab=…）時未編碼會被瀏覽器截斷成只剩第一個參數。
+        # quote 後由 login_page 的 request.args 自動解碼，解碼後仍會過 _safe_next，open redirect 防護不放寬。
+        return redirect("/login?next=" + quote(_safe_next(request.full_path.rstrip("?")), safe="/"))
     return message, status
 
 
@@ -106,12 +108,26 @@ def _secure_cookie() -> bool:
     return os.environ.get("APP_ENV", "production") != "development" and os.environ.get("COOKIE_SECURE", "true").lower() != "false"
 
 
+def _private_page(path: str) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in PRIVATE_PAGES)
+
+
 def gate():
-    """每個請求必經：匿名可瀏覽；「生成」動作與管理 API 需登入（allowlist 例外）。"""
+    """Default-deny gate：所有 /api/* 預設要求登入，只有 Public Allowlist 例外。
+
+    非 API 頁面：首頁／文件／插件／下載公開可瀏覽；studio/assets/canvas/workbench/director
+    等應用頁面需登入（匿名 → 302 /login）。"""
     g.user = None
     g.session_id = None
     path = request.path
     if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
+        # 公開端點仍解析有效 Session（僅在 DB 已設定時），讓 redact() 能對 owner/admin 保留 key_mask；
+        # DB 未設定或解析失敗時一律按匿名處理（fail-closed：遮蔽，公開頁不得 500）。
+        if db.configured():
+            try:
+                g.user = service.session_user(request.cookies.get(COOKIE, ""))
+            except Exception:
+                g.user = None
         return None
     if _dev_anonymous():
         return None
@@ -127,12 +143,10 @@ def gate():
             return _deny(403, "權限不足：需要管理員")
         return None
     if not user:
-        # 唯一關卡：匿名者可瀏覽頁面與操作資料，但「生成」動作與 Adopt／Bind 需先登入／註冊
-        if request.method not in SAFE_METHODS:
-            if AUTH_MUTATION_RE.search(path):
-                return _deny(401, "請先登入後再採用")
-            if GEN_PATH_RE.search(path):
-                return _deny(401, "請先登入後再生成")
+        if path.startswith("/api/"):
+            return _deny(401, "請先登入")
+        if path.startswith(LOGIN_PREFIXES) or _private_page(path):
+            return _deny(401, "請先登入")
     return None
 
 
@@ -181,8 +195,16 @@ def _body() -> dict:
 
 @bp.get("/login")
 def login_page():
-    """登入頁已取消：登入／註冊改由右上角帳戶選單的彈出視窗處理。"""
-    return redirect(_safe_next(request.args.get("next", "/")))
+    """未登入 → 顯示首頁（內含登入彈窗）；已登入 → 回 next。"""
+    user = getattr(g, "user", None)
+    if user is None and db.configured():
+        try:
+            user = service.session_user(request.cookies.get(COOKIE, ""))
+        except Exception:
+            user = None  # DB 異常時按未登入處理；公開頁不得因殘留 cookie 而 500
+    if user:
+        return redirect(_safe_next(request.args.get("next", "/")))
+    return render_template("home.html")
 
 
 @bp.post("/api/auth/login")

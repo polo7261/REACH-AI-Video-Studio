@@ -316,6 +316,8 @@
   });
   document.getElementById("logout-btn")?.addEventListener("click", async () => {
     try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } }); } catch (e) {}
+    // 清除未送出的 hero 草稿：草稿 key 綁 sessionStorage，不綁使用者；不清除會讓下一位登入者看到前一位的輸入。
+    try { sessionStorage.removeItem("reach:hero-idea"); } catch (e) {}
     location.reload();  // 登出後留在此頁（匿名可瀏覽）
   });
 
@@ -407,4 +409,6 @@
 
   window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
   applyLang();
+  // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。
+  if (location.pathname === "/login") showAuth();
 })();

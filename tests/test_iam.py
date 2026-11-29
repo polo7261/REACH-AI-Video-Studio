@@ -1,6 +1,8 @@
 """IAM Phase 1 測試：需要 Postgres（TEST_DATABASE_URL，預設指向 Docker 的 reach_iam_test）。"""
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -70,6 +72,96 @@ class IamTest(unittest.TestCase):
         self.login(self.c)
         for path in (adopt, bind):
             self.assertNotEqual(self.c.post(path, json={}, headers=H).status_code, 401, path)
+
+    def test_media_requires_login(self):
+        """S1-01／S1-F4：/media/* 僅登入者可讀；登入後必須真的進 handler 取到檔案。
+
+        舊斷言用「登入後 404」當證據，但「路由不存在」同樣回 404，無法證明有過 gate、進 handler。
+        現以暫存目錄放一個真檔案：登入後必須 200 且 body 與寫入 bytes 完全相等。"""
+        import app as appmod
+        payload = b"reach-s1-media-payload-\x00\xff"
+        with tempfile.TemporaryDirectory() as tmp:
+            media_dir = Path(tmp) / "media" / "aaaaaaaaaa"
+            media_dir.mkdir(parents=True)
+            (media_dir / "x.txt").write_bytes(payload)
+            with mock.patch.object(appmod, "DATA", Path(tmp)):
+                r = self.c.get("/media/aaaaaaaaaa/x.txt")
+                self.assertEqual(r.status_code, 302)
+                self.assertIn("/login", r.headers["Location"])
+                self.login(self.c)
+                got = self.c.get("/media/aaaaaaaaaa/x.txt")
+                try:
+                    self.assertEqual(got.status_code, 200)
+                    self.assertEqual(got.get_data(), payload)
+                finally:
+                    got.close()  # send_from_directory 的檔案句柄需關閉，否則 ResourceWarning
+                # 登入後但檔案不存在 → 仍為 404（handler 進得去、只是沒有這個檔）
+                self.assertEqual(self.c.get("/media/aaaaaaaaaa/missing.txt").status_code, 404)
+
+    def test_public_voices_hides_cloned_from_anonymous(self):
+        """S1-02：公開 /api/voices 不洩漏私人克隆音色；登入後才可見 cloned。"""
+        fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
+                   "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
+                   "source": "fallback"}
+        with mock.patch("reach_video.voices.catalog", return_value=fixture):
+            anon_resp = self.client_factory().get("/api/voices")
+        anon = anon_resp.get_json()
+        self.assertEqual(anon["cloned"], [])
+        self.assertEqual([v["id"] for v in anon["builtin"]], ["v1"])
+        self.login(self.c)
+        with mock.patch("reach_video.voices.catalog", return_value=fixture):
+            got_resp = self.c.get("/api/voices")
+        got = got_resp.get_json()
+        self.assertEqual([v["id"] for v in got["cloned"]], ["clone-abc"])
+        # S1-F2：兩種身分的回應都不得被共用快取（登入者含 cloned），且快取層須依 Cookie 分桶。
+        for resp in (anon_resp, got_resp):
+            self.assertIn("no-store", resp.headers.get("Cache-Control", ""))
+            self.assertIn("Cookie", resp.headers.get("Vary", ""))
+
+    def test_public_voices_hides_cloned_when_db_unconfigured(self):
+        """S1-02b：DB 未設定時，公開 /api/voices 仍剝除 cloned（fail-closed，不得 fail-open 洩漏）。"""
+        fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
+                   "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
+                   "source": "fallback"}
+        with mock.patch("reach_video.voices.catalog", return_value=fixture), \
+                mock.patch.object(self.http.db, "configured", return_value=False):
+            anon = self.client_factory().get("/api/voices").get_json()
+        self.assertEqual(anon["cloned"], [])
+        self.assertEqual([v["id"] for v in anon["builtin"]], ["v1"])
+
+    def test_login_page_without_db_and_stale_cookie_is_200(self):
+        """S1-R2-B2：DB 未設定但瀏覽器殘留 session cookie，公開 /login 不得 500（按未登入處理）。"""
+        with mock.patch.dict(os.environ, {"DATABASE_URL": ""}):
+            c = self.client_factory()
+            c.set_cookie(self.http.COOKIE, "stale-cookie")
+            self.assertEqual(c.get("/login").status_code, 200)
+
+    def test_public_voices_survives_session_resolution_failure(self):
+        """S1-R2-B4：DB 暫時不可用＋帶 session cookie，公開 /api/voices 仍 200 且 cloned=[]（不得 500）。"""
+        fixture = {"builtin": [{"id": "v1", "name": "系統", "desc": ""}],
+                   "cloned": [{"id": "clone-abc", "name": "私人克隆", "desc": ""}],
+                   "source": "fallback"}
+        with mock.patch("reach_video.voices.catalog", return_value=fixture), \
+                mock.patch.object(self.http.service, "session_user", side_effect=RuntimeError("pg down")):
+            c = self.client_factory()
+            c.set_cookie(self.http.COOKIE, "some-cookie")
+            r = c.get("/api/voices")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["cloned"], [])
+        self.assertEqual([v["id"] for v in r.get_json()["builtin"]], ["v1"])
+
+    def test_config_key_mask_owner_sees_member_and_anonymous_hidden(self):
+        """S1-R2-B3：/api/config 已在公開 allowlist，redact 仍須依身分：owner 可見 key_mask、member／匿名剝除。"""
+        import app as appmod
+        with mock.patch.object(appmod, "public_config", return_value={"providers": [{"key_mask": "MASK"}]}):
+            self.login(self.c)
+            owner = self.c.get("/api/config").get_json()
+            self.assertEqual(owner["providers"][0]["key_mask"], "MASK")
+            anon = self.client_factory().get("/api/config").get_json()
+            self.assertNotIn("key_mask", anon["providers"][0])
+        m = self.member()
+        with mock.patch.object(appmod, "public_config", return_value={"providers": [{"key_mask": "MASK"}]}):
+            self.assertNotIn("key_mask", m.get("/api/config").get_json()["providers"][0])
 
     # --- login
     def test_bootstrap_only_once_and_no_default_password(self):
@@ -191,6 +283,32 @@ class IamTest(unittest.TestCase):
         for bad in ("/\t/evil.com", "//evil.com", "/\\evil.com", "/a b", "http://evil.com"):
             self.assertEqual(self.http._safe_next(bad), "/", bad)
         self.assertEqual(self.http._safe_next("/studio?x=1"), "/studio?x=1")
+
+    # --- S1-F3：next 必須 query encoding，否則來源參數在登入後遺失
+    def test_login_redirect_encodes_next_query(self):
+        """F3：匿名受保護頁 → /login?next=…，next 內的 query 必須編碼（否則只剩第一個參數）。"""
+        r = self.c.get("/studio?pid=aaaaaaaaaa&tab=voices")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/login", r.headers["Location"])
+        self.assertIn("next=/studio%3Fpid%3Daaaaaaaaaa%26tab%3Dvoices", r.headers["Location"])
+
+    def test_login_redirect_restores_full_query_after_login(self):
+        """F3：登入後依 next 導回完整來源（含所有 query 參數）。"""
+        r = self.c.get("/studio?pid=aaaaaaaaaa&tab=voices")
+        location = r.headers["Location"]
+        self.login(self.c)
+        back = self.c.get(location)
+        self.assertEqual(back.status_code, 302)
+        self.assertTrue(back.headers["Location"].endswith("/studio?pid=aaaaaaaaaa&tab=voices"),
+                        back.headers["Location"])
+
+    def test_login_next_encoded_external_host_still_blocked(self):
+        """F3：編碼過的 //evil.com 登入後仍必須被 _safe_next 擋回 /（open redirect 防護不放寬）。"""
+        self.login(self.c)
+        r = self.c.get("/login?next=%2F%2Fevil.com")
+        self.assertEqual(r.status_code, 302)
+        self.assertNotIn("evil.com", r.headers["Location"])
+        self.assertTrue(r.headers["Location"].endswith("/"), r.headers["Location"])
 
     def test_reset_token_revoked_when_target_role_changes(self):
         inv = self.service.create_invitation(self.owner | {"system_role": "owner"}, "a@example.com", "admin")
