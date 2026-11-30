@@ -56,6 +56,7 @@ def _tmp_data():
     (d / "projects").mkdir()
     (d / "jobs").mkdir()
     (d / "media").mkdir()
+    (d / "director").mkdir()
     return d
 
 
@@ -84,7 +85,8 @@ class AuthzMatrixTest(unittest.TestCase):
         cls._paths.start()
         cls._store_paths = mock.patch.multiple(
             store, PROJECTS=cls._data / "projects",
-            JOBS=cls._data / "jobs", MEDIA=cls._data / "media")
+            JOBS=cls._data / "jobs", MEDIA=cls._data / "media",
+            DIRECTOR=cls._data / "director")
         cls._store_paths.start()
         cls._voice_paths = mock.patch.object(voices, "DATA", cls._data)
         cls._voice_paths.start()
@@ -346,7 +348,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 98, "路由總數（95＋DELETE/cancel/reset-ack 3 條新契約）")
+        self.assertEqual(len(rules), 107, "路由總數（98＋M1 director 9 條）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -369,6 +371,13 @@ class AuthzMatrixTest(unittest.TestCase):
         "voice:list":     {"D": "ok",  "C": "ok",  "B": "ok",  "A": "ok"},
         "project:create": {"D": "ok",  "C": "ok",  "B": "ok",  "A": "ok"},
         "project:list":   {"D": "ok",  "C": "ok",  "B": "ok",  "A": "ok"},
+        # M1 Director：team dp fixture（A 建立於 T1 團隊）→ read 非成員 404、viewer ok；
+        # write viewer 403、editor ok；delete 僅 owner；create/list 各角色落 personal → 全 ok
+        "director:read":   {"D": "404", "C": "ok",  "B": "ok",  "A": "ok"},
+        "director:write":  {"D": "404", "C": "403", "B": "ok",  "A": "ok"},
+        "director:delete": {"D": "404", "C": "403", "B": "403", "A": "ok"},
+        "director:create": {"D": "ok",  "C": "ok",  "B": "ok",  "A": "ok"},
+        "director:list":   {"D": "ok",  "C": "ok",  "B": "ok",  "A": "ok"},
         # A = bootstrap owner＝S1 語義的系統管理員（system_role='owner'）→ admin API 對 A 放行
         "system:admin":   {"D": "403", "C": "403", "B": "403", "A": "ok"},
         "account:admin":  {"D": "403", "C": "403", "B": "403", "A": "ok"},
@@ -471,11 +480,43 @@ class AuthzMatrixTest(unittest.TestCase):
         self.assertTrue(rows, "auth session fixture 為空")
         return str(rows[0]["id"])
 
+    def _fx_dp(self):
+        """M1 Director team fixture：A 在 T1 團隊建 DirectorProject（授權矩陣用）。"""
+        from reach_video.services import authz as _a, director as _d
+        p = _a.Principal(user_id=self.uid["A"])
+        dp = _d.create_project(p, title="MX-Director", workspace_id=self.team)
+        return dp["id"]
+
+    def _fx_dp_rev(self, dp_id):
+        from reach_video.services import director as _d
+        return _d._load(dp_id)["rev"]
+
+    def _fx_dp_shot(self, dp_id):
+        """M1 Director entity fixture：在 team dp 建一個 shot，回傳 shot_id。"""
+        from reach_video.services import authz as _a, director as _d
+        p = _a.Principal(user_id=self.uid["A"])
+        sid = "sh_aaaaaaaaaaaa"
+        _d.upsert_entity(p, dp_id, "shots", {"shot_id": sid, "title": "Fx Shot"})
+        return sid
+
+    def _dir_shot_rev(self, dp_id, shot_id):
+        from reach_video.services import director as _d
+        for e in _d._load(dp_id).get("shots") or []:
+            if e.get("shot_id") == shot_id:
+                return e.get("revision")
+        return None
+
     def _fixture(self, arg, rule, method, who, fx=None):
         fx = fx or {}
         pid = fx.get("pid") or self._fx_pid()  # 同 rule 的參數共用同一份專案 fixture
         if arg == "pid":
             return "prov000001" if rule.rule == "/api/providers/<pid>" else pid
+        if arg == "dp_id":
+            return self._fx_dp()
+        if arg == "entity_type":
+            return "shots"
+        if arg == "entity_id":
+            return self._fx_dp_shot(fx.get("dp_id"))
         if arg == "jid":
             return self._fx_jid(pid)
         if arg == "nid":
@@ -500,8 +541,11 @@ class AuthzMatrixTest(unittest.TestCase):
         if arg == "index":
             return "0"
         if arg == "name":
-            # media 檔案 fixture：在該 rule 的 pid media 目錄放真檔（send_from_directory 要 is_file）
-            d = self.appmod.DATA / "media" / pid
+            # media 檔案 fixture：在該 rule 的 media 目錄放真檔（send_from_directory 要 is_file）
+            if "director" in rule.rule:
+                d = self.appmod.DATA / "media" / "director" / fx.get("dp_id")
+            else:
+                d = self.appmod.DATA / "media" / pid
             d.mkdir(parents=True, exist_ok=True)
             (d / "fx.png").write_bytes(b"\x89PNG\r\n")
             return "fx.png"
@@ -534,6 +578,21 @@ class AuthzMatrixTest(unittest.TestCase):
         if r.endswith("/to-project") or r.endswith("/to-project/preview"):
             # D36 語義：mode=new 的目標＝請求者 personal（viewer 也要能放行）
             return {"mode": "new"}
+        if r == "/api/director/projects":
+            return {"title": "MX"}
+        if r == "/api/director/projects/<dp_id>":
+            return {"title": "MX", "expected_revision": self._fx_dp_rev(fx["dp_id"])}
+        if r == "/api/director/projects/<dp_id>/import":
+            pkg = {"manifest": {"schema_version": "1.0.0", "title": "MX",
+                                "created_at": "2026-12-01T00:00:00Z"},
+                   "shots": [{"shot_id": "sh_bbbbbbbbbbbb", "title": "Fx"}]}
+            return {"package": pkg, "expected_revision": self._fx_dp_rev(fx["dp_id"])}
+        if r == "/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>":
+            rev = self._dir_shot_rev(fx["dp_id"], fx["entity_id"])
+            body = {"title": "MX"}
+            if rev is not None:
+                body["expected_revision"] = rev
+            return body
         return {}
 
     def _relogin(self, who):

@@ -36,6 +36,9 @@ from reach_video.store import (
     save_job,
     save_project,
 )
+from reach_video.services import authz as svc_authz
+from reach_video.services import director as svc_director
+from reach_video.services import package as svc_package
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
@@ -4011,6 +4014,112 @@ def api_doc(slug: str):
     if not path.is_file():
         return jsonify(error="找不到文件"), 404
     return jsonify(slug=slug, markdown=path.read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ M1 Director REST（Application Service 層，授權經 services.authz.authorize）
+def _director_principal() -> svc_authz.Principal:
+    return svc_authz.principal_from_user(g.get("user"))
+
+
+@app.get("/api/director/projects")
+@ws.requires("director:list")
+def api_director_projects():
+    return jsonify(projects=svc_director.list_projects(_director_principal()))
+
+
+@app.post("/api/director/projects")
+@ws.requires("director:create")
+def api_director_project_create():
+    body = request.get_json(silent=True) or {}
+    title = str(body.get("title") or "").strip()
+    if not title:
+        return jsonify(error="title 必填"), 400
+    dp = svc_director.create_project(_director_principal(), title=title,
+                                     workspace_id=body.get("workspace_id"),
+                                     target=body.get("target"))
+    return jsonify(project=dp)
+
+
+@app.get("/api/director/projects/<dp_id>")
+@ws.requires("director:read")
+def api_director_project_get(dp_id: str):
+    return jsonify(project=svc_director.get_project(_director_principal(), dp_id))
+
+
+@app.patch("/api/director/projects/<dp_id>")
+@ws.requires("director:write")
+def api_director_project_patch(dp_id: str):
+    body = request.get_json(silent=True) or {}
+    expected = body.pop("expected_revision", None)
+    dp = svc_director.update_project(_director_principal(), dp_id, body, expected)
+    return jsonify(project=dp)
+
+
+@app.post("/api/director/projects/<dp_id>/import")
+@ws.requires("director:write")
+def api_director_import(dp_id: str):
+    """匯入 Production Package。dp_id="new" 為建新專案；否則為新 revision（需 expected_revision）。"""
+    body = request.get_json(silent=True) or {}
+    project_id = None if dp_id in ("new", "null", "") else dp_id
+    package = body.get("package") if isinstance(body.get("package"), dict) else body
+    expected = body.get("expected_revision") if isinstance(body.get("package"), dict) else None
+    if expected is None and project_id:
+        expected = request.args.get("expected_revision", type=int)
+    dry_run = body.get("dry_run") is True or request.args.get("dry_run") == "true"
+    idem_key = request.headers.get("Idempotency-Key")
+    result = svc_package.import_package(_director_principal(), package,
+                                        project_id=project_id,
+                                        idempotency_key=idem_key,
+                                        expected_revision=expected,
+                                        dry_run=dry_run)
+    return jsonify(result)
+
+
+@app.get("/api/director/projects/<dp_id>/entities/<entity_type>")
+@ws.requires("director:read")
+def api_director_entities(dp_id: str, entity_type: str):
+    return jsonify(entities=svc_director.get_entities(_director_principal(), dp_id, entity_type))
+
+
+@app.put("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
+@ws.requires("director:write")
+def api_director_entity_put(dp_id: str, entity_type: str, entity_id: str):
+    body = request.get_json(silent=True) or {}
+    _, id_field, _ = svc_director._entity_spec(entity_type)
+    body[id_field] = entity_id
+    expected = body.pop("expected_revision", None)
+    entity = svc_director.upsert_entity(_director_principal(), dp_id, entity_type, body, expected)
+    return jsonify(entity=entity)
+
+
+@app.delete("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
+@ws.requires("director:delete")
+def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
+    svc_director.delete_entity(_director_principal(), dp_id, entity_type, entity_id)
+    return jsonify(ok=True)
+
+
+@app.get("/media/director/<dp_id>/<name>")
+@ws.requires("director:read")
+def media_director_file(dp_id: str, name: str):
+    # D34（編號32）：非成員與「檔案不存在」的 404 body 一致 → 走 ws.not_found／get_project 404
+    if "/" in name or ".." in name:
+        raise ws.not_found()
+    svc_director.get_project(_director_principal(), dp_id)  # read 授權（非成員/缺檔 → 404）
+    directory = svc_director.media_root(dp_id)
+    if not (directory / name).is_file():
+        raise ws.not_found()
+    return send_from_directory(directory, name)
+
+
+@app.errorhandler(svc_director.DirectorError)
+def _director_service_error(exc: svc_director.DirectorError):
+    if exc.status == 404:
+        return jsonify(error="找不到專案"), 404  # I4：與非成員/缺檔一致
+    payload = {"error": exc.code}
+    if isinstance(exc, svc_director.RevisionConflict):
+        payload["current_revision"] = exc.current_revision
+    return jsonify(payload), exc.status
 
 
 # ------------------------------------------------------------------ S2 啟動檢查（D16a，設計 §7a）

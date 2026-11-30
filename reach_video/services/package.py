@@ -478,6 +478,8 @@ def import_package(principal: authz.Principal, package: dict, *,
             except (FileNotFoundError, ValueError):
                 pass
     dp_id = reserved_dp
+    if dp_id is None:
+        dp_id = director.new_id("dp")  # 新專案且無冪等鍵 → 現產生
 
     # 決定建立 vs 更新（§6：指定 project_id 為新 revision，需 expected_revision）
     create_new = project_id is None
