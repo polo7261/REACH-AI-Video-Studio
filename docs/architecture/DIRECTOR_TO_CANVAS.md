@@ -71,17 +71,33 @@ build(dp, plan@rev, target_canvas):
       if node is None:            create(spec)                    → created
       elif node.spec_hash == spec.hash:                           → skipped
       else:
-          changed = spec.fields - node._diverged_fields
-          update(node, changed)                                   → updated
-          if node._diverged_fields ∩ spec.changed_fields:         → conflict（列入 Diff，不覆寫）
-          if node.output and spec 影響生成結果: mark node.stale=true（保留 output，不刪）
+          # F11：prompt/model/mode/params 是相依的 generation-config 群組（沿用 _wb_sync_existing 規則）
+          if node._diverged_fields ∩ {prompt, model, mode, params}:
+              → conflict（整組保留，不做逐欄混合；列入 Diff）
+          else:
+              update(node, 整組 generation-config) + 非群組欄位（title 等）  → updated
+          if node.output and 生成設定有變: mark node.stale=true（保留 output，不刪）
   removed shots → 節點標 orphaned=true（不刪除；使用者決定）
   record(binding, plan_rev, content_hash)
 ```
 
+- **設定群組**（審查 P2-6）：不得把 Director 的 model/params 與使用者手改的 prompt 混成未確認的設定；群組任一欄位分歧即整組進入衝突。
 - **重複執行**同一 plan revision 且內容相同 → 全部 `skipped`，不新增節點（沿用 `_ingested` + `content_hash` 判斷）。
 - 節點 id 由 `binding.node_map` 決定，不依陣列位置（避免 F04 類錯配）。
 - 版面：新節點放在既有節點下方（沿用 `_wb_canvas_nodes` 的 y0 規則），不移動使用者已排版的節點。
+
+## 4.1 跨檔案提交與中斷恢復（審查 P1-3）
+
+Build 會寫兩份檔案（Director 的 CanvasBinding、Canvas 專案的節點），單檔原子寫不足以保證交易性。協定：
+
+1. **鎖序**：一律依資源鍵字典序取鎖：`director:<dp_id>` → `project:<canvas_pid>`（字串排序，與既有 `_locks_for` 相同規則）；兩把鎖都持有後才開始寫。
+2. **權威紀錄＝Canvas 專案內的 build journal**：`canvas.director_builds[op_id] = {binding_id, plan_revision, state: pending|committed, node_ids_reserved}`。
+3. 步驟（全部在雙鎖內）：
+   1. 在 Canvas 專案寫入 journal `state=pending`，並**先保留**節點 id（`node_ids_reserved`，由 binding.node_map 推導，缺的才分配新 id）。
+   2. 同一次 `save_project` 寫入節點（節點帶 `_director.op_id`）＋把 journal 改為 `committed`。→ **Canvas 檔是提交點**（一次原子寫）。
+   3. 更新 Director 的 CanvasBinding（node_map、plan_revision）。此步驟失敗不影響正確性：binding 可由 Canvas journal 重建。
+4. **恢復**：每次 build 或讀取 binding 前，以 Canvas 專案的 `committed` journal 與節點 `_director.op_id` 為準重建 binding.node_map；`pending` 而無對應節點的 journal 直接丟棄。節點查找一律依 `(_director.binding_id, shot_id, role)`，不依 binding 檔是否已更新 → 崩潰後重跑不會重建重複節點。
+5. 並發：同一 binding 的第二個 build 在鎖外等待；取鎖後重讀 journal，若同 `(binding_id, plan_revision, content_hash)` 已 committed → 全部 skipped。
 
 ## 5. Diff Preview（劇本/分鏡修改後）
 

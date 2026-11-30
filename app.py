@@ -2660,9 +2660,11 @@ def _director_summary(conv: dict) -> dict:
 
 
 def _director_last_draft(conv: dict) -> dict:
+    # 取「最後一份有內容」的草稿：之後的澄清問題／一般說明（空草稿）不得遮蔽或覆寫既有成果。
     for m in reversed(conv.get("messages") or []):
-        if m.get("role") == "assistant" and isinstance(m.get("draft"), dict):
-            return {"script": m["draft"].get("script") or "", "shots": m["draft"].get("shots") or []}
+        d = m.get("draft") if m.get("role") == "assistant" else None
+        if isinstance(d, dict) and ((d.get("script") or "").strip() or d.get("shots")):
+            return {"script": d.get("script") or "", "shots": d.get("shots") or []}
     return {"script": "", "shots": []}
 
 
@@ -2676,27 +2678,48 @@ def _director_requested_duration(text: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+_SCRIPT_MARKERS = ("梗概", "角色", "分場", "大綱", "場次", "劇本", "改編策略", "對白")
+
+
+def _director_looks_like_script(reply: str) -> bool:
+    """original/adapt 成果的結構特徵：至少 2 個 Markdown 標題，且命中 2 個以上劇本要素關鍵字
+    （DIRECTOR_MODES 要求的梗概／角色表／分場大綱…）。澄清問題、一般說明不符合。"""
+    text = reply or ""
+    headings = re.findall(r"^\s{0,3}#{1,4}\s+(.+)$", text, re.M)
+    if len(headings) < 2:
+        return False
+    return sum(1 for k in _SCRIPT_MARKERS if k in text) >= 2
+
+
 def _director_parse(reply: str, requested_shots: int | None = None, requested_duration: int | None = None,
                     mode: str | None = None) -> dict:
     """用共享的 Workbench 解析器（_wb_blocks/_wb_json/_wb_clean_shots）解析導演回覆的 script/shots。
 
     回傳結構化草稿＋診斷（鏡數／總片長／警示）；避免前端用脆弱 Markdown 正則數鏡，也絕不靜默漏鏡。"""
     parts = _wb_blocks(reply)
-    if not parts.get("shots"):
-        # DIRECTOR_MODES["direct"] 要求 ```json 區塊（Workbench 解析器只認 ```shots）：兩者都接受。
-        m = re.search(r"```json[^\n]*\n(.*?)(?:```|\Z)", reply or "", re.S | re.I)
-        if m and '"shots"' in m.group(1):
-            parts["shots"] = m.group(1).strip()
-    script = parts.get("script") or ""
-    if not script.strip() and not parts.get("shots") and mode in ("original", "adapt"):
-        # original/adapt 依提示詞輸出一般 Markdown（無 ```script 區塊）：整段回覆即為劇本草稿。
-        script = re.sub(r"```json.*?(?:```|\Z)", "", reply or "", flags=re.S | re.I).strip()
+    warnings: list[str] = []
     shots: list[dict] = []
     if parts.get("shots"):
         data = _wb_json(parts["shots"])
         shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
+    else:
+        # DIRECTOR_MODES["direct"] 要求 ```json 區塊（Workbench 解析器只認 ```shots）。回覆可能含多個 JSON
+        # 區塊（角色表、設定…）：逐一驗證，只收 {"shots": [...]}；多份分鏡時採用最後一份並警示，不靜默。
+        found = []
+        for block in re.findall(r"```json[^\n]*\n(.*?)(?:```|\Z)", reply or "", re.S | re.I):
+            data = _wb_json(block)
+            if isinstance(data, dict) and isinstance(data.get("shots"), list):
+                found.append(_wb_clean_shots(data["shots"]))
+        if found:
+            shots = found[-1]
+            if len(found) > 1:
+                warnings.append(f"回覆含 {len(found)} 份分鏡 JSON，已採用最後一份（{len(shots)} 鏡），請確認。")
+    script = parts.get("script") or ""
+    if not script.strip() and not shots and mode in ("original", "adapt") and _director_looks_like_script(reply):
+        # original/adapt 依提示詞輸出一般 Markdown（無 ```script 區塊）：只有「具劇本結構」的成果才算劇本，
+        # 澄清問題或一般說明不得成為可匯入的劇本（審查 P1-4）。
+        script = re.sub(r"```json.*?(?:```|\Z)", "", reply or "", flags=re.S | re.I).strip()
     total = round(sum(float(x.get("seconds") or 5) for x in shots), 1)
-    warnings: list[str] = []
     if requested_shots and requested_shots != len(shots):
         warnings.append(f"你要求 {requested_shots} 鏡，AI 只產出 {len(shots)} 鏡，請要求補足，不要以少代多。")
     if requested_duration is not None and shots and abs(total - requested_duration) > 0.5:

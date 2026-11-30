@@ -156,14 +156,41 @@ Server 匯入時解析 `skill/<分類>/<slug>/meta.json` 的 `version`，計算 
 
 | 項目 | 規則 |
 |---|---|
-| 冪等 | 鍵 = (`user_id`, `Idempotency-Key` header 或 `manifest.package_id`, `content_sha256`)。同鍵同內容 → 回傳第一次結果；同鍵不同內容 → 409 |
+| 冪等 | 見 §6.1。唯一鍵 = (`principal`, `operation`, `idempotency_key`)；`request_sha256` 另存比對：同鍵同內容 → 回第一次結果；同鍵不同內容 → 409 |
 | 建立 vs 更新 | `director_import_package(project_id=null)` 建新專案；指定 `project_id` 時為**新 revision**（需 `expected_revision`，不符 409） |
 | 合併 | 以穩定 id 合併（shot_id、character_id…）；Package 未提供的區塊保留原值；刪除需顯式 `"deleted": true` |
 | Preview | `dry_run=true` 回傳：將新增/修改/刪除清單、警告、估計磁碟用量；不落盤 |
-| 交易性 | 驗證全部通過才寫入；寫入在 project_lock（+ 檔案鎖）內完成；媒體先寫暫存目錄，commit 後原子 rename |
+| 交易性 | 見 §6.2：**媒體先、JSON 後**；JSON 原子寫是唯一提交點 |
 | 稽核 | `audit_logs` action=`director.import`，detail 含 package_id、content_sha256、差異統計（不含內容） |
 
 ---
+
+### 6.1 冪等紀錄（審查 P2-5）
+
+PostgreSQL `idempotency_keys`：
+
+| 欄位 | 說明 |
+|---|---|
+| `principal` | `user:<id>` 或 `token:<id>` |
+| `operation` | `director.import_package`、`director.create_project`… |
+| `idempotency_key` | header 或 `manifest.package_id` |
+| `request_sha256` | 正規化請求內容雜湊（**不在唯一鍵內**） |
+| `state` | `pending` / `done` / `failed` |
+| `result_ref` | 完成後的 `project_id`、`import_id` |
+| `expires_at` | 24h |
+
+`UNIQUE (principal, operation, idempotency_key)`。流程：
+1. **建立任何專案或檔案之前**，`INSERT … ON CONFLICT DO NOTHING RETURNING` 原子搶佔紀錄（`state=pending`）。
+2. 搶不到 → 讀既有紀錄：`request_sha256` 不同 → 409；`done` → 回傳 `result_ref`；`pending` 且未逾時 → 409 `in_progress`（可重試）；`pending` 已逾時（崩潰）→ 以條件式 UPDATE 接手重做。
+3. 完成後 UPDATE `state=done, result_ref`。
+
+### 6.2 媒體與 JSON 的提交順序（審查 P1-3）
+
+1. 媒體解壓到 `data/director/<dp>/.staging/<import_id>/`，驗證 checksum。
+2. 以**內容定址檔名**（`<sha256前16碼>.<ext>`）`os.replace` 到 `data/media/director/<dp>/`；同內容重複 rename 為冪等。
+3. 最後在 project_lock＋檔案鎖內寫 DirectorProject JSON（引用上述檔名）→ **提交點**。
+4. 第 3 步前崩潰：留下未被引用的媒體檔，不會有失效引用；由清理工作刪除 24h 以上、未被任何 revision 引用的檔案與 `.staging/`。
+5. 禁止「JSON 先寫、媒體後搬」的順序。
 
 ## 7. 安全驗證清單
 

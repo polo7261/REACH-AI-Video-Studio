@@ -125,14 +125,31 @@ sequenceDiagram
 
 ```
 MCP tool handler
-  → token → g.user、g.token_scopes
+  → token → g.principal = {user_id, token_id, scopes, workspace_allowlist|None}
   → require_scope(...)
   → services.director.*（Application Service；與 Web 路由共用）
-       → workspace.authorize(action, workspace_id)   # S2
+       → authz.authorize(principal, action, workspace_id)   # 唯一授權入口（見 §5.1）
        → store（鎖 + 檔案鎖 + rev 檢查）
        → jobs.submit(...)（額度、核准政策）
   → audit(ToolCall)
 ```
+
+### 5.1 授權交集（審查 P1-1）
+
+`workspace.authorize()` 只看使用者成員資格；Token 若限縮工作區，必須另外落實。M2 新增唯一入口：
+
+```
+authz.authorize(principal, action, workspace_id):
+    if principal.workspace_allowlist is not None and workspace_id not in principal.workspace_allowlist:
+        raise not_found()                          # 與非成員同語意（I4）
+    workspace.authorize(action, workspace_id, principal.user_id)   # 即時成員與角色
+```
+
+- 有效權限 = **Token allowlist ∩ 即時成員資格 ∩ 角色動作**；任一不成立即拒絕。
+- 清單型 API（`director_list_projects`、`asset_list`、`job_status` 查詢）也必須以同一交集過濾，不得先取再濾。
+- Cookie 請求的 principal 沒有 allowlist（`None`），行為與現況相同。
+- 所有 service 只能呼叫 `authz.authorize`；以測試掃描 `services/` 禁止直接呼叫 `workspace.authorize`。
+- 驗收：使用者同屬 A/B、Token 只允許 A → 對 B 的讀、寫、列表、生成全部 404。
 
 - MCP 層**不得**import `store`、`providers` 或讀 `data/`；以 import-linter（或測試）強制：`reach_video/mcp/*` 只能依賴 `reach_video/services/*`。
 - 錯誤一律轉成工具錯誤契約（`MCP_TOOL_CONTRACT.md` §4），不得洩漏路徑、金鑰或其他使用者資料。
@@ -162,6 +179,7 @@ MCP tool handler
 
 - [ ] 無 token → 401 + `resource_metadata`；過期/撤銷/錯 audience → 401
 - [ ] scope 不足 → 403；非工作區成員 → 404（與 Web 一致）
+- [ ] Token 限縮 workspace A 時，對同一使用者的 workspace B 全部 404（含列表）
 - [ ] `director_list_projects` 只回本人有權限的 Director 專案（不含 Workbench/Canvas 專案）
 - [ ] 相同 `Idempotency-Key` 重送匯入不產生重複專案
 - [ ] MCP 套件無法 import `store`/`providers`（靜態檢查通過）

@@ -15,6 +15,10 @@
 | 媒體原始時間 | `{value: int, rate: "num/den"}`（媒體自身 time_base） | 影片 `{value: 360360, rate: "1/90000"}` |
 | 音訊 | 樣本數 + 取樣率 | `{samples: 220500, rate: 44100}` |
 
+- **兩套座標分開**（審查 P2-7，與 OTIO 的 source/sequence 區分一致）：
+  - **來源範圍** `source_range` 以媒體**原生** rate 表示（影片原生幀、音訊樣本、或 time_base ticks），永不換算存檔，因此 25fps 素材在 23.976 序列中也能無損保存。
+  - **序列位置** `timeline_start/end` 以 timeline rate 整數幀表示。
+  - 兩者的對應只在顯示與匯出時計算；換算有餘數時，匯出器依目標格式規則（XMEML 幀、FCPXML 有理數秒、OTIO RationalTime）寫入，並在 Compatibility Report 列出「需 conform／非整幀對齊」的片段。
 - 媒體長度由 **ffprobe 的 `duration_ts` × `time_base`** 取得（整數運算），**不使用 `duration` 浮點欄位**；換算到 timeline rate 時以**向下取整到完整幀**並記錄餘數於 metadata。
 - 禁止任何地方以浮點秒累加位置；所有加總以整數幀進行。
 - Drop-frame 時碼只是顯示格式（29.97 DF），不影響內部幀數。
@@ -36,8 +40,9 @@
       {"track_id": "V1", "kind": "video", "items": [
         {"type": "clip", "clip_id": "clp_…", "shot_id": "sh_…", "asset_id": "ast_…", "asset_version_id": "av_…",
          "media_ref": "mr_01",
-         "source_in": 0, "source_out": 120,            // 以 timeline rate 幀數表示的來源範圍（半開區間）
-         "timeline_start": 0, "timeline_end": 120,
+         "source_range": {"start": {"value": 0, "rate": "25/1"},          // 來源座標：媒體原生 rate（審查 P2-7）
+                          "duration": {"value": 125, "rate": "25/1"}},
+         "timeline_start": 0, "timeline_end": 120,                        // 序列座標：timeline rate 整數幀
          "duration": 120,
          "speed": "1/1",
          "metadata": {"prompt_hash": "…", "job_id": "…"}},
@@ -46,7 +51,8 @@
         {"type": "gap", "duration": 24}
       ]},
       {"track_id": "A1", "kind": "audio", "role": "dialogue", "items": [
-        {"type": "clip", "clip_id": "clp_…", "media_ref": "mr_tts_01", "source_in": 0, "source_out": 96,
+        {"type": "clip", "clip_id": "clp_…", "media_ref": "mr_tts_01",
+         "source_range": {"start": {"value": 0, "rate": "48000/1"}, "duration": {"value": 192192, "rate": "48000/1"}},
          "timeline_start": 10, "timeline_end": 106, "duration": 96, "gain_db": -3.0, "fades": {"in": 6, "out": 6}}]},
       {"track_id": "A2", "kind": "audio", "role": "music", "items": []},
       {"track_id": "A3", "kind": "audio", "role": "effects", "items": []},
@@ -67,7 +73,7 @@
 ## 3. 規則
 
 1. `timeline_build` 只使用**實際存在**的 AssetVersion；長度取自媒體探測，不取 `Shot.duration_estimate`。估計與實際差異寫入 build 報告。
-2. 片段媒體 rate 與 timeline rate 不同時：保留 `media_references.rate`，clip 的 `speed` 維持 `1/1`，由 NLE 端 conform；報告列出「需要 conform 的片段」。
+2. 片段媒體 rate 與 timeline rate 不同時：`source_range` 維持原生 rate；`timeline_end - timeline_start` 取「來源長度換算後向下取整的序列幀數」，餘數記錄在 clip metadata；`speed` 維持 `1/1`，由 NLE 端 conform；報告列出「需要 conform 的片段」。
 3. 同軌項目不得重疊（transition 例外，依 in/out offset）；違反即 422。
 4. 每個 clip 必須可追溯 `shot_id → asset_version_id → job_id`。
 5. Timeline 是新 revision 制；修改產生新 revision，ExportRecord 綁定 `timeline_id@revision`。
@@ -83,3 +89,4 @@
 - [ ] 23.976 / 25 / 29.97 三種 rate 下，100 個片段串接後總長與逐段幀數加總完全相等（無漂移）
 - [ ] 以 ffprobe 實測輸出影片長度，與 `duration_frames` 差 ≤ 1 幀
 - [ ] 媒體長度短於估計時，Timeline 以實際長度建立並在報告標示
+- [ ] 25fps 素材從第 1 幀起裁切放入 `24000/1001` 序列，來源範圍匯出到 OTIO／FCPXML 後回讀無損
