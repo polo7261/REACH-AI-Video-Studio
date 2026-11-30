@@ -227,6 +227,20 @@ class ComfyMultiRoutingTest(unittest.TestCase):
             MEDIA=self.store.Path(self.tmp, "media"),
             PROJECTS=self.store.Path(self.tmp, "projects"),
         )
+        # S2a r3-verify：job poll 預檢經 app._project_ws（讀 app.DATA）→ 需專案檔存在且
+        # 標記 workspace_id（dev anon write 直通）；否則 fail-closed 跳過 poll（state 留 queued）。
+        import json as _json
+
+        projects_dir = Path(self.tmp) / "projects"
+        projects_dir.mkdir(parents=True, exist_ok=True)
+        (projects_dir / "a1b2c3d4e5.json").write_text(
+            _json.dumps({"id": "a1b2c3d4e5", "title": "comfy-multi", "shots": [],
+                         "workspace_id": "w_devanon0000"},
+                        ensure_ascii=False),
+            encoding="utf-8")
+        self.p_appdata = mock.patch.object(self.appmod, "DATA", Path(self.tmp))
+        self.p_appdata.start()
+        self.addCleanup(self.p_appdata.stop)
         self.p_env = mock.patch.dict(os.environ, {
             "COMFYUI_BASE_URL": self.srvcolab.url,
             "COMFYUI_LOCAL_BASE_URL": self.srv240.url,

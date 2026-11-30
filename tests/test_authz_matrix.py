@@ -253,6 +253,28 @@ class AuthzMatrixTest(unittest.TestCase):
         cancel_by_d = self.clients["D"].post(f"/api/projects/{pid}/jobs/{job['id']}/cancel", headers=H)
         self.assertEqual(cancel_by_d.status_code, 404, "非成員 → 404")
 
+    def test_shot_update_accepts_registry_comfy_endpoints(self):
+        """comfy-multi＋S2a 交集：video_provider 接受註冊表 kind=comfyui 端點（local-comfy-240）
+        與 local-comfy；亂值拒絕 400。授權仍走 project:write 鎖內重驗。"""
+        tp = self.team_project()
+        pid, sid = tp["id"], tp["shots"][0]["id"]
+        from reach_video import config as cfg
+
+        comfy_ids = {k for k, v in cfg.PROVIDERS.items() if v.get("kind") == "comfyui"}
+        self.assertIn("local-comfy-240", comfy_ids, "fixture 需含 local-comfy-240（1be5238）")
+        for vid in sorted(comfy_ids | {"local-comfy"}):
+            r = self.clients["B"].patch(f"/api/projects/{pid}/shots/{sid}",
+                                        json={"video_provider": vid}, headers=H)
+            self.assertEqual(r.status_code, 200, f"{vid} 應被接受（{r.get_json()}）")
+            self.assertEqual(r.get_json()["shot"]["video_provider"], vid)
+        r = self.clients["B"].patch(f"/api/projects/{pid}/shots/{sid}",
+                                    json={"video_provider": "no-such-endpoint"}, headers=H)
+        self.assertEqual(r.status_code, 400)
+        # viewer（C）不得 mutate → 403
+        r = self.clients["C"].patch(f"/api/projects/{pid}/shots/{sid}",
+                                    json={"video_provider": "local-comfy-240"}, headers=H)
+        self.assertEqual(r.status_code, 403)
+
     # ------------------------------------------------------------- hard delete
     def test_hard_delete_removes_project_jobs_media(self):
         tp = self.team_project()

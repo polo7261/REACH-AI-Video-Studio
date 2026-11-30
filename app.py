@@ -1575,13 +1575,16 @@ def api_job_status(jid: str):
         raise ws.not_found()  # 編號32：統一 404 body（D34）
     # Finding C（s2a r1-omp P2）＋Codex r2 P2：viewer 純唯讀——預檢用 raw 讀
     # _project_ws（不觸發 _migrate_plan 落盤）；write 授權通過後，後續 _job_*
-    # 內的 load_project（含惰性遷移）才被允許（D48 P2-②）
-    try:
-        wid = _project_ws(job["project_id"])
-    except ws.AuthzError:
-        wid = None
-    if wid is None or not _user_can_write({"workspace_id": wid}):
-        return jsonify(job=job)
+    # 內的 load_project（含惰性遷移）才被允許（D48 P2-②）。
+    # dev anon（無 IAM，S1 開發模式）維持原 wiring：專案未標記 workspace_id 仍可推進；
+    # production（IAM 啟用）fail-closed：未標記／無 write → 不推進、不落盤。
+    if not iam_http._dev_anonymous():
+        try:
+            wid = _project_ws(job["project_id"])
+        except ws.AuthzError:
+            wid = None
+        if wid is None or not _user_can_write({"workspace_id": wid}):
+            return jsonify(job=job)
     guarded = _job_terminal_guard(jid, known=job)  # §4 終態守衛：已取消／檔案已刪 → 不再推進
     if guarded is not None:
         return jsonify(job=guarded)
