@@ -133,6 +133,47 @@ def load_project(pid: str) -> dict:
     return plan
 
 
+CREATION_SOURCES = ("studio", "workbench", "director", "canvas")
+
+
+def canvas_has_content(plan: dict) -> bool:
+    """D2：畫布有實質內容（node output 或非空 prompt）；空白佔位 N1 不算。"""
+    for n in (plan.get("canvas") or {}).get("nodes") or []:
+        if not isinstance(n, dict):
+            continue
+        if n.get("output"):
+            return True
+        if str(n.get("prompt") or "").strip():
+            return True
+    return False
+
+
+def project_creation_source(plan: dict) -> str:
+    """專案建立來源（唯讀推斷，不寫回專案檔）。
+
+    明確 creation_source 優先；舊專案：任一 workbench session→workbench（含 skill="" 的自由創作）、
+    script.source=workbench→workbench、has_top_shots→studio、has_conv→director、全空→unknown。
+    §2 的 has_skill 只認非空 skill，無法辨識舊自由創作；本函式改以「存在 workbench session」
+    推斷（新版文件需求），並已在回報列出與 §2 的差異。canvas 為新版畫布直接建立的來源，
+    文件 enum 尚未列入。舊 canvas 專案無來源欄位時仍可能落 studio（已知邊界）。
+    """
+    src = plan.get("creation_source")
+    if src in CREATION_SOURCES:
+        return src
+    sessions = list(((plan.get("workbench") or {}).get("sessions") or {}).values())
+    has_top_shots = bool(plan.get("shots"))
+    has_conv = bool((plan.get("director") or {}).get("conversations"))
+    if sessions:
+        return "workbench"
+    if str((plan.get("script") or {}).get("source") or "") == "workbench":
+        return "workbench"
+    if has_top_shots:
+        return "studio"
+    if has_conv:
+        return "director"
+    return "unknown"
+
+
 def list_projects() -> list[dict]:
     out = []
     paths = sorted(PROJECTS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -153,6 +194,8 @@ def list_projects() -> list[dict]:
                 "duration_seconds": plan.get("duration_seconds"),
                 "created_at": plan.get("created_at"),
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
+                "creation_source": project_creation_source(plan),
+                "canvas_has_content": canvas_has_content(plan),
                 "shots": len(shots),
                 "wb": len(((plan.get("workbench") or {}).get("sessions")) or {}),
                 "images": sum(1 for s in shots if s.get("image")),

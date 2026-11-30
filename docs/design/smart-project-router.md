@@ -45,7 +45,7 @@
 | `progress` | obj | `{ "done": videos, "total": shots }`（與 `studio.js` 現行 `p.videos`/`p.shots` 語意一致） |
 | `wb` | int | 保留：workbench session 數 |
 
-**enum**：`workspace ∈ { studio, workbench, director, canvas }`；`creation_source ∈ { studio, workbench, director }`（來源 = 建立路徑）。
+**enum**：`workspace ∈ { studio, workbench, director, canvas }`；`creation_source ∈ { studio, workbench, director, canvas }`（來源 = 建立路徑；`canvas` = 無限畫布直接建立）。
 
 **cover 優先序（只讀既有素材，不造假，R8）**：
 1. Canvas 最新帶輸出（`output.file`/影像）的 node；
@@ -60,7 +60,7 @@
 決策為**純讀、無副作用**；產出 `workspace`（目標工作區）與 `restore`（要恢復的 session／conversation id）。前置訊號：
 
 - `last_ws` = `plan.last_workspace` 且對應內容仍存在（session／conv／canvas 內容在）；
-- `has_skill` = 任一 workbench session `skill` 非空；
+- `has_skill` = 任一 workbench session（`skill` 可為空；Skill 工作台的「自由創作」亦算）；
 - `has_canvas` = `canvas.nodes` 非空且至少一 node 有 `output` 或非空 `prompt`（`_default_canvas` 的佔位 N1 不算，見 R8）；
 - `has_top_shots` = 頂層 `shots` 非空；
 - `has_conv` = `director.conversations` 非空。
@@ -71,14 +71,14 @@
 | 2 | `creation_source=studio` 或 `has_top_shots`（傳統） | `studio` | — | R5 |
 | 3 | `has_skill` 且 **非** `has_canvas` | `workbench` | 最新 skill session | R4 劇本階段 |
 | 4 | `has_skill` 且 `has_canvas` | `canvas` | — | R4 製作階段 |
-| 5 | `creation_source=director` 或（`has_conv` 且無 top shots 且無 skill） | `director` | `last_conversation_id` | R1 |
+| 5 | `creation_source=director` 或（`has_conv` 且無 top shots 且無 workbench session） | `director` | `last_conversation_id` | R1 |
 | 6 | `primary_workspace=canvas` | `canvas` | — | R1 |
 | 7 | 其他無法判定 | `studio` + 前端顯示「選擇工作區」提示 | — | R6 |
 
 **舊專案相容推斷（缺欄位時，`creation_source`／`primary_workspace` 由訊號推導，不寫回）**：
-- `has_skill` → `creation_source=workbench`、`primary_workspace=workbench`；
-- `has_top_shots`（且無 skill）→ `creation_source=studio`、`primary_workspace=studio`；
-- `has_conv`（且無 top shots、無 skill）→ `creation_source=director`、`primary_workspace=director`；
+- `has_skill`（任一 workbench session）→ `creation_source=workbench`、`primary_workspace=workbench`；
+- `has_top_shots`（且無 workbench session）→ `creation_source=studio`、`primary_workspace=studio`；
+- `has_conv`（且無 top shots、無 workbench session）→ `creation_source=director`、`primary_workspace=director`；
 - 全空 → `creation_source=unknown`、`primary_workspace=null`（落 #7，不猜）。
 
 **R6 保障**：推斷只產生「建議 workspace」，不寫入 JSON、不搬移資料；「無法判定」時落在 #7，由使用者手動選工作區，杜絕自動破壞。
