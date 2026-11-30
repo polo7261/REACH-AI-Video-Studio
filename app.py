@@ -2723,7 +2723,7 @@ def _director_parse(reply: str, requested_shots: int | None = None, requested_du
             if len(found) > 1:
                 warnings.append(f"回覆含 {len(found)} 份分鏡 JSON，已採用最後一份（{len(shots)} 鏡），請確認。")
     script = parts.get("script") or ""
-    if not script.strip() and not shots and mode in ("original", "adapt") and _director_looks_like_script(reply):
+    if not script.strip() and mode in ("original", "adapt") and _director_looks_like_script(reply):
         # 劇本成果只認 ```script 區塊（_DIRECTOR_SCRIPT_PROTOCOL）。疑似成果卻未標記時不採用、但不得靜默：
         # 提示使用者要求 AI 依協定重新輸出（審查 r2 P1／新 P2）。
         warnings.append("這則回覆看起來像劇本，但沒有放在 ```script 區塊中，未納入草稿；"
@@ -2977,6 +2977,8 @@ def api_director_to_workbench(pid: str, conv_id: str):
         if script is None and shots is None:
             draft = _director_last_draft(conv)
             script, shots = draft["script"], draft["shots"]
+            if not str(script or "").strip():
+                script = None  # 草稿只有分鏡：保留工作台既有劇本，不以空字串清空（審查 r3 P2）
         shots = _wb_clean_shots(shots) if shots else []
         if not shots and not str(script or "").strip():
             return jsonify(error="這份對話還沒有可用的劇本或分鏡草稿"), 400

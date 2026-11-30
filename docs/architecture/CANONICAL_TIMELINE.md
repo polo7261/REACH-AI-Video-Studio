@@ -42,9 +42,9 @@
          "media_ref": "mr_01",
          "source_range": {"start": {"value": 0, "rate": "25/1"},          // 來源座標：媒體原生 rate（審查 P2-7）
                           "duration": {"value": 125, "rate": "25/1"}},    // 125 幀 @25fps = 5 秒
-         "timeline_start": 0, "timeline_end": 119,                        // 序列座標：5 秒 × 24000/1001 = 119.88 → 向下取整 119 幀
+         "timeline_start": 0, "timeline_end": 119,                        // 序列座標：5 × 24000/1001 = 120000/1001 = 119 + 881/1001 → 取 119 幀
          "duration": 119,
-         "metadata_conform": {"remainder": "880/1001"},                   // 未對齊整幀的餘數（序列幀），報告列出
+         "metadata_conform": {"remainder": "881/1001"},                   // 未對齊整幀的餘數（序列幀），報告列出
          "speed": "1/1",
          "metadata": {"prompt_hash": "…", "job_id": "…"}},
         {"type": "transition", "transition_id": "tr_…", "kind": "cross_dissolve", "duration": 12,   // 範例省略其後片段

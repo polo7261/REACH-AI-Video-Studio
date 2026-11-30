@@ -183,9 +183,14 @@ PostgreSQL `idempotency_keys`：
 `UNIQUE (principal, operation, idempotency_key)`。流程：
 1. **建立任何專案或檔案之前**，`INSERT … ON CONFLICT DO NOTHING RETURNING` 原子搶佔紀錄（`state=pending`），同時寫入 `reserved_ids`（新建專案時預先產生 `dp_id`）。
 2. 搶不到 → 讀既有紀錄：`request_sha256` 不同 → 409；`done` → 回傳 `result_ref`；`pending` 且未逾時 → 409 `in_progress`（可重試）；`pending` 已逾時（崩潰）→ 以條件式 UPDATE（`WHERE state='pending' AND updated_at=<讀到的值>`）接手，**先查核再決定**：
-   - 讀 `data/director/<reserved dp_id>.json`：若存在且 `import_ids` 已含 `reserved import_id`（JSON 提交標記）→ 第一次其實已提交，直接補寫 `done` 並回傳第一次結果，**不重做**。
+   - 讀 `data/director/<reserved dp_id>.json`：若存在且 `import_receipts[<reserved import_id>]` 存在（JSON 提交標記）→ 第一次其實已提交，以該 receipt 補寫 PG `done/result_ref` 並**原樣回傳 receipt**，**不重做**。
    - 否則以**同一組** `reserved_ids` 重做；新建專案以 `save_document(create=True)` 寫入既定 `dp_id`，不可能產生第二個專案。
-3. 完成後 UPDATE `state=done, result_ref`。
+3. 完成後 UPDATE `state=done, result_ref`（內容 = receipt）。
+
+**Import receipt（不可變、隨 JSON 原子提交）**：同一次 `save_document` 寫入 `dp.import_receipts[import_id] = {import_id, idempotency_key, request_sha256, project_id, revision_after, id_map, created, updated, deleted, warnings, media: [{asset_ref, file, sha256}], committed_at}`。
+- receipt 是回應的**唯一來源**：首次回應、PG `result_ref`、崩潰恢復都回傳同一份 receipt，因此三者必然一致。
+- receipt 寫入後不可修改；專案後續修改不影響已發出的 receipt。
+- `dp.import_ids` 由 `import_receipts` 的 key 推導，不另存。
 4. 崩潰測試（M1 驗收）：分別在「媒體搬移後」「JSON 提交後、PG 更新前」注入例外，重試後專案數 = 1、媒體與 JSON 引用一致。
 
 ### 6.2 媒體與 JSON 的提交順序（審查 P1-3）

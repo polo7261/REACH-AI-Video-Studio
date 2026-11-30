@@ -235,6 +235,28 @@ class DirectorApiTest(unittest.TestCase):
         self.assertEqual(d["script"], "")
         self.assertTrue(any("```script" in w for w in d["warnings"]))
 
+    def test_unmarked_script_with_shots_warns_and_keeps_workbench_script(self):
+        # 審查 r3 重現：未標記劇本＋合法分鏡 JSON → 必須警示；存入既有工作台不得清空原劇本
+        pid = self._project("混合")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "```script\n# 原劇本\n\n## 梗概\n原本的故事。\n```"
+        self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "寫", "mode": "original"}, headers=H)
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        shots = json.dumps({"shots": [self._shot(1), self._shot(2)]}, ensure_ascii=False)
+        self.chat.return_value = ("**改編策略**\n保留主線、合併兩名配角，刪去倒敘段落以符合短劇節奏。\n\n"
+                                  "**角色表**\n- 林雨：二十歲學生\n- 阿哲：書店老闆\n\n"
+                                  f"**分場大綱**\n1. 雨夜相遇\n2. 天台重逢\n\n```json\n{shots}\n```")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "改", "mode": "original"}, headers=H)
+        d = r.get_json()["draft"]
+        self.assertEqual((d["script"], d["shot_count"]), ("", 2))
+        self.assertTrue(any("```script" in w for w in d["warnings"]))
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        ss = r.get_json()["session"]
+        self.assertIn("原劇本", ss["script"])
+        self.assertEqual(len(ss["shots"]), 2)
+
     def test_adapt_bold_headings_inside_block_adopted(self):
         pid = self._project("粗體改編")["id"]
         c = self._director(pid)["id"]

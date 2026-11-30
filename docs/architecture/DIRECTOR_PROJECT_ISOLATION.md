@@ -62,7 +62,7 @@ erDiagram
 
 | 實體 | 主要欄位 | 備註 |
 |---|---|---|
-| **DirectorProject** | `id, workspace_id, title, status(active|archived), target{aspect_ratio,fps,duration_target}, rev, created_by, import_ids[]` | 不再寫 `creation_source` 進 `data/projects/` |
+| **DirectorProject** | `id, workspace_id, title, status(active|archived), target{aspect_ratio,fps,duration_target}, rev, created_by, import_receipts{import_id: receipt}`（見 PRODUCTION_PACKAGE.md §6.1） | 不再寫 `creation_source` 進 `data/projects/` |
 | **DirectorConversation** | `id, title, mode, messages[{id, role, response_type, content, refs[], at, model}]` | `response_type`：`text|question|proposal|patch|tool_result|error`（V3 不再強制 Draft 卡） |
 | **SourceDocument** | `id, filename, content_type, content_hash, origin, imported_at, classification, authority, size, storage_path` | 內容檔存 `data/director/<dp>/sources/<id>`；唯讀，不可原地修改（修訂＝新 SourceDocument） |
 | **ScriptDraft** | `id, format, body, sections[{section_id, title, body, provenance}], revision, history[]` | `history` 存近 N 版差異；完整版本另存檔 |
