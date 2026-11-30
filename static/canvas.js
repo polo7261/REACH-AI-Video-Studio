@@ -36,7 +36,10 @@
   const DEFAULT_PARAMS = { video: { ratio: "16:9", duration: 5, resolution: "768P" }, image: { ratio: "16:9" }, audio: { voice: "male-qn-qingse" }, text: {}, compose: { transition: "cut", tdur: 0.5, clips: [] } };
 
   const { projectLabel, dropdownProjects, initialRoute, noticeFor } = REACH_CANVAS_PROJECTS;
-  const state = { pid: null, cfg: null, canvas: null, sel: null, selEdge: null, polls: new Set(), saveTimer: null, roles: [], openLines: new Set(), projects: [], loadSeq: 0 };
+  const state = { pid: null, cfg: null, canvas: null, sel: null, selEdge: null, polls: new Set(), saveTimer: null, roles: [], openLines: new Set(), projects: [], loadSeq: 0, epoch: 0 };
+  const { contextOf, sameContext: ctxMatches } = REACH_CANVAS_CONTEXT;
+  const context = () => contextOf(state);
+  const sameContext = (ctx) => ctxMatches(state, ctx);
   const cv = $("#cv"), world = $("#cv-world"), nodesEl = $("#cv-nodes"), edgesEl = $("#cv-edges");
   const panel = $("#cv-panel"), pop = $("#cv-pop"), notice = $("#cv-notice");
 
@@ -67,13 +70,15 @@
     return null;
   }
   // 伺服器回來的 output/status 為準，版面保留本地
-  function mergeServer(serverCanvas) {
+  function mergeServer(serverCanvas, target) {
+    const canvas = target || state.canvas;
+    if (!canvas) return;
     const map = Object.fromEntries(serverCanvas.nodes.map((n) => [n.id, n]));
-    state.canvas.nodes.forEach((n) => {
+    canvas.nodes.forEach((n) => {
       const s = map[n.id]; if (!s) return;
       const changed = JSON.stringify([n.output, n.status, n.message]) !== JSON.stringify([s.output, s.status, s.message]);
       Object.assign(n, { output: s.output, status: s.status, message: s.message, job_id: s.job_id });
-      if (changed) renderNode(n);
+      if (changed && canvas === state.canvas) renderNode(n);
     });
   }
   const saveRunner = REACH_CANVAS_SAVE.createSaveRunner({
@@ -269,7 +274,10 @@
     }
   }
   async function openVoices() {
-    const [cat, cur] = await Promise.all([api("/api/voices"), api(`/api/projects/${state.pid}/voices`)]);
+    const ctx = context();
+    if (!ctx.pid || !ctx.canvas) return;
+    const [cat, cur] = await Promise.all([api("/api/voices"), api(`/api/projects/${ctx.pid}/voices`)]);
+    if (!sameContext(ctx)) return;
     let roles = cur.roles.map((r) => ({ ...r }));
     const dlg = document.createElement("div"); dlg.className = "vx-mask";
     const vopts = (sel) => `<optgroup label="克隆音色">${cat.cloned.map((v) => `<option value="${esc(v.id)}" ${v.id === sel ? "selected" : ""}>${esc(v.id)}</option>`).join("") || '<option disabled>（尚無）</option>'}</optgroup>
@@ -314,9 +322,13 @@
       if (b.dataset.x === "add") { roles.push({ id: `role${Date.now().toString(36)}`, name: "新角色", desc: "", voice_id: "male-qn-qingse", speed: 1, pitch: 0, vol: 1, emotion: "", locked: false }); draw(); }
       if (b.dataset.x === "del") { roles.splice(+row.dataset.i, 1); draw(); }
       if (b.dataset.x === "play") {
+        if (!sameContext(ctx)) return;
         b.disabled = true; b.textContent = "合成中…";
-        try { const res = await api(`/api/projects/${state.pid}/voices/preview`, { method: "POST", body: JSON.stringify({ role: r }) }); new Audio(res.url).play(); }
-        catch (err) { msg(`✗ ${err.message}`); }
+        try {
+          const res = await api(`/api/projects/${ctx.pid}/voices/preview`, { method: "POST", body: JSON.stringify({ role: r }) });
+          if (!sameContext(ctx)) return;
+          new Audio(res.url).play();
+        } catch (err) { if (sameContext(ctx)) msg(`✗ ${err.message}`); }
         b.disabled = false; b.textContent = "試聽";
       }
       if (b.dataset.x === "clone") {
@@ -333,8 +345,12 @@
         } catch (err) { msg(`✗ ${err.message}`); b.disabled = false; }
       }
       if (b.dataset.x === "save") {
-        try { state.roles = (await api(`/api/projects/${state.pid}/voices`, { method: "PUT", body: JSON.stringify({ roles }) })).roles; dlg.remove(); toast("角色聲音已儲存"); renderPanel(); }
-        catch (err) { msg(`✗ ${err.message}`); }
+        if (!sameContext(ctx)) { dlg.remove(); return; }
+        try {
+          const res = await api(`/api/projects/${ctx.pid}/voices`, { method: "PUT", body: JSON.stringify({ roles }) });
+          if (!sameContext(ctx)) { dlg.remove(); return; }
+          state.roles = res.roles; dlg.remove(); toast("角色聲音已儲存"); renderPanel();
+        } catch (err) { if (sameContext(ctx)) msg(`✗ ${err.message}`); }
       }
     });
     draw(); document.body.appendChild(dlg);
@@ -405,18 +421,18 @@
     $("#cmp-voices").addEventListener("click", () => openVoices());
     $("#cmp-ai").addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true; b.querySelector("span").textContent = "AI 分析劇本中…";
-      const pid = state.pid;
+      const ctx = context();
       try {
         await save(true);
-        if (state.pid !== pid) return;
-        const r = await api(`/api/projects/${pid}/canvas/${n.id}/audio-plan`, { method: "POST", body: "{}" });
-        if (state.pid !== pid) return;
+        if (!sameContext(ctx)) return;
+        const r = await api(`/api/projects/${ctx.pid}/canvas/${n.id}/audio-plan`, { method: "POST", body: "{}" });
+        if (!sameContext(ctx)) return;
         state.roles = r.roles; n.params.clips = r.node.params.clips;
         n.params.clips.forEach((c) => { if (c.lines && c.lines.length) state.openLines.add(c.id); });
         toast(`已配置 ${r.roles.length} 個角色聲音、${n.params.clips.reduce((k, c) => k + (c.lines || []).length, 0)} 句台詞`);
         renderPanel();
       } catch (err) {
-        if (state.pid !== pid) return;
+        if (!sameContext(ctx)) return;
         toast(err.message, true); b.disabled = false; b.querySelector("span").textContent = "AI 配音";
       }
     });
@@ -510,51 +526,52 @@
   // ---------------------------------------------------------------- 執行
   async function runNode(id) {
     const n = node(id);
-    const pid = state.pid;
-    if (!n || !pid) return;
+    const ctx = context();
+    if (!n || !ctx.pid || !ctx.canvas) return;
     if (n.kind === "video" && n.mode === "i2v") {
-      const hasImg = state.canvas.edges.some((e) => e.to === id && (node(e.from) || {}).kind === "image" && ((node(e.from) || {}).output || {}).type === "image");
-      const hasText = state.canvas.edges.some((e) => e.to === id && ((node(e.from) || {}).output || {}).type === "text") || (n.prompt || "").trim();
+      const hasImg = ctx.canvas.edges.some((e) => e.to === id && (node(e.from) || {}).kind === "image" && ((node(e.from) || {}).output || {}).type === "image");
+      const hasText = ctx.canvas.edges.some((e) => e.to === id && ((node(e.from) || {}).output || {}).type === "text") || (n.prompt || "").trim();
       if (!hasImg && hasText) { n.mode = "t2v"; toast("上游沒有圖片，已改用「文字生成影片」"); if (state.sel === id) renderPanel(); }
     }
     await save(true);
-    if (state.pid !== pid) return;
+    if (!sameContext(ctx)) return;
     n.status = "running"; n.message = null; renderNode(n); renderEdges(); if (state.sel === id) renderPanel();
     try {
-      const res = await api(`/api/projects/${pid}/canvas/run`, { method: "POST", body: JSON.stringify({ node_id: id }) });
-      if (state.pid !== pid) return;
+      const res = await api(`/api/projects/${ctx.pid}/canvas/run`, { method: "POST", body: JSON.stringify({ node_id: id }) });
+      if (!sameContext(ctx)) return;
       Object.assign(n, res.node); renderNode(n); renderEdges(); if (state.sel === id) renderPanel();
-      if (res.job) { toast(`影片任務已送出（${res.job.model}）`); await pollJob(res.job.id, id); }
+      if (res.job) { toast(`影片任務已送出（${res.job.model}）`); await pollJob(res.job.id, id); if (!sameContext(ctx)) return; }
       else toast(n.kind === "compose" ? `合成完成：${(n.output || {}).duration || "?"} 秒` : `${n.title} 完成`);
     } catch (err) {
-      if (state.pid !== pid) return; // 已切換專案：舊錯誤不得畫進新畫布
+      if (!sameContext(ctx)) return; // 已切換／回跳：舊錯誤不得畫進新畫布
       Object.assign(n, err.body && err.body.node ? err.body.node : { status: "error", message: err.message });
       renderNode(n); renderEdges(); if (state.sel === id) renderPanel();
       toast(err.message, true); throw err;
     }
   }
   async function pollJob(jid, nid) {
-    if (state.polls.has(jid)) return; state.polls.add(jid);
-    const pid = state.pid;
+    const ctx = context();
+    const key = `${ctx.epoch}:${jid}`;
+    if (state.polls.has(key)) return; state.polls.add(key);
     try {
       for (let i = 0; i < 180; i++) {
         await new Promise((r) => setTimeout(r, 5000));
-        if (state.pid !== pid) return;
+        if (!sameContext(ctx)) return;
         let job; try { ({ job } = await api(`/api/jobs/${jid}`)); } catch { continue; }
         if (job.state === "succeeded" || job.state === "error" || job.state === "failed") {
-          if (state.pid !== pid) return;
-          const { canvas } = await api(`/api/projects/${pid}/canvas`);
-          if (state.pid !== pid) return;
-          mergeServer(canvas); renderEdges(); if (state.sel === nid) renderPanel();
+          if (!sameContext(ctx)) return;
+          const { canvas } = await api(`/api/projects/${ctx.pid}/canvas`);
+          if (!sameContext(ctx)) return;
+          mergeServer(canvas, ctx.canvas); renderEdges(); if (state.sel === nid) renderPanel();
           if (job.state !== "succeeded") throw new Error(job.message || "影片生成失敗");
           toast(`${node(nid)?.title || nid} 影片完成`); return;
         }
       }
       throw new Error("影片生成逾時");
-    } finally { state.polls.delete(jid); }
+    } finally { state.polls.delete(key); }
   }
   async function runAll() {
-    const pid = state.pid, canvas = state.canvas;
+    const ctx = context(), canvas = ctx.canvas;
     if (!canvas) return;
     const ns = canvas.nodes, indeg = Object.fromEntries(ns.map((n) => [n.id, 0]));
     canvas.edges.forEach((e) => { indeg[e.to]++; });
@@ -567,15 +584,15 @@
     const btn = $("#cv-run-all"); btn.disabled = true;
     try {
       for (const id of order) {
-        if (state.pid !== pid) return;
+        if (!sameContext(ctx)) return;
         const n = node(id);
         if (!n) continue;
         if (!n.prompt.trim() && !upstream(n).length) continue; // 空節點略過
         await runNode(id);
-        if (state.pid !== pid) return;
+        if (!sameContext(ctx)) return;
       }
       toast("流程執行完成");
-    } catch { if (state.pid === pid) toast("流程中斷：請查看標示失敗的節點", true); }
+    } catch { if (sameContext(ctx)) toast("流程中斷：請查看標示失敗的節點", true); }
     finally { btn.disabled = false; }
   }
 
@@ -705,6 +722,7 @@
   function showNotice(pid, source) {
     projectLoader.cancel();
     state.loadSeq++;
+    state.epoch++;
     clearTimeout(state.saveTimer); state.saveTimer = null;
     state.pid = pid;
     state.canvas = null;
@@ -724,13 +742,14 @@
     const pid = state.pid, canvas = state.canvas;
     try { await api(`/api/projects/${pid}/canvas`, { method: "PUT", body: JSON.stringify(canvas) }); } catch { /* 舊專案存檔失敗不阻擋切換 */ }
   }
+  let loadingEpoch = 0;
   const projectLoader = REACH_CANVAS_LOADER.createProjectLoader({
     fetchCanvas: (pid, signal) => api(`/api/projects/${encodeURIComponent(pid)}/canvas`, { signal }).then((r) => r.canvas),
     apply: async (pid, canvas, signal) => {
-      if (state.pid !== pid || (signal && signal.aborted)) return;
+      if (state.pid !== pid || state.epoch !== loadingEpoch || (signal && signal.aborted)) return;
       state.canvas = canvas;
       await loadRoles(signal);
-      if (state.pid !== pid || (signal && signal.aborted)) return;
+      if (state.pid !== pid || state.epoch !== loadingEpoch || (signal && signal.aborted)) return;
       const fresh = canvas.viewport.x === 0 && canvas.viewport.y === 0;
       renderAll(); setSave("已載入");
       if (fresh) fit();
@@ -745,9 +764,11 @@
   async function loadProject(pid) {
     if (!pid || (pid === state.pid && state.canvas)) return;
     const seq = ++state.loadSeq;
+    const epoch = ++state.epoch;
     projectLoader.cancel();
     await flushSave();
     if (seq !== state.loadSeq) return; // 等存檔期間又切了別的專案
+    loadingEpoch = epoch;
     state.pid = pid;
     state.canvas = null;
     state.sel = null; state.selEdge = null; state.roles = [];

@@ -15,7 +15,7 @@ test("切換專案後才回來的舊存檔回應不得 merge", async () => {
   const merged = [], saved = [], errors = [];
   const run = createSaveRunner({
     put: (pid, canvas) => { assert.equal(canvas.id, "A"); return d.promise; },
-    merge: (c) => merged.push(c),
+    merge: (c, target) => merged.push([c.id, target.id]),
     isCurrent: (pid, canvas) => state.pid === pid && state.canvas === canvas,
     onSaved: () => saved.push(true),
     onError: (err) => errors.push(err.message),
@@ -34,13 +34,13 @@ test("目前畫布存檔成功才 merge 與標示已儲存", async () => {
   const merged = [], saved = [];
   const run = createSaveRunner({
     put: () => Promise.resolve({ canvas: { id: "Aserver" } }),
-    merge: (c) => merged.push(c.id),
+    merge: (c, target) => merged.push([c.id, target.id]),
     isCurrent: (pid, canvas) => state.pid === pid && state.canvas === canvas,
     onSaved: () => saved.push(true),
     onError: () => {},
   });
   assert.equal(await run("A", state.canvas), true);
-  assert.deepEqual(merged, ["Aserver"]);
+  assert.deepEqual(merged, [["Aserver", "A"]]);
   assert.deepEqual(saved, [true]);
 });
 

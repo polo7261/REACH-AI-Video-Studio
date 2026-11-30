@@ -10,7 +10,7 @@
       try {
         const res = await put(pid, canvas);
         if (!isCurrent(pid, canvas)) return false;
-        merge(res.canvas);
+        merge(res.canvas, canvas);
         if (onSaved) onSaved();
         return true;
       } catch (err) {
