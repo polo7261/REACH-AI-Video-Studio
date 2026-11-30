@@ -54,16 +54,43 @@
     }).join("");
   }
 
-  function renderRecent() {
-    const box = $("#recent");
-    if (!projects.length) { box.innerHTML = `<div class="muted">${esc(t("home.empty"))}</div>`; return; }
-    box.innerHTML = projects.slice(0, 8).map((p) => `
-      <a class="rcard" href="/studio?pid=${encodeURIComponent(p.id)}">
+  // F1-a：首頁「最近專案」分兩區——「專案」（creation_source=studio）與
+  // 「自由創作」（workbench／canvas／director，unknown 標「未開始」）。
+  // 兩區各自依更新時間排序（後端已依 mtime 排序，保持原順序）、各自顯示最近 8 筆；
+  // 沒資料的區塊顯示空狀態，不整區消失。卡片導向依後端 workspace 決策表。
+  const RECENT_N = 8;
+
+  function zoneHtml(p) {
+    const href = window.REACH.projectHref(p);
+    // 「專案」區（studio 來源）不需小標籤；「自由創作」區標工作台／畫布／導演／未開始；
+    // workspace=unknown（§2 rule 7）加「選擇工作區」提示（title）
+    const unknown = p.workspace === "unknown" ? ` title="${esc(t("home.chooseWs"))}"` : "";
+    const tag = p.creation_source === "studio" ? "" : `<span class="chip warn rzone-tag">${esc(window.REACH.sourceLabel(p))}</span>`;
+    return `
+      <a class="rcard" href="${href}"${unknown}>
         <span class="rthumb">${p.cover ? `<img src="/media/${esc(p.id)}/${esc(p.cover)}" alt="" loading="lazy">`
           : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>'}</span>
         <span class="rmeta"><b>${esc(p.title)}</b>
-          <span class="muted">${esc((p.created_at || "").slice(0, 10))} · ${p.shots} 鏡 · ${p.images} 圖 / ${p.videos} 片</span></span>
-      </a>`).join("");
+          <span class="muted">${esc((p.created_at || "").slice(0, 10))} · ${p.shots} 鏡 · ${p.images} 圖 / ${p.videos} 片</span>
+          ${tag}</span>
+      </a>`;
+  }
+
+  function zoneSection(title, items) {
+    return `
+      <div class="sec-row"><h2 class="sec">${esc(title)}</h2></div>
+      <div class="recent">${items.length
+        ? items.map(zoneHtml).join("")
+        : `<div class="muted">${esc(t("home.zoneEmpty"))}</div>`}</div>`;
+  }
+
+  function renderRecent() {
+    const box = $("#recent");
+    // 兩區恆顯示（各含空狀態），不因無資料整區消失（r1 finding）
+    const byZone = { projects: [], free: [] };
+    (projects || []).forEach((p) => byZone[window.REACH.projectZone(p)].push(p));
+    box.innerHTML = zoneSection(t("home.zoneProjects"), byZone.projects.slice(0, RECENT_N))
+      + zoneSection(t("home.zoneFree"), byZone.free.slice(0, RECENT_N));
   }
 
   $("#hero-start").addEventListener("click", () => start());  // 明確無參數：不可把 Event 物件當 expectedUid（r8 finding）

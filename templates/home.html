@@ -25,7 +25,7 @@
 <div class="sec-row"><h2 class="sec" data-i18n="home.models">目前使用模型</h2></div>
 <div class="model-strip" id="model-strip"><div class="muted">…</div></div>
 
-<div class="sec-row"><h2 class="sec" data-i18n="home.recent">最近專案</h2></div>
-<div class="recent" id="recent"><div class="muted">…</div></div>
+<!-- F1-a：兩區（專案／自由創作）標題由 home.js renderRecent 依 i18n 產生 -->
+<div id="recent"><div class="muted">…</div></div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('home.js') }}"></script>{% endblock %}

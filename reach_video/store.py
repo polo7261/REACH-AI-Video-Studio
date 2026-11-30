@@ -160,7 +160,7 @@ def project_creation_source(plan: dict) -> str:
     src = plan.get("creation_source")
     if src in CREATION_SOURCES:
         return src
-    sessions = list(((plan.get("workbench") or {}).get("sessions") or {}).values())
+    sessions = list(_wb_sessions(plan).values())
     has_top_shots = bool(plan.get("shots"))
     has_conv = bool((plan.get("director") or {}).get("conversations"))
     if sessions:
@@ -174,6 +174,167 @@ def project_creation_source(plan: dict) -> str:
     return "unknown"
 
 
+def _wb_sessions(plan: dict) -> dict:
+    """workbench sessions 統一成 dict(key→session)；少數舊檔為 list 時以索引為 key。"""
+    wb = plan.get("workbench")
+    raw = (wb or {}).get("sessions") if isinstance(wb, dict) else None
+    if isinstance(raw, dict):
+        return {k: v for k, v in raw.items() if isinstance(v, dict)}
+    if isinstance(raw, list):  # legacy：舊專案 sessions 為 list——不得讓 GET /api/projects 整份失敗
+        return {i: s for i, s in enumerate(raw) if isinstance(s, dict)}
+    return {}
+
+
+def _latest_session(sessions: dict) -> tuple[str | None, dict | None]:
+    """最新 workbench session（by updated 欄位）；回傳 (session key, session) 或 (None, None)。"""
+    items = [(k, s) for k, s in sessions.items() if isinstance(s, dict)]
+    if not items:
+        return None, None
+    return max(items, key=lambda kv: str(kv[1].get("updated") or kv[1].get("created") or ""))
+
+
+def _routing(plan: dict) -> dict:
+    """路由決策表（smart-project-router.md §2＋社長需求 2）：純讀、無副作用。
+
+    以 project_creation_source 的「推斷後來源」驅動（不另寫判定）：studio→studio；
+    workbench＋畫布有實質內容→canvas；workbench 無畫布內容→workbench＋最新 session；
+    director→director＋最新 conv；canvas→canvas；unknown→workspace="unknown"（§2 rule 7，
+    前端顯示「選擇工作區」提示、卡片仍導 studio）。
+    last_workspace 欄位一旦存在，需對應內容仍在才採納（§2「last_ws 有效」）。
+
+    回傳 {"workspace": enum, "sid": workbench session key 或 None,
+          "conv": conversation id 或 None}。
+    """
+    sessions = {k: v for k, v in _wb_sessions(plan).items() if isinstance(v, dict)}
+    latest_sid, _ = _latest_session(sessions)
+    director = plan.get("director") if isinstance(plan.get("director"), dict) else {}
+    convs = director.get("conversations") or {}
+    if isinstance(convs, dict):  # 慣例：conversations 為 dict（id→conv，_director_data）
+        conv_items = [c for c in convs.values() if isinstance(c, dict)]
+    else:  # 防禦：少數舊檔為 list
+        conv_items = [c for c in convs if isinstance(c, dict)]
+    active_conv = director.get("active_conversation_id") \
+        or (max(conv_items, key=lambda c: str(c.get("updated_at") or c.get("created_at") or "")).get("id") if conv_items else None)
+
+    conv_ids = set(convs.keys()) if isinstance(convs, dict) else {c.get("id") for c in conv_items}
+    last_ws = plan.get("last_workspace")
+    last_sid = plan.get("last_session_id")
+    last_cid = plan.get("last_conversation_id")
+    # §2 rule 1：last_workspace 有效（對應內容仍存在）→ 直接導該工作區；
+    # 內容全空（sessions/conversations 無資料）即失效，回退推斷（r1 finding）
+    if last_ws == "workbench" and sessions and (not last_sid or last_sid in sessions):
+        return {"workspace": "workbench", "sid": last_sid or latest_sid, "conv": None}
+    if last_ws == "director" and conv_items and (not last_cid or last_cid in conv_ids):
+        return {"workspace": "director", "sid": None, "conv": last_cid or active_conv}
+    if last_ws == "canvas" and canvas_has_content(plan):
+        return {"workspace": "canvas", "sid": None, "conv": None}
+    if last_ws == "studio" and plan.get("shots"):
+        return {"workspace": "studio", "sid": None, "conv": None}
+
+    src = project_creation_source(plan)  # 推斷值僅供路由/分區，不寫回（R6）
+    if src == "workbench":
+        # 需求 2：workbench 且畫布有實質內容 → 畫布；否則 → Skill 工作台帶入該 session
+        if canvas_has_content(plan):
+            return {"workspace": "canvas", "sid": None, "conv": None}
+        return {"workspace": "workbench", "sid": latest_sid, "conv": None}
+    if src == "director":
+        return {"workspace": "director", "sid": None, "conv": active_conv}
+    if src == "canvas":
+        return {"workspace": "canvas", "sid": None, "conv": None}
+    if src not in CREATION_SOURCES and plan.get("primary_workspace") == "canvas":
+        # §2 rule 6：無來源欄位的舊專案；明確 creation_source=studio 不得被覆蓋（r1 finding）
+        return {"workspace": "canvas", "sid": None, "conv": None}
+    # studio 與 unknown（§2 rule 7）：unknown 回 workspace="unknown"，前端顯示「選擇工作區」提示
+    if src == "unknown":
+        return {"workspace": "unknown", "sid": None, "conv": None}
+    return {"workspace": "studio", "sid": None, "conv": None}
+
+
+def _video_like(name: str, out: dict) -> bool:
+    if str(out.get("type") or "") == "video":
+        return True
+    return str(name).lower().endswith((".mp4", ".webm", ".mov"))
+
+
+def _audio_like(name: str, out: dict) -> bool:
+    if str(out.get("type") or "") == "audio":
+        return True
+    return str(name).lower().endswith((".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus"))
+
+
+def _cross_source_counts(plan: dict) -> tuple[int, int]:
+    """跨來源去重計數（檔名去重，純讀）：頂層 shots＋workbench shots＋canvas nodes 輸出。"""
+    images: set[str] = set()
+    videos: set[str] = set()
+    for s in plan.get("shots") or []:
+        if s.get("image"):
+            images.add(s["image"])
+        if s.get("video"):
+            videos.add(s["video"])
+    for ss in _wb_sessions(plan).values():
+        if not isinstance(ss, dict):
+            continue
+        for s in ss.get("shots") or []:
+            if s.get("image"):
+                images.add(s["image"])
+            if s.get("video"):
+                videos.add(s["video"])
+    for n in (plan.get("canvas") or {}).get("nodes") or []:
+        if not isinstance(n, dict):
+            continue
+        out = n.get("output") or {}
+        f = str(out.get("file") or "")
+        if not f or _audio_like(f, out):  # 音訊輸出不計入圖/片數（r1 finding）
+            continue
+        (videos if _video_like(f, out) else images).add(f)
+    return len(images), len(videos)
+
+
+def _summary_cover(plan: dict) -> tuple[str | None, str | None]:
+    """封面優先序（§1）：Canvas 最新輸出 → 工作台分鏡圖 → 頂層 shot → cast sheet。
+
+    「最新」以 node.ran.at 時間取（r1 finding：陣列順序不等于最新；缺 ran.at 時退回陣列順序）。
+    回傳 (cover, cover_video)。只讀既有素材，不造假（R8）；音訊輸出不得選為封面。
+    """
+    def ran_at(n: dict) -> str:
+        ran = n.get("ran") if isinstance(n.get("ran"), dict) else {}
+        return str(ran.get("at") or "")
+
+    img_nodes = []
+    vid_nodes = []
+    for n in (plan.get("canvas") or {}).get("nodes") or []:
+        if not isinstance(n, dict):
+            continue
+        out = n.get("output") or {}
+        f = str(out.get("file") or "")
+        if not f or _audio_like(f, out):
+            continue
+        (vid_nodes if _video_like(f, out) else img_nodes).append(n)
+    # ran.at 較新的節點優先；平手 → 取陣列順序較後者；缺 ran.at 視為最新並仍按陣列順序
+    # （r2 finding：前節點有時間、後節點缺時間 → 後者依陣列順序勝出）
+    MISSING_AT = "9999-12-31 23:59:59"
+    def pick_latest(nodes):
+        return max(range(len(nodes)), key=lambda i: (ran_at(nodes[i]) or MISSING_AT, i))
+    cover = img_nodes[pick_latest(img_nodes)]["output"]["file"] if img_nodes else None
+    cover_video = vid_nodes[pick_latest(vid_nodes)]["output"]["file"] if vid_nodes else None
+    if cover is None or cover_video is None:
+        _, latest = _latest_session(_wb_sessions(plan))
+        for s in (latest or {}).get("shots") or []:
+            if cover is None and s.get("image"):
+                cover = s["image"]
+            if cover_video is None and s.get("video"):
+                cover_video = s["video"]
+    if cover is None or cover_video is None:
+        for s in plan.get("shots") or []:
+            if cover is None and s.get("image"):
+                cover = s["image"]
+            if cover_video is None and s.get("video"):
+                cover_video = s["video"]
+    if cover is None:
+        cover = next((c["sheet"] for c in plan.get("cast") or [] if c.get("sheet")), None)
+    return cover, cover_video
+
+
 def list_projects() -> list[dict]:
     out = []
     paths = sorted(PROJECTS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -183,8 +344,14 @@ def list_projects() -> list[dict]:
         except (OSError, ValueError):
             continue
         shots = plan.get("shots") or []
-        cover = next((s["image"] for s in shots if s.get("image")), None) \
-            or next((c["sheet"] for c in plan.get("cast") or [] if c.get("sheet")), None)
+        # §1 統一鏡數：最新「含分鏡」的 workbench session 優先；否則頂層 shots
+        shot_sessions = [s for s in _wb_sessions(plan).values()
+                         if isinstance(s, dict) and s.get("shots")]
+        latest = _latest_session({s.get("sid") or id(s): s for s in shot_sessions})[1]
+        unified_shots = len((latest or {}).get("shots") or []) or len(shots)
+        images, videos = _cross_source_counts(plan)
+        cover, cover_video = _summary_cover(plan)
+        route = _routing(plan)
         out.append(
             {
                 "id": plan.get("id"),
@@ -196,12 +363,16 @@ def list_projects() -> list[dict]:
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
                 "creation_source": project_creation_source(plan),
                 "canvas_has_content": canvas_has_content(plan),
-                "shots": len(shots),
-                "wb": len(((plan.get("workbench") or {}).get("sessions")) or {}),
-                "images": sum(1 for s in shots if s.get("image")),
-                "videos": sum(1 for s in shots if s.get("video")),
+                "shots": unified_shots,
+                "wb": len(_wb_sessions(plan)),  # 正規化後計數（r2 finding：原始 sessions 可能非 dict）
+                "images": images,
+                "videos": videos,
                 "cover": cover,
-                "cover_video": next((s["video"] for s in shots if s.get("video")), None),
+                "cover_video": cover_video,
+                # §3 後端 8：摘要附路由結果，前端免二次請求（決策表 §2，純讀）
+                "workspace": route["workspace"],
+                "restore_sid": route["sid"],
+                "restore_conv": route["conv"],
             }
         )
     return out

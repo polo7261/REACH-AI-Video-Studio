@@ -11,6 +11,8 @@ const vm = require("vm");
 
 const SOURCE = fs.readFileSync("static/home.js", "utf8");
 const SHELL_SOURCE = fs.readFileSync("static/shell.js", "utf8");
+// F1-a：shell.js 依賴 project_route.js（瀏覽器先載）；vm 假環境比照先執行
+const ROUTE_SOURCE = fs.readFileSync("static/project_route.js", "utf8");
 
 class Element {
   constructor() { this.value = ""; this.handlers = {}; this.children = {}; this.dataset = {}; this.hidden = false; this.textContent = ""; this.innerHTML = ""; }
@@ -180,6 +182,7 @@ function shellHarness(storage, fetchImpl) {
   ctx.reloaded = false;
   ctx.created = created;
   vm.createContext(ctx);
+  vm.runInContext(ROUTE_SOURCE, ctx);  // F1-a：比照 base.html 載入順序
   vm.runInContext(SHELL_SOURCE, ctx);
   return { ctx, handlers };
 }

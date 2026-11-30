@@ -4,6 +4,7 @@
   const PROJECT_STEPS = ["script", "character", "keyframe", "tts"];
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const t = (k) => window.REACH.t(k);
 
   function toast(msg, isErr = false) {
     const el = document.createElement("div");
@@ -68,11 +69,15 @@
   function renderCard(p) {
     const total = p.shots || 0;
     const done = p.videos || 0;
-    return `<article class="proj-card" role="button" tabindex="0" data-pid="${esc(p.id)}" aria-label="開啟專案 ${esc(p.title)}">
+    // 「專案」區（studio 來源）不需小標籤；「自由創作」區標工作台／畫布／導演／未開始；
+    // workspace=unknown（§2 rule 7）加「選擇工作區」提示（title）
+    const unknown = p.workspace === "unknown" ? ` title="${esc(t("home.chooseWs"))}"` : "";
+    const tag = p.creation_source === "studio" ? "" : ` <span class="chip warn proj-zone-tag">${esc(window.REACH.sourceLabel(p))}</span>`;
+    return `<article class="proj-card" role="button" tabindex="0" data-pid="${esc(p.id)}" aria-label="開啟專案 ${esc(p.title)}"${unknown}>
       <span class="proj-cover">${coverHtml(p)}</span>
       <span class="proj-body">
         <b class="proj-title">${esc(p.title || "未命名專案")}</b>
-        <span class="proj-meta muted">${esc(p.style || "—")} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡</span>
+        <span class="proj-meta muted">${esc(p.style || "—")} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡${tag}</span>
         <progress class="proj-progress" value="${done}" max="${total}" aria-label="完成 ${done}/${total} 鏡"></progress>
         <span class="proj-foot">
           <span class="muted">${p.images} 圖 · ${p.videos} 片 · 完成 ${done}/${total}</span>
@@ -87,6 +92,17 @@
     return isNaN(t) ? 0 : t;
   }
 
+  // F1-a：專案頁同首頁的兩區分類（「專案」＝creation_source=studio；「自由創作」＝
+  // workbench/canvas/director，unknown 標「未開始」）。搜尋與排序在各自區內套用；
+  // 沒資料的區塊顯示空狀態，不整區消失。卡片導向依後端 workspace 決策表。
+  function zoneCards(items, q) {
+    if (!items.length) {
+      const msg = q ? `沒有符合「${q}」的專案` : t("home.zoneEmpty");
+      return `<div class="muted proj-none">${esc(msg)}</div>`;
+    }
+    return items.map(renderCard).join("");
+  }
+
   function renderOverview() {
     const grid = $("#proj-grid");
     const empty = $("#overview-empty");
@@ -99,20 +115,31 @@
       title: (a, b) => (a.title || "").localeCompare(b.title || ""),
       duration: (a, b) => (b.duration_seconds || 0) - (a.duration_seconds || 0),
     };
-    const items = list
-      .filter((p) => !q || (p.title || "").toLowerCase().includes(q) || (p.style || "").toLowerCase().includes(q))
-      .sort(cmps[sort] || cmps.updated);
+    const match = (p) => !q || (p.title || "").toLowerCase().includes(q) || (p.style || "").toLowerCase().includes(q);
+    const byZone = { projects: [], free: [] };
+    list.forEach((p) => byZone[window.REACH.projectZone(p)].push(p));
+    const zones = [
+      { key: "projects", title: t("home.zoneProjects"), items: byZone.projects.filter(match).sort(cmps[sort] || cmps.updated) },
+      { key: "free", title: t("home.zoneFree"), items: byZone.free.filter(match).sort(cmps[sort] || cmps.updated) },
+    ];
 
+    // 兩區恆顯示（各含空狀態），不因無資料整區消失（r1 finding）；無任何專案時保留 CTA 面板
     empty.hidden = list.length > 0;
-    if (!items.length) {
-      grid.innerHTML = list.length ? `<div class="muted proj-none">沒有符合「${esc(q)}」的專案</div>` : "";
-      return;
-    }
-    grid.innerHTML = items.map(renderCard).join("");
+    grid.innerHTML = zones.map((z) => `
+      <div class="proj-zone proj-zone-${z.key}">
+        <h2 class="sec">${esc(z.title)}</h2>
+        <div class="proj-grid">${zoneCards(z.items, q)}</div>
+      </div>`).join("");
     grid.querySelectorAll(".proj-card").forEach((el) => {
-      el.addEventListener("click", () => openProject(el.dataset.pid));
+      const open = () => {
+        const p = list.find((x) => x.id === el.dataset.pid);
+        // studio 專案留在本頁細節；其他來源依決策表導向對應工作區
+        if (p && p.workspace && p.workspace !== "studio") location.href = window.REACH.projectHref(p);
+        else openProject(el.dataset.pid);
+      };
+      el.addEventListener("click", open);
       el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProject(el.dataset.pid); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
       });
     });
   }

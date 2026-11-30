@@ -75,6 +75,10 @@
       "home.heroTitle": "一句話，開始一部片", "home.heroPh": "例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴",
       "home.start": "開始創作", "home.tools": "創作工具", "home.models": "目前使用模型",
       "home.recent": "最近專案", "home.empty": "還沒有專案，從上方輸入一句話開始。",
+      "home.zoneProjects": "專案", "home.zoneFree": "自由創作",
+      "home.zoneEmpty": "此區目前沒有專案。", "home.tagUnstarted": "未開始",
+      "home.chooseWs": "無法判定工作區，進入 Studio 後可選擇工作區",
+      "src.workbench": "工作台", "src.canvas": "畫布", "src.director": "導演",
       "tool.script": "劇本生成", "tool.character": "角色設計", "tool.keyframe": "分鏡出圖", "tool.video": "影片生成",
       "tool.tts": "旁白配音", "tool.edit": "智慧剪輯",
       "assets.title": "素材庫", "assets.sub": "所有專案產生與上傳的圖片、影片、音訊。",
@@ -156,6 +160,10 @@
       "home.heroTitle": "一句话，开始一部片", "home.heroPh": "例：一名少女在雨夜的霓虹街道上追逐一枚飘走的纸鹤",
       "home.start": "开始创作", "home.tools": "创作工具", "home.models": "当前使用模型",
       "home.recent": "最近项目", "home.empty": "还没有项目，从上方输入一句话开始。",
+      "home.zoneProjects": "项目", "home.zoneFree": "自由创作",
+      "home.zoneEmpty": "此区目前没有项目。", "home.tagUnstarted": "未开始",
+      "home.chooseWs": "无法判定工作区，进入 Studio 后可选择工作区",
+      "src.workbench": "工作台", "src.canvas": "画布", "src.director": "导演",
       "tool.script": "剧本生成", "tool.character": "角色设计", "tool.keyframe": "分镜出图", "tool.video": "视频生成",
       "tool.tts": "旁白配音", "tool.edit": "智能剪辑",
       "assets.title": "素材库", "assets.sub": "所有项目生成与上传的图片、视频、音频。",
@@ -238,6 +246,10 @@
       "home.heroTitle": "One sentence. One film.", "home.heroPh": "e.g. A girl chases a drifting paper crane down a neon street on a rainy night",
       "home.start": "Create", "home.tools": "Tools", "home.models": "Models in use",
       "home.recent": "Recent projects", "home.empty": "No projects yet — type an idea above to start.",
+      "home.zoneProjects": "Projects", "home.zoneFree": "Freeform",
+      "home.zoneEmpty": "No projects in this section yet.", "home.tagUnstarted": "Not started",
+      "home.chooseWs": "Workspace unclear — open Studio to choose one",
+      "src.workbench": "Workbench", "src.canvas": "Canvas", "src.director": "Director",
       "tool.script": "Script", "tool.character": "Characters", "tool.keyframe": "Keyframes", "tool.video": "Video",
       "tool.tts": "Voice-over", "tool.edit": "Smart edit",
       "assets.title": "Assets", "assets.sub": "Images, videos and audio generated or uploaded across all projects.",
@@ -458,7 +470,12 @@
     showAuth(b.dataset.auth === "register");
   });
 
-  window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth };
+  // F1-a：路由決策表（smart-project-router.md §2；後端 _routing 已算好 workspace/
+  // restore_sid/restore_conv）與兩區分類的純邏輯在 static/project_route.js（node:test 共用）。
+  // 用 globalThis 而非 window：project_route.js 的 UMD 掛在 globalThis；vm 假環境兩者不同。
+  const route = globalThis.REACH_PROJECT_ROUTE;
+  window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth,
+    projectHref: route.projectHref, projectZone: route.projectZone, sourceLabel: (p) => route.sourceLabel(p, t) };
   applyLang();
   // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。
   if (location.pathname === "/login") showAuth();
