@@ -53,13 +53,24 @@ class PersonalWorkspaceTest(unittest.TestCase):
         self.assertEqual(row["created_by"], user["id"])
         self.assertEqual(member["role"], "owner")
 
+    def _make_user_without_ws(self, email="ws-race@example.com"):
+        """D46 P2-2（Codex r1）：建使用者但移除其 personal workspace——
+        讓兩個 thread 真正競爭「首次建立」（_create_user 已含 workspace，會早退不測 INSERT 衝突）。"""
+        with self.db.tx() as cur:
+            user = self.service._create_user(cur, email, PW, "member", "Ws User")
+            cur.execute("DELETE FROM workspace_members WHERE user_id = %s", (user["id"],))
+            cur.execute("DELETE FROM workspaces WHERE created_by = %s AND type = 'personal'", (user["id"],))
+        return user
+
     def test_concurrent_creates_make_single_row(self):
-        """兩個連線同時 get-or-create → 只 1 列、兩者取回同一 workspace_id。"""
-        user = self._make_user()
+        """兩個連線同時「首次」get-or-create（Barrier 同起跑）→ 只 1 列、兩者取回同一 workspace_id。"""
+        user = self._make_user_without_ws()
         results, errors = [], []
+        barrier = threading.Barrier(2)  # D46 P2-2：兩邊同時起跑，實測 INSERT 衝突吸收
 
         def worker():
             try:
+                barrier.wait()
                 with self.db.tx() as cur:  # 每個執行緒自己的連線/交易
                     ws = self.service.ensure_personal_workspace(cur, user)
                 results.append(ws["id"])

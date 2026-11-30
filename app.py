@@ -111,6 +111,11 @@ def _ws_enforce():
         if wid is None:  # C1：同上，來源未標記 → fail-closed
             raise ws.not_found()
         ws.authorize("read", wid)
+    elif policy in ("system:admin", "account:admin"):
+        # D46（矩陣 P2-1 抓漏）：admin 類政策不得只靠 handler 自查（api_comfy_import 等無
+        # 自查＝任何登入者可打）→ 集中在 gate 擋；iam bp 的 _need_admin 維持雙保險。
+        if not iam_http._is_admin(g.user):
+            raise ws.forbidden()
 
 
 def _project_ws(pid) -> str | None:
@@ -170,6 +175,17 @@ def _ws_reverify(action: str, plan: dict) -> None:
     if wid is None:
         raise ws.not_found()
     ws.authorize(action, wid)
+
+
+def _user_can_write(plan: dict | None) -> bool:
+    """Finding C／C-2（s2a r1-omp P2）：GET 類 read 路由的副作用閘——requester 具
+    project:write 才允許「查詢觸發」的狀態推進／落盤；viewer 純唯讀（零副作用）。
+    plan 無法取得（專案已刪）→ False（fail-closed，不推進不落盤）。"""
+    try:
+        _ws_reverify("write", plan or {})
+        return True
+    except ws.AuthzError:
+        return False
 
 
 @app.context_processor
@@ -798,6 +814,13 @@ def _s2_audit(action: str, target: str, detail: dict | None = None) -> None:
 @ws.requires("project:list")
 def api_projects():
     wids = _visible_wids()
+    # D46 P2-3（Codex r1）：?workspace_id 篩選——指定本人所屬 workspace 才縮限；
+    # 非成員或不存在 → 404（不得回 200 空集合）。dev anon（wids None）照套縮限。
+    wid_filter = request.args.get("workspace_id")
+    if wid_filter:
+        if wids is not None and wid_filter not in wids:
+            raise ws.not_found()
+        wids = {wid_filter}
     projects = list_projects()
     if wids is not None:
         # §3：先過濾可見性、後排序截斷；未標記（遷移前）專案在 DB 模式一律不可見（fail-closed）
@@ -1550,6 +1573,15 @@ def api_job_status(jid: str):
         job = load_job(jid)
     except (FileNotFoundError, ValueError):
         raise ws.not_found()  # 編號32：統一 404 body（D34）
+    # Finding C（s2a r1-omp P2）＋Codex r2 P2：viewer 純唯讀——預檢用 raw 讀
+    # _project_ws（不觸發 _migrate_plan 落盤）；write 授權通過後，後續 _job_*
+    # 內的 load_project（含惰性遷移）才被允許（D48 P2-②）
+    try:
+        wid = _project_ws(job["project_id"])
+    except ws.AuthzError:
+        wid = None
+    if wid is None or not _user_can_write({"workspace_id": wid}):
+        return jsonify(job=job)
     guarded = _job_terminal_guard(jid, known=job)  # §4 終態守衛：已取消／檔案已刪 → 不再推進
     if guarded is not None:
         return jsonify(job=guarded)
@@ -1735,6 +1767,12 @@ ASSET_TYPES = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "ima
 def api_assets():
     """素材庫：彙整所有專案 media 目錄下的圖片／影片／音訊（新到舊）。"""
     wids = _visible_wids()  # §3：列表先過本人 workspace 集合過濾（fail-closed）
+    # D46 P2-3（Codex r1）：?workspace_id 篩選語義與 /api/projects 一致（非成員→404）
+    wid_filter = request.args.get("workspace_id")
+    if wid_filter:
+        if wids is not None and wid_filter not in wids:
+            raise ws.not_found()
+        wids = {wid_filter}
     items = []
     for proj in list_projects():
         if wids is not None and proj.get("workspace_id") not in wids:
@@ -3834,14 +3872,9 @@ def api_wb_chat(pid: str, sid: str):
         return jsonify(session=ss | {"id": sid})
 
 
-@app.get("/api/projects/<pid>/report")
-@ws.requires("project:read")
-def api_project_report(pid: str):
-    """每支影片／每個角色的製作說明（Markdown）。"""
-    try:
-        plan = load_project(pid)
-    except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
+def _build_report(plan: dict) -> str:
+    """每支影片／每個角色的製作說明（Markdown）本體——由 api_project_report 於
+    鎖外（viewer 唯讀分支）與鎖內（write 落盤分支）共用。"""
     lines = [f"# {plan.get('title')} — 製作說明", ""]
     lines += [
         f"- 一句話：{plan.get('idea')}",
@@ -3870,10 +3903,37 @@ def api_project_report(pid: str):
             + (f"（{m.get('provider')}/{m.get('model')}，task {m.get('task_id')}，{round((m.get('size_bytes') or 0)/1048576,1)} MB，{m.get('created_at')}）" if m else ""),
             "",
         ]
-    text = "\n".join(lines)
+    return "\n".join(lines)
+
+
+@app.get("/api/projects/<pid>/report")
+@ws.requires("project:read")
+def api_project_report(pid: str):
+    """每支影片／每個角色的製作說明（Markdown）。
+
+    Finding C-2（s2a r1-omp P2）：落盤是寫入——僅具 project:write 者（鎖內重讀後以
+    現值組 report）才寫 <pid>-report.md；viewer 只回 markdown、不落盤（§3.1/§6）。"""
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    text = _build_report(plan)
     out = DATA / "projects" / f"{pid}-report.md"
-    out.write_text(text, encoding="utf-8")
-    return jsonify(markdown=text, path=str(out))
+    written = None
+    try:
+        with project_lock(pid):
+            fresh = load_project(pid)
+            try:
+                _ws_reverify("write", fresh)
+            except ws.AuthzError:
+                pass  # viewer：不落盤，只回 markdown
+            else:
+                text = _build_report(fresh)  # 鎖內現值為準
+                out.write_text(text, encoding="utf-8")
+                written = str(out)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    return jsonify(markdown=text, path=written)
 
 
 @app.get("/media/<pid>/<name>")
