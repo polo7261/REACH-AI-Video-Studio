@@ -14,7 +14,9 @@ WORKFLOWS_DIR = Path(os.environ.get("REACH_WORKFLOWS_DIR") or ROOT / "workflows"
 PROJECTS = DATA / "projects"
 JOBS = DATA / "jobs"
 MEDIA = DATA / "media"
-for p in (DATA, PROJECTS, JOBS, MEDIA):
+DIRECTOR = DATA / "director"          # M1：DirectorProject 獨立命名空間（data/director/<dp_id>.json）
+MEDIA_DIRECTOR = MEDIA / "director"    # M1：Director 媒體根（data/media/director/<dp_id>/）
+for p in (DATA, PROJECTS, JOBS, MEDIA, DIRECTOR, MEDIA_DIRECTOR):
     p.mkdir(parents=True, exist_ok=True)
 
 
