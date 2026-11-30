@@ -155,10 +155,11 @@ class DirectorApiTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.get_json())
         self.assertEqual(len(r.get_json()["session"]["shots"]), 3)
 
-    def test_original_mode_markdown_becomes_script(self):
+    def test_original_mode_script_block_becomes_script(self):
         pid = self._project("markdown 劇本")["id"]
         c = self._director(pid)["id"]
-        self.chat.return_value = "# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。\n\n## 角色表\n- 小雨\n\n## 第一場\n內景，夜。"
+        self.chat.return_value = ("好的，以下是劇本。\n```script\n# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。"
+                                  "\n\n## 角色表\n- 小雨\n\n## 第一場\n內景，夜。\n```")
         r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
                              json={"text": "寫個短劇", "mode": "original"}, headers=H)
         draft = r.get_json()["draft"]
@@ -180,9 +181,10 @@ class DirectorApiTest(unittest.TestCase):
         # 審查 P1-4 重現：已有劇本 → 模型回澄清問題 → 存入工作台，不得以問題取代劇本
         pid = self._project("澄清")["id"]
         c = self._director(pid)["id"]
-        self.chat.return_value = "# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。\n\n## 角色表\n- 小雨"
+        self.chat.return_value = "```script\n# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。\n\n## 角色表\n- 小雨\n```"
         self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "寫劇本", "mode": "original"}, headers=H)
-        self.chat.return_value = "## 需要確認\n請問片長大約幾秒？主角年齡？"
+        # 審查 r2 重現：多標題＋劇本關鍵字的純提問
+        self.chat.return_value = "## 角色設定\n請問主角年齡與職業？\n\n## 劇本方向\n希望喜劇還是懸疑？"
         r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "再調整", "mode": "original"}, headers=H)
         self.assertEqual(r.get_json()["draft"]["script"], "")
         r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
@@ -219,6 +221,30 @@ class DirectorApiTest(unittest.TestCase):
         d = r.get_json()["draft"]
         self.assertEqual(d["shot_count"], 3)
         self.assertTrue(any("2 份分鏡" in w for w in d["warnings"]))
+
+    def test_unmarked_script_not_adopted_but_warned(self):
+        # 審查 r2 新 P2：粗體章名的完整改編成果未包 ```script → 不採用，但必須警示（不靜默）
+        pid = self._project("未標記")["id"]
+        c = self._director(pid)["id"]
+        body = ("**改編策略**\n保留主線、合併兩名配角，刪去倒敘段落以符合短劇節奏。\n\n"
+                "**角色表**\n- 林雨：二十歲學生\n- 阿哲：書店老闆\n\n"
+                "**分場大綱**\n1. 雨夜書店相遇\n2. 紙鶴飛走\n3. 天台重逢")
+        self.chat.return_value = body
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "改編", "mode": "adapt"}, headers=H)
+        d = r.get_json()["draft"]
+        self.assertEqual(d["script"], "")
+        self.assertTrue(any("```script" in w for w in d["warnings"]))
+
+    def test_adapt_bold_headings_inside_block_adopted(self):
+        pid = self._project("粗體改編")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "```script\n**改編策略**\n保留主線。\n\n**角色表**\n- 林雨\n```"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "改編", "mode": "adapt"}, headers=H)
+        self.assertIn("改編策略", r.get_json()["draft"]["script"])
+
+    def test_mode_prompts_declare_script_protocol(self):
+        for mode in ("original", "adapt"):
+            self.assertIn("```script", self.appmod.DIRECTOR_MODES[mode])
 
     def test_json_block_without_shots_key_ignored(self):
         pid = self._project("非分鏡 json")["id"]

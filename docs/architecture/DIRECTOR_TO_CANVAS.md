@@ -91,7 +91,7 @@ build(dp, plan@rev, target_canvas):
 Build 會寫兩份檔案（Director 的 CanvasBinding、Canvas 專案的節點），單檔原子寫不足以保證交易性。協定：
 
 1. **鎖序**：一律依資源鍵字典序取鎖：`director:<dp_id>` → `project:<canvas_pid>`（字串排序，與既有 `_locks_for` 相同規則）；兩把鎖都持有後才開始寫。
-2. **權威紀錄＝Canvas 專案內的 build journal**：`canvas.director_builds[op_id] = {binding_id, plan_revision, state: pending|committed, node_ids_reserved}`。
+2. **權威紀錄＝Canvas 專案內的 build journal**：`canvas.director_builds[op_id] = {binding_id, plan_revision, content_hash, state: pending|committed, node_ids_reserved, committed_at}`；`content_hash` 為該次 build 的節點規格雜湊，第 5 步判重使用。
 3. 步驟（全部在雙鎖內）：
    1. 在 Canvas 專案寫入 journal `state=pending`，並**先保留**節點 id（`node_ids_reserved`，由 binding.node_map 推導，缺的才分配新 id）。
    2. 同一次 `save_project` 寫入節點（節點帶 `_director.op_id`）＋把 journal 改為 `committed`。→ **Canvas 檔是提交點**（一次原子寫）。

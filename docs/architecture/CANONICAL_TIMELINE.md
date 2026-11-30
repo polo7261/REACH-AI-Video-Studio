@@ -41,12 +41,13 @@
         {"type": "clip", "clip_id": "clp_…", "shot_id": "sh_…", "asset_id": "ast_…", "asset_version_id": "av_…",
          "media_ref": "mr_01",
          "source_range": {"start": {"value": 0, "rate": "25/1"},          // 來源座標：媒體原生 rate（審查 P2-7）
-                          "duration": {"value": 125, "rate": "25/1"}},
-         "timeline_start": 0, "timeline_end": 120,                        // 序列座標：timeline rate 整數幀
-         "duration": 120,
+                          "duration": {"value": 125, "rate": "25/1"}},    // 125 幀 @25fps = 5 秒
+         "timeline_start": 0, "timeline_end": 119,                        // 序列座標：5 秒 × 24000/1001 = 119.88 → 向下取整 119 幀
+         "duration": 119,
+         "metadata_conform": {"remainder": "880/1001"},                   // 未對齊整幀的餘數（序列幀），報告列出
          "speed": "1/1",
          "metadata": {"prompt_hash": "…", "job_id": "…"}},
-        {"type": "transition", "transition_id": "tr_…", "kind": "cross_dissolve", "duration": 12,
+        {"type": "transition", "transition_id": "tr_…", "kind": "cross_dissolve", "duration": 12,   // 範例省略其後片段
          "in_offset": 6, "out_offset": 6},
         {"type": "gap", "duration": 24}
       ]},
@@ -64,7 +65,7 @@
   "media_references": {
     "mr_01": {"asset_version_id": "av_…", "relative_path": "media/sh_3f9a_v3.mp4", "sha256": "…",
               "kind": "video", "codec": "h264", "width": 1280, "height": 720,
-              "rate": "24/1", "duration": {"value": 360360, "rate": "1/90000"}, "has_audio": true}
+              "rate": "25/1", "duration": {"value": 450000, "rate": "1/90000"}, "has_audio": true}   // 450000/90000 = 5 秒
   },
   "metadata": {"built_from": {"plan_id": "pp_…", "plan_revision": 3}, "generator": "reach-timeline/0.1"}
 }

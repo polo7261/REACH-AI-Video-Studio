@@ -2587,14 +2587,22 @@ def api_canvas_bind(pid: str, nid: str):
 
 
 # --------------------------------------------------------------------- AI 導演（對話）
+# 成果／提問協定（審查 r2 P1）：劇本成果只認 ```script 區塊，不以啟發式猜測回覆是否為劇本。
+_DIRECTOR_SCRIPT_PROTOCOL = (
+    "\n\n輸出協定（務必遵守）：完整的劇本成果必須整份放在一個 ```script 區塊內（區塊內使用 Markdown）；"
+    "區塊外只寫 1–3 句說明。若資訊不足需要先詢問使用者，只寫問題，不要輸出 ```script 區塊。"
+)
+
 DIRECTOR_MODES = {
     "original": (
         "你是資深影視編劇，擅長短劇與電影劇本原創。依使用者的題材與設定，產出：一句話梗概、角色表（姓名／外觀／性格）、"
         "分集或分場大綱、第一場的完整劇本（場景、動作、對白）。用繁體中文，結構清楚，使用 Markdown 標題與條列。"
+        + _DIRECTOR_SCRIPT_PROTOCOL
     ),
     "adapt": (
         "你是影視改編編劇。使用者會提供故事或劇本原文，請保留核心情節與人物，改編成適合短影片／短劇拍攝的版本："
         "改編策略、角色表、分場大綱、關鍵場次劇本。指出刪減或合併了什麼。用繁體中文，使用 Markdown。"
+        + _DIRECTOR_SCRIPT_PROTOCOL
     ),
     "direct": (
         "你是電影導演兼分鏡師。把使用者的故事或劇本拆成可拍攝的分鏡，每鏡寫：景別、運鏡、畫面動作、光線、時長。"
@@ -2682,11 +2690,11 @@ _SCRIPT_MARKERS = ("梗概", "角色", "分場", "大綱", "場次", "劇本", "
 
 
 def _director_looks_like_script(reply: str) -> bool:
-    """original/adapt 成果的結構特徵：至少 2 個 Markdown 標題，且命中 2 個以上劇本要素關鍵字
-    （DIRECTOR_MODES 要求的梗概／角色表／分場大綱…）。澄清問題、一般說明不符合。"""
+    """「疑似未標記的劇本成果」：至少 2 個 Markdown 標題或粗體章名、長度足夠、命中 2 個以上劇本要素。
+    只用於產生警示，**不會**把回覆升級為劇本（劇本只認 ```script 區塊）。"""
     text = reply or ""
-    headings = re.findall(r"^\s{0,3}#{1,4}\s+(.+)$", text, re.M)
-    if len(headings) < 2:
+    headings = re.findall(r"^\s{0,3}(?:#{1,4}\s+\S|\*\*[^*\n]{1,30}\*\*)", text, re.M)
+    if len(headings) < 2 or len(text) < 60:
         return False
     return sum(1 for k in _SCRIPT_MARKERS if k in text) >= 2
 
@@ -2716,9 +2724,10 @@ def _director_parse(reply: str, requested_shots: int | None = None, requested_du
                 warnings.append(f"回覆含 {len(found)} 份分鏡 JSON，已採用最後一份（{len(shots)} 鏡），請確認。")
     script = parts.get("script") or ""
     if not script.strip() and not shots and mode in ("original", "adapt") and _director_looks_like_script(reply):
-        # original/adapt 依提示詞輸出一般 Markdown（無 ```script 區塊）：只有「具劇本結構」的成果才算劇本，
-        # 澄清問題或一般說明不得成為可匯入的劇本（審查 P1-4）。
-        script = re.sub(r"```json.*?(?:```|\Z)", "", reply or "", flags=re.S | re.I).strip()
+        # 劇本成果只認 ```script 區塊（_DIRECTOR_SCRIPT_PROTOCOL）。疑似成果卻未標記時不採用、但不得靜默：
+        # 提示使用者要求 AI 依協定重新輸出（審查 r2 P1／新 P2）。
+        warnings.append("這則回覆看起來像劇本，但沒有放在 ```script 區塊中，未納入草稿；"
+                        "請要求 AI「把完整劇本放進 ```script 區塊重新輸出」。")
     total = round(sum(float(x.get("seconds") or 5) for x in shots), 1)
     if requested_shots and requested_shots != len(shots):
         warnings.append(f"你要求 {requested_shots} 鏡，AI 只產出 {len(shots)} 鏡，請要求補足，不要以少代多。")

@@ -176,13 +176,17 @@ PostgreSQL `idempotency_keys`：
 | `idempotency_key` | header 或 `manifest.package_id` |
 | `request_sha256` | 正規化請求內容雜湊（**不在唯一鍵內**） |
 | `state` | `pending` / `done` / `failed` |
-| `result_ref` | 完成後的 `project_id`、`import_id` |
+| `reserved_ids` | **搶佔時就固定**的 `project_id`（新建時）與 `import_id`；之後任何重做都使用同一組 id |
+| `result_ref` | 完成後的回應摘要 |
 | `expires_at` | 24h |
 
 `UNIQUE (principal, operation, idempotency_key)`。流程：
-1. **建立任何專案或檔案之前**，`INSERT … ON CONFLICT DO NOTHING RETURNING` 原子搶佔紀錄（`state=pending`）。
-2. 搶不到 → 讀既有紀錄：`request_sha256` 不同 → 409；`done` → 回傳 `result_ref`；`pending` 且未逾時 → 409 `in_progress`（可重試）；`pending` 已逾時（崩潰）→ 以條件式 UPDATE 接手重做。
+1. **建立任何專案或檔案之前**，`INSERT … ON CONFLICT DO NOTHING RETURNING` 原子搶佔紀錄（`state=pending`），同時寫入 `reserved_ids`（新建專案時預先產生 `dp_id`）。
+2. 搶不到 → 讀既有紀錄：`request_sha256` 不同 → 409；`done` → 回傳 `result_ref`；`pending` 且未逾時 → 409 `in_progress`（可重試）；`pending` 已逾時（崩潰）→ 以條件式 UPDATE（`WHERE state='pending' AND updated_at=<讀到的值>`）接手，**先查核再決定**：
+   - 讀 `data/director/<reserved dp_id>.json`：若存在且 `import_ids` 已含 `reserved import_id`（JSON 提交標記）→ 第一次其實已提交，直接補寫 `done` 並回傳第一次結果，**不重做**。
+   - 否則以**同一組** `reserved_ids` 重做；新建專案以 `save_document(create=True)` 寫入既定 `dp_id`，不可能產生第二個專案。
 3. 完成後 UPDATE `state=done, result_ref`。
+4. 崩潰測試（M1 驗收）：分別在「媒體搬移後」「JSON 提交後、PG 更新前」注入例外，重試後專案數 = 1、媒體與 JSON 引用一致。
 
 ### 6.2 媒體與 JSON 的提交順序（審查 P1-3）
 
