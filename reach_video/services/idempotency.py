@@ -78,7 +78,11 @@ def _read(path: Path) -> Optional[dict]:
 
 def claim(principal: str, operation: str, key: str, request_sha256: str,
           reserved_ids: dict) -> tuple[str, Optional[dict]]:
-    """原子搶佔冪等紀錄。回傳 (status, record)。"""
+    """原子搶佔冪等紀錄。回傳 (status, record)。
+
+    以「先寫完整內容到 temp → os.link」達成原子搶佔：link 在目標已存在時 FileExistsError，
+    且內容已完整，避免並發讀者看到 O_EXCL 空檔／半寫入而誤判為損毀並重複搶佔。
+    """
     path = _path(principal, operation, key)
     path.parent.mkdir(parents=True, exist_ok=True)
     rec = {
@@ -87,15 +91,15 @@ def claim(principal: str, operation: str, key: str, request_sha256: str,
         "reserved_ids": reserved_ids, "result_ref": None,
         "expires_at": _now_ts() + TTL_SECONDS, "updated_at": _now_iso(),
     }
+    tmp = path.with_suffix(path.suffix + f".tmp-{os.getpid()}-{int(time.time()*1e6)}")
+    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(rec, f, ensure_ascii=False, indent=2)
-        return CLAIMED, rec
+        os.link(tmp, path)  # 原子：path 已存在 → FileExistsError
     except FileExistsError:
+        tmp.unlink(missing_ok=True)
         existing = _read(path)
-        if existing is None:
-            return CLAIMED, rec  # 損毀：重建視為新搶佔
+        if existing is None:  # 不應發生（link 原子）；保守視為 in_progress
+            return IN_PROGRESS, None
         if existing.get("request_sha256") != request_sha256:
             return CONFLICT, existing
         if existing.get("state") == "done":
@@ -115,6 +119,9 @@ def claim(principal: str, operation: str, key: str, request_sha256: str,
             fresh["updated_at"] = _now_iso()
             _atomic_write(path, fresh)
             return TAKEOVER, fresh
+    else:
+        tmp.unlink(missing_ok=True)
+        return CLAIMED, rec
 
 
 def complete(principal: str, operation: str, key: str, result_ref: dict) -> None:
