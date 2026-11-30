@@ -302,6 +302,9 @@ main.full { padding: 0; }
 .cv { position: relative; height: calc(100vh - 64px); overflow: hidden; outline: none; cursor: default; user-select: none;
   background-color: var(--bg); background-image: radial-gradient(circle, var(--line) 1px, transparent 1.3px); }
 .cv.panning { cursor: grabbing; }
+.cv-notice { position: absolute; inset: 48px 0 0; display: none; place-items: center; z-index: 20; background: var(--bg, #fff); padding: 24px; }
+.cv-notice.show { display: grid; }
+.cv-notice .box { max-width: 440px; display: grid; gap: 10px; justify-items: center; text-align: center; }
 .cv-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .cv-edges { position: absolute; left: 0; top: 0; overflow: visible; }
 .cv-edge { fill: none; stroke: var(--faint); stroke-width: 2; pointer-events: none; }

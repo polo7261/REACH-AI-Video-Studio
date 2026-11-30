@@ -133,26 +133,37 @@ def load_project(pid: str) -> dict:
     return plan
 
 
-CREATION_SOURCES = ("studio", "workbench", "director")
+CREATION_SOURCES = ("studio", "workbench", "director", "canvas")
+
+
+def canvas_has_content(plan: dict) -> bool:
+    """D2：畫布有實質內容（node output 或非空 prompt）；空白佔位 N1 不算。"""
+    for n in (plan.get("canvas") or {}).get("nodes") or []:
+        if not isinstance(n, dict):
+            continue
+        if n.get("output"):
+            return True
+        if str(n.get("prompt") or "").strip():
+            return True
+    return False
 
 
 def project_creation_source(plan: dict) -> str:
     """專案建立來源（唯讀推斷，不寫回專案檔）。
 
-    與 docs/design/smart-project-router.md 一致：明確 creation_source 優先；舊專案依 §2
-    訊號推斷（has_skill→workbench、has_top_shots→studio、has_conv→director、全空→unknown），
-    另採用同文件 §0.4 已列出的 script.source="workbench" 相容訊號（§2 未重列，已回報文件缺口）。
-    注意：舊「自由創作」專案（POST /api/projects 後才加空 skill session）頂層仍有 shots，
-    依此設計會落 studio；此為文件定義的已知邊界，不由本函式自行改寫。
+    明確 creation_source 優先；舊專案：任一 workbench session→workbench（含 skill="" 的自由創作）、
+    script.source=workbench→workbench、has_top_shots→studio、has_conv→director、全空→unknown。
+    §2 的 has_skill 只認非空 skill，無法辨識舊自由創作；本函式改以「存在 workbench session」
+    推斷（新版文件需求），並已在回報列出與 §2 的差異。canvas 為新版畫布直接建立的來源，
+    文件 enum 尚未列入。舊 canvas 專案無來源欄位時仍可能落 studio（已知邊界）。
     """
     src = plan.get("creation_source")
     if src in CREATION_SOURCES:
         return src
-    sessions = ((plan.get("workbench") or {}).get("sessions") or {}).values()
-    has_skill = any(str(ss.get("skill") or "").strip() for ss in sessions)
+    sessions = list(((plan.get("workbench") or {}).get("sessions") or {}).values())
     has_top_shots = bool(plan.get("shots"))
     has_conv = bool((plan.get("director") or {}).get("conversations"))
-    if has_skill:
+    if sessions:
         return "workbench"
     if str((plan.get("script") or {}).get("source") or "") == "workbench":
         return "workbench"
@@ -184,6 +195,7 @@ def list_projects() -> list[dict]:
                 "created_at": plan.get("created_at"),
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
                 "creation_source": project_creation_source(plan),
+                "canvas_has_content": canvas_has_content(plan),
                 "shots": len(shots),
                 "wb": len(((plan.get("workbench") or {}).get("sessions")) or {}),
                 "images": sum(1 for s in shots if s.get("image")),

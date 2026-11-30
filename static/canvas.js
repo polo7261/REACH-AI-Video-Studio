@@ -35,10 +35,10 @@
   const VOICES = ["male-qn-qingse", "female-shaonv", "female-yujie", "male-qn-jingying"];
   const DEFAULT_PARAMS = { video: { ratio: "16:9", duration: 5, resolution: "768P" }, image: { ratio: "16:9" }, audio: { voice: "male-qn-qingse" }, text: {}, compose: { transition: "cut", tdur: 0.5, clips: [] } };
 
-  const { projectLabel, dropdownProjects, resolveInitialProject } = REACH_CANVAS_PROJECTS;
+  const { projectLabel, dropdownProjects, initialRoute, noticeFor } = REACH_CANVAS_PROJECTS;
   const state = { pid: null, cfg: null, canvas: null, sel: null, selEdge: null, polls: new Set(), saveTimer: null, roles: [], openLines: new Set(), projects: [], loadSeq: 0 };
   const cv = $("#cv"), world = $("#cv-world"), nodesEl = $("#cv-nodes"), edgesEl = $("#cv-edges");
-  const panel = $("#cv-panel"), pop = $("#cv-pop");
+  const panel = $("#cv-panel"), pop = $("#cv-pop"), notice = $("#cv-notice");
 
   function toast(msg, isErr = false) {
     const el = document.createElement("div");
@@ -696,10 +696,27 @@
   });
 
   // ---------------------------------------------------------------- 啟動／切換
-  function renderProjectOptions(pid) {
-    const opts = dropdownProjects(state.projects, pid);
-    $("#cv-project").innerHTML = opts.map((p) => `<option value="${esc(p.id)}" ${p.id === pid ? "selected" : ""}>${esc(projectLabel(p))}</option>`).join("");
-    $("#cv-project").value = pid;
+  function renderProjectOptions(pid, blocked = false) {
+    const opts = dropdownProjects(state.projects);
+    const placeholder = blocked || !pid ? '<option value="" selected disabled>選擇畫布專案</option>' : "";
+    $("#cv-project").innerHTML = placeholder + opts.map((p) => `<option value="${esc(p.id)}" ${p.id === pid ? "selected" : ""}>${esc(projectLabel(p))}</option>`).join("");
+    $("#cv-project").value = pid || "";
+  }
+  function showNotice(pid, source) {
+    projectLoader.cancel();
+    state.loadSeq++;
+    clearTimeout(state.saveTimer); state.saveTimer = null;
+    state.pid = pid;
+    state.canvas = null;
+    state.sel = null; state.selEdge = null; state.roles = [];
+    state.openLines.clear();
+    nodesEl.innerHTML = ""; edgesEl.innerHTML = ""; panel.hidden = true;
+    history.replaceState(null, "", `/canvas?pid=${encodeURIComponent(pid)}`);
+    renderProjectOptions("", true);
+    const n = noticeFor(source, pid);
+    notice.innerHTML = `<div class="box"><b>${esc(n.text)}</b><a class="small" href="${esc(n.href)}">${esc(n.label)}</a></div>`;
+    notice.classList.add("show");
+    setSave("—");
   }
   async function flushSave() {
     if (!state.saveTimer || !state.canvas || !state.pid) return;
@@ -736,6 +753,7 @@
     state.sel = null; state.selEdge = null; state.roles = [];
     state.openLines.clear();
     history.replaceState(null, "", `/canvas?pid=${encodeURIComponent(pid)}`);
+    notice.classList.remove("show"); notice.innerHTML = "";
     renderProjectOptions(pid);
     nodesEl.innerHTML = ""; edgesEl.innerHTML = ""; panel.hidden = true;
     setSave("載入中…");
@@ -746,10 +764,12 @@
     const [cfg, list] = await Promise.all([api("/api/config"), api("/api/projects")]);
     state.cfg = cfg;
     state.projects = list.projects || [];
-    let pid = resolveInitialProject(state.projects, new URLSearchParams(location.search).get("pid"));
+    const route = initialRoute(state.projects, new URLSearchParams(location.search).get("pid"));
+    if (route.blocked) { showNotice(route.pid, route.blocked); return; }
+    let pid = route.pid;
     if (!pid) {
-      const res = await api("/api/projects", { method: "POST", body: JSON.stringify({ idea: "未命名畫布", title: "未命名畫布" }) });
-      state.projects.push({ id: res.plan.id, title: res.plan.title, creation_source: res.plan.creation_source || "studio" });
+      const res = await api("/api/projects", { method: "POST", body: JSON.stringify({ idea: "未命名畫布", title: "未命名畫布", creation_source: "canvas" }) });
+      state.projects.push({ id: res.plan.id, title: res.plan.title, creation_source: res.plan.creation_source || "canvas", canvas_has_content: false });
       pid = res.plan.id;
     }
     await loadProject(pid);

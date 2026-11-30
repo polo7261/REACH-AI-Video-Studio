@@ -1,40 +1,56 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { projectLabel, dropdownProjects, resolveInitialProject } = require("../static/canvas_projects.js");
+const {
+  projectLabel, dropdownProjects, initialRoute, noticeFor, isListable,
+} = require("../static/canvas_projects.js");
 const { createProjectLoader } = require("../static/canvas_loader.js");
 
 const PROJECTS = [
-  { id: "S", title: "一句話專案", creation_source: "studio" },
-  { id: "W", title: "工作台作品", creation_source: "workbench" },
-  { id: "D", title: "導演專案", creation_source: "director" },
-  { id: "U", title: "未分類", creation_source: "unknown" },
+  { id: "S", title: "一句話分鏡", creation_source: "studio", canvas_has_content: true },
+  { id: "C", title: "畫布專案", creation_source: "canvas", canvas_has_content: false },
+  { id: "V", title: "生活感旅行記憶 Vlog", creation_source: "workbench", canvas_has_content: true },
+  { id: "W", title: "自由創作未送畫布", creation_source: "workbench", canvas_has_content: false },
+  { id: "D", title: "導演專案", creation_source: "director", canvas_has_content: true },
+  { id: "U", title: "未分類", creation_source: "unknown", canvas_has_content: true },
 ];
 
-test("下拉只列 studio 專案，自由創作／導演／未分類都不出現", () => {
-  assert.deepEqual(dropdownProjects(PROJECTS, null).map((p) => p.id), ["S"]);
+test("下拉不列 studio；只列畫布直接建立與有內容的自由創作", () => {
+  assert.deepEqual(dropdownProjects(PROJECTS).map((p) => p.id), ["C", "V"]);
+  assert.equal(isListable(PROJECTS[0]), false);
+  assert.equal(isListable(PROJECTS[3]), false); // workbench 無實質畫布內容
+  assert.equal(isListable(PROJECTS[4]), false);
+  assert.equal(isListable(PROJECTS[5]), false);
 });
 
-test("?pid=自由創作時，選單額外顯示該專案並標示自由創作", () => {
-  const opts = dropdownProjects(PROJECTS, "W");
-  assert.deepEqual(opts.map((p) => p.id), ["S", "W"]);
-  assert.equal(projectLabel(opts[1]), "工作台作品（自由創作）");
+test("畫布與自由創作有來源標示", () => {
+  assert.equal(projectLabel(PROJECTS[1]), "畫布專案（畫布）");
+  assert.equal(projectLabel(PROJECTS[2]), "生活感旅行記憶 Vlog（自由創作）");
 });
 
-test("由 URL 進入自由創作專案時不默默切到別的專案", () => {
-  assert.equal(resolveInitialProject(PROJECTS, "W"), "W");
-  assert.equal(resolveInitialProject(PROJECTS, "D"), "D");
-  assert.equal(resolveInitialProject(PROJECTS, "U"), "U");
+test("?pid=一句話專案時 blocked=studio，不當成畫布專案", () => {
+  assert.deepEqual(initialRoute(PROJECTS, "S"), { pid: "S", blocked: "studio" });
 });
 
-test("目前專案本身是 studio 時選單不重複出現", () => {
-  assert.deepEqual(dropdownProjects(PROJECTS, "S").map((p) => p.id), ["S"]);
+test("?pid=自由創作有內容時直接載入，不 blocked", () => {
+  assert.deepEqual(initialRoute(PROJECTS, "V"), { pid: "V" });
+  assert.deepEqual(initialRoute(PROJECTS, "C"), { pid: "C" });
 });
 
-test("無效 pid 才回退到第一個 studio；沒有 studio 才退而求其次", () => {
-  assert.equal(resolveInitialProject(PROJECTS, "NOPE"), "S");
-  assert.equal(resolveInitialProject([PROJECTS[1], PROJECTS[2]], null), "W");
-  assert.equal(resolveInitialProject([], null), null);
+test("?pid=工作台但無畫布內容時 blocked=workbench", () => {
+  assert.deepEqual(initialRoute(PROJECTS, "W"), { pid: "W", blocked: "workbench" });
+});
+
+test("無效 pid 回退第一個可列專案；全不可列回 null", () => {
+  assert.deepEqual(initialRoute(PROJECTS, "NOPE"), { pid: "C" });
+  assert.deepEqual(initialRoute([PROJECTS[0], PROJECTS[4]], null), { pid: null });
+});
+
+test("studio 提示文字與 /studio?pid= 連結", () => {
+  const n = noticeFor("studio", "S");
+  assert.equal(n.text, "此專案屬於分鏡工作室");
+  assert.equal(n.href, "/studio?pid=S");
+  assert.equal(n.label, "前往分鏡工作室");
 });
 
 function deferred() {
