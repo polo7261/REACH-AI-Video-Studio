@@ -3299,6 +3299,6 @@ if __name__ == "__main__":
 
     _port = int(os.environ.get("REACH_PORT") or 35350)
     # 匿名開發模式（無 DATABASE_URL 且 APP_ENV=development）只綁本機，避免 LAN 上完全開放
-    _host = "127.0.0.1" if iam_http._dev_anonymous() else "0.0.0.0"
+    _host = os.environ.get("REACH_HOST") or ("127.0.0.1" if iam_http._dev_anonymous() else "0.0.0.0")
     print(f"REACH AI Video Studio → http://{_host}:{_port}/", flush=True)
     waitress.serve(app, host=_host, port=_port, threads=8)
