@@ -61,8 +61,8 @@ class HomeZonesTest(unittest.TestCase):
 
     # ---------------------------------------------------------------- 導向
     def test_routing_links(self):
-        """決策表：studio→studio；workbench 無畫布內容→workbench＋最新 session；
-        workbench 有畫布內容→canvas；director→director＋conv；unknown→studio（前端顯示選擇工作區）。"""
+        """決策表（fix/workbench-route）：studio→studio；workbench 不論畫布有無內容
+        →一律 workbench＋最新 session；director→director＋conv；unknown→studio（前端顯示選擇工作區）。"""
         self._seed("ssssssssss", creation_source="studio", shots=[{"image": "a.png"}])
         self._seed("nnnnnnnnnn", workbench={"sessions": {"s1": {"sid": "s1", "updated": "a", "shots": [{"image": "1.png"}]},
                                                           "s2": {"sid": "s2", "updated": "b", "shots": [{"image": "2.png"}]}}})
@@ -75,9 +75,48 @@ class HomeZonesTest(unittest.TestCase):
         ps = self._projects()
         self.assertEqual(ps["ssssssssss"]["workspace"], "studio")
         self.assertEqual((ps["nnnnnnnnnn"]["workspace"], ps["nnnnnnnnnn"]["restore_sid"]), ("workbench", "s2"))
-        self.assertEqual(ps["cccccccccc"]["workspace"], "canvas")
+        # D 社長裁定：workbench 來源畫布有內容也回工作台——進畫布由工作台「下一步」按鈕
+        self.assertEqual(ps["cccccccccc"]["workspace"], "workbench")
+        self.assertEqual(ps["cccccccccc"]["restore_sid"], "s1")
         self.assertEqual((ps["dddddddddd"]["workspace"], ps["dddddddddd"]["restore_conv"]), ("director", "cv2"))
         self.assertEqual(ps["uuuuuuuuuu"]["workspace"], "unknown")  # rule 7：前端顯示選擇工作區
+
+    def test_workbench_last_workspace_never_routes_to_canvas(self):
+        """D 社長裁定：workbench 來源專案 last_workspace=canvas/studio 都不得跳走——
+        一律回 Skill 工作台；last_session_id 仍在就還原它。"""
+        self._seed("cccccccccc", last_workspace="canvas", last_session_id="s1",
+                   workbench={"sessions": {"s1": {"sid": "s1", "updated": "a", "shots": [{"image": "1.png"}]}}},
+                   canvas={"nodes": [{"id": "N1", "prompt": "夜市", "output": {"type": "image", "file": "c.png"}}]})
+        self._seed("llllllllll", last_workspace="studio", last_session_id="s0",
+                   workbench={"sessions": {"s0": {"sid": "s0", "updated": "a", "shots": [{"image": "0.png"}]}}})
+        ps = self._projects()
+        self.assertEqual((ps["cccccccccc"]["workspace"], ps["cccccccccc"]["restore_sid"]), ("workbench", "s1"))
+        self.assertEqual((ps["llllllllll"]["workspace"], ps["llllllllll"]["restore_sid"]), ("workbench", "s0"))
+
+    def test_studio_source_with_workbench_last_workspace_keeps_branch(self):
+        """codex r1 P2-1 回歸：來源=studio/director/canvas 但 last_workspace=workbench 且
+        session 仍在 → 回工作台＋還原 sid（原通用分支保留，「其他來源行為不變」）。"""
+        self._seed("ssssssssss", creation_source="studio", last_workspace="workbench", last_session_id="s1",
+                   shots=[{"image": "a.png"}],
+                   workbench={"sessions": {"s1": {"sid": "s1", "updated": "b", "shots": [{"image": "1.png"}]}}})
+        self._seed("dddddddddd", creation_source="director", last_workspace="workbench", last_session_id="s2",
+                   director={"conversations": {"cv1": {"id": "cv1", "updated_at": "a"}}},
+                   workbench={"sessions": {"s2": {"sid": "s2", "updated": "c", "shots": [{"image": "2.png"}]}}})
+        self._seed("vvvvvvvvvv", creation_source="canvas", last_workspace="workbench", last_session_id="s3",
+                   workbench={"sessions": {"s3": {"sid": "s3", "updated": "d", "shots": [{"image": "3.png"}]}}})
+        ps = self._projects()
+        self.assertEqual((ps["ssssssssss"]["workspace"], ps["ssssssssss"]["restore_sid"]), ("workbench", "s1"))
+        self.assertEqual((ps["dddddddddd"]["workspace"], ps["dddddddddd"]["restore_sid"]), ("workbench", "s2"))
+        self.assertEqual((ps["vvvvvvvvvv"]["workspace"], ps["vvvvvvvvvv"]["restore_sid"]), ("workbench", "s3"))
+
+    def test_workbench_cover_video_only_project(self):
+        """只有影片、沒有圖片的專案 → 封面走 cover_video（方案 A：前端 <video>）。"""
+        self._seed("oooooooooo", workbench={"sessions": {"s1": {"sid": "s1", "updated": "t", "shots": [{"video": "v.mp4"}]}}})
+        p = self._projects()["oooooooooo"]
+        self.assertEqual(p["creation_source"], "workbench")
+        self.assertIsNone(p["cover"])
+        self.assertEqual(p["cover_video"], "v.mp4")
+        self.assertEqual(p["workspace"], "workbench")
 
     def test_routing_active_conversation_preferred(self):
         """director 有 active_conversation_id → 採納該 conv。"""
@@ -201,7 +240,9 @@ class HomeZonesTest(unittest.TestCase):
             r = appmod.app.test_client().get("/api/projects")
         self.assertEqual(r.status_code, 200)
         p = next(x for x in r.get_json()["projects"] if x["id"] == "ssssssssss")
-        self.assertEqual(p["workspace"], "canvas")
+        # D 社長裁定：有 workbench session（推斷 workbench 來源）→ 一律回工作台（舊案導 canvas 已改）
+        self.assertEqual(p["workspace"], "workbench")
+        self.assertEqual(p["restore_sid"], "s1")
         self.assertEqual((p["shots"], p["images"], p["videos"]), (1, 3, 0))  # a.png/w.png/c.png 相異各計一次
         self.assertEqual(path.read_bytes(), before)
 

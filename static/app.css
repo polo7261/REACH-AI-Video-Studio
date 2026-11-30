@@ -192,6 +192,7 @@ h2.sec { color: var(--fg); font-size: 15px; letter-spacing: 0; margin: 26px 0 12
 .rthumb { width: 96px; height: 64px; flex: none; border-radius: 8px; background: var(--thumb); color: var(--faint);
   display: grid; place-items: center; overflow: hidden; }
 .rthumb img { width: 100%; height: 100%; object-fit: cover; }
+.rthumb video { width: 100%; height: 100%; object-fit: cover; }
 .rmeta { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; }
 .rmeta b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* F1-a：首頁兩區的來源小標籤（工作台／畫布／導演／未開始） */

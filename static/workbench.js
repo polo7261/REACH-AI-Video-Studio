@@ -157,6 +157,15 @@
     const ch = $("#wb-canvas-here");
     ch.textContent = "送入 Canvas…";
     ch.disabled = !st.pid || !st.ss;
+    // D 社長裁定（fix/workbench-route）：工作台「下一步」按鈕——
+    // 畫布已有內容（D2：有 node output 或非空 prompt；摘要欄 canvas_has_content）→
+    // 「繼續在畫布製作」直接進 /canvas；還沒有 → 「送到無限畫布」（沿用送入 Canvas 流程）。
+    // viewer 可看；無內容時點擊觸發寫入 → 後端 403 → 現有 toast 顯示提示。
+    const nb = $("#wb-next-step");
+    if (nb) {
+      const T = window.REACH?.t || ((k) => k);
+      nb.textContent = (p && p.canvas_has_content) ? T("wb.continueCanvas") : T("wb.nextStep");
+    }
   }
 
   // ---------------------------------------------------------------- 左：設定列
@@ -550,7 +559,7 @@
       document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
       if (r.created && r.moved) setTimeout(async () => { await flushPendingSave(); location.href = `/workbench?pid=${encodeURIComponent(r.pid)}&sid=${encodeURIComponent(r.sid)}`; }, 1500);
       else if (r.created) { await refreshProjects(); st.pid = r.pid; $("#wb-project").value = r.pid; await openSession(r.sid); }
-      else { renderDoc(); updateHeader(); }
+      else { await refreshProjects(); renderDoc(); updateHeader(); }  // codex r1 P2-2：刷新摘要——canvas_has_content 翻 true，下一步按鈕切「繼續在畫布製作」
     } catch (e) { toast(e.message, true); }
   }
   // ---------------------------------------------------------------- 送入 Canvas（來源＋三目標＋預覽）
@@ -643,7 +652,19 @@
   const pickProjectWithSessions = () => (st.projects.find((p) => (p.wb || 0) > 0) || st.projects[0] || {}).id || null;
   $("#wb-canvas").onclick = () => { const m = $("#wb-more-menu"); m && (m.hidden = true); toProject("new"); };
   $("#wb-canvas-here").onclick = () => sendToCanvas();
+  $("#wb-next-step").onclick = () => {
+    if (!st.pid) { toast("請先選擇專案", true); return; }
+    const p = st.projects.find((x) => x.id === st.pid);
+    if (p && p.canvas_has_content) {
+      location.href = `/canvas?pid=${encodeURIComponent(st.pid)}`;
+      return;
+    }
+    sendToCanvas();  // 沿用現有「送入 Canvas」流程（viewer 寫入被拒 → toast 提示）
+  };
   $("#wb-edit").onclick = () => { st.edit = !st.edit; st.editShot = null; renderDoc(); };
+  window.REACH?.onLang?.(() => { const b = $("#wb-next-step");
+    if (b) { const T = window.REACH.t; const p = st.projects.find((x) => x.id === st.pid);
+      b.textContent = (p && p.canvas_has_content) ? T("wb.continueCanvas") : T("wb.nextStep"); } });
   document.querySelectorAll("#wb-tabs button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
 
   // ---------------------------------------------------------------- 工作階段

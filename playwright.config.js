@@ -42,6 +42,15 @@ module.exports = defineConfig({
       },
     },
     {
+      // 自由創作導向修正（fix/workbench-route）：首頁卡片 → 工作台 → 下一步 → 畫布
+      name: "route-fix",
+      testMatch: /e2e_route_fix\.spec\.js/,
+      dependencies: ["setup"],
+      use: {
+        storageState: "tests/.auth/state.json",
+      },
+    },
+    {
       // isolationGuard auto fixture 的執行回歸（第五輪 P1-b）：不登入、不連 server，
       // 驗證 context.route 攔截真的註冊（fixture tuple 寫錯時此 project 會真連 35350 而失敗）。
       name: "fixture-probe",
