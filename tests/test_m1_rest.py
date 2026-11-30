@@ -93,6 +93,7 @@ class MediaDirectorTest(RestBase):
         (d / "fx.png").write_bytes(b"\x89PNG\r\n")
         r = self.c.get(f"/media/director/{dp['id']}/fx.png")
         self.assertEqual(r.status_code, 200)
+        r.close()
         self.assertEqual(self.c.get(f"/media/director/{dp['id']}/../evil").status_code, 404)
 
 

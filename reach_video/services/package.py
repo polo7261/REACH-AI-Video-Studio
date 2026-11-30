@@ -481,33 +481,28 @@ def import_package(principal: authz.Principal, package: dict, *,
     if dp_id is None:
         dp_id = director.new_id("dp")  # 新專案且無冪等鍵 → 現產生
 
-    # 決定建立 vs 更新（§6：指定 project_id 為新 revision，需 expected_revision）
     create_new = project_id is None
-    if create_new:
-        title = (package.get("manifest") or {}).get("title") or "匯入專案"
-        target = (package.get("manifest") or {}).get("target")
-        dp = director._empty_document(dp_id, title, None, principal.user_id, target)
-        if not director._dev_anonymous() and principal.user_id is not None:
-            me = workspace.personal_workspace(principal.user_id)
-            if me is None:
-                raise director.DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
-            dp["workspace_id"] = me["id"]
-        else:
-            dp["workspace_id"] = None
-    else:
-        with store.document_lock(director.NS, dp_id):
-            dp = director._load(dp_id)
-            director._require(principal, "write", dp)
-            director._check_revision(dp.get("rev"), expected_revision)
 
     # 媒體先（內容定址，§6.2 step 2）；此時 JSON 尚未寫 → 崩潰只留無引用媒體
     media = _materialize_assets(principal, package, zip_entries, dp_id)
 
-    # 套用 merge（在既有 dp 上，或新 dp 上）
+    # 套用 merge＋JSON 提交（唯一提交點 §6.2 step 3）；授權與 revision 檢查在鎖內、
+    # 與寫入同一原子範圍（避免 expected_revision 檢查與寫入之間被併發寫入穿越）。
     with store.document_lock(director.NS, dp_id):
-        if not create_new:
+        if create_new:
+            title = (package.get("manifest") or {}).get("title") or "匯入專案"
+            target = (package.get("manifest") or {}).get("target")
+            dp = director._empty_document(dp_id, title, None, principal.user_id, target)
+            if not director._dev_anonymous() and principal.user_id is not None:
+                me = workspace.personal_workspace(principal.user_id)
+                if me is None:
+                    raise director.DirectorError(409, "personal_workspace_missing",
+                                                 "個人工作區尚未建立")
+                dp["workspace_id"] = me["id"]
+        else:
             dp = director._load(dp_id)  # 鎖內重讀
             director._require(principal, "write", dp)
+            director._check_revision(dp.get("rev"), expected_revision)
         created, updated, deleted = _apply_merge(dp, package, warnings, {})
         receipt = {
             "import_id": import_id,
