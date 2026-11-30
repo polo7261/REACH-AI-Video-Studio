@@ -353,6 +353,7 @@
 
   // 登入／註冊彈窗：表單直接內嵌，不再使用獨立 /login 頁
   let authMask = null;
+  let activeOpts = null;  // 當前彈窗的 opts（onSuccess/onClose；外掛登入牆的取消通知用）
   let currentMaskToken = null;  // 彈窗實例 token：關閉/取代即失效，在途回應據此丟棄（D21）
   let loginChain = Promise.resolve();  // 跨彈窗登入序列化：前一個登入完整結束前，後到的登入不得送出（r6 finding / D22）
   const authPost = async (path, data) => {
@@ -361,10 +362,13 @@
     return { ok: r.ok, body };
   };
   const showAuth = (reg = false, opts = null) => {
-    if (authMask) { authMask.remove(); authMask = null; }  // 舊彈窗被取代：其 token 失效，在途回應將被丟棄
+    if (authMask) { authMask.remove(); authMask = null; if (typeof activeOpts?.onClose === "function") activeOpts.onClose(); }  // 舊彈窗被取代：token 失效，並通知等待者（外掛登入牆）
     // onSuccess（hero 401 流程的登入後原地重送）與 token 綁定「這個」彈窗實例：
     // 關閉/取代後在途的登入回應不得觸發建立／reload，也不得誤用另一個彈窗的 callback
     // （Codex S1.1 r5 finding 3 / D21）。
+    // onClose（feat/plugin-login-wall）：使用者取消（關窗／被新彈窗取代）時通知等待者，
+    // 讓 api() 的等待 Promise reject、呼叫端按鈕恢復——登入成功的 close(true) 不觸發。
+    activeOpts = opts || null;
     currentMaskToken = {};
     const token = currentMaskToken;
     const onSuccess = typeof opts?.onSuccess === "function" ? opts.onSuccess : null;
@@ -400,7 +404,9 @@
       '<button type="button" class="auth-later" id="auth-later">' + t("auth.later") + '</button>' +
       '</div>';
     document.body.appendChild(mask);
-    const close = () => { currentMaskToken = null; mask.remove(); if (authMask === mask) authMask = null; };
+    const close = (fromSuccess = false) => { currentMaskToken = null; mask.remove(); if (authMask === mask) authMask = null;
+      if (!fromSuccess && typeof activeOpts?.onClose === "function") activeOpts.onClose();  // 外掛登入牆：取消時通知等待者
+      if (authMask === null) activeOpts = null; };
     const mode = (m) => {
       mask.querySelector("#auth-login").hidden = m === "reg";
       mask.querySelector("#auth-reg").hidden = m !== "reg";
@@ -448,7 +454,7 @@
         if (token !== currentMaskToken) return { ok: false, body: {} };
         const res = await authPost("/api/auth/login", { email: fd.get("email"), password: fd.get("password") });
         if (res.ok && token === currentMaskToken) {
-          close();
+          close(true);  // 登入成功：不觸發 onClose（等待者由 onSuccess 重送鏈接手）
           const uid = res.body?.user?.id;
           if (uid != null) {
             // 原地重送（hero 401 流程）：session cookie 已設，POST 帶 X-Requested-With 通過 CSRF；
@@ -462,7 +468,13 @@
     });
     wire("#auth-reg", async (fd) => {
       const res = await authPost("/api/auth/register", { email: fd.get("email"), password: fd.get("password"), display_name: fd.get("display_name") });
-      if (res.ok && token === currentMaskToken) { close(); alert(res.body.message || t("auth.pending")); }
+      if (res.ok && token === currentMaskToken) {
+        // 外掛登入牆：註冊成功＝帳號為 pending，須待管理員核准——行內提示、不關彈窗、不重送
+        //（pending 帳號 login 會被 service 拒（403「帳號待管理員核准後才能登入」），不會觸發 onSuccess）
+        const err = mask.querySelector("#auth-reg .auth-err");
+        err.textContent = res.body.message || t("auth.pending");
+        err.hidden = false;
+      }
       return res;
     });
   };

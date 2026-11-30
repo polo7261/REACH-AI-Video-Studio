@@ -51,6 +51,22 @@ module.exports = defineConfig({
       },
     },
     {
+      // 外掛登入牆（feat/plugin-login-wall）匿名側：外掛頁 public 探測、401 login_required body、
+      // 未登入生成→彈窗→登入→自動重送、待核准行內提示（不帶 storageState）
+      name: "loginwall",
+      testMatch: /e2e_loginwall\.spec\.js/,
+      dependencies: ["setup"],
+    },
+    {
+      // 外掛登入牆登入側：已登入點生成直接成功、不出現彈窗（storageState 來自 setup）
+      name: "loginwall-auth",
+      testMatch: /e2e_loginwall_auth\.spec\.js/,
+      dependencies: ["setup"],
+      use: {
+        storageState: "tests/.auth/state.json",
+      },
+    },
+    {
       // isolationGuard auto fixture 的執行回歸（第五輪 P1-b）：不登入、不連 server，
       // 驗證 context.route 攔截真的註冊（fixture tuple 寫錯時此 project 會真連 35350 而失敗）。
       name: "fixture-probe",
