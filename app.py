@@ -4009,5 +4009,10 @@ if __name__ == "__main__":
     _port = int(os.environ.get("REACH_PORT") or 35350)
     # 匿名開發模式（無 DATABASE_URL 且 APP_ENV=development）只綁本機，避免 LAN 上完全開放
     _host = "127.0.0.1" if iam_http._dev_anonymous() else "0.0.0.0"
+    _override = os.environ.get("REACH_HOST", "").strip()
+    if _override:  # 明確指定才覆寫（例如內網免登入：REACH_HOST=0.0.0.0）
+        _host = _override
+        if iam_http._dev_anonymous() and _host not in ("127.0.0.1", "localhost"):
+            print("⚠ 免登入模式綁定 %s：同網段任何人都能存取（含使用 API 額度）" % _host, flush=True)
     print(f"REACH AI Video Studio → http://{_host}:{_port}/", flush=True)
     waitress.serve(app, host=_host, port=_port, threads=8)
