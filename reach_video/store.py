@@ -218,8 +218,9 @@ def job_lock(jid: str) -> Iterator[None]:
 
 
 # job 生命週期（設計 §4）：queued/running 可推進；cancelling 僅能推進到 cancelled；
-# cancelled/done/failed 為終態——任何寫回一律丟棄（不覆寫取消／完成狀態）。
-JOB_TERMINAL_STATES = frozenset({"cancelled", "done", "failed"})
+# cancelled/done/failed/succeeded/error 為終態——任何寫回一律丟棄（不覆寫取消／完成狀態；
+# succeeded/error 補全為 s2a r1-omp P2：store 級 save_job 終態 re-check 之前漏此二值）。
+JOB_TERMINAL_STATES = frozenset({"cancelled", "done", "failed", "succeeded", "error"})
 
 
 def save_job(job: dict) -> dict:
