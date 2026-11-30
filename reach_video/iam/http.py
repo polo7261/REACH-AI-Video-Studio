@@ -94,7 +94,16 @@ def _safe_next(raw: str) -> str:
 
 def _deny(status: int, message: str):
     if request.path.startswith("/api/"):
-        return jsonify({"error": message}), status
+        payload = {"error": message}
+        if status == 401:
+            # 外掛登入牆（feat/plugin-login-wall）：保留既有 error 字串（Blender addon 等既有
+            # 用戶端向下相容，不比對新欄位），新增結構化碼與站內登入路徑供前端攔截。
+            # login_url 的重組與編碼同下方 302 分支：_safe_next open-redirect 防護不放寬。
+            path = quote(request.path, safe="/")
+            target = path + "?" + request.query_string.decode("latin-1") if request.query_string else path
+            payload["code"] = "login_required"
+            payload["login_url"] = "/login?next=" + quote(_safe_next(target), safe="/")
+        return jsonify(payload), status
     if status == 401:
         # next 必須做 query encoding：來源路徑含 query（?pid=…&tab=…）時未編碼會被瀏覽器截斷成只剩第一個參數。
         # 目標以「原始編碼形式」重組：request.path 是 WSGI 解碼後的路徑，須重新編碼，否則路徑中的 %23、%3F

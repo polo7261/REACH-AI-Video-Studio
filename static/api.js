@@ -13,6 +13,33 @@
   const KIND = { text: "文字", image: "圖片", video: "影片", tts: "語音", music: "音樂" };
   const SCOPE = { cloud: "雲端", local: "地端" };
   const NUM = ["①", "②", "③", "④", "⑤", "⑥", "⑦"];
+  // 與 studio.js/canvas.js/workbench.js/director.js 同款 api()（外掛登入牆統一攔截）：
+  // 401 且 body.code=login_required → 彈登入牆，登入成功後原地重送同一請求一次；
+  // 並發 401 共享同一個登入等待（showAuth 只保留最後一個 callback）。
+  let loginWait = null;
+  const withLoginWall = (retry) => {
+    if (!loginWait) {
+      loginWait = new Promise((resolve, reject) => {
+        if (!window.REACH?.showAuth) { reject(new Error("auth")); return; }
+        window.REACH.showAuth(false, { onSuccess: () => resolve(), onClose: () => reject(new Error("登入已取消")) });
+      }).finally(() => { loginWait = null; });
+    }
+    return loginWait.then(retry);
+  };
+  async function api(path, options = {}, _retried = false) {
+    const res = await fetch(path, { headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, ...options });
+    let body = null; try { body = await res.json(); } catch { body = null; }
+    if (!res.ok) {
+      if (res.status === 401) {
+        if (body && body.code === "login_required" && !_retried) {
+          return withLoginWall(() => api(path, options, true));
+        }
+        window.REACH?.showAuth?.();
+      }
+      throw new Error((body && body.error) || `HTTP ${res.status}`);
+    }
+    return body;
+  }
   const badge = (st) => { const [cls, label] = STATUS[st] || ["", st]; return `<span class="chip ${cls}">${label}</span>`; };
   // 線條 SVG 圖示（stroke 跟隨文字色）
   const svg = (body, size = 22) => `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -182,13 +209,7 @@
       if (btn) btn.disabled = true;
       if (out) out.textContent = "測試中…";
       try {
-        const raw = await fetch("/api/config/test", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
-          body: JSON.stringify({ provider: pid }),
-        });
-        if (raw.status === 401) window.REACH?.showAuth?.();
-        const res = await raw.json();
+        const res = await api("/api/config/test", { method: "POST", body: JSON.stringify({ provider: pid }) });
         const text = res.ok
           ? `✓ ${res.model} 回覆「${res.reply ?? "ok"}」於 ${res.seconds ?? "—"}s`
           : `✗ ${res.error || "失敗"}`;

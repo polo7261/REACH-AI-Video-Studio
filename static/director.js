@@ -28,10 +28,31 @@
     const el = document.createElement("div"); el.className = "toast" + (isErr ? " err" : ""); el.textContent = msg;
     document.body.appendChild(el); setTimeout(() => el.remove(), isErr ? 7000 : 3000);
   }
-  async function api(path, opt = {}) {
+  // 外掛登入牆：並發 401 共享同一個登入等待（showAuth 只保留最後一個 callback）——
+  // 首個 401 開彈窗；登入成功 → 所有等待者各自重送一次；取消/取代 → reject（呼叫端按鈕恢復）。
+  let loginWait = null;
+  const withLoginWall = (retry) => {
+    if (!loginWait) {
+      loginWait = new Promise((resolve, reject) => {
+        if (!window.REACH?.showAuth) { reject(new Error("auth")); return; }
+        window.REACH.showAuth(false, { onSuccess: () => resolve(), onClose: () => reject(new Error("登入已取消")) });
+      }).finally(() => { loginWait = null; });
+    }
+    return loginWait.then(retry);
+  };
+  async function api(path, opt = {}, _retried = false) {
     const res = await fetch(path, { headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, ...opt });
     let body = null; try { body = await res.json(); } catch { body = null; }
-    if (!res.ok) { if (res.status === 401) window.REACH?.showAuth?.(); throw new Error((body && body.error) || `HTTP ${res.status}`); }
+    if (!res.ok) {
+      if (res.status === 401) {
+        if (body && body.code === "login_required" && !_retried) {
+          // 登入成功後原地重送同一請求一次（_retried 防循環）
+          return withLoginWall(() => api(path, opt, true));
+        }
+        window.REACH?.showAuth?.();
+      }
+      throw new Error((body && body.error) || `HTTP ${res.status}`);
+    }
     return body;
   }
 
