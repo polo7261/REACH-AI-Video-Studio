@@ -346,7 +346,7 @@
     st.cfg = cfg;
     let projects = list.projects || [];
     if (!projects.length) {
-      const res = await api("/api/projects", { method: "POST", body: JSON.stringify({ idea: "AI 導演新專案", title: "未命名專案" }) });
+      const res = await api("/api/projects", { method: "POST", body: JSON.stringify({ idea: "AI 導演新專案", title: "未命名專案", creation_source: "director" }) });
       projects = [{ id: res.plan.id, title: res.plan.title }];
     }
     let pid = new URLSearchParams(location.search).get("pid");

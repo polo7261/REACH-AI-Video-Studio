@@ -133,6 +133,36 @@ def load_project(pid: str) -> dict:
     return plan
 
 
+CREATION_SOURCES = ("studio", "workbench", "director")
+
+
+def project_creation_source(plan: dict) -> str:
+    """專案建立來源（唯讀推斷，不寫回專案檔）。
+
+    與 docs/design/smart-project-router.md 一致：明確 creation_source 優先；舊專案依 §2
+    訊號推斷（has_skill→workbench、has_top_shots→studio、has_conv→director、全空→unknown），
+    另採用同文件 §0.4 已列出的 script.source="workbench" 相容訊號（§2 未重列，已回報文件缺口）。
+    注意：舊「自由創作」專案（POST /api/projects 後才加空 skill session）頂層仍有 shots，
+    依此設計會落 studio；此為文件定義的已知邊界，不由本函式自行改寫。
+    """
+    src = plan.get("creation_source")
+    if src in CREATION_SOURCES:
+        return src
+    sessions = ((plan.get("workbench") or {}).get("sessions") or {}).values()
+    has_skill = any(str(ss.get("skill") or "").strip() for ss in sessions)
+    has_top_shots = bool(plan.get("shots"))
+    has_conv = bool((plan.get("director") or {}).get("conversations"))
+    if has_skill:
+        return "workbench"
+    if str((plan.get("script") or {}).get("source") or "") == "workbench":
+        return "workbench"
+    if has_top_shots:
+        return "studio"
+    if has_conv:
+        return "director"
+    return "unknown"
+
+
 def list_projects() -> list[dict]:
     out = []
     paths = sorted(PROJECTS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -153,6 +183,7 @@ def list_projects() -> list[dict]:
                 "duration_seconds": plan.get("duration_seconds"),
                 "created_at": plan.get("created_at"),
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
+                "creation_source": project_creation_source(plan),
                 "shots": len(shots),
                 "wb": len(((plan.get("workbench") or {}).get("sessions")) or {}),
                 "images": sum(1 for s in shots if s.get("image")),

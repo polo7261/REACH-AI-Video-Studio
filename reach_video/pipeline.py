@@ -94,6 +94,7 @@ def make_plan(
         "character_lock": character,
         "location_lock": location,
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "creation_source": "studio",
         "cast": [],
         "script": None,
         "stage": "character",

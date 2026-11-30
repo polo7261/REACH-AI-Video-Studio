@@ -906,7 +906,7 @@
         if (mode === "new") {
           const name = $("#wb-d-newname", d.el).value.trim() || defName;
           btn.disabled = true; btn.textContent = "建立中…";
-          const r = await api("/api/projects", { method: "POST", body: JSON.stringify({ idea: incoming.text || skillLabel, title: name }) });
+          const r = await api("/api/projects", { method: "POST", body: JSON.stringify({ idea: incoming.text || skillLabel, title: name, creation_source: "workbench" }) });
           pid = r.plan.id; st.projects = [...st.projects, { id: pid, title: r.plan.title }];
         } else {
           pid = $("#wb-d-target", d.el).value;

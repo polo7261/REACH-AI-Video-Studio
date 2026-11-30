@@ -24,6 +24,7 @@ from reach_video import pipeline, providers, voices
 from reach_video.config import DATA, PROJECTS, PROVIDERS, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
 from reach_video.store import (
+    CREATION_SOURCES,
     list_jobs,
     list_projects,
     load_job,
@@ -612,6 +613,9 @@ def api_project_create():
         character=str(body.get("character", "")).strip(),
         location=str(body.get("location", "")).strip(),
     )
+    source = str(body.get("creation_source") or "").strip()
+    if source in CREATION_SOURCES:
+        plan["creation_source"] = source
     save_project(plan)
     return jsonify(plan=plan)
 
@@ -3110,6 +3114,7 @@ def api_wb_to_project(pid: str, sid: str):
     first = (ss["shots"][0].get("desc") or "")[:200]
     new = pipeline.make_plan(title=title, idea=first or title, style=str(body.get("style") or "電影感寫實"),
                              duration=sum(float(x.get("seconds") or 5) for x in ss["shots"]), ratio="16:9")
+    new["creation_source"] = "workbench"
     new["shots"] = _wb_plan_shots(ss, vprov)
     new["script"] = {"beats": [{"beat": x.get("title") or f"分鏡 {i + 1}", "description": x.get("desc", "")}
                                for i, x in enumerate(ss["shots"])],
