@@ -4016,6 +4016,13 @@ def api_doc(slug: str):
     return jsonify(slug=slug, markdown=path.read_text(encoding="utf-8"))
 
 
+@app.get("/api/schemas/production-package")
+def api_schema_production_package():
+    """§8：公開 Production Package JSON Schema（登入即可取；匿名公開於 M2 與 MCP 接上後評估）。"""
+    from reach_video.services import schema
+    return jsonify(schema.load_schema())
+
+
 # ------------------------------------------------------------------ M1 Director REST（Application Service 層，授權經 services.authz.authorize）
 def _director_principal() -> svc_authz.Principal:
     return svc_authz.principal_from_user(g.get("user"))
@@ -4131,7 +4138,7 @@ ws.EXACT_PUBLIC.update({
     "/director", "/plugins", "/plugin", "/libtv", "/api-page",
     "/login", "/api/auth/login", "/api/auth/register", "/api/auth/redeem",
 })
-ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/plugins/")
+ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/api/schemas/", "/plugins/")
 
 # IAM bp 端點政策（請求時由 iam gate 執行登入/admin 檢查；此處為 D16a 宣告，§7c/§13）
 ws.POLICIES.update({
