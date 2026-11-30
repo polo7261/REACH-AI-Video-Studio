@@ -2676,12 +2676,21 @@ def _director_requested_duration(text: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _director_parse(reply: str, requested_shots: int | None = None, requested_duration: int | None = None) -> dict:
+def _director_parse(reply: str, requested_shots: int | None = None, requested_duration: int | None = None,
+                    mode: str | None = None) -> dict:
     """用共享的 Workbench 解析器（_wb_blocks/_wb_json/_wb_clean_shots）解析導演回覆的 script/shots。
 
     回傳結構化草稿＋診斷（鏡數／總片長／警示）；避免前端用脆弱 Markdown 正則數鏡，也絕不靜默漏鏡。"""
     parts = _wb_blocks(reply)
+    if not parts.get("shots"):
+        # DIRECTOR_MODES["direct"] 要求 ```json 區塊（Workbench 解析器只認 ```shots）：兩者都接受。
+        m = re.search(r"```json[^\n]*\n(.*?)(?:```|\Z)", reply or "", re.S | re.I)
+        if m and '"shots"' in m.group(1):
+            parts["shots"] = m.group(1).strip()
     script = parts.get("script") or ""
+    if not script.strip() and not parts.get("shots") and mode in ("original", "adapt"):
+        # original/adapt 依提示詞輸出一般 Markdown（無 ```script 區塊）：整段回覆即為劇本草稿。
+        script = re.sub(r"```json.*?(?:```|\Z)", "", reply or "", flags=re.S | re.I).strip()
     shots: list[dict] = []
     if parts.get("shots"):
         data = _wb_json(parts["shots"])
@@ -2895,7 +2904,7 @@ def api_director_chat(pid: str, conv_id: str):
         conv = d["conversations"].get(conv_id)
         if conv is None:
             raise ws.not_found()  # 編號32：統一 404 body（D34）
-        draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text))
+        draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text), mode)
         now = _director_now()
         shown = text or f"（上傳：{att_name or '故事原文'}）"
         if attachment:

@@ -203,7 +203,30 @@ def _handle(msg: dict) -> dict | None:
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"未知方法：{method}"}}
 
 
+def direct_mode_refusal() -> str | None:
+    """M1-8（docs/architecture/MCP_SERVER.md §1）：本 stdio server 直連 store、繞過 IAM。
+
+    多使用者伺服器（已設 DATABASE_URL 且 APP_ENV≠development）預設拒絕啟動；過渡期可在 .env
+    明確設定 MCP_STDIO_DIRECT=1 自行承擔風險。M2 的 Remote MCP（/mcp）上線後移除直連模式。"""
+    from reach_video.config import env
+    if env("APP_ENV", "production") == "development" or not env("DATABASE_URL"):
+        return None
+    if env("MCP_STDIO_DIRECT") == "1":
+        return None
+    return ("reach_mcp.py 直連資料檔、不經登入與工作區授權，已在多使用者模式（DATABASE_URL 已設定、"
+            "APP_ENV=production）停用。過渡期如需本機使用，請在 .env 加入 MCP_STDIO_DIRECT=1；"
+            "正式替代方案為 Remote MCP（/mcp，Phase M2）。")
+
+
 def main() -> None:
+    refusal = direct_mode_refusal()
+    if refusal:
+        print(refusal, file=sys.stderr, flush=True)
+        sys.exit(2)
+    from reach_video.config import env
+    if env("MCP_STDIO_DIRECT") == "1" and env("DATABASE_URL"):
+        print("警告：MCP_STDIO_DIRECT=1，reach_mcp.py 以直連模式執行（繞過 IAM，僅限過渡期）。",
+              file=sys.stderr, flush=True)
     for line in sys.stdin:
         line = line.strip()
         if not line:

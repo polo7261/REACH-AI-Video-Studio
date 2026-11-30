@@ -139,6 +139,51 @@ class DirectorApiTest(unittest.TestCase):
         self.assertEqual(draft["shot_count"], 0)
         self.assertTrue(any("8 鏡" in w and "0 鏡" in w for w in draft["warnings"]))
 
+    # ---- D6：各模式實際輸出格式都要解析得到（2026-12-01 0 鏡 bug 回歸） ----
+    def test_direct_mode_json_block_parsed(self):
+        pid = self._project("json 分鏡")["id"]
+        c = self._director(pid)["id"]
+        shots = [self._shot(i) for i in range(1, 4)]
+        self.chat.return_value = ("### 分鏡拍攝指南\n鏡頭 1 …\n\n```json\n"
+                                  + json.dumps({"shots": shots}, ensure_ascii=False) + "\n```\n導演，以上 3 鏡。")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "請做 3 鏡", "mode": "direct"}, headers=H)
+        draft = r.get_json()["draft"]
+        self.assertEqual(draft["shot_count"], 3)
+        self.assertEqual(draft["warnings"], [])
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(len(r.get_json()["session"]["shots"]), 3)
+
+    def test_original_mode_markdown_becomes_script(self):
+        pid = self._project("markdown 劇本")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。\n\n## 第一場\n內景，夜。"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "寫個短劇", "mode": "original"}, headers=H)
+        draft = r.get_json()["draft"]
+        self.assertIn("雨夜紙鶴", draft["script"])
+        self.assertEqual(draft["shot_count"], 0)
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+
+    def test_direct_mode_plain_text_not_promoted_to_script(self):
+        pid = self._project("純文字")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "請問片長大約幾秒？"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "幫我拆鏡", "mode": "direct"}, headers=H)
+        draft = r.get_json()["draft"]
+        self.assertEqual((draft["script"], draft["shot_count"]), ("", 0))
+
+    def test_json_block_without_shots_key_ignored(self):
+        pid = self._project("非分鏡 json")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = '```json\n{"note": "x"}\n```'
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "x", "mode": "direct"}, headers=H)
+        self.assertEqual(r.get_json()["draft"]["shot_count"], 0)
+
     # ---- P0-4：草稿經共享文件服務寫入 Workbench，內容一致 ----
     def test_draft_to_workbench_content_identical(self):
         pid = self._project("同步")["id"]

@@ -14,6 +14,11 @@ from typing import Any, Callable, Iterator
 
 from .config import JOBS, MEDIA, PROJECTS
 
+try:  # POSIX（macOS／Linux 部署）；其他平台退回只有程序內鎖
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover
+    _fcntl = None
+
 
 class ProjectMissingError(ValueError):
     """save_project：非首次建立（create=False）時鎖內重讀不到現檔（不存在或 JSON 損毀）。
@@ -43,12 +48,52 @@ _LOCKS: dict[str, threading.RLock] = {}
 _LOCKS_GUARD = threading.Lock()
 
 
+# M1-1 跨程序檔案鎖：threading.RLock 只在單一程序內互斥；同一份 data 若有第二個程序
+# （另一個 server worker、MCP、CLI 維護腳本）同時寫入，需再疊一層 fcntl.flock。
+# flock 以「開啟的檔案描述」為單位，同程序重入時不可重複 flock（會自我死結），
+# 因此只在最外層取得、以深度計數釋放；計數只在持有對應 RLock 的執行緒內異動。
+_FLOCKS: dict[str, list] = {}  # key -> [fd, depth]
+
+
+def _lock_path(kind: str, key: str) -> Path:
+    base = (PROJECTS if kind == "project" else JOBS).parent / "locks"
+    base.mkdir(parents=True, exist_ok=True)
+    return base / f"{kind}-{key}.lock"
+
+
+@contextlib.contextmanager
+def _file_lock(kind: str, key: str) -> Iterator[None]:
+    """須在對應 threading.RLock 內呼叫。"""
+    if _fcntl is None:
+        yield
+        return
+    slot = _FLOCKS.get(f"{kind}:{key}")
+    if slot is not None:  # 同執行緒重入：已持有 flock
+        slot[1] += 1
+        try:
+            yield
+        finally:
+            slot[1] -= 1
+        return
+    fd = os.open(_lock_path(kind, key), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _fcntl.flock(fd, _fcntl.LOCK_EX)
+        _FLOCKS[f"{kind}:{key}"] = [fd, 1]
+        try:
+            yield
+        finally:
+            del _FLOCKS[f"{kind}:{key}"]
+            _fcntl.flock(fd, _fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 @contextlib.contextmanager
 def project_lock(pid: str) -> Iterator[None]:
     pid = _safe(pid)
     with _LOCKS_GUARD:
         lock = _LOCKS.setdefault(pid, threading.RLock())
-    with lock:
+    with lock, _file_lock("project", pid):
         yield
 
 
@@ -433,7 +478,7 @@ def job_lock(jid: str) -> Iterator[None]:
         raise ValueError("invalid job id")
     with _LOCKS_GUARD:
         lock = _LOCKS.setdefault(f"job:{jid}", threading.RLock())
-    with lock:
+    with lock, _file_lock("job", jid):
         yield
 
 
