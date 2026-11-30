@@ -11,6 +11,7 @@ import json
 import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
 
 from reach_video import store, workspace
@@ -93,6 +94,13 @@ def _load(dp_id: str) -> dict:
         raise workspace.not_found() from exc
 
 
+def media_root(dp_id: str) -> Path:
+    """Director 媒體根（data/media/director/<dp_id>/）。"""
+    d = store.MEDIA / "director" / dp_id
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def _entity_spec(entity_type: str) -> tuple[str, str, str]:
     if entity_type not in LIST_ENTITIES:
         raise DirectorError(400, "unknown_entity_type", f"未知實體型別 {entity_type}")
@@ -106,7 +114,7 @@ def _check_revision(current: int, expected: Optional[int]) -> None:
         raise RevisionConflict(int(current or 0))
 
 
-def _stamp(entity: dict, user_id: Optional[int], create: bool) -> None:
+def _stamp(entity: dict, user_id: Optional[int], create: bool, origin: str = "user") -> None:
     now = _now()
     entity["updated_at"] = now
     entity["updated_by"] = user_id
@@ -114,7 +122,7 @@ def _stamp(entity: dict, user_id: Optional[int], create: bool) -> None:
         entity["revision"] = int(entity.get("revision") or 0)
         entity.setdefault("created_at", now)
         entity.setdefault("created_by", user_id)
-        entity.setdefault("origin", "user")
+        entity.setdefault("origin", origin)
     else:
         entity["revision"] = int(entity.get("revision") or 0) + 1
 

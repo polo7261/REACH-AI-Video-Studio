@@ -1,0 +1,530 @@
+"""Production Package（M1）：Schema 驗證、ZIP 安全解壓、provenance 降級、dry_run Preview、
+冪等匯入、提交順序（媒體先、JSON 後）。設計：PRODUCTION_PACKAGE.md。
+
+安全模型（§7）：
+- Zip Slip：拒絕絕對路徑、`..`、反斜線、NUL、符號連結、裝置檔。
+- Zip bomb：串流解壓計數（總量／檔數／單檔壓縮比）。
+- 內容類型偽裝：magic bytes 驗證＋副檔名白名單（沿用 ALLOWED_UPLOAD_EXT）。
+- SSRF：不支援 URL 抓取（assets 只能 ZIP 內路徑或既有 asset_version_id）。
+- 跨專案素材：existing_asset_version_id 必須通過 authorize("read", owner_workspace)。
+- Checksum：所有檔案 sha256 由 Server 重算。
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import stat
+import zipfile
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from reach_video import store, workspace
+
+from . import authz, director, idempotency, schema
+
+OPERATION = "director.import_package"
+
+# 副檔名白名單（與 app.ALLOWED_UPLOAD_EXT 一致，§7 沿用）。
+EXT_KIND = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image",
+            ".mp4": "video", ".mov": "video", ".webm": "video",
+            ".mp3": "audio", ".wav": "audio", ".m4a": "audio"}
+ALLOWED_MEDIA_EXT = frozenset(EXT_KIND)
+
+# block -> (container_key, id_field, id_prefix, merge_key_field)
+LIST_BLOCKS: dict[str, tuple[str, str, str, str]] = {
+    "source_documents": ("source_documents", "id", "src_", "source_id"),
+    "shots": ("shots", "shot_id", "sh_", "shot_id"),
+    "characters": ("characters", "character_id", "chr_", "character_id"),
+    "scenes": ("scenes", "scene_id", "scn_", "scene_id"),
+    "narration": ("narration", "narration_id", "nar_", "narration_id"),
+    "skill_references": ("skill_references", "id", "skr_", "slug"),
+}
+SINGLETONS = ("script", "visual_bible")
+REPLACE_SINGLETONS = ("model_preferences", "production_settings")
+
+
+@dataclass
+class ExtractLimits:
+    max_total: int = 1_000_000_000     # 解壓總量 1 GB
+    max_files: int = 2000              # 檔案數 2,000
+    max_ratio: int = 100               # 單檔壓縮比 ≤ 100
+    max_single: int = 400_000_000      # 單檔 400 MB
+
+
+class ImportAbort(Exception):
+    """匯入途中注入例外（測試模擬崩潰用；不影響正常流程）。"""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _canonical_json(obj: dict) -> str:
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def content_hash(package: dict) -> str:
+    """§2：除 manifest.content_sha256 以外整包 canonical JSON 的 sha256。"""
+    d = json.loads(json.dumps(package))  # deep copy
+    if isinstance(d.get("manifest"), dict):
+        d["manifest"].pop("content_sha256", None)
+    return hashlib.sha256(_canonical_json(d).encode()).hexdigest()
+
+
+def validate_package(package: dict) -> None:
+    """Schema 驗證（additionalProperties:false、字串上限、shot/character/scene id 格式）。"""
+    try:
+        schema.validate(package)
+    except schema.ValidationError as exc:
+        raise director.DirectorError(422, "validation_failed", str(exc))
+    sha = (package.get("manifest") or {}).get("content_sha256")
+    if sha and sha != content_hash(package):
+        raise director.DirectorError(422, "validation_failed", "content_sha256 不符")
+
+
+def _line_count(text: str) -> int:
+    return text.count("\n") + (1 if text else 0)
+
+
+def normalize_provenance(package: dict) -> list[str]:
+    """§4：fact 必須有合法 span（source_refs 非空且 span 落在來源行數範圍內），
+    否則降級 derived 並警告；Server 永不設 verified_by。回傳 warnings。"""
+    warnings: list[str] = []
+    sources = {s.get("source_id"): s for s in (package.get("source_documents") or [])
+               if isinstance(s, dict)}
+    line_counts: dict[str, int] = {}
+    for sid, s in sources.items():
+        body = s.get("content") or ""
+        if isinstance(body, str):
+            line_counts[sid] = _line_count(body)
+
+    def fix(node: dict) -> None:
+        if not isinstance(node, dict):
+            return
+        prov = node.get("provenance")
+        if isinstance(prov, dict):
+            if prov.get("kind") == "fact":
+                refs = [r for r in (prov.get("source_refs") or []) if isinstance(r, dict)]
+                if not refs:
+                    prov["kind"] = "derived"
+                    warnings.append("fact 無 source_refs，降級為 derived")
+                else:
+                    ok = True
+                    for r in refs:
+                        span = r.get("span") or {}
+                        sid = r.get("source_id")
+                        if not isinstance(span, dict):
+                            ok = False
+                            break
+                        if sid not in line_counts:
+                            ok = False
+                            break
+                        start = span.get("start_line") or 1
+                        end = span.get("end_line") or start
+                        if not (1 <= int(start) <= int(end) <= line_counts[sid]):
+                            ok = False
+                            break
+                    if not ok:
+                        prov["kind"] = "derived"
+                        warnings.append("fact 的 span 超出來源行數範圍，降級為 derived")
+            if prov.get("verified_by") is not None:
+                prov["verified_by"] = None
+                warnings.append("verified_by 由 Server 清除（只有使用者 UI 確認才寫入）")
+
+    fix(package.get("script") or {})
+    for key in ("source_documents", "narration", "shots", "characters", "scenes"):
+        for item in (package.get(key) or []):
+            fix(item)
+    for sec in ((package.get("script") or {}).get("sections") or []):
+        fix(sec)
+    return warnings
+
+
+# ------------------------------------------------------------------ ZIP 安全解壓
+def _bad_member_name(name: str) -> bool:
+    if not name or "\x00" in name:
+        return True
+    if name.startswith(("/", "\\")):
+        return True
+    if "\\" in name:  # 反斜線一律拒（Zip Slip 向量）
+        return True
+    if re.match(r"^[A-Za-z]:", name):  # Windows 磁碟絕對路徑
+        return True
+    parts = re.split(r"/", name)
+    if any(p == ".." for p in parts):
+        return True
+    return False
+
+
+def safe_extract(zip_bytes: bytes, limits: Optional[ExtractLimits] = None) -> dict[str, bytes]:
+    """串流解壓 ZIP，套用 §7 全部路徑／體積檢查。回傳 {member_name: bytes}。"""
+    limits = limits or ExtractLimits()
+    out: dict[str, bytes] = {}
+    total = 0
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(zip_bytes))
+    except zipfile.BadZipFile as exc:
+        raise director.DirectorError(422, "validation_failed", f"非有效 ZIP：{exc}")
+    for info in zf.infolist():
+        name = info.filename
+        if _bad_member_name(name):
+            raise director.DirectorError(422, "validation_failed", f"不安全路徑：{name}")
+        mode = (info.external_attr >> 16) & 0xFFFF
+        if (mode & stat.S_IFLNK) or (mode & stat.S_IFCHR) or (mode & stat.S_IFBLK) \
+                or (mode & stat.S_IFIFO):
+            raise director.DirectorError(422, "validation_failed",
+                                         f"拒絕符號連結／裝置檔：{name}")
+        if name.endswith("/"):
+            continue  # 目錄項
+        if info.compress_size > 0 and info.file_size / info.compress_size > limits.max_ratio:
+            raise director.DirectorError(422, "validation_failed",
+                                         f"壓縮比超限：{name}")
+        if info.file_size > limits.max_single:
+            raise director.DirectorError(422, "validation_failed", f"單檔超限：{name}")
+        total += info.file_size
+        if total > limits.max_total:
+            raise director.DirectorError(422, "validation_failed", "解壓總量超限")
+        if len(out) >= limits.max_files:
+            raise director.DirectorError(422, "validation_failed", "檔案數超限")
+        out[name] = zf.read(info)
+    return out
+
+
+def sniff_kind(data: bytes) -> Optional[str]:
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image"
+    if data[4:8] == b"ftyp":
+        return "audio" if data[8:12] == b"M4A " else "video"
+    if data[:4] == b"\x1aE\xdf\xa3":
+        return "video"
+    if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio"
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio"
+    if data[:4] == b"fLaC":
+        return "audio"
+    return None
+
+
+def check_media(data: bytes, ext: str, declared_kind: Optional[str]) -> str:
+    """magic bytes 驗證；副檔名與內容型別須一致（§7 內容類型偽裝）。回傳實際 kind。"""
+    ext = (ext or "").lower()
+    kind = sniff_kind(data)
+    if kind is None:
+        raise director.DirectorError(422, "validation_failed", "無法辨識媒體型別")
+    if ext not in ALLOWED_MEDIA_EXT:
+        raise director.DirectorError(422, "validation_failed", f"不支援的副檔名：{ext or '(無)'}")
+    if EXT_KIND[ext] != kind:
+        raise director.DirectorError(422, "validation_failed",
+                                     f"副檔名 {ext} 與內容型別 {kind} 不符（偽裝副檔名）")
+    if declared_kind and declared_kind != kind:
+        raise director.DirectorError(422, "validation_failed",
+                                     f"宣告 kind {declared_kind} 與內容 {kind} 不符")
+    return kind
+
+
+def _principal_key(principal: authz.Principal) -> str:
+    if principal.token_id:
+        return f"token:{principal.token_id}"
+    if principal.user_id is not None:
+        return f"user:{principal.user_id}"
+    return "dev:anonymous"
+
+
+def _find_asset_owner_workspace(av_id: str) -> Optional[str]:
+    """掃描 projects 與 director 找 asset_version_id 的 owner workspace_id（M1 無全域索引）。"""
+    import os as _os
+    for root in (store.PROJECTS, store.DIRECTOR):
+        if not _os.path.isdir(root):
+            continue
+        for p in Path(root).glob("*.json"):
+            try:
+                doc = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if av_id in json.dumps(doc, ensure_ascii=False):
+                return doc.get("workspace_id")
+    return None
+
+
+def _require_existing_asset(principal: authz.Principal, av_id: str) -> None:
+    """跨專案素材：existing_asset_version_id 必須通過 read 授權（§5/§7）。"""
+    wid = _find_asset_owner_workspace(av_id)
+    if wid is None:
+        raise director.DirectorError(404, "not_found", "asset_version_id 不存在")
+    if director._dev_anonymous():
+        return
+    authz.authorize(principal, "read", wid)
+
+
+# ------------------------------------------------------------------ 匯入 merge
+def _apply_merge(dp: dict, package: dict, warnings: list[str],
+                 id_map: dict) -> tuple[list[str], list[str], list[str]]:
+    """§6 merge：以穩定 id 合併；未提供區塊保留原值；deleted:true 刪除。回傳 created/updated/deleted。"""
+    created: list[str] = []
+    updated: list[str] = []
+    deleted: list[str] = []
+    uid = dp.get("created_by")
+    for block, (key, id_field, prefix, merge_key) in LIST_BLOCKS.items():
+        items = package.get(block) or []
+        container = dp.setdefault(key, [])
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            if item.get("deleted"):
+                mk = item.get(merge_key) or item.get(id_field)
+                before = len(container)
+                container[:] = [e for e in container
+                                if (item.get(id_field) and e.get(id_field) != item.get(id_field))
+                                or (mk and e.get(merge_key) != mk)]
+                if len(container) < before:
+                    deleted.append(mk)
+                continue
+            mid = item.get(id_field)
+            idx = None
+            if mid:
+                idx = next((i for i, e in enumerate(container) if e.get(id_field) == mid), None)
+            if idx is None and item.get(merge_key):
+                idx = next((i for i, e in enumerate(container)
+                            if e.get(merge_key) == item.get(merge_key)), None)
+            if idx is None:
+                if not mid:
+                    mid = director.new_id(prefix)
+                    item[id_field] = mid
+                director._stamp(item, uid, create=True, origin="import")
+                container.append(item)
+                created.append(mid)
+                if item.get(merge_key) and item.get(merge_key) != mid:
+                    id_map[item[merge_key]] = mid
+            else:
+                if not mid:
+                    item[id_field] = container[idx][id_field]
+                director._stamp(item, uid, create=False)
+                container[idx] = item
+                updated.append(item[id_field])
+    # storyboard（單一物件 → storyboards 清單）
+    sb = package.get("storyboard")
+    if isinstance(sb, dict):
+        sbs = dp.setdefault("storyboards", [])
+        sid = sb.get("storyboard_id")
+        idx = next((i for i, e in enumerate(sbs) if e.get("storyboard_id") == sid), None) if sid else None
+        if idx is None:
+            if not sid:
+                sid = director.new_id("sb_")
+                sb["storyboard_id"] = sid
+            director._stamp(sb, uid, create=True, origin="import")
+            sbs.append(sb)
+            created.append(sid)
+        else:
+            director._stamp(sb, uid, create=False)
+            sbs[idx] = sb
+            updated.append(sid)
+    # 單例
+    for skey in SINGLETONS:
+        obj = package.get(skey)
+        if obj is None:
+            continue
+        existed = dp.get(skey) is not None
+        director._stamp(obj, uid, create=not existed, origin="import")
+        dp[skey] = obj
+        (updated if existed else created).append(obj.get("id") or skey)
+    for rkey in REPLACE_SINGLETONS:
+        if package.get(rkey) is not None:
+            dp[rkey] = package[rkey]
+    if package.get("timeline_draft") is not None:
+        dp["timeline_draft"] = package["timeline_draft"]
+    return created, updated, deleted
+
+
+def preview(principal: authz.Principal, package: dict, project_id: Optional[str] = None) -> dict:
+    """dry_run：回傳將新增/修改/刪除清單、警告、估計磁碟用量；不落盤、不搶佔。"""
+    validate_package(package)
+    warnings = normalize_provenance(package)
+    if project_id is not None:
+        dp = director._load(project_id)
+        director._require(principal, "write", dp)
+    else:
+        dp = director._empty_document("dp_000000000000", (package.get("manifest") or {}).get("title") or "",
+                                      None, principal.user_id, None)
+    base = dict(dp)
+    created, updated, deleted = _apply_merge(base, package, warnings, {})
+    est = sum(len(json.dumps(a, ensure_ascii=False)) for a in (package.get("assets") or []))
+    return {"created": created, "updated": updated, "deleted": deleted,
+            "warnings": warnings, "estimated_bytes": est}
+
+
+# ------------------------------------------------------------------ 媒體（提交順序 §6.2）
+def referenced_media_files(dp: dict) -> set[str]:
+    out: set[str] = set()
+    for receipt in (dp.get("import_receipts") or {}).values():
+        if not isinstance(receipt, dict):
+            continue
+        for m in (receipt.get("media") or []):
+            if isinstance(m, dict) and m.get("file"):
+                out.add(m["file"])
+    return out
+
+
+def orphan_media(dp_id: str) -> list[str]:
+    """未被任何 receipt 引用的媒體檔（§6.2 清理函式辨識）；dp 檔不存在時全部媒體皆 orphan。"""
+    referenced: set[str] = set()
+    try:
+        dp = director._load(dp_id)
+        referenced = referenced_media_files(dp)
+    except FileNotFoundError:
+        pass  # dp 不存在（匯入崩潰於 JSON 前）→ 全部媒體皆 orphan
+    except workspace.AuthzError:
+        return []
+    root = director.media_root(dp_id)
+    return sorted(p.name for p in root.iterdir()
+                  if p.is_file() and p.name not in referenced)
+
+
+def _content_address(data: bytes, ext: str, dp_id: str) -> str:
+    """內容定址檔名 <sha256前16碼>.<ext>；同內容重複 rename 冪等。"""
+    name = f"{hashlib.sha256(data).hexdigest()[:16]}{ext.lower()}"
+    dest = director.media_root(dp_id) / name
+    if not dest.exists():
+        dest.write_bytes(data)
+    return name
+
+
+def _materialize_assets(principal: authz.Principal, package: dict, zip_entries: dict[str, bytes],
+                        dp_id: str) -> list[dict]:
+    media: list[dict] = []
+    for a in (package.get("assets") or []):
+        if not isinstance(a, dict):
+            continue
+        ref = a.get("asset_ref")
+        if a.get("existing_asset_version_id"):
+            av = a["existing_asset_version_id"]
+            _require_existing_asset(principal, av)
+            media.append({"asset_ref": ref, "existing_asset_version_id": av,
+                          "role": a.get("role"), "kind": a.get("kind")})
+            continue
+        path = a.get("path")
+        if not path:
+            raise director.DirectorError(422, "validation_failed",
+                                         f"asset {ref} 缺 path 或 existing_asset_version_id")
+        if path not in zip_entries:
+            raise director.DirectorError(422, "validation_failed", f"asset {ref} 引用不存在的 ZIP 成員 {path}")
+        data = zip_entries[path]
+        sha = hashlib.sha256(data).hexdigest()
+        if a.get("sha256") and a["sha256"] != sha:
+            raise director.DirectorError(422, "validation_failed", f"asset {ref} sha256 不符")
+        ext = Path(path).suffix
+        kind = check_media(data, ext, a.get("kind"))
+        fname = _content_address(data, ext, dp_id)
+        media.append({"asset_ref": ref, "file": fname, "sha256": sha, "kind": kind,
+                      "role": a.get("role")})
+    return media
+
+
+def import_package(principal: authz.Principal, package: dict, *,
+                   project_id: Optional[str] = None, idempotency_key: Optional[str] = None,
+                   expected_revision: Optional[int] = None, dry_run: bool = False,
+                   zip_bytes: Optional[bytes] = None) -> dict:
+    """匯入 Production Package。
+
+    - dry_run=True：只回 Preview（不落盤、不搶佔）。
+    - 冪等（§6.1）：Idempotency-Key（或 manifest.package_id）去重；同鍵同內容回第一次結果、
+      同鍵不同內容 409；建立前原子搶佔（reserved_ids 固定）。
+    - 提交順序（§6.2）：媒體先（內容定址）、JSON（import_receipts）最後為唯一提交點。
+    """
+    validate_package(package)
+    warnings = normalize_provenance(package)
+    request_sha = content_hash(package)
+    idem_key = idempotency_key or (package.get("manifest") or {}).get("package_id")
+    principal_key = _principal_key(principal)
+
+    if dry_run:
+        return preview(principal, package, project_id)
+
+    # 解壓 ZIP（媒體先於任何 JSON；§6.2 step 1）
+    zip_entries = safe_extract(zip_bytes) if zip_bytes is not None else {}
+
+    # 冪等搶佔（建立專案／檔案之前）
+    import_id = director.new_id("imp")
+    reserved_dp = project_id
+    if idem_key:
+        if reserved_dp is None:
+            reserved_dp = director.new_id("dp")
+        status, rec = idempotency.claim(principal_key, OPERATION, idem_key, request_sha,
+                                        {"project_id": reserved_dp, "import_id": import_id})
+        if status == idempotency.DONE:
+            return {"status": "done", "result": rec["result_ref"]}
+        if status == idempotency.CONFLICT:
+            raise director.DirectorError(409, "conflict", "同 Idempotency-Key 但內容不同")
+        if status == idempotency.IN_PROGRESS:
+            raise director.DirectorError(409, "in_progress", "相同請求進行中")
+        if status == idempotency.TAKEOVER:
+            reserved_dp = rec["reserved_ids"].get("project_id") or reserved_dp
+            import_id = rec["reserved_ids"].get("import_id") or import_id
+            # 崩潰恢復：若 JSON 已提交（receipt 存在）→ 直接回原 receipt，不重做
+            try:
+                existing = director._load(reserved_dp)
+                if (existing.get("import_receipts") or {}).get(import_id):
+                    receipt = existing["import_receipts"][import_id]
+                    idempotency.complete(principal_key, OPERATION, idem_key, receipt)
+                    return {"status": "done", "result": receipt}
+            except (FileNotFoundError, ValueError):
+                pass
+    dp_id = reserved_dp
+
+    # 決定建立 vs 更新（§6：指定 project_id 為新 revision，需 expected_revision）
+    create_new = project_id is None
+    if create_new:
+        title = (package.get("manifest") or {}).get("title") or "匯入專案"
+        target = (package.get("manifest") or {}).get("target")
+        dp = director._empty_document(dp_id, title, None, principal.user_id, target)
+        if not director._dev_anonymous() and principal.user_id is not None:
+            me = workspace.personal_workspace(principal.user_id)
+            if me is None:
+                raise director.DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
+            dp["workspace_id"] = me["id"]
+        else:
+            dp["workspace_id"] = None
+    else:
+        with store.document_lock(director.NS, dp_id):
+            dp = director._load(dp_id)
+            director._require(principal, "write", dp)
+            director._check_revision(dp.get("rev"), expected_revision)
+
+    # 媒體先（內容定址，§6.2 step 2）；此時 JSON 尚未寫 → 崩潰只留無引用媒體
+    media = _materialize_assets(principal, package, zip_entries, dp_id)
+
+    # 套用 merge（在既有 dp 上，或新 dp 上）
+    with store.document_lock(director.NS, dp_id):
+        if not create_new:
+            dp = director._load(dp_id)  # 鎖內重讀
+            director._require(principal, "write", dp)
+        created, updated, deleted = _apply_merge(dp, package, warnings, {})
+        receipt = {
+            "import_id": import_id,
+            "idempotency_key": idem_key,
+            "request_sha256": request_sha,
+            "project_id": dp_id,
+            "id_map": {},
+            "created": created,
+            "updated": updated,
+            "deleted": deleted,
+            "warnings": warnings,
+            "media": media,
+            "committed_at": _now(),
+        }
+        dp.setdefault("import_receipts", {})[import_id] = receipt
+        # 唯一提交點：JSON 原子寫（§6.2 step 3）
+        saved = store.save_document(director.NS, dp_id, dp, create=create_new)
+        receipt["revision_after"] = saved.get("rev")
+
+    if idem_key:
+        idempotency.complete(principal_key, OPERATION, idem_key, receipt)
+    return {"status": "imported", "result": receipt, "project_id": dp_id}

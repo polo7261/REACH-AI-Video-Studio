@@ -1,0 +1,225 @@
+"""M1-5：Production Package——Schema、驗證器、ZIP 安全、provenance、冪等、提交順序、跨專案素材。"""
+import io
+import json
+import tempfile
+import threading
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+from reach_video import store
+from reach_video.services import authz, director, idempotency, package
+
+
+def _pkg(**overrides):
+    p = {
+        "manifest": {"schema_version": "1.0.0", "title": "測試", "created_at": "2026-12-01T00:00:00Z"},
+        "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}],
+    }
+    p.update(overrides)
+    return p
+
+
+def _zip(entries: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in entries.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+class PackageTestBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1pkg_"))
+        for d in ("director", "projects", "jobs", "media", "idempotency"):
+            (self.tmp / d).mkdir(parents=True, exist_ok=True)
+        self.p_store = mock.patch.multiple(
+            store, DIRECTOR=self.tmp / "director", PROJECTS=self.tmp / "projects",
+            JOBS=self.tmp / "jobs", MEDIA=self.tmp / "media")
+        self.p_store.start()
+        self.addCleanup(self.p_store.stop)
+        self.p_idem = mock.patch.object(idempotency, "IDEM_ROOT", self.tmp / "idempotency")
+        self.p_idem.start()
+        self.addCleanup(self.p_idem.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.principal = authz.Principal(user_id=None)
+
+    def _dp_files(self):
+        return sorted(p.name for p in (self.tmp / "director").glob("*.json"))
+
+
+class SchemaTest(PackageTestBase):
+    def test_valid_package_ok(self):
+        package.validate_package(_pkg())
+
+    def test_unknown_top_level_rejected(self):
+        with self.assertRaises(director.DirectorError) as cm:
+            package.validate_package(_pkg(bogus_field=1))
+        self.assertEqual(cm.exception.status, 422)
+
+    def test_bad_shot_id_rejected(self):
+        with self.assertRaises(director.DirectorError):
+            package.validate_package(_pkg(shots=[{"shot_id": "not-a-shot-id"}]))
+
+    def test_content_sha256_mismatch_rejected(self):
+        p = _pkg()
+        p["manifest"]["content_sha256"] = "0" * 64
+        with self.assertRaises(director.DirectorError):
+            package.validate_package(p)
+
+
+class ProvenanceTest(PackageTestBase):
+    def test_fact_downgraded_to_derived_when_span_out_of_range(self):
+        p = _pkg(source_documents=[{
+            "source_id": "src_meeting", "filename": "m.md", "content": "a\nb\nc\n",
+            "content_type": "text/markdown", "authority": "meeting_minutes"}])
+        p["shots"][0]["provenance"] = {
+            "kind": "fact",
+            "source_refs": [{"source_id": "src_meeting", "span": {"start_line": 1, "end_line": 99}}],
+        }
+        warnings = package.normalize_provenance(p)
+        self.assertEqual(p["shots"][0]["provenance"]["kind"], "derived")
+        self.assertTrue(warnings)
+
+    def test_fact_with_valid_span_kept(self):
+        p = _pkg(source_documents=[{
+            "source_id": "src_meeting", "filename": "m.md", "content": "a\nb\nc\nd\n",
+            "content_type": "text/markdown", "authority": "meeting_minutes"}])
+        p["shots"][0]["provenance"] = {
+            "kind": "fact",
+            "source_refs": [{"source_id": "src_meeting", "span": {"start_line": 1, "end_line": 3}}],
+        }
+        package.normalize_provenance(p)
+        self.assertEqual(p["shots"][0]["provenance"]["kind"], "fact")
+
+    def test_verified_by_cleared(self):
+        p = _pkg()
+        p["shots"][0]["provenance"] = {"kind": "creative", "verified_by": "someone"}
+        package.normalize_provenance(p)
+        self.assertIsNone(p["shots"][0]["provenance"]["verified_by"])
+
+
+class ZipSafetyTest(PackageTestBase):
+    def test_zip_slip_rejected(self):
+        z = _zip({"../evil.txt": b"x"})
+        with self.assertRaises(director.DirectorError):
+            package.safe_extract(z)
+
+    def test_absolute_path_rejected(self):
+        z = _zip({"/etc/passwd": b"x"})
+        with self.assertRaises(director.DirectorError):
+            package.safe_extract(z)
+
+    def test_backslash_rejected(self):
+        z = _zip({"..\\evil.txt": b"x"})
+        with self.assertRaises(director.DirectorError):
+            package.safe_extract(z)
+
+    def test_symlink_rejected(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            info = zipfile.ZipInfo("link")
+            info.create_system = 3  # unix
+            info.external_attr = (0o120777 << 16)  # S_IFLNK
+            z.writestr(info, b"target")
+        with self.assertRaises(director.DirectorError):
+            package.safe_extract(buf.getvalue())
+
+    def test_zip_bomb_ratio_rejected(self):
+        z = _zip({"bomb.png": b"\x00" * 500_000})
+        with self.assertRaises(director.DirectorError) as cm:
+            package.safe_extract(z)
+        self.assertIn("壓縮比", str(cm.exception))
+
+    def test_disguised_extension_rejected(self):
+        with self.assertRaises(director.DirectorError):
+            package.check_media(b"not a png at all", ".png", "image")
+
+
+class IdempotencyTest(PackageTestBase):
+    def test_same_key_same_content_returns_same_result(self):
+        r1 = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+        self.assertEqual(r1["status"], "imported")
+        r2 = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+        self.assertEqual(r2["status"], "done")
+        self.assertEqual(r1["result"]["project_id"], r2["result"]["project_id"])
+        self.assertEqual(len(self._dp_files()), 1)
+
+    def test_same_key_different_content_409(self):
+        package.import_package(self.principal, _pkg(), idempotency_key="k1")
+        p2 = _pkg(shots=[{"shot_id": "sh_aaaaaaaaaaaa", "title": "不同"}])
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, p2, idempotency_key="k1")
+        self.assertEqual(cm.exception.status, 409)
+
+    def test_concurrent_same_key_one_project(self):
+        barrier = threading.Barrier(2)
+        results = []
+
+        def run():
+            barrier.wait()
+            try:
+                r = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+                results.append(("ok", r))
+            except director.DirectorError as e:
+                results.append((e.status, e.code))
+
+        ts = [threading.Thread(target=run) for _ in range(2)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        self.assertEqual(len(self._dp_files()), 1)
+        self.assertEqual(len(results), 2)
+        self.assertTrue(any(r[0] == "ok" for r in results), results)
+
+
+class CommitOrderTest(PackageTestBase):
+    def _import_with_media(self, zip_bytes, asset_ref="a1", path="assets/logo.png"):
+        p = _pkg(assets=[{"asset_ref": asset_ref, "kind": "image", "path": path}])
+        return package.import_package(self.principal, p, idempotency_key="k1", zip_bytes=zip_bytes)
+
+    def test_media_first_json_last_crash_leaves_orphan(self):
+        dp = director.create_project(self.principal, title="既有")
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        z = _zip({"assets/logo.png": png})
+        p = _pkg(assets=[{"asset_ref": "a1", "kind": "image", "path": "assets/logo.png"}])
+        # 模擬 JSON 寫入前崩潰
+        with mock.patch.object(store, "save_document", side_effect=RuntimeError("crash")):
+            with self.assertRaises(RuntimeError):
+                package.import_package(self.principal, p, project_id=dp["id"],
+                                       expected_revision=dp["rev"],
+                                       idempotency_key="k1", zip_bytes=z)
+        # JSON 未提交：無失效引用（import_receipts 無該 import_id）
+        fresh = director.get_project(self.principal, dp["id"])
+        self.assertEqual(fresh["rev"], dp["rev"])
+        self.assertEqual(fresh.get("import_receipts") or {}, {})
+        # 殘留媒體可被清理函式辨識
+        orphans = package.orphan_media(dp["id"])
+        self.assertEqual(len(orphans), 1, orphans)
+
+    def test_new_project_crash_leaves_no_json_and_orphan_media(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        z = _zip({"assets/logo.png": png})
+        p = _pkg(assets=[{"asset_ref": "a1", "kind": "image", "path": "assets/logo.png"}])
+        with mock.patch.object(store, "save_document", side_effect=RuntimeError("crash")):
+            with self.assertRaises(RuntimeError):
+                package.import_package(self.principal, p, idempotency_key="k1", zip_bytes=z)
+        self.assertEqual(self._dp_files(), [])  # 無 JSON → 無失效引用
+        # 媒體殘留於 media/director/<dp>/
+        media_dirs = [d.name for d in (self.tmp / "media" / "director").iterdir() if d.is_dir()]
+        self.assertEqual(len(media_dirs), 1, media_dirs)
+        self.assertEqual(len(package.orphan_media(media_dirs[0])), 1)
+
+
+class CrossProjectTest(PackageTestBase):
+    def test_existing_asset_version_id_rejected_when_not_found(self):
+        p = _pkg(assets=[{"asset_ref": "a1", "existing_asset_version_id": "av_unknown"}])
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, p, idempotency_key="k1")
+        self.assertEqual(cm.exception.status, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()
