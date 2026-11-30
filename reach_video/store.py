@@ -229,13 +229,14 @@ def _latest_session(sessions: dict) -> tuple[str | None, dict | None]:
 
 
 def _routing(plan: dict) -> dict:
-    """路由決策表（smart-project-router.md §2＋社長需求 2）：純讀、無副作用。
+    """路由決策表（smart-project-router.md §2＋社長裁定 fix/workbench-route）：純讀、無副作用。
 
-    以 project_creation_source 的「推斷後來源」驅動（不另寫判定）：studio→studio；
-    workbench＋畫布有實質內容→canvas；workbench 無畫布內容→workbench＋最新 session；
-    director→director＋最新 conv；canvas→canvas；unknown→workspace="unknown"（§2 rule 7，
-    前端顯示「選擇工作區」提示、卡片仍導 studio）。
-    last_workspace 欄位一旦存在，需對應內容仍在才採納（§2「last_ws 有效」）。
+    以 project_creation_source 的「推斷後來源」驅動（不另寫判定）：
+    workbench（自由創作）→ 一律回起點 Skill 工作台＋最新 session（進畫布由工作台
+    的「下一步」按鈕決定；last_workspace/last_session_id 只用來還原 sid，不准跳畫布）；
+    studio→studio；director→director＋最新 conv；canvas→canvas；unknown→workspace="unknown"
+    （§2 rule 7，前端顯示「選擇工作區」提示、卡片仍導 studio）。
+    last_workspace 欄位對 studio／director／canvas 專案仍有效（對應內容存在才採納，§2）。
 
     回傳 {"workspace": enum, "sid": workbench session key 或 None,
           "conv": conversation id 或 None}。
@@ -255,9 +256,20 @@ def _routing(plan: dict) -> dict:
     last_ws = plan.get("last_workspace")
     last_sid = plan.get("last_session_id")
     last_cid = plan.get("last_conversation_id")
+
+    src = project_creation_source(plan)  # 推斷值僅供路由/分區，不寫回（R6）
+    if src == "workbench":
+        # D 社長裁定（fix/workbench-route）：自由創作一律回起點 Skill 工作台；
+        # 畫布有沒有內容都一樣——last_session_id 對應 session 仍在就還原它，
+        # 否則最新 session；不論 last_workspace 是 canvas/studio 都不得跳走。
+        return {"workspace": "workbench",
+                "sid": last_sid if (last_sid and last_sid in sessions) else latest_sid,
+                "conv": None}
     # §2 rule 1：last_workspace 有效（對應內容仍存在）→ 直接導該工作區；
     # 內容全空（sessions/conversations 無資料）即失效，回退推斷（r1 finding）
     if last_ws == "workbench" and sessions and (not last_sid or last_sid in sessions):
+        # 使用者上次在 Skill 工作台（來源不限）→ 回工作台並還原該 session（原分支保留，
+        # codex r1 P2-1：studio/director/canvas 來源＋有效 session 的行為不變）
         return {"workspace": "workbench", "sid": last_sid or latest_sid, "conv": None}
     if last_ws == "director" and conv_items and (not last_cid or last_cid in conv_ids):
         return {"workspace": "director", "sid": None, "conv": last_cid or active_conv}
@@ -266,12 +278,6 @@ def _routing(plan: dict) -> dict:
     if last_ws == "studio" and plan.get("shots"):
         return {"workspace": "studio", "sid": None, "conv": None}
 
-    src = project_creation_source(plan)  # 推斷值僅供路由/分區，不寫回（R6）
-    if src == "workbench":
-        # 需求 2：workbench 且畫布有實質內容 → 畫布；否則 → Skill 工作台帶入該 session
-        if canvas_has_content(plan):
-            return {"workspace": "canvas", "sid": None, "conv": None}
-        return {"workspace": "workbench", "sid": latest_sid, "conv": None}
     if src == "director":
         return {"workspace": "director", "sid": None, "conv": active_conv}
     if src == "canvas":

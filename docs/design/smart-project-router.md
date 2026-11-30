@@ -67,13 +67,21 @@
 
 | # | 條件（由上而下，先中先回） | 目標 `workspace` | `restore` | 對應需求 |
 |---|---|---|---|---|
-| 1 | `last_ws` 有效 | `last_ws` | workbench→`last_session_id`；director→`last_conversation_id`；其餘無 | R3 |
+| 0 | `creation_source=workbench`（自由創作） | `workbench` | `last_session_id` 仍在 → 還原它；否則最新 session | D 社長裁定 fix/workbench-route |
+| 1 | `last_ws` 有效（**非 workbench 來源**） | `last_ws` | workbench→`last_session_id`；director→`last_conversation_id`；其餘無 | R3 |
 | 2 | `creation_source=studio` 或 `has_top_shots`（傳統） | `studio` | — | R5 |
-| 3 | `has_skill` 且 **非** `has_canvas` | `workbench` | 最新 skill session | R4 劇本階段 |
-| 4 | `has_skill` 且 `has_canvas` | `canvas` | — | R4 製作階段 |
-| 5 | `creation_source=director` 或（`has_conv` 且無 top shots 且無 workbench session） | `director` | `last_conversation_id` | R1 |
-| 6 | `primary_workspace=canvas` | `canvas` | — | R1 |
-| 7 | 其他無法判定 | `studio` + 前端顯示「選擇工作區」提示 | — | R6 |
+| 3 | `creation_source=director` 或（`has_conv` 且無 top shots 且無 workbench session） | `director` | `last_conversation_id` | R1 |
+| 4 | `creation_source=canvas` | `canvas` | — | R1 |
+| 5 | `primary_workspace=canvas`（無來源欄位的舊專案） | `canvas` | — | R1 |
+| 6 | 其他無法判定 | `studio` + 前端顯示「選擇工作區」提示 | — | R6 |
+
+**自由創作流程（D 社長裁定，fix/workbench-route）**：Skill 庫 → Skill 工作台（劇本、分鏡、出圖）→ 無限畫布（最後的製作與合成）。
+首頁「自由創作」區與專案頁的卡片**一律**導回起點 Skill 工作台 `/workbench?pid=&sid=<最新 session>`——
+不論畫布有沒有內容、`last_workspace` 是 canvas 或 studio 都不得跳走；`last_workspace`／`last_session_id`
+對 workbench 來源**只用來還原 session（sid）**。什麼時候進畫布由使用者在工作台按「下一步：無限畫布 →」：
+畫布已有內容（`has_canvas`，D2）→「繼續在畫布製作」直接進 `/canvas?pid=`；還沒有 →「送到無限畫布」
+沿用既有「送入 Canvas」流程（`workbench.js` `sendToCanvas` → `to-project`，viewer 寫入被拒顯示提示）。
+畫布下拉選單照 f7f399f：照樣列出有畫布內容的自由創作專案。
 
 **舊專案相容推斷（缺欄位時，`creation_source`／`primary_workspace` 由訊號推導，不寫回）**：
 - `has_skill`（任一 workbench session）→ `creation_source=workbench`、`primary_workspace=workbench`；
@@ -121,7 +129,8 @@
 |---|---|---|
 | 傳統一句話 | top shots 非空、無 skill | `studio` |
 | Skill 劇本階段 | skill session、無 canvas 內容 | `workbench`＋最新 session |
-| Skill 製作階段 | skill session、canvas 有內容 | `canvas` |
+| Skill 製作階段 | skill session、canvas 有內容 | **`workbench`＋最新 session**（fix/workbench-route：一律回工作台，進畫布按「下一步」） |
+| last_workspace=workbench | session 仍在（來源不限） | `workbench`＋`last_session_id`（原分支保留） |
 | last_workspace 有效 | `last_workspace=director` 且 conv 在 | `director`＋`last_conversation_id` |
 | last_workspace 失效 | `last_workspace=workbench` 但 session 已刪 | 回退到相容推斷 |
 | 舊專案推斷 | 缺欄位，各有 skill/top shots/conv | 各分支正確 |
