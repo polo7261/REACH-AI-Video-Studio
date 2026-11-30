@@ -21,7 +21,7 @@ from pathlib import Path
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory
 
 from reach_video import pipeline, providers, voices
-from reach_video.config import DATA, PROJECTS, load_routing, public_config, resolve, save_routing, valid_choice
+from reach_video.config import DATA, PROJECTS, PROVIDERS, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
 from reach_video.store import (
     list_jobs,
@@ -381,8 +381,9 @@ def api_config_local():
 
 @app.get("/api/comfy/models")
 def api_comfy_models():
+    provider = request.args.get("provider", "local-comfy")
     try:
-        return jsonify(ok=True, models=providers.comfyui.installed())
+        return jsonify(ok=True, models=providers.comfyui.installed(provider))
     except providers.comfyui.ComfyError as exc:
         return jsonify(ok=False, error=str(exc)[:200]), 502
 
@@ -571,7 +572,7 @@ def api_audio_plan(pid: str, nid: str):
 def api_config_test():
     body = request.get_json(silent=True) or {}
     provider = body.get("provider")
-    if provider not in ("aliyun", "minimax", "volcano", "volcano-plan", "local-wan", "local-ltx", "local-comfy", "libtv"):
+    if provider not in PROVIDERS:  # 單一來源：provider 註冊表（含自訂），不再維護寫死清單
         return jsonify(error="unknown provider"), 400
     return jsonify(providers.probe(provider))
 
@@ -637,7 +638,8 @@ def api_shot_update(pid: str, sid: str):
     if "positive_prompt" in body:
         shot["positive_prompt"] = str(body["positive_prompt"]).strip()[:2000]
     if "video_provider" in body:
-        allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy"}
+        allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx",
+                   *{pid for pid, pp in PROVIDERS.items() if pp.get("kind") == "comfyui"}}
         if body["video_provider"] not in allowed:
             return jsonify(error="unsupported video_provider"), 400
         shot["video_provider"] = body["video_provider"]
@@ -1002,14 +1004,15 @@ def api_shot_video(pid: str, sid: str):
 
     route_provider, route_model = resolve("video", plan)
     provider = provider or shot.get("video_provider") or route_provider
-    model = body.get("model") or (route_model if provider == route_provider else None) or {
-        "volcano": "doubao-seedance-2-5-flash-261115",
-        "volcano-plan": "doubao-seedance-2.5",
-        "minimax": "MiniMax-H3",
-        "local-wan": "wan2.2-ti2v-5b",
-        "local-ltx": "ltxv-2b-0.9.x",
-        "local-comfy": providers.comfyui.default("video") or "",
-    }.get(provider, "doubao-seedance-2-5-flash-261115")
+    model = body.get("model") or (route_model if provider == route_provider else None) or (
+        (providers.comfyui.default("video", provider) or "") if is_comfy(provider)
+        else {
+            "volcano": "doubao-seedance-2-5-flash-261115",
+            "volcano-plan": "doubao-seedance-2.5",
+            "minimax": "MiniMax-H3",
+            "local-wan": "wan2.2-ti2v-5b",
+            "local-ltx": "ltxv-2b-0.9.x",
+        }.get(provider, "doubao-seedance-2-5-flash-261115"))
     prompt = pipeline.compile_prompt(shot, plan)
     duration = int(body.get("duration") or min(30, max(3, round(shot["duration_seconds"]))))
     duration = max(1, min(30, duration))
@@ -1060,7 +1063,7 @@ def api_shot_video(pid: str, sid: str):
         else:
             duration = 10 if duration > 6 else 6
             resolution = body.get("resolution") or "768P"
-    elif provider == "local-comfy" and body.get("use_first_frame", True) and shot.get("image"):
+    elif is_comfy(provider) and body.get("use_first_frame", True) and shot.get("image"):
         img_path = media_dir(pid) / shot["image"]
         if img_path.is_file():
             first_frame_uri = _data_uri(img_path)  # workflow 沒有 {{image}} 時會自動忽略
@@ -1833,7 +1836,8 @@ def api_canvas_run(pid: str):
             return done({"type": "text", "text": text.strip()}, params={"max_tokens": 1500})
 
         if node["kind"] == "image":
-            refs = [_data_uri(media_dir(pid) / f) for f in images[:4]] if provider in ("volcano", "volcano-plan", "local-comfy") else None
+            refs = ([_data_uri(media_dir(pid) / f) for f in images[:4]]
+                    if (provider in ("volcano", "volcano-plan") or is_comfy(provider)) else None)
             result = providers.image(provider, model, prompt, size=CANVAS_RATIOS[ratio], references=refs)
             url = result.get("url") or ""
             if result.get("b64"):
@@ -1870,7 +1874,7 @@ def api_canvas_run(pid: str):
                 return jsonify(error="首幀模式需要連接上游的圖片節點（並已生成圖片）"), 400
             node["mode"] = "t2v"  # 上游沒有圖片：自動改用文字生成影片
         if node.get("mode") == "i2v":
-            if not ((provider == "minimax" and model.startswith("MiniMax-H3")) or provider == "local-comfy"):
+            if not ((provider == "minimax" and model.startswith("MiniMax-H3")) or is_comfy(provider)):
                 return jsonify(error="目前只有 MiniMax-H3 與地端 ComfyUI 支援首幀生成影片"), 400
             first_frame = _data_uri(media_dir(pid) / images[0])
         if provider == "minimax":
@@ -2806,6 +2810,15 @@ def _wb_content_hash(ss: dict) -> str:
     return hashlib.sha1(payload.encode("utf-8")).hexdigest()[:16]
 
 
+def _vm_is_i2v(vm: str) -> bool:
+    """model 字串「<provider>|<model>」是否支援首幀（i2v）。
+
+    MiniMax-H3 系或任一 ComfyUI 端點（local-comfy／local-comfy-240…，依 PROVIDERS kind 判斷）。"""
+    if "|MiniMax-H3" in vm:
+        return True
+    return is_comfy(vm.split("|", 1)[0])
+
+
 def _wb_node_specs(ss: dict) -> list:
     """依分鏡產生 (畫面節點, 影片節點, 分鏡) 規格；不帶 id／座標／生成結果。
 
@@ -2825,7 +2838,7 @@ def _wb_node_specs(ss: dict) -> list:
                "shot_id": sid, "_source_shot_id": sid, "_source_rev": src_rev,
                "prompt": "\n".join(v for v in (x.get("motion"), x.get("prompt") or x.get("desc")) if v),
                "model": vm,
-               "mode": "i2v" if ("|MiniMax-H3" in vm or vm.startswith("local-comfy|")) else "t2v",
+               "mode": "i2v" if _vm_is_i2v(vm) else "t2v",
                "params": {"ratio": "16:9", "duration": max(2, min(30, int(x.get("seconds") or 5))),
                           "resolution": "768P"}}
         specs.append((img, vid, x))
@@ -2926,7 +2939,7 @@ def _wb_canvas_nodes(ss: dict, canvas: dict, pid: str = "") -> dict:
         vid = {"id": f"N{nxt + 2}", "kind": "video", "title": f"{t}・{(x.get('title') or '影片')[:20]}", "x": 460, "y": y,
                "shot_id": sid, "_source_shot_id": sid, "_source_rev": src_rev,
                "prompt": "\n".join(v for v in (x.get("motion"), x.get("prompt") or x.get("desc")) if v), "model": vm,
-               "mode": "i2v" if ("|MiniMax-H3" in vm or vm.startswith("local-comfy|")) else "t2v",
+               "mode": "i2v" if _vm_is_i2v(vm) else "t2v",
                "params": {"ratio": "16:9", "duration": max(2, min(30, int(x.get("seconds") or 5))), "resolution": "768P"},
                "output": None, "status": "idle"}
         nxt += 2

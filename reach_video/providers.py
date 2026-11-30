@@ -100,11 +100,16 @@ class ProviderError(RuntimeError):
         self.code = code
 
 
-def _comfy(fn, *args, **kw):
+def _comfy(provider: str, fn, *args, **kw):
     try:
         return fn(*args, **kw)
     except comfyui.ComfyError as exc:
-        raise ProviderError("local-comfy", str(exc)) from exc
+        raise ProviderError(provider, str(exc)) from exc
+
+
+def _is_comfy(provider: str) -> bool:
+    """provider 是否為任一 ComfyUI 端點（依 PROVIDERS 的 kind，不寫死 id）。"""
+    return bool((PROVIDERS.get(provider) or {}).get("kind") == "comfyui")
 
 
 def _headers(provider: str) -> dict[str, str]:
@@ -217,8 +222,8 @@ def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800,
 def image(provider: str, model: str, prompt: str, size: str = "1024x1024",
           references: list[str] | None = None) -> dict:
     """回傳 {url|b64, raw}。MiniMax 回 url；阿里/火山走 OpenAI images 路由。"""
-    if provider == "local-comfy":
-        return _comfy(comfyui.run_image, model, prompt, size, references)
+    if _is_comfy(provider):
+        return _comfy(provider, comfyui.run_image, model, prompt, size, references, provider_id=provider)
     if provider == "minimax":
         ratio = {"1280x720": "16:9", "720x1280": "9:16", "1024x1024": "1:1", "1024x768": "4:3"}.get(size, "1:1")
         body = _post(
@@ -339,8 +344,9 @@ def video_create(provider: str, model: str, prompt: str, duration: int = 6,
     resolution = RES_ALIAS.get(str(resolution).upper(), resolution)
     if provider == "minimax" and resolution.upper() in ("1440P", "2160P"):
         resolution = "1080P"  # MiniMax 最高 1080P
-    if provider == "local-comfy":
-        return _comfy(comfyui.video_create, model, prompt, duration, resolution, ratio, first_frame_data_uri)
+    if _is_comfy(provider):
+        return _comfy(provider, comfyui.video_create, model, prompt, duration, resolution, ratio,
+                      first_frame_data_uri, provider_id=provider)
     if provider == "libtv":
         res = _libtv_call("generate_video", {"prompt": prompt, "duration": int(duration),
                                              "ratio": ratio, "resolution": resolution, "count": 1}, timeout=900)
@@ -429,8 +435,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "failed", "message": msg}
         return {"state": "running" if status else "queued", "raw": res}
 
-    if provider == "local-comfy":
-        return _comfy(comfyui.poll, task_id, "video")
+    if _is_comfy(provider):
+        return _comfy(provider, comfyui.poll, task_id, "video", provider_id=provider)
     if provider == "minimax" and str(model or "").startswith("MiniMax-H3"):
         # 注意：v2 查詢是「路徑參數」，用 query string 會忽略 task_id 回傳清單
         body = _get_url(_minimax_v2_root() + f"/v2/query/video_generation/{task_id}", {})
@@ -499,9 +505,9 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
 def probe(provider: str) -> dict:
     """輕量連線測試：文字模型實打一次；Agent Plan 用圖片生成實測。"""
     started = time.time()
-    if provider == "local-comfy":
+    if _is_comfy(provider):
         try:
-            h = comfyui.health()
+            h = comfyui.health(provider)
             return {"ok": True, "model": ", ".join(h["workflows"]) or "（尚無 workflow）",
                     "reply": f"{h['gpu']} free {h['vram_free_gb']}/{h['vram_total_gb']}GB queue {h['queue']}",
                     "seconds": round(time.time() - started, 2)}

@@ -120,6 +120,17 @@ PROVIDERS: dict[str, dict] = {
             {"id": "bluemagpie-48k", "kind": "tts", "status": "untested", "note": "台灣華語＋中英混合；免逐字稿聲音複製架構中"},
         ],
     },
+    "local-comfy-240": {
+        "scope": "local",
+        "name": "地端 ComfyUI（192.168.0.240）",
+        "base_url": env("COMFYUI_LOCAL_BASE_URL", "http://192.168.0.240:8188"),
+        "base_env": "COMFYUI_LOCAL_BASE_URL",
+        "kind": "comfyui",
+        "key_env": "COMFYUI_LOCAL_API_KEY",
+        "key_optional": True,
+        "catalog_note": "地端 RTX PRO 6000 96GB（192.168.0.240:8188）；模型＝workflows/comfyui/*.json（用 scripts/comfy_import.py 匯入）。",
+        "models": [],
+    },
     "local-comfy": {
         "scope": "local",
         "name": "ComfyUI（Colab 隧道／地端）",
@@ -341,15 +352,25 @@ def apply_status() -> None:
 apply_status()
 
 
+def is_comfy(provider_id: str) -> bool:
+    """是否為任一 ComfyUI 端點（local-comfy／local-comfy-240／未來新增的 comfyui kind）。"""
+    return bool((PROVIDERS.get(provider_id) or {}).get("kind") == "comfyui")
+
+
 def refresh_comfy() -> None:
-    """ComfyUI 的「模型」= 內建預設（240 檔案齊全才出現）＋ workflows/comfyui/*.json。"""
+    """ComfyUI 的「模型」= 內建預設（該端點檔案齊全才出現）＋ workflows/comfyui/*.json。
+
+    每個 ComfyUI Provider（local-comfy／local-comfy-240）各自打自己的端點拿自己的清單。
+    """
     from . import comfyui
 
-    PROVIDERS["local-comfy"]["models"] = comfyui.models_for_config()
+    for pid, p in PROVIDERS.items():
+        if p.get("kind") == "comfyui":
+            p["models"] = comfyui.models_for_config(pid)
 
 
 def find_model(provider_id: str, model_id: str) -> dict | None:
-    if provider_id == "local-comfy":
+    if is_comfy(provider_id):
         refresh_comfy()
     p = PROVIDERS.get(provider_id)
     if not p:

@@ -1,8 +1,11 @@
-"""地端 ComfyUI Provider（192.168.0.240:8188）。
+"""地端 ComfyUI Provider（多端點：local-comfy＝Colab 隧道／地端、local-comfy-240＝192.168.0.240:8188）。
 
 流程：workflows/comfyui/<id>.json（API 格式 + 佔位符）→ POST /prompt → 輪詢 /history → /view 取檔。
 佔位符：整個字串為 "{{name}}" 時替換成對應型別的值；常用 prompt / negative / seed /
 width / height / frames / fps / image。用 scripts/comfy_import.py 由 ComfyUI「Export (API)」自動產生。
+
+所有函式可帶 provider_id 指定端點（預設 "local-comfy"，維持舊有呼叫相容）；
+網址與金鑰依 reach_video.config.PROVIDERS[provider_id] 的 base_env／key_env 取值。
 """
 
 from __future__ import annotations
@@ -18,10 +21,11 @@ from urllib.parse import urlencode
 
 import requests
 
-from .config import ROOT, env
+from .config import PROVIDERS, ROOT, env
 
 WORKFLOW_DIR = ROOT / "workflows" / "comfyui"
 CLIENT_ID = f"reach-{uuid.uuid4().hex[:8]}"
+DEFAULT_PROVIDER = "local-comfy"
 _FULL = re.compile(r"^\{\{(\w+)\}\}$")
 _ANY = re.compile(r"\{\{(\w+)\}\}")
 SHORT_SIDE = {"480": 480, "540": 544, "720": 720, "768": 768, "1080": 1088, "1440": 1440, "2160": 2160}
@@ -32,42 +36,53 @@ class ComfyError(RuntimeError):
     pass
 
 
-def base() -> str:
-    return env("COMFYUI_BASE_URL", "http://192.168.0.240:8188").rstrip("/")
+def _conf(provider_id: str) -> dict:
+    p = PROVIDERS.get(provider_id) or {}
+    if p.get("kind") != "comfyui":
+        raise ComfyError(f"未知或非 ComfyUI 的 provider：{provider_id}")
+    return p
 
 
-def _headers() -> dict:
-    key = env("COMFYUI_API_KEY")
+def base(provider_id: str = DEFAULT_PROVIDER) -> str:
+    p = _conf(provider_id)
+    return env(p["base_env"], p.get("base_url") or "").rstrip("/")
+
+
+def _headers(provider_id: str = DEFAULT_PROVIDER) -> dict:
+    p = _conf(provider_id)
+    key = env(p.get("key_env", ""))
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
-def _req(method: str, path: str, **kw) -> requests.Response:
+def _req(method: str, path: str, provider_id: str = DEFAULT_PROVIDER, **kw) -> requests.Response:
     kw.setdefault("timeout", 30)
+    url = base(provider_id) + path
     try:
-        r = requests.request(method, base() + path, headers=_headers(), **kw)
+        r = requests.request(method, url, headers=_headers(provider_id), **kw)
     except requests.RequestException as exc:
-        raise ComfyError(f"連線 {base()} 失敗：{exc.__class__.__name__}") from exc
+        raise ComfyError(f"連線 {url} 失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
         raise ComfyError(f"HTTP {r.status_code}：{r.text[:300]}")
     return r
 
 
 # ---------------------------------------------------------------- workflows
-_INSTALLED: dict = {"at": 0.0, "data": {}}
+_INSTALLED: dict = {}  # provider_id -> {"at": float, "data": dict}（每個端點各自快取）
 
 
-def installed_cached(ttl: int = 60) -> dict:
-    """已安裝模型快取；連不到 ComfyUI 時回空（內建預設就不顯示）。"""
-    if time.time() - _INSTALLED["at"] > ttl:
+def installed_cached(ttl: int = 60, provider_id: str = DEFAULT_PROVIDER) -> dict:
+    """已安裝模型快取（依端點分開）；連不到該 ComfyUI 時回空（內建預設就不顯示）。"""
+    ent = _INSTALLED.setdefault(provider_id, {"at": 0.0, "data": {}})
+    if time.time() - ent["at"] > ttl:
         try:
-            _INSTALLED["data"] = installed()
+            ent["data"] = installed(provider_id)
         except ComfyError:
-            _INSTALLED["data"] = {}
-        _INSTALLED["at"] = time.time()
-    return _INSTALLED["data"]
+            ent["data"] = {}
+        ent["at"] = time.time()
+    return ent["data"]
 
 
-def list_workflows() -> list[dict]:
+def list_workflows(provider_id: str = DEFAULT_PROVIDER) -> list[dict]:
     from . import comfy_presets
 
     out = []
@@ -81,36 +96,36 @@ def list_workflows() -> list[dict]:
             out.append({"id": d.get("id") or f.stem, "kind": d.get("kind", "image"),
                         "status": d.get("status", "untested"), "note": d.get("note", ""), "_file": f})
             custom.add(out[-1]["id"])
-    for pid in comfy_presets.available(installed_cached()):
+    for pid in comfy_presets.available(installed_cached(provider_id=provider_id)):
         if pid not in custom:  # 同名自訂 workflow 優先
             p = comfy_presets.PRESETS[pid]
             out.append({"id": pid, "kind": p["kind"], "status": "builtin", "note": p["note"], "_preset": pid})
     return out
 
 
-def models_for_config() -> list[dict]:
-    return [{k: v for k, v in w.items() if not k.startswith("_")} for w in list_workflows()]
+def models_for_config(provider_id: str = DEFAULT_PROVIDER) -> list[dict]:
+    return [{k: v for k, v in w.items() if not k.startswith("_")} for w in list_workflows(provider_id)]
 
 
-def first(kind: str) -> str | None:
-    return next((w["id"] for w in list_workflows() if w["kind"] == kind), None)
+def first(kind: str, provider_id: str = DEFAULT_PROVIDER) -> str | None:
+    return next((w["id"] for w in list_workflows(provider_id) if w["kind"] == kind), None)
 
 
-def default(kind: str) -> str | None:
+def default(kind: str, provider_id: str = DEFAULT_PROVIDER) -> str | None:
     """預設 workflow：先看 comfy_presets.DEFAULT_BY_KIND 釘選，缺件才退回第一個。"""
     from . import comfy_presets
 
-    ids = [w["id"] for w in list_workflows() if w["kind"] == kind]
+    ids = [w["id"] for w in list_workflows(provider_id) if w["kind"] == kind]
     pin = comfy_presets.DEFAULT_BY_KIND.get(kind)
     if pin and pin in ids:
         return pin
     return ids[0] if ids else None
 
 
-def load(wid: str) -> dict:
+def load(wid: str, provider_id: str = DEFAULT_PROVIDER) -> dict:
     from . import comfy_presets
 
-    for w in list_workflows():
+    for w in list_workflows(provider_id):
         if w["id"] == wid:
             if w.get("_preset"):
                 return comfy_presets.spec(w["_preset"])
@@ -137,18 +152,18 @@ def _unresolved(obj) -> set[str]:
 
 
 # ---------------------------------------------------------------- io
-def upload_image(data_uri: str) -> str:
+def upload_image(data_uri: str, provider_id: str = DEFAULT_PROVIDER) -> str:
     head, _, b64 = data_uri.partition(",")
     raw = base64.b64decode(b64 or head)
     ext = "jpg" if "jpeg" in head else "png"
     files = {"image": (f"reach-{uuid.uuid4().hex[:8]}.{ext}", raw, f"image/{'jpeg' if ext == 'jpg' else 'png'}")}
-    body = _req("POST", "/upload/image", files=files, data={"overwrite": "true"}, timeout=60).json()
+    body = _req("POST", "/upload/image", provider_id, files=files, data={"overwrite": "true"}, timeout=60).json()
     sub = body.get("subfolder") or ""
     return f"{sub}/{body['name']}" if sub else body["name"]
 
 
-def submit(wid: str, values: dict) -> str:
-    spec = load(wid)
+def submit(wid: str, values: dict, provider_id: str = DEFAULT_PROVIDER) -> str:
+    spec = load(wid, provider_id)
     vals = dict(spec.get("defaults") or {})
     vals.update({k: v for k, v in values.items() if v not in (None, "")})
     if vals.get("seed") in (None, "", -1, "-1", "random"):
@@ -157,7 +172,7 @@ def submit(wid: str, values: dict) -> str:
     missing = _unresolved(graph)
     if missing:
         raise ComfyError(f"workflow「{wid}」缺少參數：{', '.join(sorted(missing))}")
-    body = _req("POST", "/prompt", json={"prompt": graph, "client_id": CLIENT_ID}, timeout=60).json()
+    body = _req("POST", "/prompt", provider_id, json={"prompt": graph, "client_id": CLIENT_ID}, timeout=60).json()
     if body.get("node_errors"):
         raise ComfyError(f"workflow 驗證失敗：{json.dumps(body['node_errors'], ensure_ascii=False)[:300]}")
     pid = body.get("prompt_id")
@@ -176,16 +191,16 @@ def _files(outputs: dict) -> list[dict]:
     return files
 
 
-def view_url(f: dict) -> str:
+def view_url(f: dict, provider_id: str = DEFAULT_PROVIDER) -> str:
     q = urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f.get("type", "output")})
-    return f"{base()}/view?{q}"
+    return f"{base(provider_id)}/view?{q}"
 
 
-def poll(prompt_id: str, prefer: str = "") -> dict:
+def poll(prompt_id: str, prefer: str = "", provider_id: str = DEFAULT_PROVIDER) -> dict:
     """回傳 {state: queued|running|succeeded|failed, url?, files?, message?}。"""
-    hist = _req("GET", f"/history/{prompt_id}").json().get(prompt_id)
+    hist = _req("GET", f"/history/{prompt_id}", provider_id).json().get(prompt_id)
     if not hist:
-        q = _req("GET", "/queue").json()
+        q = _req("GET", "/queue", provider_id).json()
         running = any(item[1] == prompt_id for item in q.get("queue_running") or [])
         return {"state": "running" if running else "queued"}
     status = hist.get("status") or {}
@@ -200,13 +215,13 @@ def poll(prompt_id: str, prefer: str = "") -> dict:
         return {"state": "failed", "message": "執行完成但沒有輸出檔（確認有 Save 節點）"}
     exts = {"video": (".mp4", ".webm", ".mov", ".gif", ".webp"), "image": (".png", ".jpg", ".jpeg", ".webp")}.get(prefer, ())
     pick = next((f for f in files if f["filename"].lower().endswith(exts)), files[-1]) if exts else files[-1]
-    return {"state": "succeeded", "url": view_url(pick), "files": [view_url(f) for f in files]}
+    return {"state": "succeeded", "url": view_url(pick, provider_id), "files": [view_url(f, provider_id) for f in files]}
 
 
-def wait(prompt_id: str, prefer: str = "", timeout: int = 900) -> dict:
+def wait(prompt_id: str, prefer: str = "", timeout: int = 900, provider_id: str = DEFAULT_PROVIDER) -> dict:
     end = time.time() + timeout
     while time.time() < end:
-        st = poll(prompt_id, prefer)
+        st = poll(prompt_id, prefer, provider_id)
         if st["state"] in ("succeeded", "failed"):
             return st
         time.sleep(1.5)
@@ -227,8 +242,8 @@ def video_dims(resolution: str, ratio: str) -> tuple[int, int]:
 
 
 def run_image(wid: str, prompt: str, size: str = "1024x1024", references: list[str] | None = None,
-              negative: str = "") -> dict:
-    spec = load(wid)
+              negative: str = "", provider_id: str = DEFAULT_PROVIDER) -> dict:
+    spec = load(wid, provider_id)
     try:
         w, h = (int(x) for x in size.lower().split("x"))
     except ValueError:
@@ -236,17 +251,18 @@ def run_image(wid: str, prompt: str, size: str = "1024x1024", references: list[s
     w, h = _dims(spec, w, h)
     vals = {"prompt": prompt, "negative": negative, "width": w, "height": h}
     if references and "image" in _unresolved(spec["workflow"]):
-        vals["image"] = upload_image(references[0])
-    st = wait(submit(wid, vals), "image", timeout=int(spec.get("timeout") or 600))
+        vals["image"] = upload_image(references[0], provider_id)
+    st = wait(submit(wid, vals, provider_id), "image", timeout=int(spec.get("timeout") or 600), provider_id=provider_id)
     if st["state"] != "succeeded":
         raise ComfyError(st.get("message") or "生成失敗")
-    data = _req("GET", st["url"].replace(base(), ""), timeout=120).content
+    data = _req("GET", st["url"].replace(base(provider_id), ""), provider_id, timeout=120).content
     return {"b64": base64.b64encode(data).decode(), "url": st["url"], "raw": st}
 
 
 def video_create(wid: str, prompt: str, duration: float = 5, resolution: str = "720P", ratio: str = "16:9",
-                 first_frame_data_uri: str | None = None, negative: str = "") -> dict:
-    spec = load(wid)
+                 first_frame_data_uri: str | None = None, negative: str = "",
+                 provider_id: str = DEFAULT_PROVIDER) -> dict:
+    spec = load(wid, provider_id)
     d = spec.get("defaults") or {}
     fps = d.get("fps") or 24
     frames = max(1, int(round(float(duration) * float(fps))))
@@ -259,30 +275,30 @@ def video_create(wid: str, prompt: str, duration: float = 5, resolution: str = "
     if needs_image:
         if not first_frame_data_uri:
             raise ComfyError(f"workflow「{wid}」需要一張圖片（首幀或參考圖）")
-        vals["image"] = upload_image(first_frame_data_uri)
-    return {"task_id": submit(wid, vals), "frames": frames, "size": f"{w}x{h}"}
+        vals["image"] = upload_image(first_frame_data_uri, provider_id)
+    return {"task_id": submit(wid, vals, provider_id), "frames": frames, "size": f"{w}x{h}"}
 
 
-def health() -> dict:
-    s = _req("GET", "/system_stats", timeout=8).json()
+def health(provider_id: str = DEFAULT_PROVIDER) -> dict:
+    s = _req("GET", "/system_stats", provider_id, timeout=8).json()
     dev = (s.get("devices") or [{}])[0]
-    q = _req("GET", "/queue", timeout=8).json()
+    q = _req("GET", "/queue", provider_id, timeout=8).json()
     return {"version": (s.get("system") or {}).get("comfyui_version"), "gpu": dev.get("name"),
             "vram_free_gb": round((dev.get("vram_free") or 0) / 2**30, 1),
             "vram_total_gb": round((dev.get("vram_total") or 0) / 2**30, 1),
             "queue": len(q.get("queue_running") or []) + len(q.get("queue_pending") or []),
-            "workflows": [w["id"] for w in list_workflows()]}
+            "workflows": [w["id"] for w in list_workflows(provider_id)]}
 
 
 FOLDERS = ("checkpoints", "diffusion_models", "unet", "text_encoders", "vae", "loras", "upscale_models", "clip_vision")
 
 
-def installed() -> dict:
-    """ComfyUI 已安裝的模型檔（/models/<folder>）。"""
+def installed(provider_id: str = DEFAULT_PROVIDER) -> dict:
+    """ComfyUI 已安裝的模型檔（/models/<folder>）；打 provider_id 指定的端點。"""
     out = {}
     for folder in FOLDERS:
         try:
-            items = _req("GET", f"/models/{folder}", timeout=10).json()
+            items = _req("GET", f"/models/{folder}", provider_id, timeout=10).json()
         except ComfyError:
             continue
         if items:
