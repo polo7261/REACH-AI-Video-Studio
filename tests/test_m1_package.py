@@ -314,6 +314,31 @@ class ReceiptTest(PackageTestBase):
         self.assertIn("src_meeting", id_map)
         self.assertRegex(id_map["src_meeting"], r"^src_[a-f0-9]{12}$")
 
+    def test_receipt_matches_persisted(self):
+        r = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+        disk = json.loads((self.tmp / "director" / self._dp_files()[0]).read_text(encoding="utf-8"))
+        import_id = r["result"]["import_id"]
+        self.assertEqual(disk["import_receipts"][import_id], r["result"])
+
+    def test_crash_recovery_receipt_identical(self):
+        p = _pkg()
+        # JSON 已提交但 complete 前崩潰
+        with mock.patch.object(idempotency, "complete", side_effect=RuntimeError("crash")):
+            with self.assertRaises(RuntimeError):
+                package.import_package(self.principal, p, idempotency_key="k1")
+        disk = json.loads((self.tmp / "director" / self._dp_files()[0]).read_text(encoding="utf-8"))
+        import_id = list(disk["import_receipts"])[0]
+        committed = disk["import_receipts"][import_id]
+        self.assertEqual(committed["revision_after"], disk["rev"])
+        # 將 pending 紀錄改為逾時 → 接手回傳同一 receipt
+        for rec in (self.tmp / "idempotency").glob("*.json"):
+            obj = json.loads(rec.read_text(encoding="utf-8"))
+            obj["expires_at"] = 0
+            rec.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+        r2 = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+        self.assertEqual(r2["status"], "done")
+        self.assertEqual(r2["result"], committed)
+
 
 class CrossProjectTest(PackageTestBase):
     def test_existing_asset_version_id_rejected_when_not_found(self):

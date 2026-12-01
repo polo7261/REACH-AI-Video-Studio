@@ -523,6 +523,7 @@ def import_package(principal: authz.Principal, package: dict, *,
             director._check_revision(dp.get("rev"), expected_revision)
         id_map: dict = {}
         created, updated, deleted = _apply_merge(dp, package, warnings, id_map)
+        rev_before = int(dp.get("rev") or 0)
         receipt = {
             "import_id": import_id,
             "idempotency_key": idem_key,
@@ -534,12 +535,16 @@ def import_package(principal: authz.Principal, package: dict, *,
             "deleted": deleted,
             "warnings": warnings,
             "media": media,
+            "revision_after": rev_before + 1,  # 預先計算（值未變時在校正分支調整）
             "committed_at": _now(),
         }
         dp.setdefault("import_receipts", {})[import_id] = receipt
         # 唯一提交點：JSON 原子寫（§6.2 step 3）
         saved = store.save_document(director.NS, dp_id, dp, create=create_new)
-        receipt["revision_after"] = saved.get("rev")
+        if saved.get("rev") != rev_before + 1:
+            # save_document 因值未變未推進 rev → 以實際值校正並一併持久化（同一鎖內）
+            receipt["revision_after"] = saved.get("rev")
+            store.save_document(director.NS, dp_id, dp, create=create_new)
 
     if idem_key:
         idempotency.complete(principal_key, OPERATION, idem_key, receipt)
