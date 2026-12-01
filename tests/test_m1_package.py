@@ -267,6 +267,41 @@ class CommitOrderTest(PackageTestBase):
         self.assertEqual(len(package.orphan_media(media_dirs[0])), 1)
 
 
+class IdFormatTest(PackageTestBase):
+    def _no_id_pkg(self):
+        return {
+            "manifest": {"schema_version": "1.0.0", "title": "id", "created_at": "2026-12-01T00:00:00Z"},
+            "shots": [{"title": "s"}],
+            "characters": [{"name": "c"}],
+            "scenes": [{"name": "sc"}],
+            "narration": [{"speaker": "n", "text": "t"}],
+            "source_documents": [{"source_id": "src_meeting", "filename": "m.md",
+                                  "content": "x", "content_type": "text/markdown"}],
+            "skill_references": [{"slug": "my-skill", "version": "1.0.0"}],
+        }
+
+    def test_server_generated_ids_match_schema(self):
+        r = package.import_package(self.principal, self._no_id_pkg(), idempotency_key="k1")
+        dp = director.get_project(self.principal, r["project_id"])
+        self.assertRegex(dp["shots"][0]["shot_id"], r"^sh_[a-f0-9]{12}$")
+        self.assertRegex(dp["characters"][0]["character_id"], r"^chr_[a-f0-9]{12}$")
+        self.assertRegex(dp["scenes"][0]["scene_id"], r"^scn_[a-f0-9]{12}$")
+        self.assertRegex(dp["narration"][0]["narration_id"], r"^nar_[a-f0-9]{12}$")
+        self.assertRegex(dp["source_documents"][0]["id"], r"^src_[a-f0-9]{12}$")
+        self.assertRegex(dp["skill_references"][0]["id"], r"^skr_[a-f0-9]{12}$")
+
+    def test_export_roundtrip_passes_schema(self):
+        r = package.import_package(self.principal, self._no_id_pkg(), idempotency_key="k1")
+        dp = director.get_project(self.principal, r["project_id"])
+        pkg = {
+            "manifest": {"schema_version": "1.0.0", "title": "rt", "created_at": "2026-12-01T00:00:00Z"},
+            "shots": [{"shot_id": dp["shots"][0]["shot_id"], "title": "s2"}],
+            "characters": [{"character_id": dp["characters"][0]["character_id"], "name": "c2"}],
+            "scenes": [{"scene_id": dp["scenes"][0]["scene_id"], "name": "sc2"}],
+        }
+        package.validate_package(pkg)  # 不應 raise
+
+
 class CrossProjectTest(PackageTestBase):
     def test_existing_asset_version_id_rejected_when_not_found(self):
         p = _pkg(assets=[{"asset_ref": "a1", "existing_asset_version_id": "av_unknown"}])

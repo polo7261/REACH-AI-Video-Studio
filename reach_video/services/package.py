@@ -36,12 +36,12 @@ ALLOWED_MEDIA_EXT = frozenset(EXT_KIND)
 
 # block -> (container_key, id_field, id_prefix, merge_key_field)
 LIST_BLOCKS: dict[str, tuple[str, str, str, str]] = {
-    "source_documents": ("source_documents", "id", "src_", "source_id"),
-    "shots": ("shots", "shot_id", "sh_", "shot_id"),
-    "characters": ("characters", "character_id", "chr_", "character_id"),
-    "scenes": ("scenes", "scene_id", "scn_", "scene_id"),
-    "narration": ("narration", "narration_id", "nar_", "narration_id"),
-    "skill_references": ("skill_references", "id", "skr_", "slug"),
+    "source_documents": ("source_documents", "id", "src", "source_id"),
+    "shots": ("shots", "shot_id", "sh", "shot_id"),
+    "characters": ("characters", "character_id", "chr", "character_id"),
+    "scenes": ("scenes", "scene_id", "scn", "scene_id"),
+    "narration": ("narration", "narration_id", "nar", "narration_id"),
+    "skill_references": ("skill_references", "id", "skr", "slug"),
 }
 SINGLETONS = ("script", "visual_bible")
 REPLACE_SINGLETONS = ("model_preferences", "production_settings")
@@ -336,7 +336,7 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
         idx = next((i for i, e in enumerate(sbs) if e.get("storyboard_id") == sid), None) if sid else None
         if idx is None:
             if not sid:
-                sid = director.new_id("sb_")
+                sid = director.new_id("sb")
                 sb["storyboard_id"] = sid
             director._stamp(sb, uid, create=True, origin="import")
             sbs.append(sb)

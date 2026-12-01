@@ -22,13 +22,13 @@ NS = "director"
 
 # entity_type -> (container_key, id_field, id_prefix)。§3 實體＋§1.1 ID 格式。
 LIST_ENTITIES: dict[str, tuple[str, str, str]] = {
-    "source_documents": ("source_documents", "id", "src_"),
-    "shots": ("shots", "shot_id", "sh_"),
-    "characters": ("characters", "character_id", "chr_"),
-    "scenes": ("scenes", "scene_id", "scn_"),
-    "storyboards": ("storyboards", "storyboard_id", "sb_"),
-    "narration": ("narration", "narration_id", "nar_"),
-    "skill_references": ("skill_references", "id", "skr_"),
+    "source_documents": ("source_documents", "id", "src"),
+    "shots": ("shots", "shot_id", "sh"),
+    "characters": ("characters", "character_id", "chr"),
+    "scenes": ("scenes", "scene_id", "scn"),
+    "storyboards": ("storyboards", "storyboard_id", "sb"),
+    "narration": ("narration", "narration_id", "nar"),
+    "skill_references": ("skill_references", "id", "skr"),
 }
 
 # 單例區塊（匯入 merge 與 GET 摘要使用；M1 不提供個別 REST 更新端點）
