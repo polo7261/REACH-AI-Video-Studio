@@ -10,7 +10,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
+import ipaddress
+import json
 import secrets
+import socket
+import ssl
 import time
 import urllib.parse
 from datetime import timedelta
@@ -28,6 +33,7 @@ REFRESH_TTL_DAYS = 30              # §4.2：refresh 30 天
 CODE_TTL_SECONDS = 600             # 授權碼短時效、單次使用
 PENDING_TTL_SECONDS = 600
 GOOGLE_SCOPES = ("openid", "email", "profile")
+MAX_CID_RESPONSE = 64 * 1024       # M2C-09：CIMD 回應上限 64KB
 
 _OIDC_CACHE: dict = {}
 
@@ -107,16 +113,92 @@ def create_client(client_id: str, name: str, redirect_uris: list[str],
         return cur.fetchone()
 
 
-def _fetch_cid_metadata(client_id: str) -> dict:
-    """Client ID Metadata Document（fail-closed）：client_id 須為 https URL。"""
-    if not client_id.startswith("https://"):
-        raise OauthError("invalid_request", "未知 client_id", 400)
+def _is_blocked_ip(ip: str) -> bool:
+    """CIMD 抓取防護（M2C-09）：private／loopback／link-local／multicast／reserved／unspecified
+    一律封鎖（含 IPv6、IPv4-mapped）。非 IP → 封鎖（fail-closed）。"""
     try:
-        r = httpx.get(client_id, timeout=10, follow_redirects=False)
-        r.raise_for_status()
-        doc = r.json()
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return True
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return (addr.is_private or addr.is_loopback or addr.is_link_local
+            or addr.is_multicast or addr.is_reserved or addr.is_unspecified)
+
+
+def _resolve_public(host: str) -> str:
+    """解析 host → 回第一個公有 IP；解析失敗或全被封鎖 → OauthError（fail-closed）。"""
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        raise OauthError("invalid_request", "無法解析 client host", 400) from None
+    for info in infos:
+        ip = info[4][0]
+        if not _is_blocked_ip(ip):
+            return ip
+    raise OauthError("invalid_request", "client host 解析為保留位址", 400)
+
+
+def _pinned_https_get(ip: str, host: str, path: str, timeout: float = 5.0):
+    """以已驗證 IP 直連（SNI/Host 用原 host，防 DNS rebinding），回 (status, headers, body)。
+
+    只對 IP 建立連線，不使用 hostname 再解析；read 以 64KB+1 為上限（超限由呼叫端判定）。
+    """
+    ctx = ssl.create_default_context()
+    raw = socket.create_connection((ip, 443), timeout=timeout)
+    tls = ctx.wrap_socket(raw, server_hostname=host)
+    tls.settimeout(timeout)
+    conn = http.client.HTTPSConnection(host, timeout=timeout, context=ctx)
+    conn.sock = tls  # 注入已連線 socket（SNI=host），不觸發 connect()／二次 DNS
+    try:
+        conn.putrequest("GET", path)
+        conn.putheader("Accept", "application/json")
+        conn.putheader("User-Agent", "REACH-OAuth-AS/1.0")
+        conn.putheader("Connection", "close")
+        conn.endheaders()
+        resp = conn.getresponse()
+        status = resp.status
+        headers = {k.lower(): v for k, v in resp.getheaders()}
+        body = resp.read(MAX_CID_RESPONSE + 1)
+        return status, headers, body
+    finally:
+        conn.close()
+
+
+def _fetch_cid_metadata(client_id: str) -> dict:
+    """Client ID Metadata Document（fail-closed；M2C-09 SSRF 防護）。
+
+    只允許 https、443 埠；解析 DNS 後拒絕保留位址並以**解析後的 IP** 連線；
+    不追轉導（非 200 即拒）；Content-Type 須 JSON；回應上限 64KB；逾時 5s。
+    """
+    parsed = urllib.parse.urlsplit(client_id)
+    if parsed.scheme != "https":
+        raise OauthError("invalid_request", "client_id 須為 https URL", 400)
+    if parsed.port is not None and parsed.port != 443:
+        raise OauthError("invalid_request", "僅允許 443 埠", 400)
+    host = parsed.hostname
+    if not host:
+        raise OauthError("invalid_request", "未知 client_id", 400)
+    ip = _resolve_public(host)
+    path = parsed.path or "/"
+    if parsed.query:
+        path += "?" + parsed.query
+    try:
+        status, headers, body = _pinned_https_get(ip, host, path, timeout=5.0)
+    except OauthError:
+        raise
     except Exception:
-        raise OauthError("invalid_request", "無法取得 client metadata", 400)
+        raise OauthError("invalid_request", "無法取得 client metadata", 400) from None
+    if status != 200:
+        raise OauthError("invalid_request", "client metadata 取得失敗", 400)
+    if "application/json" not in (headers.get("content-type") or ""):
+        raise OauthError("invalid_request", "client metadata 非 JSON", 400)
+    if len(body) > MAX_CID_RESPONSE:
+        raise OauthError("invalid_request", "client metadata 回應過大", 400)
+    try:
+        doc = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise OauthError("invalid_request", "client metadata 非 JSON", 400) from None
     uris = [u for u in (doc.get("redirect_uris") or []) if isinstance(u, str)]
     if not uris or doc.get("token_endpoint_auth_method", "none") not in ("none", None):
         raise OauthError("invalid_request", "client metadata 不符需求", 400)

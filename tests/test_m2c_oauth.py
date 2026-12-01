@@ -370,11 +370,11 @@ class OauthM2cTest(unittest.TestCase):
                "token_endpoint_auth_method": "none",
                "grant_types": ["authorization_code", "refresh_token"],
                "response_types": ["code"], "client_name": "測試 Agent"}
-        resp = mock.Mock(status_code=200)
-        resp.json.return_value = doc
-        resp.raise_for_status = mock.Mock()
+        body = json.dumps(doc).encode()
         with mock.patch.dict(os.environ, {"OAUTH_CIMD_ENABLED": "true"}), \
-                mock.patch.object(self.oauth.httpx, "get", return_value=resp):
+                mock.patch.object(self.oauth, "_resolve_public", return_value="93.184.216.34"), \
+                mock.patch.object(self.oauth, "_pinned_https_get",
+                                  return_value=(200, {"content-type": "application/json"}, body)):
             v, ch = _pkce()
             r = self._authorize("https://agent.example/meta.json",
                                 "http://127.0.0.1:18888/callback", ch,
@@ -384,13 +384,53 @@ class OauthM2cTest(unittest.TestCase):
             cur.execute("SELECT kind FROM oauth_clients WHERE client_id=%s",
                         ("https://agent.example/meta.json",))
             self.assertEqual(cur.fetchone()["kind"], "cid-metadata")
-        # 取得失敗 → fail-closed
+        # 解析／抓取失敗 → fail-closed
         with mock.patch.dict(os.environ, {"OAUTH_CIMD_ENABLED": "true"}), \
-                mock.patch.object(self.oauth.httpx, "get",
-                                  side_effect=OSError("down")):
+                mock.patch.object(self.oauth, "_resolve_public",
+                                  side_effect=self.oauth.OauthError("invalid_request", "down", 400)):
             r2 = self._authorize("https://agent2.example/meta.json",
                                  "http://127.0.0.1:18888/callback", ch, scopes="director:read")
         self.assertEqual(r2.status_code, 400)
+
+    # ---- M2C-09：CIMD SSRF 防護 ----
+    def test_cimd_ssrf_ip_filter(self):
+        oauth = self.oauth
+        for ip in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "::1", "::ffff:127.0.0.1"):
+            self.assertTrue(oauth._is_blocked_ip(ip), ip)
+        self.assertFalse(oauth._is_blocked_ip("93.184.216.34"))
+
+    def test_cimd_ssrf_resolve_and_scheme_guard(self):
+        oauth = self.oauth
+        # 非 https、非 443 埠
+        for bad in ("http://x.test/meta.json", "https://x.test:8443/meta.json"):
+            with self.assertRaises(oauth.OauthError):
+                oauth._fetch_cid_metadata(bad)
+        # 解析到保留位址 → 拒絕（mock DNS，不連外）
+        with mock.patch.object(oauth.socket, "getaddrinfo",
+                               return_value=[(None, None, None, None, ("10.0.0.1", 443))]):
+            with self.assertRaises(oauth.OauthError):
+                oauth._fetch_cid_metadata("https://x.test/meta.json")
+
+    def test_cimd_ssrf_response_guard(self):
+        oauth = self.oauth
+        patch = mock.patch.object(oauth, "_resolve_public", return_value="93.184.216.34")
+        patch.start()
+        self.addCleanup(patch.stop)
+        # 重導（非 200）→ 拒絕
+        with mock.patch.object(oauth, "_pinned_https_get",
+                               return_value=(302, {"content-type": "application/json", "location": "http://evil"}, b"{}")):
+            with self.assertRaises(oauth.OauthError):
+                oauth._fetch_cid_metadata("https://x.test/meta.json")
+        # 超大回應 → 拒絕
+        with mock.patch.object(oauth, "_pinned_https_get",
+                               return_value=(200, {"content-type": "application/json"}, b"x" * (oauth.MAX_CID_RESPONSE + 1))):
+            with self.assertRaises(oauth.OauthError):
+                oauth._fetch_cid_metadata("https://x.test/meta.json")
+        # 非 JSON content-type → 拒絕
+        with mock.patch.object(oauth, "_pinned_https_get",
+                               return_value=(200, {"content-type": "text/html"}, b"<html>")):
+            with self.assertRaises(oauth.OauthError):
+                oauth._fetch_cid_metadata("https://x.test/meta.json")
 
     # ---- M2C-01：同意畫面（§1-2）----
     def test_consent_required_before_code(self):
