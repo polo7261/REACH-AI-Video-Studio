@@ -801,10 +801,17 @@ def api_config_test():
 
 
 def _visible_wids() -> set[str] | None:
-    """本人可見 workspace 集合（不透明字串，§2.1）；None = 不過濾（dev anon）。"""
+    """本人可見 workspace 集合（不透明字串，§2.1）；None = 不過濾（dev anon）。
+
+    M2a r1 P1：Bearer 帶 workspace_allowlist 時取交集（MCP_SERVER.md §5.1——清單型
+    API 也必須以同一交集過濾；交集為空集＝什麼都不回，不得回退成員全集）。"""
     if iam_http._dev_anonymous() or not g.get("user"):
         return None
-    return set(ws._roles_of(g.user["id"]).keys())
+    wids = set(ws._roles_of(g.user["id"]).keys())
+    principal = g.get("principal")
+    if principal is not None and principal.workspace_allowlist is not None:
+        wids &= principal.workspace_allowlist
+    return wids
 
 
 def _personal_wid() -> str | None:

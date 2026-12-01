@@ -154,6 +154,36 @@ class TokensIamTest(unittest.TestCase):
         r = self.c.get("/api/projects", headers={**H, "Authorization": f"Bearer {p_proj}"})
         self.assertEqual(r.status_code, 200, r.get_json())
 
+    # ---- r1 P1：清單型 API 也以 allowlist 交集過濾（MCP_SERVER.md §5.1）----
+    def test_projects_list_honors_allowlist(self):
+        # 同使用者屬 personal＋shared 兩 workspace；PAT 只允 shared → 列表只含 shared；
+        # ?workspace_id=<personal> → 404（不得回 B 的資料）
+        shared = "w_a1b2c3d4e5"
+        with self.db.tx() as cur:
+            cur.execute(
+                "INSERT INTO workspaces (id,name,type,created_by) VALUES (%s,'Shared FX','team',%s) "
+                "ON CONFLICT (id) DO NOTHING", (shared, self.b["id"]))
+            cur.execute(
+                "INSERT INTO workspace_members (workspace_id,user_id,role) VALUES (%s,%s,'owner') "
+                "ON CONFLICT DO NOTHING", (shared, self.b["id"]))
+        pt, _ = self._pat(scopes=("project:read", "project:create"), workspace_ids=[shared])
+        r = self.cb.post("/api/projects", json={"title": "屬 personal", "idea": "fx"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        r = self.cb.post("/api/projects", json={"title": "屬 shared", "idea": "fx", "workspace_id": shared}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        # session（未限縮）兩個都看得到
+        r = self.cb.get("/api/projects", headers=H)
+        titles = {p["title"] for p in r.get_json()["projects"]}
+        self.assertEqual(titles, {"屬 personal", "屬 shared"})
+        # PAT（限縮 shared）只看得到 shared
+        r = self.c.get("/api/projects", headers={**H, "Authorization": f"Bearer {pt}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual([p["title"] for p in r.get_json()["projects"]], ["屬 shared"])
+        # 指定 personal → 404（不在 allowlist）
+        r = self.c.get(f"/api/projects?workspace_id={self.b_personal}",
+                       headers={**H, "Authorization": f"Bearer {pt}"})
+        self.assertEqual(r.status_code, 404)
+
     def test_allowlist_workspace_isolation(self):
         # B 的 token 只允許自己的 personal（A1）；建一個 B 可見的第二工作區情境：
         # 對 b_personal 有成員資格 → 200；對任何其他 wid（allowlist 沒有）→ 404。
