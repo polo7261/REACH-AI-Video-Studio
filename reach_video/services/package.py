@@ -334,8 +334,26 @@ def _principal_key(principal: authz.Principal) -> str:
 
 
 def _find_asset_owner_workspace(av_id: str) -> Optional[str]:
-    """掃描 projects 與 director 找 asset_version_id 的 owner workspace_id（M1 無全域索引）。"""
+    """掃描 projects 與 director 找 asset_version_id 的 owner workspace_id（M1 無全域索引）。
+
+    F-09：只在正式 AssetVersion 容器精確比對——dict 位於鍵名以 ``_versions`` 結尾的
+    list（image_versions／video_versions 等，任意深度）內、其 ``asset_version_id``
+    與 av_id 相等。不做全文子字串搜尋（title／body 出現 id 不代表擁有）。"""
     import os as _os
+
+    def _hit(node: object, in_versions: bool) -> bool:
+        if isinstance(node, dict):
+            if in_versions and node.get("asset_version_id") == av_id:
+                return True
+            for k, v in node.items():
+                child_versions = isinstance(k, str) and k.endswith("_versions") and isinstance(v, list)
+                if _hit(v, child_versions):
+                    return True
+            return False
+        if isinstance(node, list):
+            return any(_hit(i, in_versions) for i in node)
+        return False
+
     for root in (store.PROJECTS, store.DIRECTOR):
         if not _os.path.isdir(root):
             continue
@@ -344,7 +362,7 @@ def _find_asset_owner_workspace(av_id: str) -> Optional[str]:
                 doc = json.loads(p.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if av_id in json.dumps(doc, ensure_ascii=False):
+            if _hit(doc, False):
                 return doc.get("workspace_id")
     return None
 

@@ -646,3 +646,43 @@ class F05SourceDocumentImmutableTest(PackageTestBase):
         self.assertEqual(d2["source_documents"][0]["classification"], "public")  # metadata 可改
         self.assertEqual(d2["source_documents"][0]["content"], "第一版內容")  # 內容不變
         self.assertNotIn("s1", r["result"]["updated"] or [])  # 內容相同不算 updated
+
+
+class F09AssetOwnerPreciseMatchTest(PackageTestBase):
+    """F-09：素材歸屬只在正式 AssetVersion 容器精確比對 asset_version_id。"""
+
+    def _pkg_with_av(self, av_id):
+        return _pkg(assets=[{"asset_ref": "a1", "existing_asset_version_id": av_id}])
+
+    def test_title_substring_is_not_owner(self):
+        # 只有 title 內文含該字串的文件 → 不是擁有者 → 404
+        doc_dir = self.tmp / "projects"
+        (doc_dir / "bbbbbbbbbbbb.json").write_text(json.dumps(
+            {"id": "bbbbbbbbbbbb", "title": "提到 av_fake_target 的專案", "rev": 0, "workspace_id": "w_fake"}), encoding="utf-8")
+        (doc_dir / "cccccccccccc.json").write_text(json.dumps(
+            {"id": "cccccccccccc", "description": "av_fake_target", "rev": 0, "workspace_id": "w_fake"}), encoding="utf-8")
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, self._pkg_with_av("av_fake_target"))
+        self.assertEqual((cm.exception.status, cm.exception.message[:20])[0], 404)
+        self.assertIn("不存在", cm.exception.message)
+
+    def test_versions_container_is_owner(self):
+        # 正式容器（shots[*].image_versions[*].asset_version_id）→ 找到 owner
+        doc_dir = self.tmp / "projects"
+        (doc_dir / "dddddddddddd.json").write_text(json.dumps(
+            {"id": "dddddddddddd", "title": "素材庫", "rev": 0, "workspace_id": "w_own",
+             "shots": [{"shot_id": "S1", "image_versions": [{"asset_version_id": "av_real_target"}]}]}),
+            encoding="utf-8")
+        # dev anon：不做 read 授權 → 應視為找到 owner（不 404）
+        r = package.import_package(self.principal, self._pkg_with_av("av_real_target"))
+        self.assertEqual(r["status"], "imported")
+        self.assertEqual(r["result"]["media"][0]["existing_asset_version_id"], "av_real_target")
+
+    def test_matching_text_in_body_but_not_in_container_is_not_owner(self):
+        # 文件 body 內有該 id 字串但無任何 *_versions 容器 → 不是 owner
+        (self.tmp / "projects" / "eeeeeeeeeeee.json").write_text(json.dumps(
+            {"id": "eeeeeeeeeeee", "rev": 0, "workspace_id": "w_fake",
+             "script": {"format": "markdown", "body": "見 av_body_only 說明"}}), encoding="utf-8")
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, self._pkg_with_av("av_body_only"))
+        self.assertEqual(cm.exception.status, 404)
