@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from reach_video import store
+from reach_video import store, workspace
 from reach_video.services import authz, director, idempotency
 
 DP = "dp_0123456789ab"
@@ -78,9 +78,10 @@ class DirectorStorageTest(unittest.TestCase):
 
     def test_entity_delete(self):
         dp = self._create()
-        director.upsert_entity(self.principal, dp["id"], "shots",
-                               {"shot_id": "sh_0123456789ab", "title": "鏡1"})
-        director.delete_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
+        e = director.upsert_entity(self.principal, dp["id"], "shots",
+                                   {"shot_id": "sh_0123456789ab", "title": "鏡1"})
+        director.delete_entity(self.principal, dp["id"], "shots", "sh_0123456789ab",
+                               expected_revision=e["revision"])  # F-10：需 expected_revision
         self.assertEqual(director.get_entities(self.principal, dp["id"], "shots"), [])
 
     def test_list_projects_excludes_regular_projects(self):
@@ -293,3 +294,36 @@ def _start(self, tmp):
     for p in ps:
         p.start()
         self.addCleanup(p.stop)
+
+
+class F10DeleteExpectedRevisionTest(unittest.TestCase):
+    """F-10：實體 DELETE 必須帶 expected_revision，鎖內比對；不符 409、缺少 422。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1f10_"))
+        for d in ("director", "projects", "jobs", "media", "idempotency"):
+            (self.tmp / d).mkdir(parents=True, exist_ok=True)
+        _start(self, self.tmp)
+        p = authz.Principal(user_id=None)
+        self.p = p
+        self.dp = director.create_project(p, title="F10")
+        self.e = director.upsert_entity(p, self.dp["id"], "shots",
+                                        {"shot_id": "sh_0123456789ab", "title": "鏡1"})
+
+    def test_delete_missing_expected_revision_422(self):
+        with self.assertRaises(director.DirectorError) as cm:
+            director.delete_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab")
+        self.assertEqual(cm.exception.status, 422)
+        self.assertIsNotNone(director.get_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab"))
+
+    def test_delete_stale_revision_409_entity_kept(self):
+        with self.assertRaises(director.RevisionConflict):
+            director.delete_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab",
+                                   expected_revision=self.e["revision"] + 5)
+        self.assertIsNotNone(director.get_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab"))
+
+    def test_delete_with_current_revision_ok(self):
+        director.delete_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab",
+                               expected_revision=self.e["revision"])
+        with self.assertRaises(workspace.not_found().__class__):
+            director.get_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab")

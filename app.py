@@ -4120,7 +4120,13 @@ def api_director_entity_put(dp_id: str, entity_type: str, entity_id: str):
 @app.delete("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
 @ws.requires("director:delete")
 def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
-    svc_director.delete_entity(_director_principal(), dp_id, entity_type, entity_id)
+    # F-10：DELETE 需 expected_revision（JSON body 或 query；鎖內比對實體 revision）
+    body = request.get_json(silent=True) or {}
+    expected = body.get("expected_revision")
+    if expected is None:
+        expected = request.args.get("expected_revision", type=int)
+    svc_director.delete_entity(_director_principal(), dp_id, entity_type, entity_id,
+                               expected_revision=expected)
     return jsonify(ok=True)
 
 
