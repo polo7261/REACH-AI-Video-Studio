@@ -222,6 +222,9 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
             cur.execute("DELETE FROM invitations WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
             from reach_video.iam import tokens as _tokens
             _tokens.revoke_all_for_user(user_id, ip=ip, cur=cur)
+            # M2C-05：停用／改權限 → 作廢未兌換的 authorization code（同一交易）
+            from reach_video.iam import oauth as _oauth
+            _oauth.revoke_codes_for_user(user_id, cur=cur)
         audit(cur, "user_update", actor["id"], str(user_id), ip, {"status": status, "role": role})
         return public_user(updated)
 
@@ -366,6 +369,9 @@ def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> N
     # M2-2：改密碼 → 撤銷該使用者全部 PAT（沿用 session 撤銷時機；同一交易）
     from reach_video.iam import tokens as _tokens
     _tokens.revoke_all_for_user(user_id, cur=cur)
+    # M2C-05：改密碼 → 作廢未兌換的 authorization code（同一交易）
+    from reach_video.iam import oauth as _oauth
+    _oauth.revoke_codes_for_user(user_id, cur=cur)
 
 
 # ------------------------------------------------------------------ invitations / reset

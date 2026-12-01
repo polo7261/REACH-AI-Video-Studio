@@ -576,6 +576,41 @@ class OauthM2cTest(unittest.TestCase):
             "grant_type": "refresh_token", "refresh_token": body["refresh_token"], "client_id": cid})
         self.assertEqual(rot.status_code, 400)
 
+    # ---- M2C-05：改密碼／停用 → 作廢未兌換 code ----
+    def test_password_change_revokes_unexchanged_code(self):
+        """預取 code → 改密碼 → 兌換失敗（未兌換的 authorization code 同步作廢）。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        self.service.change_password(self.a, PW, "new-correct-horse-battery", None, ip="")
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 400, tok.get_json())
+        self.assertEqual(tok.get_json()["error"], "invalid_grant")
+
+    def test_disable_user_revokes_unexchanged_code(self):
+        """預取 code → 停用 → 兌換失敗。"""
+        inv = self.service.create_invitation(self.a | {"system_role": "owner"}, "m2@example.com", "member")
+        m = self.service.redeem(inv["token"], PW)
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"], user=m)
+        cm = self.appmod.app.test_client()
+        self.appmod.iam_http._attempts.clear()
+        r = cm.post("/api/auth/login", json={"email": "m2@example.com", "password": PW}, headers=H)
+        assert r.status_code == 200, r.get_json()
+        v, ch = _pkce()
+        r = cm.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                   f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                   f"&scope=director:read&state=s&code_challenge={ch}&code_challenge_method=S256"
+                   f"&resource={urllib.parse.quote(ISSUER + '/mcp', safe='')}")
+        self.assertEqual(r.status_code, 302, r.get_json())
+        code = _qs(r.headers["Location"])["code"]
+        self.service.update_user(self.a | {"system_role": "owner"}, m["id"], status="disabled",
+                                 role=None, display_name=None, ip="")
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 400, tok.get_json())
+        self.assertEqual(tok.get_json()["error"], "invalid_grant")
+
 
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
 class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):

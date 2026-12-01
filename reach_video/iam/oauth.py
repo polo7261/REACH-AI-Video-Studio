@@ -335,6 +335,21 @@ def bind_identity(user_id: int, iss: str, sub: str, email: str, ip: str = "") ->
         audit(cur, "oauth.identity_bind", user_id, f"{iss}|{sub}", ip, {"email": email})
 
 
+def revoke_codes_for_user(user_id: int, cur=None) -> int:
+    """作廢該使用者未兌換的 authorization code（M2C-05：改密碼／停用／改權限同步掛鉤）。
+
+    cur 傳入時沿用呼叫者的交易；未傳入自開交易。
+    """
+    def _do(c) -> int:
+        c.execute("DELETE FROM oauth_codes WHERE user_id = %s AND used_at IS NULL", (user_id,))
+        return c.rowcount
+
+    if cur is not None:
+        return _do(cur)
+    with tx() as c:
+        return _do(c)
+
+
 # ------------------------------------------------------------------ token 發放
 def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: str,
                      family_id: int | None = None, cur=None) -> tuple[str, str, int]:
