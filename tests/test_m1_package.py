@@ -394,3 +394,34 @@ class CrossProjectTest(PackageTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class F11ZipStreamFirstTest(PackageTestBase):
+    """F-11：REST 不得自行 zf.read("package.json")——safe_extract 先行、從已驗證成員取 JSON。"""
+
+    def test_route_bounded_extract_rejects_bomb_before_read(self):
+        import app as appmod
+        # 宣告 600MB 的 package.json（壓縮後極小）：safe_extract 應在單檔上限即 422；
+        # 若路由仍走 zf.read（無界）→ 此 mock 直接引爆（500），測試失敗。
+        big = b"0" * 600_000_000
+        z = _zip({"package.json": big})
+        with mock.patch.object(zipfile.ZipFile, "read",
+                               side_effect=AssertionError("route must not call zf.read")):
+            r = self.c_post_zip(appmod, z)
+        self.assertEqual(r.status_code, 422, r.get_data(as_text=True)[:200])
+
+    def test_route_reuses_validated_members(self):
+        import app as appmod
+        pkg = {"manifest": {"schema_version": "1.0.0", "title": "F11", "created_at": "2026-12-01T00:00:00Z"},
+               "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}
+        z = _zip({"package.json": json.dumps(pkg).encode()})
+        r = self.c_post_zip(appmod, z)
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True)[:300])
+        self.assertEqual(r.get_json()["status"], "imported")
+
+    @staticmethod
+    def c_post_zip(appmod, zip_bytes: bytes):
+        c = appmod.app.test_client()
+        return c.post("/api/director/projects/new/import",
+                      data={"package": (io.BytesIO(zip_bytes), "pkg.zip")},
+                      content_type="multipart/form-data")

@@ -213,6 +213,16 @@ def safe_extract(zip_bytes: bytes, limits: Optional[ExtractLimits] = None) -> di
     return out
 
 
+def package_from_entries(entries: dict[str, bytes]) -> dict:
+    """F-11：從「已通過 safe_extract 驗證的成員」取 package.json（不得自行 zf.read 無界解壓）。"""
+    if "package.json" not in entries:
+        raise director.DirectorError(422, "validation_failed", "ZIP 缺少 package.json")
+    try:
+        return json.loads(entries["package.json"].decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise director.DirectorError(422, "validation_failed", f"package.json 非有效 JSON：{exc}")
+
+
 def load_package_from_zip(zip_bytes: bytes) -> dict:
     """§1 承載格式：從 ZIP 取出 package.json（完整 §7 檢查由 import_package 的 safe_extract 執行）。"""
     try:
@@ -465,7 +475,8 @@ def _materialize_assets(principal: authz.Principal, package: dict, zip_entries: 
 def import_package(principal: authz.Principal, package: dict, *,
                    project_id: Optional[str] = None, idempotency_key: Optional[str] = None,
                    expected_revision: Optional[int] = None, dry_run: bool = False,
-                   zip_bytes: Optional[bytes] = None) -> dict:
+                   zip_bytes: Optional[bytes] = None,
+                   zip_entries: Optional[dict[str, bytes]] = None) -> dict:
     """匯入 Production Package。
 
     - dry_run=True：只回 Preview（不落盤、不搶佔）。
@@ -485,8 +496,10 @@ def import_package(principal: authz.Principal, package: dict, *,
     if dry_run:
         return preview(principal, package, project_id)
 
-    # 解壓 ZIP（媒體先於任何 JSON；§6.2 step 1）
-    zip_entries = safe_extract(zip_bytes) if zip_bytes is not None else {}
+    # 解壓 ZIP（媒體先於任何 JSON；§6.2 step 1）。REST 已先 safe_extract → 重用其結果，
+    # 不得二次解壓；直接呼叫端仍可傳 zip_bytes（內部串流解壓，同樣受限）。
+    if zip_entries is None:
+        zip_entries = safe_extract(zip_bytes) if zip_bytes is not None else {}
 
     # 冪等搶佔（建立專案／檔案之前）
     import_id = director.new_id("imp")

@@ -4072,12 +4072,16 @@ def api_director_import(dp_id: str):
     project_id = None if dp_id in ("new", "null", "") else dp_id
     idem_key = request.headers.get("Idempotency-Key")
     zip_bytes = None
+    zip_entries = None
     if "package" in request.files:
         f = request.files["package"]
         if not (f.filename or "").lower().endswith(".zip"):
             return jsonify(error="只接受 .zip 上傳"), 422
         zip_bytes = f.read()
-        package = svc_package.load_package_from_zip(zip_bytes)
+        # F-11：先受限串流解壓（§7 全部檢查），再從已驗證成員取 package.json——
+        # 不得自行 zf.read("package.json") 無界解壓。
+        zip_entries = svc_package.safe_extract(zip_bytes)
+        package = svc_package.package_from_entries(zip_entries)
         expected = request.form.get("expected_revision", type=int) if project_id else None
         dry_run = request.form.get("dry_run") == "true" or request.args.get("dry_run") == "true"
     else:
@@ -4092,7 +4096,7 @@ def api_director_import(dp_id: str):
                                         idempotency_key=idem_key,
                                         expected_revision=expected,
                                         dry_run=dry_run,
-                                        zip_bytes=zip_bytes)
+                                        zip_entries=zip_entries)
     return jsonify(result)
 
 
