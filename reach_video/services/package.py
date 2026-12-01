@@ -721,9 +721,11 @@ def import_package(principal: authz.Principal, package: dict, *,
         director._check_revision(dp_pre.get("rev"), expected_revision)
 
     # 媒體：F-08——授權/revision 預檢已過 → 只規劃＋寫 staging（鎖外）；正式位置在鎖內發布
+    # r2-medium-2：staging 亦在 try/finally 內——寫入失敗同樣清理，不殘留
     plan = _plan_media(principal, package, zip_entries)
-    staging = _stage_media(plan, zip_entries, dp_id, import_id)
+    staging: Path | None = None
     try:
+        staging = _stage_media(plan, zip_entries, dp_id, import_id)
         with store.document_lock(director.NS, dp_id):
             # 6b：鎖內再查——已提交本 import_id 的 receipt → 回原 receipt，不重做；
             # create_new 但檔案已存在且無此 receipt → 409，不得覆寫。
@@ -782,7 +784,8 @@ def import_package(principal: authz.Principal, package: dict, *,
                 receipt["revision_after"] = saved.get("rev")
                 store.save_document(director.NS, dp_id, dp, create=create_new)
     finally:
-        shutil.rmtree(staging, ignore_errors=True)  # staging 清理（成功已發布／失敗不殘留）
+        # r2-medium-2：無論成功（已發布）或失敗（含 _stage_media 中途 raise）皆清該次 staging
+        shutil.rmtree(staging_root(dp_id) / import_id, ignore_errors=True)
 
     if idem_key:
         idempotency.complete(principal_key, OPERATION, idem_key, receipt)

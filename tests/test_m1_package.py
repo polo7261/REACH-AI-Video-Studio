@@ -707,3 +707,26 @@ class R2MediumSourceKeyBypassTest(PackageTestBase):
                                                            "content_hash": "whatever"}]),
                                    project_id=dp["id"], expected_revision=d["rev"])
         self.assertEqual((cm.exception.status, cm.exception.code), (422, "source_immutable"))
+
+
+class R2MediumStagingCleanupTest(PackageTestBase):
+    """r2-medium-2：_stage_media 失敗須清掉 staging 殘檔（反覆失敗不得占用磁碟）。"""
+
+    def test_stage_failure_cleans_staging(self):
+        dp = director.create_project(self.principal, title="R2M2")
+        from reach_video.services import package as pkgmod
+
+        def partial_stage(plan, zip_entries, dp_id, import_id):
+            st = pkgmod.staging_root(dp_id) / import_id
+            st.mkdir(parents=True, exist_ok=True)
+            (st / "orphan.bin").write_bytes(b"partial")
+            raise director.DirectorError(422, "validation_failed", "staging 驗證失敗")
+
+        with mock.patch.object(pkgmod, "_stage_media", side_effect=partial_stage):
+            with self.assertRaises(director.DirectorError) as cm:
+                pkgmod.import_package(self.principal, _pkg(), project_id=dp["id"],
+                                      expected_revision=dp["rev"])
+        self.assertEqual(cm.exception.status, 422)
+        # staging 根目錄不得殘留任何檔案（反覆失敗不得占用磁碟）
+        root = pkgmod.staging_root(dp["id"])
+        self.assertFalse(any(root.iterdir()), list(root.rglob("*")))
