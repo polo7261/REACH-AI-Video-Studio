@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from reach_video import store
+from reach_video import store, workspace
 from reach_video.services import authz, director, idempotency, package
 
 
@@ -298,8 +298,9 @@ class CommitOrderTest(PackageTestBase):
             with self.assertRaises(RuntimeError):
                 package.import_package(self.principal, p, idempotency_key="k1", zip_bytes=z)
         self.assertEqual(self._dp_files(), [])  # 無 JSON → 無失效引用
-        # 媒體殘留於 media/director/<dp>/
-        media_dirs = [d.name for d in (self.tmp / "media" / "director").iterdir() if d.is_dir()]
+        # 媒體殘留於 media/director/<dp>/（.staging/ 為 staging 根，非專案目錄）
+        media_dirs = [d.name for d in (self.tmp / "media" / "director").iterdir()
+                      if d.is_dir() and d.name != ".staging"]
         self.assertEqual(len(media_dirs), 1, media_dirs)
         self.assertEqual(len(package.orphan_media(media_dirs[0])), 1)
 
@@ -492,3 +493,62 @@ class F02RequestEnvelopeHashTest(PackageTestBase):
         self.dp_id = self._dp_files_key()
         self._expect_409(pkg=self._full_pkg(with_sha=False), expected_revision=self.rev + 5,
                          zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16}))
+
+
+class F08MediaAfterAuthzTest(PackageTestBase):
+    """F-08：媒體落盤須在授權與 revision 檢查之後；失敗時正式媒體目錄零新檔、staging 清空。"""
+
+    def _asset_pkg(self):
+        return _pkg(assets=[{"asset_ref": "a1", "path": "shot1.png", "kind": "image"}])
+
+    def test_stale_revision_leaves_no_media_files(self):
+        dp = director.create_project(self.principal, title="F08")
+        z = _zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16})
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, self._asset_pkg(), project_id=dp["id"],
+                                   expected_revision=dp["rev"] + 99, zip_bytes=z)
+        self.assertEqual(cm.exception.status, 409)
+        root = director.media_root(dp["id"])
+        self.assertEqual([p.name for p in root.rglob("*") if p.is_file()], [])
+        # staging 亦已清空
+        staging = root.parent / ".staging"
+        self.assertFalse(staging.exists() or any(staging.rglob("*")), list(staging.rglob("*")) if staging.exists() else [])
+
+    def test_unauthorized_leaves_no_media_files(self):
+        dp = director.create_project(self.principal, title="F08b")
+        z = _zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16})
+        with mock.patch.object(director, "_dev_anonymous", return_value=False), \
+             mock.patch.object(workspace, "authorize",
+                               side_effect=workspace.forbidden()):
+            p = authz.Principal(user_id=1)
+            with self.assertRaises(workspace.AuthzError):
+                package.import_package(p, self._asset_pkg(), project_id=dp["id"],
+                                       expected_revision=dp["rev"], zip_bytes=z)
+        root = director.media_root(dp["id"])
+        self.assertEqual([p2.name for p2 in root.rglob("*") if p2.is_file()], [])
+
+    def test_media_not_published_when_lock_recheck_fails(self):
+        """precheck 後、鎖內檢查前被併發寫入推進 rev → 鎖內 409，正式媒體目錄零新檔。"""
+        import contextlib
+        dp = director.create_project(self.principal, title="F08c")
+        z = _zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16})
+        orig_lock = store.document_lock
+
+        @contextlib.contextmanager
+        def bump_lock(ns, dp_id):
+            with orig_lock(ns, dp_id):
+                # 直接寫檔（不得走 store.save_document——其內部會再進 document_lock → 遞迴）
+                f = store.DIRECTOR / f"{dp_id}.json"
+                d = json.loads(f.read_text(encoding="utf-8"))
+                d["title"] = "被併發改寫"
+                d["rev"] = int(d.get("rev") or 0) + 1  # 併發寫入：rev +1
+                f.write_text(json.dumps(d, ensure_ascii=False))
+                yield
+
+        with mock.patch.object(store, "document_lock", bump_lock):
+            with self.assertRaises(director.DirectorError) as cm:
+                package.import_package(self.principal, self._asset_pkg(), project_id=dp["id"],
+                                       expected_revision=dp["rev"], zip_bytes=z)
+        self.assertEqual(cm.exception.status, 409)
+        root = director.media_root(dp["id"])
+        self.assertEqual([p.name for p in root.iterdir() if p.is_file()], [])

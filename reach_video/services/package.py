@@ -15,7 +15,9 @@ import copy
 import hashlib
 import io
 import json
+import os
 import re
+import shutil
 import stat
 import zipfile
 from dataclasses import dataclass
@@ -481,18 +483,9 @@ def orphan_media(dp_id: str) -> list[str]:
                   if p.is_file() and p.name not in referenced)
 
 
-def _content_address(data: bytes, ext: str, dp_id: str) -> str:
-    """內容定址檔名 <sha256前16碼>.<ext>；同內容重複 rename 冪等。"""
-    name = f"{hashlib.sha256(data).hexdigest()[:16]}{ext.lower()}"
-    dest = director.media_root(dp_id) / name
-    if not dest.exists():
-        dest.write_bytes(data)
-    return name
-
-
-def _materialize_assets(principal: authz.Principal, package: dict, zip_entries: dict[str, bytes],
-                        dp_id: str) -> list[dict]:
-    media: list[dict] = []
+def _plan_media(principal: authz.Principal, package: dict, zip_entries: dict[str, bytes]) -> list[dict]:
+    """F-08：只驗證與規劃媒體（跨專案授權、magic bytes、sha256），不落盤。"""
+    plan: list[dict] = []
     for a in (package.get("assets") or []):
         if not isinstance(a, dict):
             continue
@@ -500,8 +493,8 @@ def _materialize_assets(principal: authz.Principal, package: dict, zip_entries: 
         if a.get("existing_asset_version_id"):
             av = a["existing_asset_version_id"]
             _require_existing_asset(principal, av)
-            media.append({"asset_ref": ref, "existing_asset_version_id": av,
-                          "role": a.get("role"), "kind": a.get("kind")})
+            plan.append({"asset_ref": ref, "existing_asset_version_id": av,
+                         "role": a.get("role"), "kind": a.get("kind")})
             continue
         path = a.get("path")
         if not path:
@@ -515,10 +508,79 @@ def _materialize_assets(principal: authz.Principal, package: dict, zip_entries: 
             raise director.DirectorError(422, "validation_failed", f"asset {ref} sha256 不符")
         ext = Path(path).suffix
         kind = check_media(data, ext, a.get("kind"))
-        fname = _content_address(data, ext, dp_id)
-        media.append({"asset_ref": ref, "file": fname, "sha256": sha, "kind": kind,
-                      "role": a.get("role")})
+        plan.append({"asset_ref": ref, "zip_path": path, "sha256": sha, "ext": ext,
+                     "kind": kind, "role": a.get("role")})
+    return plan
+
+
+def staging_root(dp_id: str) -> Path:
+    """媒體 staging 根（data/media/director/.staging/<import_id>/；正式目錄之外）。"""
+    return director.media_root(dp_id).parent / ".staging"
+
+
+def _stage_media(plan: list[dict], zip_entries: dict[str, bytes], dp_id: str,
+                 import_id: str) -> Path:
+    """流程 step 5：寫入 .staging/<import_id>/ 並逐檔驗證（F-01/F-08：正式目錄零新檔）。"""
+    staging = staging_root(dp_id) / import_id
+    staging.mkdir(parents=True, exist_ok=True)
+    for m in plan:
+        if "zip_path" not in m:
+            continue
+        data = zip_entries[m["zip_path"]]
+        sp = staging / f"{m['sha256'][:16]}{m['ext'].lower()}"
+        sp.write_bytes(data)
+        if hashlib.sha256(sp.read_bytes()).hexdigest() != m["sha256"]:
+            raise director.DirectorError(422, "validation_failed",
+                                         f"staging 寫入驗證失敗：{m['zip_path']}")
+    return staging
+
+
+def _publish_media(plan: list[dict], dp_id: str, staging: Path) -> list[dict]:
+    """流程 step 6（鎖內）：staging → 內容定址正式位置（os.replace 原子發布）。
+    正式位置已有同名檔：驗 sha256，不符以 staging 版本覆蓋（F-01：修復截斷殘檔）。"""
+    media: list[dict] = []
+    for m in plan:
+        if "zip_path" not in m:
+            media.append({k: m[k] for k in ("asset_ref", "existing_asset_version_id",
+                                            "role", "kind") if k in m})
+            continue
+        fname = f"{m['sha256'][:16]}{m['ext'].lower()}"
+        dest = director.media_root(dp_id) / fname
+        intact = False
+        if dest.exists():
+            try:
+                intact = hashlib.sha256(dest.read_bytes()).hexdigest() == m["sha256"]
+            except OSError:
+                intact = False
+        if not intact:
+            os.replace(staging / fname, dest)
+        media.append({"asset_ref": m["asset_ref"], "file": fname, "sha256": m["sha256"],
+                      "kind": m["kind"], "role": m["role"]})
     return media
+
+
+def _content_address(data: bytes, ext: str, dp_id: str) -> str:
+    """內容定址檔名 <sha256前16碼>.<ext>；同內容重複 rename 冪等。"""
+    name = f"{hashlib.sha256(data).hexdigest()[:16]}{ext.lower()}"
+    dest = director.media_root(dp_id) / name
+    if not dest.exists():
+        dest.write_bytes(data)
+    return name
+
+
+def _materialize_assets(principal: authz.Principal, package: dict, zip_entries: dict[str, bytes],
+                        dp_id: str) -> list[dict]:
+    """（F-08 前的舊路徑，保留給直接呼叫端；REST/新流程走 _plan_media＋staging。）"""
+    plan = _plan_media(principal, package, zip_entries)
+    for m in plan:
+        if "zip_path" not in m:
+            continue
+        data = zip_entries[m["zip_path"]]
+        fname = _content_address(data, m["ext"], dp_id)
+        m["file"] = fname
+    return [{k: m[k] for k in ("asset_ref", "file", "sha256", "kind", "role",
+                               "existing_asset_version_id") if k in m}
+            for m in plan]
 
 
 def import_package(principal: authz.Principal, package: dict, *,
@@ -594,65 +656,68 @@ def import_package(principal: authz.Principal, package: dict, *,
         dp_pre = director._load(dp_id)
         director._check_revision(dp_pre.get("rev"), expected_revision)
 
-    # 媒體先（內容定址，§6.2 step 2）；此時 JSON 尚未寫 → 崩潰只留無引用媒體
-    media = _materialize_assets(principal, package, zip_entries, dp_id)
-
-    # 套用 merge＋JSON 提交（唯一提交點 §6.2 step 3）；授權與 revision 檢查在鎖內、
-    # 與寫入同一原子範圍（避免 expected_revision 檢查與寫入之間被併發寫入穿越）。
-    with store.document_lock(director.NS, dp_id):
-        # 6b：鎖內再查——已提交本 import_id 的 receipt → 回原 receipt，不重做；
-        # create_new 但檔案已存在且無此 receipt → 409，不得覆寫。
-        try:
-            existing = store.load_document(director.NS, dp_id)
-        except (FileNotFoundError, ValueError):
-            existing = None
-        if existing is not None:
-            rec = (existing.get("import_receipts") or {}).get(import_id)
-            if rec is not None:
-                _reauthorize_result_target(principal, rec)  # F-07
-                if idem_key:
-                    idempotency.complete(principal_key, OPERATION, idem_key, rec)
-                return {"status": "done", "result": rec}
+    # 媒體：F-08——授權/revision 預檢已過 → 只規劃＋寫 staging（鎖外）；正式位置在鎖內發布
+    plan = _plan_media(principal, package, zip_entries)
+    staging = _stage_media(plan, zip_entries, dp_id, import_id)
+    try:
+        with store.document_lock(director.NS, dp_id):
+            # 6b：鎖內再查——已提交本 import_id 的 receipt → 回原 receipt，不重做；
+            # create_new 但檔案已存在且無此 receipt → 409，不得覆寫。
+            try:
+                existing = store.load_document(director.NS, dp_id)
+            except (FileNotFoundError, ValueError):
+                existing = None
+            if existing is not None:
+                rec = (existing.get("import_receipts") or {}).get(import_id)
+                if rec is not None:
+                    _reauthorize_result_target(principal, rec)  # F-07
+                    if idem_key:
+                        idempotency.complete(principal_key, OPERATION, idem_key, rec)
+                    return {"status": "done", "result": rec}
+                if create_new:
+                    raise director.DirectorError(409, "conflict", "專案已存在，不得覆寫")
             if create_new:
-                raise director.DirectorError(409, "conflict", "專案已存在，不得覆寫")
-        if create_new:
-            title = (package.get("manifest") or {}).get("title") or "匯入專案"
-            target = (package.get("manifest") or {}).get("target")
-            dp = director._empty_document(dp_id, title, None, principal.user_id, target)
-            if not director._dev_anonymous() and principal.user_id is not None:
-                me = workspace.personal_workspace(principal.user_id)
-                if me is None:
-                    raise director.DirectorError(409, "personal_workspace_missing",
-                                                 "個人工作區尚未建立")
-                dp["workspace_id"] = me["id"]
-        else:
-            dp = director._load(dp_id)  # 鎖內重讀
-            director._require(principal, "write", dp)
-            director._check_revision(dp.get("rev"), expected_revision)
-        id_map: dict = {}
-        created, updated, deleted = _apply_merge(dp, package, warnings, id_map)
-        rev_before = int(dp.get("rev") or 0)
-        receipt = {
-            "import_id": import_id,
-            "idempotency_key": idem_key,
-            "request_sha256": request_sha,
-            "project_id": dp_id,
-            "id_map": id_map,
-            "created": created,
-            "updated": updated,
-            "deleted": deleted,
-            "warnings": warnings,
-            "media": media,
-            "revision_after": rev_before + 1,  # 預先計算（值未變時在校正分支調整）
-            "committed_at": _now(),
-        }
-        dp.setdefault("import_receipts", {})[import_id] = receipt
-        # 唯一提交點：JSON 原子寫（§6.2 step 3）
-        saved = store.save_document(director.NS, dp_id, dp, create=create_new)
-        if saved.get("rev") != rev_before + 1:
-            # save_document 因值未變未推進 rev → 以實際值校正並一併持久化（同一鎖內）
-            receipt["revision_after"] = saved.get("rev")
-            store.save_document(director.NS, dp_id, dp, create=create_new)
+                title = (package.get("manifest") or {}).get("title") or "匯入專案"
+                target = (package.get("manifest") or {}).get("target")
+                dp = director._empty_document(dp_id, title, None, principal.user_id, target)
+                if not director._dev_anonymous() and principal.user_id is not None:
+                    me = workspace.personal_workspace(principal.user_id)
+                    if me is None:
+                        raise director.DirectorError(409, "personal_workspace_missing",
+                                                     "個人工作區尚未建立")
+                    dp["workspace_id"] = me["id"]
+            else:
+                dp = director._load(dp_id)  # 鎖內重讀
+                director._require(principal, "write", dp)
+                director._check_revision(dp.get("rev"), expected_revision)
+            # 鎖內發布媒體（§6.2 step 2）：revision 授權檢查通過後 staging → 正式位置
+            media = _publish_media(plan, dp_id, staging)
+            id_map: dict = {}
+            created, updated, deleted = _apply_merge(dp, package, warnings, id_map)
+            rev_before = int(dp.get("rev") or 0)
+            receipt = {
+                "import_id": import_id,
+                "idempotency_key": idem_key,
+                "request_sha256": request_sha,
+                "project_id": dp_id,
+                "id_map": id_map,
+                "created": created,
+                "updated": updated,
+                "deleted": deleted,
+                "warnings": warnings,
+                "media": media,
+                "revision_after": rev_before + 1,  # 預先計算（值未變時在校正分支調整）
+                "committed_at": _now(),
+            }
+            dp.setdefault("import_receipts", {})[import_id] = receipt
+            # 唯一提交點：JSON 原子寫（§6.2 step 3）
+            saved = store.save_document(director.NS, dp_id, dp, create=create_new)
+            if saved.get("rev") != rev_before + 1:
+                # save_document 因值未變未推進 rev → 以實際值校正並一併持久化（同一鎖內）
+                receipt["revision_after"] = saved.get("rev")
+                store.save_document(director.NS, dp_id, dp, create=create_new)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)  # staging 清理（成功已發布／失敗不殘留）
 
     if idem_key:
         idempotency.complete(principal_key, OPERATION, idem_key, receipt)
