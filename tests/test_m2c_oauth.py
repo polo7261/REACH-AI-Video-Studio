@@ -92,7 +92,7 @@ class OauthM2cTest(unittest.TestCase):
     def setUp(self):
         with self.db.tx() as cur:
             cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, "
-                        "refresh_tokens, oauth_clients, oauth_codes, oauth_pending, oauth_grants "
+                        "refresh_tokens, oauth_clients, oauth_codes, oauth_pending, oauth_grants, user_identities "
                         "RESTART IDENTITY CASCADE")
         self.c = self.appmod.app.test_client()
         self.appmod.iam_http._attempts.clear()  # 每測試重置登入限流（本檔 login 次數多）
@@ -431,6 +431,57 @@ class OauthM2cTest(unittest.TestCase):
         self.assertEqual(dead.status_code, 400)
 
     # ---- Google OIDC（stub IdP）----
+    def _google_callback(self, anon, stub, cid, redirect, scopes="director:read director:write"):
+        """跑 authorize → /oauth/login/google → stub /auth → 回 callback 回應。"""
+        v, ch = _pkce()
+        r = anon.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                     f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                     f"&scope={urllib.parse.quote(scopes)}&state=st123"
+                     f"&code_challenge={ch}&code_challenge_method=S256"
+                     f"&resource={urllib.parse.quote(ISSUER + '/mcp', safe='')}")
+        self.assertEqual(r.status_code, 302, r.get_json())
+        g = anon.get(r.headers["Location"])
+        self.assertEqual(g.status_code, 302)
+        import httpx as _httpx
+        g2 = _httpx.get(g.headers["Location"], follow_redirects=False)
+        self.assertEqual(g2.status_code, 302, g2.text[:200])
+        cb_t = urllib.parse.urlsplit(g2.headers["Location"])
+        return anon.get(cb_t.path + "?" + cb_t.query)
+
+    def test_google_email_verified_required(self):
+        """M2C-04：email_verified=false → 拒絕、不建 session。"""
+        stub = _GoogleStub(email="a@example.com", email_verified=False)
+        stub.start()
+        try:
+            with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": stub.issuer,
+            }):
+                anon = self.appmod.app.test_client()
+                cid, redirect = self._client()
+                cb = self._google_callback(anon, stub, cid, redirect)
+                self.assertEqual(cb.status_code, 403, cb.get_json())
+                self.assertNotIn("reach_session", cb.headers.get("Set-Cookie", ""))
+        finally:
+            stub.stop()
+
+    def test_google_same_email_diff_sub_rejected(self):
+        """M2C-04：已綁定帳號只以 (iss,sub) 比對；同 email 不同 sub 不得登入已綁定帳號。"""
+        self.oauth.bind_identity(self.a["id"], "https://accounts.test", "bound-sub", "a@example.com")
+        stub = _GoogleStub(email="a@example.com", sub="other-sub")
+        stub.start()
+        try:
+            with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": stub.issuer,
+            }):
+                anon = self.appmod.app.test_client()
+                cid, redirect = self._client()
+                cb = self._google_callback(anon, stub, cid, redirect)
+                self.assertEqual(cb.status_code, 403, cb.get_json())
+        finally:
+            stub.stop()
+
     def test_google_flow_full(self):
         stub = _GoogleStub(email="a@example.com")
         stub.start()
@@ -558,7 +609,7 @@ class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         with self.db.tx() as cur:
             cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, refresh_tokens, "
-                        "oauth_clients, oauth_codes, oauth_pending, oauth_grants RESTART IDENTITY CASCADE")
+                        "oauth_clients, oauth_codes, oauth_pending, oauth_grants, user_identities RESTART IDENTITY CASCADE")
         self.c = self.appmod.app.test_client()
         self.appmod.iam_http._attempts.clear()
         self.a = self.service.bootstrap_owner("a@example.com", PW)
@@ -681,8 +732,8 @@ class _StubHandler(BaseHTTPRequestHandler):
             from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
             now = int(_t.time())
             idt = _pyjwt.encode(
-                {"iss": s.issuer, "aud": s.client_id, "sub": "stub-user",
-                 "email": s.email, "email_verified": True, "nonce": getattr(s, "nonce", ""),
+                {"iss": s.issuer, "aud": s.client_id, "sub": s.sub,
+                 "email": s.email, "email_verified": s.email_verified, "nonce": getattr(s, "nonce", ""),
                  "iat": now, "exp": now + 300},
                 s.key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
                 algorithm="RS256", headers={"kid": "stub-1"})
@@ -695,7 +746,8 @@ class _StubHandler(BaseHTTPRequestHandler):
 class _GoogleStub:
     """本機 stub Google OIDC：discovery／auth（302 帶固定 code）／token（回 RS256 id_token）／jwks。"""
 
-    def __init__(self, email: str, client_id: str = "google-app", issuer_reach: str = ISSUER):
+    def __init__(self, email: str, client_id: str = "google-app", issuer_reach: str = ISSUER,
+                 sub: str = "stub-user", email_verified: bool = True):
         import time
 
         from cryptography.hazmat.primitives.asymmetric import rsa
@@ -704,6 +756,8 @@ class _GoogleStub:
         self.email = email
         self.client_id = client_id
         self.issuer_reach = issuer_reach
+        self.sub = sub
+        self.email_verified = email_verified
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
         pub = self.key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
@@ -730,8 +784,8 @@ class _GoogleStub:
         from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
         now = int(time.time())
         self.id_token = pyjwt.encode(
-            {"iss": self.issuer, "aud": self.client_id, "sub": "stub-user", "email": self.email,
-             "email_verified": True, "nonce": "stub-nonce", "iat": now, "exp": now + 300},
+            {"iss": self.issuer, "aud": self.client_id, "sub": self.sub, "email": self.email,
+             "email_verified": self.email_verified, "nonce": "stub-nonce", "iat": now, "exp": now + 300},
             self.key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
             algorithm="RS256", headers={"kid": "stub-1"})
         self._srv = srv

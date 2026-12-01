@@ -336,13 +336,30 @@ def google_callback():
                               issuer=asvc.google_issuer())
         if pr and claims.get("nonce") != asvc.google_nonce_of(pr):
             return _iam_error(OauthError("invalid_request", "nonce 驗證失敗", 400))
-        email = service.normalize_email(claims.get("email", ""))
-        with db.tx() as cur:
-            cur.execute("SELECT * FROM users WHERE lower(email) = %s", (email,))
-            user = cur.fetchone()
-        if not user or user["status"] != "active":
+        # M2C-04：只接受 email_verified=true
+        if claims.get("email_verified") is not True:
             return jsonify({"error": "access_denied",
-                            "error_description": "此 Google 帳號未註冊 REACH（邀請制）"}), 403
+                            "error_description": "Google 帳號 email 未驗證"}), 403
+        iss = str(claims.get("iss") or asvc.google_issuer())
+        sub = str(claims.get("sub") or "")
+        if not sub:
+            return jsonify({"error": "access_denied",
+                            "error_description": "Google id_token 缺 sub"}), 403
+        # 已綁定 → 只以 (iss, sub) 比對，不再看 email
+        user = asvc.identity_user(iss, sub)
+        if not user:
+            # 首次：以 email 對映既有 active 帳號（email 相符且該帳號尚未綁定其他 sub）
+            email = service.normalize_email(claims.get("email", ""))
+            with db.tx() as cur:
+                cur.execute("SELECT * FROM users WHERE lower(email) = %s", (email,))
+                cand = cur.fetchone()
+            if (not cand or cand["status"] != "active"
+                    or (str(cand["email"] or "").lower() != email)
+                    or asvc.user_has_identity(cand["id"])):
+                return jsonify({"error": "access_denied",
+                                "error_description": "此 Google 帳號未註冊 REACH（邀請制）"}), 403
+            asvc.bind_identity(cand["id"], iss, sub, email, ip=_ip())
+            user = cand
         token = service.create_session(user["id"], _ip(), request.headers.get("User-Agent", ""))
         resp = redirect(f"/oauth/authorize?pr={pr}" if pr else "/")
         resp.set_cookie(COOKIE, token, max_age=service.SESSION_DAYS * 86400, httponly=True,

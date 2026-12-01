@@ -304,6 +304,37 @@ def db_user_active(user_id: int) -> dict | None:
     return row
 
 
+# ------------------------------------------------------------------ Google OIDC 身份綁定（M2C-04）
+def identity_user(iss: str, sub: str) -> dict | None:
+    """以 (iss, sub) 取得已綁定且 active 的 REACH 使用者；未綁定／停用回 None。"""
+    if not iss or not sub:
+        return None
+    with tx() as cur:
+        cur.execute(
+            "SELECT u.* FROM user_identities i JOIN users u ON u.id = i.user_id "
+            "WHERE i.iss = %s AND i.sub = %s", (iss, sub))
+        row = cur.fetchone()
+    if not row or row["status"] != "active":
+        return None
+    return row
+
+
+def user_has_identity(user_id: int) -> bool:
+    """該使用者是否已有任何 (iss, sub) 綁定（同 email 不同 sub 不得再綁）。"""
+    with tx() as cur:
+        cur.execute("SELECT 1 FROM user_identities WHERE user_id = %s LIMIT 1", (user_id,))
+        return cur.fetchone() is not None
+
+
+def bind_identity(user_id: int, iss: str, sub: str, email: str, ip: str = "") -> None:
+    """綁定 (iss, sub) → user（首次以 email 對映既有帳號時呼叫；寫稽核）。"""
+    with tx() as cur:
+        cur.execute(
+            "INSERT INTO user_identities (user_id, iss, sub) VALUES (%s, %s, %s) "
+            "ON CONFLICT (iss, sub) DO NOTHING", (user_id, iss, sub))
+        audit(cur, "oauth.identity_bind", user_id, f"{iss}|{sub}", ip, {"email": email})
+
+
 # ------------------------------------------------------------------ token 發放
 def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: str,
                      family_id: int | None = None, cur=None) -> tuple[str, str, int]:
