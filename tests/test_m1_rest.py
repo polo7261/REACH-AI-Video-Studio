@@ -226,3 +226,36 @@ class R2High1SourceUpsertRevisionTest(RestBase):
         self.assertEqual(r3.status_code, 200, r3.get_json())
         self.assertEqual(r3.get_json()["entity"]["revision"], rev + 1)
         self.assertEqual(r3.get_json()["entity"]["classification"], "public")
+
+
+class R2Medium3RevisionTypeTest(RestBase):
+    """r2-medium-3：expected_revision 非整數 → 422 invalid_expected_revision（非 500）。"""
+
+    def test_delete_non_integer_expected_revision_422(self):
+        dp = self._mk()
+        body = {"package": {"manifest": {"schema_version": "1.0.0", "title": "R3",
+                                         "created_at": "2026-12-01T00:00:00Z"},
+                            "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}}
+        r = self.c.post(f"/api/director/projects/{dp['id']}/import",
+                        json={**body, "expected_revision": dp["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        r2 = self.c.delete(f"/api/director/projects/{dp['id']}/entities/shots/sh_0123456789ab"
+                           "?expected_revision=abc", headers=H)
+        self.assertEqual(r2.status_code, 422, r2.get_json())
+        self.assertEqual(r2.get_json()["error"], "invalid_expected_revision")
+        # upsert 同樣集中防護
+        r3 = self.c.put(f"/api/director/projects/{dp['id']}/entities/shots/sh_0123456789ab",
+                        json={"shot_id": "sh_0123456789ab", "title": "改",
+                              "expected_revision": "abc"}, headers=H)
+        self.assertEqual(r3.status_code, 422, r3.get_json())
+
+    def test_delete_missing_expected_revision_still_422(self):
+        dp = self._mk()
+        body = {"package": {"manifest": {"schema_version": "1.0.0", "title": "R3b",
+                                         "created_at": "2026-12-01T00:00:00Z"},
+                            "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}}
+        r = self.c.post(f"/api/director/projects/{dp['id']}/import",
+                        json={**body, "expected_revision": dp["rev"]}, headers=H)
+        r2 = self.c.delete(f"/api/director/projects/{dp['id']}/entities/shots/sh_0123456789ab",
+                           headers=H)
+        self.assertEqual(r2.status_code, 422, r2.get_json())

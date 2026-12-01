@@ -113,7 +113,12 @@ def _entity_spec(entity_type: str) -> tuple[str, str, str]:
 def _check_revision(current: int, expected: Optional[int]) -> None:
     if expected is None:
         raise DirectorError(400, "missing_expected_revision", "更新需帶 expected_revision")
-    if int(current or 0) != int(expected):
+    try:
+        exp = int(expected)
+    except (TypeError, ValueError):
+        # r2-medium-3：集中型別驗證——非整數 422，不得落入未處理 ValueError（REST 500）
+        raise DirectorError(422, "invalid_expected_revision", "expected_revision 須為整數")
+    if int(current or 0) != exp:
         raise RevisionConflict(int(current or 0))
 
 

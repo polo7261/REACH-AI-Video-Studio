@@ -4123,8 +4123,9 @@ def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
     # F-10：DELETE 需 expected_revision（JSON body 或 query；鎖內比對實體 revision）
     body = request.get_json(silent=True) or {}
     expected = body.get("expected_revision")
-    if expected is None:
-        expected = request.args.get("expected_revision", type=int)
+    if expected is None and "expected_revision" in request.args:
+        # r2-medium-3：原樣傳字串，型別驗證交服務層（type=int 會把 "abc" 吞成 None）
+        expected = request.args["expected_revision"]
     svc_director.delete_entity(_director_principal(), dp_id, entity_type, entity_id,
                                expected_revision=expected)
     return jsonify(ok=True)
