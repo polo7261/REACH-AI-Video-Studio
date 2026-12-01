@@ -401,7 +401,8 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
             else:
                 if not mid:
                     item[id_field] = container[idx][id_field]
-                director._stamp(item, uid, create=False)
+                director._stamp(item, uid, create=False,
+                                base_revision=int(container[idx].get("revision") or 0))  # F-03
                 container[idx] = item
                 updated.append(item[id_field])
     # storyboard（單一物件 → storyboards 清單）
@@ -418,7 +419,8 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
             sbs.append(sb)
             created.append(sid)
         else:
-            director._stamp(sb, uid, create=False)
+            director._stamp(sb, uid, create=False,
+                            base_revision=int(sbs[idx].get("revision") or 0))  # F-03
             sbs[idx] = sb
             updated.append(sid)
     # 單例
@@ -426,8 +428,10 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
         obj = package.get(skey)
         if obj is None:
             continue
-        existed = dp.get(skey) is not None
-        director._stamp(obj, uid, create=not existed, origin="import")
+        existing_obj = dp.get(skey)
+        existed = existing_obj is not None
+        director._stamp(obj, uid, create=not existed, origin="import",
+                        base_revision=int((existing_obj or {}).get("revision") or 0) if existed else None)  # F-03
         dp[skey] = obj
         (updated if existed else created).append(obj.get("id") or skey)
     for rkey in REPLACE_SINGLETONS:

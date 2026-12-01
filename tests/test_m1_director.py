@@ -234,3 +234,62 @@ class F07EarlyReturnReauthzTest(unittest.TestCase):
         with self.assertRaises(self.workspace.AuthzError) as cm:
             self.pkgmod.import_package(self.principal, self.pkg, idempotency_key="k1")
         self.assertEqual(cm.exception.status, 404)
+
+
+class F03RevisionFromExistingTest(unittest.TestCase):
+    """F-03：實體 revision 一律「鎖內既有版本 + 1」，忽略輸入 revision。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1f03_"))
+        for d in ("director", "projects", "jobs", "media", "idempotency"):
+            (self.tmp / d).mkdir(parents=True, exist_ok=True)
+        _start(self, self.tmp)
+
+    def test_entity_revision_ignores_input_and_bumps_from_existing(self):
+        dp = director.create_project(authz.Principal(user_id=None), title="F03")
+        shot = {"shot_id": DP, "title": "v1"} if False else {"shot_id": "sh_0123456789ab", "title": "v1"}
+        e0 = director.upsert_entity(authz.Principal(user_id=None), dp["id"], "shots", dict(shot))
+        self.assertEqual(e0["revision"], 0)
+        # 輸入 payload 帶 revision=999 → 應忽略，用既有 0+1
+        up1 = dict(shot, title="v2", revision=999)
+        e1 = director.upsert_entity(authz.Principal(user_id=None), dp["id"], "shots", up1,
+                                    expected_revision=0)
+        self.assertEqual(e1["revision"], 1, e1)
+        up2 = dict(shot, title="v3", revision=1)  # 舊值重放也應推進
+        e2 = director.upsert_entity(authz.Principal(user_id=None), dp["id"], "shots", up2,
+                                    expected_revision=1)
+        self.assertEqual(e2["revision"], 2, e2)
+        # 舊 expected_revision=1 → 409，實體不變
+        with self.assertRaises(director.RevisionConflict):
+            director.upsert_entity(authz.Principal(user_id=None), dp["id"], "shots",
+                                   dict(shot, title="v4"), expected_revision=1)
+        cur = director.get_entity(authz.Principal(user_id=None), dp["id"], "shots", shot["shot_id"])
+        self.assertEqual(cur["title"], "v3")
+
+    def test_merge_revision_from_existing(self):
+        """export 回流：payload 帶舊 revision → 仍以鎖內既有版本 +1（涵蓋清單/單例/storyboard）。"""
+        from reach_video.services import package as pkgmod
+        dp = director._empty_document("dp_0123456789ab", "T", None, None, None)
+        dp["shots"] = [{"shot_id": "sh_0123456789ab", "title": "v1", "revision": 3}]
+        dp["script"] = {"format": "markdown", "body": "v1", "revision": 5}
+        dp["storyboards"] = [{"storyboard_id": "sb_0123456789ab", "revision": 2}]
+        pkg = {"shots": [{"shot_id": "sh_0123456789ab", "title": "v2", "revision": 1}],
+               "script": {"format": "markdown", "body": "v2", "revision": 1},
+               "storyboard": {"storyboard_id": "sb_0123456789ab", "revision": 1}}
+        pkgmod._apply_merge(dp, pkg, [], {})
+        self.assertEqual(dp["shots"][0]["revision"], 4, dp["shots"][0])   # 既有 3+1，非輸入 1+1
+        self.assertEqual(dp["script"]["revision"], 6, dp["script"])       # 既有 5+1
+        self.assertEqual(dp["storyboards"][0]["revision"], 3, dp["storyboards"][0])
+
+
+def _start(self, tmp):
+    import contextlib
+    ps = [
+        mock.patch.multiple(store, DIRECTOR=tmp / "director", PROJECTS=tmp / "projects",
+                            JOBS=tmp / "jobs", MEDIA=tmp / "media"),
+        mock.patch.object(idempotency, "IDEM_ROOT", tmp / "idempotency"),
+        mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"}),
+    ]
+    for p in ps:
+        p.start()
+        self.addCleanup(p.stop)

@@ -117,7 +117,8 @@ def _check_revision(current: int, expected: Optional[int]) -> None:
         raise RevisionConflict(int(current or 0))
 
 
-def _stamp(entity: dict, user_id: Optional[int], create: bool, origin: str = "user") -> None:
+def _stamp(entity: dict, user_id: Optional[int], create: bool, origin: str = "user",
+           base_revision: Optional[int] = None) -> None:
     now = _now()
     entity["updated_at"] = now
     entity["updated_by"] = user_id
@@ -127,7 +128,9 @@ def _stamp(entity: dict, user_id: Optional[int], create: bool, origin: str = "us
         entity.setdefault("created_by", user_id)
         entity.setdefault("origin", origin)
     else:
-        entity["revision"] = int(entity.get("revision") or 0) + 1
+        # F-03：一律「鎖內既有版本 + 1」，忽略輸入 payload 的 revision（併發保護）
+        base = int(base_revision) if base_revision is not None else int(entity.get("revision") or 0)
+        entity["revision"] = base + 1
 
 
 def _empty_document(dp_id: str, title: str, workspace_id: Optional[str],
@@ -254,7 +257,8 @@ def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
             container.append(entity)
         else:
             _check_revision(container[idx].get("revision"), expected_revision)
-            _stamp(entity, principal.user_id, create=False)
+            _stamp(entity, principal.user_id, create=False,
+                   base_revision=int(container[idx].get("revision") or 0))  # F-03
             container[idx] = entity
         store.save_document(NS, dp_id, dp)
     return entity
