@@ -8,6 +8,7 @@ import 即拋 ImportError（等效於未安裝），不需另建 venv。
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -52,10 +53,22 @@ class CliOptionalDepsTest(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         code = (_MASK + "import runpy; runpy.run_path('app.py', run_name='__main__')")
+        env = {**os.environ, "REACH_PORT": str(port),
+               "REACH_HOST": "127.0.0.1",  # M2-R2-02：不得繼承 0.0.0.0（LAN 暴露）
+               "REACH_DATA_DIR": tempfile.mkdtemp(prefix="reach-m2r2-boot-"),
+               "DATABASE_URL": "", "APP_ENV": "development"}
+        # M2-R2-02（codex r2 複審）：子程序環境必須隔離——
+        #   1) 固定 REACH_HOST=127.0.0.1（繼承 0.0.0.0 會短暫向 LAN 暴露）
+        #   2) REACH_DATA_DIR 須為暫存目錄（不得落在正式 data/）
+        #   3) 清除繼承的 DATABASE_URL（測試不得碰正式 DB）
+        self.assertEqual(env.get("REACH_HOST"), "127.0.0.1",
+                         "啟動測試須固定 REACH_HOST=127.0.0.1（不得繼承 0.0.0.0）")
+        self.assertTrue(env.get("REACH_DATA_DIR", "").startswith(tempfile.gettempdir()),
+                        f"REACH_DATA_DIR 須為暫存目錄，得：{env.get('REACH_DATA_DIR')!r}（不得用正式 data/）")
+        self.assertEqual(env.get("DATABASE_URL"), "", "須清除繼承的 DATABASE_URL")
         proc = subprocess.Popen([PY, "-c", code], cwd=str(ROOT),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                env={**os.environ, "REACH_PORT": str(port),
-                                     "DATABASE_URL": "", "APP_ENV": "development"})
+                                env=env)
         try:
             deadline = time.time() + 15
             while time.time() < deadline:
