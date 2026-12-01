@@ -166,6 +166,7 @@ class OauthM2cTest(unittest.TestCase):
         self.assertIn("authorization_code", body["grant_types_supported"])
         self.assertIn("refresh_token", body["grant_types_supported"])
         self.assertNotIn("registration_endpoint", body)  # DCR 預設關閉
+        self.assertTrue(body.get("authorization_response_iss_parameter_supported"))  # M2C-11
 
     # ---- /oauth/authorize ----
     def test_authorize_requires_login(self):
@@ -841,6 +842,33 @@ class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
         with mock.patch.dict(os.environ, {"PAT_ENABLED": "false", "OAUTH_ENABLED": "true"}):
             r = await self._post_mcp(3, "tools/list")
             self.assertEqual(r.status_code, 200, r.text[:200])
+
+    async def test_protected_resource_and_as_discovery(self):
+        """M2C-11：401 resource_metadata → protected-resource → AS metadata 一路 discovery 成功。"""
+        # 無 token 打 /mcp → 401 + WWW-Authenticate resource_metadata
+        unauth = await self.http.post(f"{self._base}/mcp",
+                                      json={"jsonrpc": "2.0", "id": 1, "method": "tools/list",
+                                            "params": {}})
+        self.assertEqual(unauth.status_code, 401, unauth.text[:200])
+        wwa = unauth.headers.get("www-authenticate", "")
+        self.assertIn("resource_metadata", wwa)
+        # protected-resource metadata
+        pr = await self.http.get("/.well-known/oauth-protected-resource")
+        self.assertEqual(pr.status_code, 200)
+        body = pr.json()
+        self.assertIn("authorization_servers", body)
+        self.assertTrue(body["authorization_servers"])
+        self.assertIn("scopes_supported", body)
+        self.assertIn("resource", body)
+        # AS metadata
+        am = await self.http.get("/.well-known/oauth-authorization-server")
+        self.assertEqual(am.status_code, 200)
+        am_body = am.json()
+        self.assertIn("issuer", am_body)
+        self.assertIn("authorization_endpoint", am_body)
+        self.assertIn("token_endpoint", am_body)
+        self.assertEqual(am_body["code_challenge_methods_supported"], ["S256"])
+        self.assertTrue(am_body.get("authorization_response_iss_parameter_supported"))
 
 
 class _StubHandler(BaseHTTPRequestHandler):
