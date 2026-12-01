@@ -482,6 +482,26 @@ class OauthM2cTest(unittest.TestCase):
         finally:
             stub.stop()
 
+    def test_google_state_required_and_bound(self):
+        """M2C-06：空 state 或不符 cookie → 拒絕。"""
+        stub = _GoogleStub(email="a@example.com")
+        stub.start()
+        try:
+            with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": stub.issuer,
+            }):
+                anon = self.appmod.app.test_client()
+                self._client()
+                # 空 state → 400
+                cb = anon.get("/oauth/callback/google?code=GCODE-STUB")
+                self.assertEqual(cb.status_code, 400, cb.get_json())
+                # 有 state 但無對應 cookie → 400
+                cb2 = anon.get("/oauth/callback/google?code=GCODE-STUB&state=fake%3Afaketoken")
+                self.assertEqual(cb2.status_code, 400, cb2.get_json())
+        finally:
+            stub.stop()
+
     def test_google_flow_full(self):
         stub = _GoogleStub(email="a@example.com")
         stub.start()

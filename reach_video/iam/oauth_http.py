@@ -10,6 +10,7 @@ authorize 的登入導向由端點自行處理（302 /login?next=…）。
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import urllib.parse
@@ -24,6 +25,12 @@ from reach_video.iam.http import COOKIE, _csrf_ok, _ip, _safe_next, _secure_cook
 from reach_video.iam.oauth import ACCESS_TTL_SECONDS, OauthError
 
 bp = Blueprint("oauth", __name__)
+OAUTH_STATE_COOKIE = "reach_oauth_state"
+
+
+def _state_hash(state: str, nonce: str) -> str:
+    """state＋nonce 的雜湊（M2C-06：短效 cookie 綁定瀏覽器，防 CSRF／登入注入）。"""
+    return hashlib.sha256(f"{state}|{nonce}".encode()).hexdigest()
 
 
 def _oauth_error(exc: OauthError):
@@ -31,7 +38,9 @@ def _oauth_error(exc: OauthError):
 
 
 def _iam_error(exc):
-    return jsonify({"error": "invalid_request", "error_description": exc.message}), exc.status
+    msg = getattr(exc, "message", None) or str(exc)
+    status = getattr(exc, "status", None) or 400
+    return jsonify({"error": "invalid_request", "error_description": msg}), status
 
 
 @bp.get("/.well-known/oauth-authorization-server")
@@ -286,23 +295,27 @@ def revoke():
 # ------------------------------------------------------------------ Google OIDC
 @bp.get("/oauth/login/google")
 def google_login():
-    """轉送 Google 授權（state＝pending id；nonce 存 pending）。"""
+    """轉送 Google 授權（state＝`pr:隨機`；nonce 存 pending；短效 cookie 綁瀏覽器，M2C-06）。"""
     try:
         if not asvc.google_configured():
             return _iam_error(OauthError("access_denied", "Google 登入未設定", 403))
         pr = request.args.get("pr", "")
-        if pr and asvc.load_pending(pr) is None:
+        if not pr or asvc.load_pending(pr) is None:
             return _iam_error(OauthError("invalid_request", "授權請求已過期", 400))
         disc = asvc.google_discovery()
-        nonce = asvc.google_nonce_of(pr) if pr else secrets.token_urlsafe(16)
+        nonce = asvc.google_nonce_of(pr)
+        state = f"{pr}:{secrets.token_urlsafe(16)}"
         q = urllib.parse.urlencode({
             "client_id": os.environ["GOOGLE_CLIENT_ID"],
             "redirect_uri": f"{asvc.issuer()}/oauth/callback/google",
             "response_type": "code", "scope": " ".join(asvc.GOOGLE_SCOPES),
-            "state": pr or secrets.token_urlsafe(16), "nonce": nonce,
+            "state": state, "nonce": nonce,
             "access_type": "online",
         })
-        return redirect(f"{disc['authorization_endpoint']}?{q}")
+        resp = redirect(f"{disc['authorization_endpoint']}?{q}")
+        resp.set_cookie(OAUTH_STATE_COOKIE, _state_hash(state, nonce), max_age=600,
+                        httponly=True, samesite="Lax", secure=_secure_cookie(), path="/oauth")
+        return resp
     except OauthError as exc:
         return _oauth_error(exc)
     except Exception as exc:
@@ -311,16 +324,27 @@ def google_login():
 
 @bp.get("/oauth/callback/google")
 def google_callback():
-    """Google 回呼：換 id_token → JWKS 驗簽（iss/aud/nonce）→ email 對映既有 active user
-    → 建 session cookie → 回 /oauth/authorize?pr=…（或 /）。"""
+    """Google 回呼：驗 state 綁瀏覽器（cookie）→ 換 id_token → JWKS 驗簽 → nonce 一律驗證
+    → (iss,sub) 對映 → 建 session cookie → 回 /oauth/authorize?pr=…（或 /）。"""
     try:
         if not asvc.google_configured():
             return _iam_error(OauthError("access_denied", "Google 登入未設定", 403))
         if request.args.get("error"):
             return _iam_error(OauthError("access_denied", request.args.get("error"), 403))
-        code, pr = request.args.get("code", ""), request.args.get("state", "")
-        if pr and asvc.load_pending(pr) is None:
+        code = request.args.get("code", "")
+        state = request.args.get("state", "")
+        if not code:
+            return _iam_error(OauthError("invalid_request", "code 遺失", 400))
+        if not state:
+            return _iam_error(OauthError("invalid_request", "state 遺失", 400))
+        # M2C-06：state 綁瀏覽器——短效 cookie 存 hash(state|nonce)；不符即拒
+        pr = state.split(":", 1)[0] if ":" in state else ""
+        if not pr or asvc.load_pending(pr) is None:
             return _iam_error(OauthError("invalid_request", "授權請求已過期", 400))
+        nonce = asvc.google_nonce_of(pr)
+        cookie = request.cookies.get(OAUTH_STATE_COOKIE, "")
+        if not cookie or not secrets.compare_digest(cookie, _state_hash(state, nonce)):
+            return _iam_error(OauthError("invalid_request", "state 驗證失敗", 400))
         disc = asvc.google_discovery()
         tr = httpx.post(disc["token_endpoint"], data={
             "grant_type": "authorization_code", "code": code,
@@ -334,7 +358,8 @@ def google_callback():
         claims = pyjwt.decode(id_token, jwk.key, algorithms=["RS256"],
                               audience=os.environ["GOOGLE_CLIENT_ID"],
                               issuer=asvc.google_issuer())
-        if pr and claims.get("nonce") != asvc.google_nonce_of(pr):
+        # M2C-06：nonce 一律驗證（不因 pr 有無而跳過）
+        if claims.get("nonce") != nonce:
             return _iam_error(OauthError("invalid_request", "nonce 驗證失敗", 400))
         # M2C-04：只接受 email_verified=true
         if claims.get("email_verified") is not True:

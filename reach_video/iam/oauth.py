@@ -460,6 +460,17 @@ def revoke_any(plaintext: str, client_id: str = "") -> bool:
 
 
 # ------------------------------------------------------------------ pending（登入銜接）
+def _valid_pr(pr_id: str) -> bool:
+    """pending id 須為合法 UUID（防 DB InvalidTextRepresentation：被竄改的 pr）。"""
+    import uuid
+
+    try:
+        uuid.UUID(str(pr_id))
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
 def stash_pending(payload: dict, google_nonce: str = "") -> str:
     with tx() as cur:
         cur.execute(
@@ -469,6 +480,8 @@ def stash_pending(payload: dict, google_nonce: str = "") -> str:
 
 
 def load_pending(pr_id: str) -> dict | None:
+    if not _valid_pr(pr_id):
+        return None
     with tx() as cur:
         cur.execute("SELECT * FROM oauth_pending WHERE id = %s", (pr_id,))
         row = cur.fetchone()
@@ -478,6 +491,8 @@ def load_pending(pr_id: str) -> dict | None:
 
 
 def pop_pending(pr_id: str) -> dict | None:
+    if not _valid_pr(pr_id):
+        return None
     with tx() as cur:
         cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload, google_nonce", (pr_id,))
         row = cur.fetchone()
@@ -485,6 +500,8 @@ def pop_pending(pr_id: str) -> dict | None:
 
 
 def google_nonce_of(pr_id: str) -> str:
+    if not _valid_pr(pr_id):
+        return ""
     with tx() as cur:
         cur.execute("SELECT google_nonce FROM oauth_pending WHERE id = %s", (pr_id,))
         row = cur.fetchone()
