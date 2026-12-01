@@ -521,13 +521,14 @@ def import_package(principal: authz.Principal, package: dict, *,
             dp = director._load(dp_id)  # 鎖內重讀
             director._require(principal, "write", dp)
             director._check_revision(dp.get("rev"), expected_revision)
-        created, updated, deleted = _apply_merge(dp, package, warnings, {})
+        id_map: dict = {}
+        created, updated, deleted = _apply_merge(dp, package, warnings, id_map)
         receipt = {
             "import_id": import_id,
             "idempotency_key": idem_key,
             "request_sha256": request_sha,
             "project_id": dp_id,
-            "id_map": {},
+            "id_map": id_map,
             "created": created,
             "updated": updated,
             "deleted": deleted,

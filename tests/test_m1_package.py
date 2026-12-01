@@ -302,6 +302,19 @@ class IdFormatTest(PackageTestBase):
         package.validate_package(pkg)  # 不應 raise
 
 
+class ReceiptTest(PackageTestBase):
+    def test_id_map_populated(self):
+        p = {
+            "manifest": {"schema_version": "1.0.0", "title": "id", "created_at": "2026-12-01T00:00:00Z"},
+            "source_documents": [{"source_id": "src_meeting", "filename": "m.md",
+                                  "content": "x", "content_type": "text/markdown"}],
+        }
+        r = package.import_package(self.principal, p, idempotency_key="k1")
+        id_map = r["result"]["id_map"]
+        self.assertIn("src_meeting", id_map)
+        self.assertRegex(id_map["src_meeting"], r"^src_[a-f0-9]{12}$")
+
+
 class CrossProjectTest(PackageTestBase):
     def test_existing_asset_version_id_rejected_when_not_found(self):
         p = _pkg(assets=[{"asset_ref": "a1", "existing_asset_version_id": "av_unknown"}])
