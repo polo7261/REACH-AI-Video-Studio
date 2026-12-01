@@ -70,6 +70,19 @@ sudo systemctl enable --now reach-video
 journalctl -u reach-video -f        # 看 log
 ```
 
+## M2 升級（遠端 MCP／PAT）
+
+自 M2 之前版本升級時，合併後、啟動前**必須**先更新依賴（M2 新增 `mcp`、`a2wsgi` 等套件）：
+
+```bash
+~/REACH-AI-Video-Studio/.venv/bin/pip install -r requirements.txt
+```
+
+- 未安裝新依賴時：Web 服務（`python app.py`）不受影響，但 `reach` CLI 的 `mcp` 子命令
+  會回明確錯誤（提示 `pip install -r requirements.txt`）——其餘子命令照常可用。
+- `serve_asgi.py`（`/mcp` 遠端 MCP 端點）為**選用**啟動方式；launchd／systemd 仍用
+  `python app.py`，直到社長決定切換。
+
 ## 金鑰
 
 `install.command` 會由 `.env.example` 產生 `.env`（權限 600，金鑰欄位為空白）。
