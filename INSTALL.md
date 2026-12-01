@@ -92,6 +92,45 @@ Python 3.11+ 的 venv：
 - `serve_asgi.py`（`/mcp` 遠端 MCP 端點）為**選用**啟動方式；launchd／systemd 仍用
   `python app.py`，直到社長決定切換。
 
+### 資料庫 migration（M1／M2／M2c 升級都必須）
+
+每次合併含資料庫 schema 變更的版本（M1、M2、M2c 皆然），啟動前**必須**執行
+migration（套用 `reach_video/iam/migrations/` 下未執行的 `*.sql`）：
+
+```bash
+~/REACH-AI-Video-Studio/.venv/bin/python -m reach_video.iam migrate
+```
+
+未執行時新增的欄位／表格不存在，IAM（登入／PAT／OAuth）查詢會失敗。
+
+## M2c 升級（OAuth 2.1 AS／Google 登入）
+
+自 M2c 之前版本升級：先更新依賴（新增 `PyJWT`、`cryptography`）再跑 migration：
+
+```bash
+~/REACH-AI-Video-Studio/.venv/bin/pip install -r requirements.txt
+~/REACH-AI-Video-Studio/.venv/bin/python -m reach_video.iam migrate
+```
+
+OAuth 相關設定（`.env`；預設皆關閉，社長上線時再開）：
+
+| 變數 | 預設 | 說明 |
+|---|---|---|
+| `OAUTH_ENABLED` | `false` | OAuth 2.1 AS 開關；開啟後 `/oauth/*` 與 discovery 端點才生效（與 `PAT_ENABLED` 分開） |
+| `OAUTH_CIMD_ENABLED` | `false` | Client ID Metadata Document 抓取；預設關閉（僅接受管理員預先註冊的 client） |
+| `REACH_BASE_URL` | （空） | AS issuer／resource 根；外部 client 連得到本服務時須設為公開 https 網址 |
+
+Google 登入（選用；未設定時 OAuth 授權仍走帳號密碼登入）：
+
+| 變數 | 說明 |
+|---|---|
+| `GOOGLE_CLIENT_ID` | Google OAuth client id |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+| `REACH_GOOGLE_ISSUER` | 預設 `https://accounts.google.com`（測試可指 stub IdP） |
+
+- Google 只當「登入方式」，不儲存 Google token；只接受 `email_verified=true`，並以
+  `(iss, sub)` 綁定既有 active 帳號（邀請制不變，不自動建號）。
+
 ## 金鑰
 
 `install.command` 會由 `.env.example` 產生 `.env`（權限 600，金鑰欄位為空白）。
