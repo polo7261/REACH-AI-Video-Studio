@@ -18,6 +18,8 @@ from reach_video.iam.service import IamError, _now, audit, digest
 
 MAX_TTL_DAYS = 90
 DEFAULT_TTL_DAYS = 30
+AUDIENCES = ("reach:api", "reach:mcp")  # r1 P2：僅允許這兩個值（/mcp 給 M2b 用）
+API_AUDIENCE = "reach:api"
 _KINDS = ("pat",)
 
 
@@ -28,12 +30,17 @@ def enabled() -> bool:
 
 
 def create_pat(user_id: int, name: str, scopes: list[str], workspace_ids: list[str] | None = None,
-               ttl_days: int = DEFAULT_TTL_DAYS, audience: str = "", ip: str = "") -> tuple[str, dict]:
-    """建立 PAT：回 (明文, row)。明文只回這一次；DB 存 SHA-256。ttl_days 上限 90。"""
+               ttl_days: int = DEFAULT_TTL_DAYS, audience: str = API_AUDIENCE, ip: str = "") -> tuple[str, dict]:
+    """建立 PAT：回 (明文, row)。明文只回這一次；DB 存 SHA-256。ttl_days 上限 90。
+
+    audience 固定預設 reach:api（r1 P2）；只允 AUDIENCES 內的值，未知 → 422。
+    """
     if not enabled():
         raise IamError("PAT 功能未啟用", 403)
     if not isinstance(ttl_days, int) or ttl_days < 1 or ttl_days > MAX_TTL_DAYS:
         raise IamError(f"ttl_days 需為 1–{MAX_TTL_DAYS}")
+    if audience not in AUDIENCES:
+        raise IamError(f"audience 僅允許：{'、'.join(AUDIENCES)}", 422)
     name = str(name or "").strip()[:60]
     if not name:
         raise IamError("name 必填")
@@ -77,7 +84,7 @@ def resolve(plaintext: str, audience: str) -> "dict | None":
             return None
         if row["expires_at"] is not None and row["expires_at"] <= _now():
             return None
-        if audience and row["audience"] and row["audience"] != audience:
+        if audience != row["audience"]:  # r1 P2：嚴格相等；任一為空 → 拒（不得跳過比對）
             return None
         if row["u_status"] != "active":
             return None

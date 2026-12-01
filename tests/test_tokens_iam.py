@@ -86,35 +86,51 @@ class TokensIamTest(unittest.TestCase):
                 "WHERE m.user_id=%s AND w.type='personal'", (self.b["id"],))
             self.b_personal = cur.fetchone()["id"]
 
-    def _pat(self, scopes=("director:read",), workspace_ids=None, audience="", user=None, ttl_days=30):
+    def _pat(self, scopes=("director:read",), workspace_ids=None, audience=None, user=None, ttl_days=30):
         u = user or self.b
+        kw = {} if audience is None else {"audience": audience}
         plaintext, row = self.tokens.create_pat(
             u["id"], name="t", scopes=list(scopes), workspace_ids=workspace_ids,
-            ttl_days=ttl_days, audience=audience)
+            ttl_days=ttl_days, **kw)
         return plaintext, row
 
     # ---- resolve 基本與失效路徑 ----
     def test_resolve_happy_and_failures(self):
         plaintext, _ = self._pat()
-        hit = self.tokens.resolve(plaintext, audience="")
+        hit = self.tokens.resolve(plaintext, audience="reach:api")
         self.assertIsNotNone(hit)
         self.assertEqual(hit["user"]["id"], self.b["id"])
         # 錯 token → None
         self.assertIsNone(self.tokens.resolve("wrong-token", audience=""))
         # 錯 audience（token 有 audience 值時）→ 401 來源：resolve 回 None
-        p2, _ = self._pat(audience="https://host/mcp")
-        self.assertIsNone(self.tokens.resolve(p2, audience="https://other/mcp"))
-        self.assertIsNotNone(self.tokens.resolve(p2, audience="https://host/mcp"))
+        p2, _ = self._pat(audience="reach:mcp")
+        self.assertIsNone(self.tokens.resolve(p2, audience="reach:api"))
+        self.assertIsNotNone(self.tokens.resolve(p2, audience="reach:mcp"))
         # 撤銷 → 立即失效
         rows = self.tokens.list_for_user(self.b["id"])
         self.tokens.revoke(rows[0]["id"], self.b)
-        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:api"))
 
     def test_expired_token_fails(self):
         plaintext, _ = self._pat(ttl_days=1)
         with self.db.tx() as cur:
             cur.execute("UPDATE access_tokens SET expires_at = now() - interval '1 minute'")
-        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:api"))
+
+    # ---- r1 P2：audience 嚴格驗證（任一為空即拒；僅 reach:api／reach:mcp）----
+    def test_audience_enforced_strict(self):
+        plaintext, _ = self._pat()  # 預設 audience=reach:api
+        self.assertIsNotNone(self.tokens.resolve(plaintext, audience="reach:api"))
+        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))  # 要求空 → 拒
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:mcp"))  # 不符 → 拒
+        with self.db.tx() as cur:
+            cur.execute("UPDATE access_tokens SET audience=''")  # 舊資料 audience 空 → 拒
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:api"))
+
+    def test_create_pat_rejects_unknown_audience(self):
+        with self.assertRaises(self.service.IamError) as cm:
+            self.tokens.create_pat(self.b["id"], name="t", scopes=["director:read"], audience="bogus")
+        self.assertEqual(cm.exception.status, 422)
 
     # ---- gate：Bearer 路徑 ----
     def test_gate_bearer_on_director_and_missing_scope(self):
@@ -220,12 +236,12 @@ class TokensIamTest(unittest.TestCase):
             cur.execute("SELECT * FROM users WHERE id=%s", (self.b["id"],))
             target = cur.fetchone()
         self.service.update_user(self.a | {"system_role": "owner"}, self.b["id"], "disabled", None, None)
-        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:api"))
 
     def test_change_password_revokes_tokens(self):
         plaintext, _ = self._pat()
         self.service.change_password(self.b, PW, "correct-horse-battery-v2", None)
-        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:api"))
 
     # ---- PAT_ENABLED=false ----
     def test_pat_disabled(self):

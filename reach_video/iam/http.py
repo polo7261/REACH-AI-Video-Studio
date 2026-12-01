@@ -145,7 +145,7 @@ def gate():
             return _deny(403, "Bearer 僅可用於 API 路由")  # 頁面不接受 Bearer
         if not iam_tokens.enabled():
             return _deny(401, "請先登入")  # PAT_ENABLED=false：既有 PAT 一律驗證失敗（fail-closed）
-        hit = iam_tokens.resolve(bearer[7:].strip(), audience="")
+        hit = iam_tokens.resolve(bearer[7:].strip(), audience=iam_tokens.API_AUDIENCE)  # r1 P2：固定 reach:api
         if not hit:
             return _deny(401, "請先登入")
         from reach_video.services import authz as _authz
