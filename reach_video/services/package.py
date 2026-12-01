@@ -174,23 +174,41 @@ def safe_extract(zip_bytes: bytes, limits: Optional[ExtractLimits] = None) -> di
         if _bad_member_name(name):
             raise director.DirectorError(422, "validation_failed", f"不安全路徑：{name}")
         mode = (info.external_attr >> 16) & 0xFFFF
-        if (mode & stat.S_IFLNK) or (mode & stat.S_IFCHR) or (mode & stat.S_IFBLK) \
-                or (mode & stat.S_IFIFO):
+        # 只取檔案型別位元（S_IFREG=0o100000 與 S_IFLNK=0o120000 位元重疊，直接 & 會誤判一般檔）。
+        ft = stat.S_IFMT(mode)
+        if ft not in (0, stat.S_IFREG, stat.S_IFDIR):
             raise director.DirectorError(422, "validation_failed",
                                          f"拒絕符號連結／裝置檔：{name}")
         if name.endswith("/"):
             continue  # 目錄項
+        # header 先擋壓縮比與單檔上限（但不能信 file_size 為實際解壓上限）
         if info.compress_size > 0 and info.file_size / info.compress_size > limits.max_ratio:
             raise director.DirectorError(422, "validation_failed",
                                          f"壓縮比超限：{name}")
         if info.file_size > limits.max_single:
             raise director.DirectorError(422, "validation_failed", f"單檔超限：{name}")
-        total += info.file_size
-        if total > limits.max_total:
-            raise director.DirectorError(422, "validation_failed", "解壓總量超限")
         if len(out) >= limits.max_files:
             raise director.DirectorError(422, "validation_failed", "檔案數超限")
-        out[name] = zf.read(info)
+        # 串流解壓並累計「實際」解壓位元組（防假標頭 zip bomb：實際 > 宣告或上限即中止）
+        data = bytearray()
+        try:
+            with zf.open(info) as fh:
+                while True:
+                    chunk = fh.read(1 << 16)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > limits.max_total:
+                        raise director.DirectorError(422, "validation_failed", "解壓總量超限")
+                    if len(data) + len(chunk) > limits.max_single:
+                        raise director.DirectorError(422, "validation_failed", f"單檔超限：{name}")
+                    if info.file_size > 0 and len(data) + len(chunk) > info.file_size:
+                        raise director.DirectorError(422, "validation_failed",
+                                                     f"解壓超過宣告大小：{name}")
+                    data += chunk
+        except zipfile.BadZipFile as exc:
+            raise director.DirectorError(422, "validation_failed", f"ZIP 內容損毀：{name}") from exc
+        out[name] = bytes(data)
     return out
 
 

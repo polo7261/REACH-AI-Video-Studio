@@ -29,6 +29,18 @@ def _zip(entries: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
+def _zip_unix(entries: dict[str, tuple[bytes, int]]) -> bytes:
+    """以明確的 unix mode（external_attr = mode << 16）建立 ZIP。"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, (data, mode) in entries.items():
+            info = zipfile.ZipInfo(name)
+            info.create_system = 3  # unix
+            info.external_attr = mode << 16
+            z.writestr(info, data)
+    return buf.getvalue()
+
+
 class PackageTestBase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1pkg_"))
@@ -127,6 +139,48 @@ class ZipSafetyTest(PackageTestBase):
             z.writestr(info, b"target")
         with self.assertRaises(director.DirectorError):
             package.safe_extract(buf.getvalue())
+
+    def test_regular_file_with_unix_mode_accepted(self):
+        z = _zip_unix({"package.json": (b"{}", 0o100644)})
+        out = package.safe_extract(z)
+        self.assertEqual(out["package.json"], b"{}")
+
+    def test_directory_with_unix_mode_accepted(self):
+        z = _zip_unix({"assets/": (b"", 0o040755)})
+        self.assertEqual(package.safe_extract(z), {})
+
+    def test_fifo_char_block_sock_rejected(self):
+        for mode in (0o010777, 0o020777, 0o060777, 0o140777):  # FIFO/CHR/BLK/SOCK
+            z = _zip_unix({f"dev_{mode:o}": (b"x", mode)})
+            with self.assertRaises(director.DirectorError) as cm:
+                package.safe_extract(z)
+            self.assertIn("符號連結／裝置檔", str(cm.exception))
+
+    def test_unix_mode_zip_imports_fully(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        z = _zip_unix({"assets/logo.png": (png, 0o100644)})
+        p = _pkg(assets=[{"asset_ref": "a1", "kind": "image", "path": "assets/logo.png"}])
+        r = package.import_package(self.principal, p, idempotency_key="k1", zip_bytes=z)
+        self.assertEqual(r["status"], "imported")
+
+    def test_lying_header_zip_bomb_rejected(self):
+        # 假標頭：central directory 宣告 file_size 很小，實際壓縮資料解壓後遠大於宣告值。
+        import struct, zlib
+        real = b"\x00" * 500_000
+        comp = zlib.compressobj(9, zlib.DEFLATED, -15)
+        cdata = comp.compress(real) + comp.flush()
+        crc = zlib.crc32(real) & 0xffffffff
+        name = b"bomb.bin"
+        lfh = struct.pack("<IHHHHHIIIHH", 0x04034b50, 20, 0, 8, 0, 0, crc,
+                          len(cdata), len(real), len(name), 0) + name
+        cd = struct.pack("<IHHHHHHIIIHHHHHII", 0x02014b50, 20, 20, 0, 8, 0, 0, crc,
+                         len(cdata), 100, len(name), 0, 0, 0, 0, 0, 0) + name
+        eocd = struct.pack("<IHHHHIIH", 0x06054b50, 0, 0, 1, 1, len(cd),
+                           len(lfh) + len(cdata), 0)
+        z = lfh + cdata + cd + eocd
+        with self.assertRaises(director.DirectorError) as cm:
+            package.safe_extract(z)
+        self.assertEqual(cm.exception.status, 422)
 
     def test_zip_bomb_ratio_rejected(self):
         z = _zip({"bomb.png": b"\x00" * 500_000})
