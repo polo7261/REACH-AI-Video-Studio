@@ -84,6 +84,13 @@ def _ws_enforce():
     - 其餘政策（create/voice/system/self）由 iam gate 與 handler 內檢查。
     """
     policy = ws.POLICIES.get(request.endpoint or "")
+    # M2-3/M2-5：Bearer 請求的 scope 檢查（集中、先於任何放行）——只能打有宣告
+    # token_scopes 的路由，且 principal.scopes 須涵蓋宣告；否則 403。
+    principal = g.get("principal")
+    if principal is not None and principal.scopes is not None:
+        need = ws.TOKEN_SCOPES.get(request.endpoint or "")
+        if not need or not principal.scopes.issuperset(need):
+            raise ws.forbidden()
     if policy is None:
         return
     if iam_http._dev_anonymous():  # 無 DB 開發模式：維持 S1 行為（僅本機）
@@ -108,10 +115,16 @@ def _ws_enforce():
             return
         if wid is None:  # C1：未標記 workspace_id＝未遷移 → fail-closed 404（I4/§2.2，不得回退請求者 personal）
             raise ws.not_found()
+        if principal is not None and principal.workspace_allowlist is not None \
+                and wid not in principal.workspace_allowlist:  # M2-5：token 限縮工作區（I4：404 同非成員）
+            raise ws.not_found()
         ws.authorize(action, wid)
     elif policy == "to-project" and "pid" in v:  # §4：來源 read＋目標 write（handler 鎖內重驗）
         wid = _project_ws(v["pid"])
         if wid is None:  # C1：同上，來源未標記 → fail-closed
+            raise ws.not_found()
+        if principal is not None and principal.workspace_allowlist is not None \
+                and wid not in principal.workspace_allowlist:
             raise ws.not_found()
         ws.authorize("read", wid)
     elif policy in ("system:admin", "account:admin"):
@@ -338,6 +351,7 @@ def _skill_dirs() -> dict[str, dict]:
 
 
 @app.get("/api/skills")
+@ws.requires("page", token_scopes=("skill:read",))
 def api_skills_list():
     items = []
     for slug, info in _skill_dirs().items():
@@ -386,6 +400,7 @@ _SKILL_LANG_FILES = {"tc": "SKILL.md", "sc": "SKILL.zh-Hans.md", "en": "SKILL.en
 
 
 @app.get("/api/skills/<slug>")
+@ws.requires("page", token_scopes=("skill:read",))
 def api_skill_detail(slug: str):
     lang = request.args.get("lang", "tc")
     if lang not in _SKILL_LANG_FILES:
@@ -407,6 +422,7 @@ def api_skill_detail(slug: str):
 
 
 @app.get("/api/skills/<slug>/<name>")
+@ws.requires("page", token_scopes=("skill:read",))
 def api_skill_extra(slug: str, name: str):
     lang = request.args.get("lang", "tc")
     if lang not in _SKILL_LANG_FILES:
@@ -431,6 +447,7 @@ def api_skill_extra(slug: str, name: str):
 
 
 @app.get("/api/skills/<slug>/cover")
+@ws.requires("page", token_scopes=("skill:read",))
 def api_skill_cover(slug: str):
     info = _skill_dirs().get(slug)
     if not re.fullmatch(r"[a-z0-9\-]+", slug) or info is None:
@@ -444,6 +461,7 @@ def api_skill_cover(slug: str):
 
 # --------------------------------------------------------------------- config
 @app.get("/api/config")
+@ws.requires("page", token_scopes=("model:read",))
 def api_config():
     return jsonify(public_config())
 
@@ -814,7 +832,7 @@ def _s2_audit(action: str, target: str, detail: dict | None = None) -> None:
 
 # --------------------------------------------------------------------- projects
 @app.get("/api/projects")
-@ws.requires("project:list")
+@ws.requires("project:list", token_scopes=("director:read",))
 def api_projects():
     wids = _visible_wids()
     # D46 P2-3（Codex r1）：?workspace_id 篩選——指定本人所屬 workspace 才縮限；
@@ -4025,17 +4043,22 @@ def api_schema_production_package():
 
 # ------------------------------------------------------------------ M1 Director REST（Application Service 層，授權經 services.authz.authorize）
 def _director_principal() -> svc_authz.Principal:
+    # M2-5：Bearer 請求由 gate 建好 g.principal（scopes＋workspace_allowlist），直接用；
+    # Cookie 請求照舊由 g.user 建立（allowlist=None，行為與 M1 相同）。
+    p = g.get("principal")
+    if p is not None:
+        return p
     return svc_authz.principal_from_user(g.get("user"))
 
 
 @app.get("/api/director/projects")
-@ws.requires("director:list")
+@ws.requires("director:list", token_scopes=("director:read",))
 def api_director_projects():
     return jsonify(projects=svc_director.list_projects(_director_principal()))
 
 
 @app.post("/api/director/projects")
-@ws.requires("director:create")
+@ws.requires("director:create", token_scopes=("director:write",))
 def api_director_project_create():
     body = request.get_json(silent=True) or {}
     title = str(body.get("title") or "").strip()
@@ -4048,13 +4071,13 @@ def api_director_project_create():
 
 
 @app.get("/api/director/projects/<dp_id>")
-@ws.requires("director:read")
+@ws.requires("director:read", token_scopes=("director:read",))
 def api_director_project_get(dp_id: str):
     return jsonify(project=svc_director.get_project(_director_principal(), dp_id))
 
 
 @app.patch("/api/director/projects/<dp_id>")
-@ws.requires("director:write")
+@ws.requires("director:write", token_scopes=("director:write",))
 def api_director_project_patch(dp_id: str):
     body = request.get_json(silent=True) or {}
     expected = body.pop("expected_revision", None)
@@ -4063,7 +4086,7 @@ def api_director_project_patch(dp_id: str):
 
 
 @app.post("/api/director/projects/<dp_id>/import")
-@ws.requires("director:write")
+@ws.requires("director:write", token_scopes=("director:write",))
 def api_director_import(dp_id: str):
     """匯入 Production Package。dp_id="new" 為建新專案；否則為新 revision（需 expected_revision）。
 
@@ -4101,13 +4124,13 @@ def api_director_import(dp_id: str):
 
 
 @app.get("/api/director/projects/<dp_id>/entities/<entity_type>")
-@ws.requires("director:read")
+@ws.requires("director:read", token_scopes=("director:read",))
 def api_director_entities(dp_id: str, entity_type: str):
     return jsonify(entities=svc_director.get_entities(_director_principal(), dp_id, entity_type))
 
 
 @app.put("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
-@ws.requires("director:write")
+@ws.requires("director:write", token_scopes=("director:write",))
 def api_director_entity_put(dp_id: str, entity_type: str, entity_id: str):
     body = request.get_json(silent=True) or {}
     _, id_field, _ = svc_director._entity_spec(entity_type)
@@ -4118,7 +4141,7 @@ def api_director_entity_put(dp_id: str, entity_type: str, entity_id: str):
 
 
 @app.delete("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
-@ws.requires("director:delete")
+@ws.requires("director:delete", token_scopes=("director:write",))
 def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
     # F-10：DELETE 需 expected_revision（JSON body 或 query；鎖內比對實體 revision）
     body = request.get_json(silent=True) or {}
@@ -4132,7 +4155,7 @@ def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
 
 
 @app.get("/media/director/<dp_id>/<name>")
-@ws.requires("director:read")
+@ws.requires("director:read", token_scopes=("director:read",))
 def media_director_file(dp_id: str, name: str):
     # D34（編號32）：非成員與「檔案不存在」的 404 body 一致 → 走 ws.not_found／get_project 404
     if "/" in name or ".." in name:
@@ -4169,6 +4192,7 @@ ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/
 ws.POLICIES.update({
     "iam.logout": "self", "iam.me": "self", "iam.change_password": "self",
     "iam.sessions": "self", "iam.revoke": "self", "iam.reset_notice_ack": "self",
+    "iam.tokens_list": "self", "iam.tokens_create": "self", "iam.tokens_revoke": "self",
     "iam.admin_users": "account:admin", "iam.admin_user_update": "account:admin",
     "iam.admin_invite": "account:admin", "iam.admin_reset": "account:admin",
     "iam.admin_audit": "account:admin",

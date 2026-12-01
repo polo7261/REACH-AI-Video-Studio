@@ -217,9 +217,11 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
         updated = cur.fetchone()
         if updated["status"] == "active" and status == "active":
             ensure_personal_workspace(cur, updated)  # S2 §2.2：核准（啟用）即建立個人工作區（同交易內）
-        if status == "disabled" or role:  # 停用或權限變更：立即撤銷既有 Session
+        if status == "disabled" or role:  # 停用或權限變更：立即撤銷既有 Session 與 PAT（M2-2）
             cur.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
             cur.execute("DELETE FROM invitations WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
+            from reach_video.iam import tokens as _tokens
+            _tokens.revoke_all_for_user(user_id, ip=ip, cur=cur)
         audit(cur, "user_update", actor["id"], str(user_id), ip, {"status": status, "role": role})
         return public_user(updated)
 
@@ -355,6 +357,9 @@ def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> N
     cur.execute("DELETE FROM sessions WHERE user_id = %s AND id IS DISTINCT FROM %s", (user_id, keep_session_id))
     # 密碼已更新：其餘未使用的 reset token 一併失效，避免舊 token 再次接管帳號
     cur.execute("UPDATE invitations SET used_at = now() WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
+    # M2-2：改密碼 → 撤銷該使用者全部 PAT（沿用 session 撤銷時機；同一交易）
+    from reach_video.iam import tokens as _tokens
+    _tokens.revoke_all_for_user(user_id, cur=cur)
 
 
 # ------------------------------------------------------------------ invitations / reset

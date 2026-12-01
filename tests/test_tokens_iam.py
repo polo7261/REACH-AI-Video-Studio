@@ -1,0 +1,224 @@
+"""M2a 驗收測試（feat m2-remote-mcp；MCP_SERVER.md §4.2/§4.4、社長規格）。
+
+涵蓋：PAT resolve（過期／撤銷／錯 audience／停用／改密碼）、gate Bearer 優先（Cookie+Bearer
+同時只以 Bearer）、scope 宣告（缺宣告 403、不足 403）、allowlist 交集（限縮 A→B 404 含列表）、
+PAT_ENABLED=false（建立被拒＋驗證失敗）、稽核無明文、頁面拒 Bearer。
+環境：隔離 PG（TEST_DATABASE_URL）；不啟真 server、不碰 35350。
+"""
+import json
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
+H = {"X-Requested-With": "fetch"}
+PW = "correct-horse-battery"
+
+
+def _tmp_data():
+    import tempfile
+
+    d = Path(tempfile.mkdtemp(prefix="reach-tokens-"))
+    for sub in ("projects", "jobs", "media", "director"):
+        (d / sub).mkdir()
+    return d
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class TokensIamTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._data = _tmp_data()
+        cls._env = mock.patch.dict(os.environ, {
+            "DATABASE_URL": TEST_URL, "APP_ENV": "production",
+            "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",
+        })
+        cls._env.start()
+        from reach_video.iam import db
+        import app as appmod
+        from reach_video import config, store, voices
+
+        cls.db = db
+        cls.appmod = appmod
+        cls.service = __import__("reach_video.iam.service", fromlist=["x"])
+        cls.tokens = __import__("reach_video.iam.tokens", fromlist=["x"])
+        cls.wsmod = __import__("reach_video.workspace", fromlist=["x"])
+        cls._paths = mock.patch.multiple(
+            appmod, DATA=cls._data, PROJECTS=cls._data / "projects")
+        cls._paths.start()
+        cls._store_paths = mock.patch.multiple(
+            store, PROJECTS=cls._data / "projects",
+            JOBS=cls._data / "jobs", MEDIA=cls._data / "media",
+            DIRECTOR=cls._data / "director")
+        cls._store_paths.start()
+        cls._voice_paths = mock.patch.object(voices, "DATA", cls._data)
+        cls._voice_paths.start()
+        db.migrate()
+        appmod.ws.verify_route_declarations(appmod.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._store_paths.stop()
+        cls._voice_paths.stop()
+        cls._paths.stop()
+        cls._env.stop()
+
+    def setUp(self):
+        with self.db.tx() as cur:
+            cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens RESTART IDENTITY CASCADE")
+        for sub in ("projects", "jobs"):
+            for p in (self._data / sub).glob("*.json"):
+                p.unlink()
+        self.http = self.appmod.iam_http
+        self.http._attempts.clear()
+        self.c = self.appmod.app.test_client()
+        self.a = self.service.bootstrap_owner("a@example.com", PW)
+        inv = self.service.create_invitation(self.a | {"system_role": "owner"}, "b@example.com", "member")
+        self.b = self.service.redeem(inv["token"], PW)
+        # B 登入（登入即保證 personal workspace）
+        self.cb = self.appmod.app.test_client()
+        r = self.cb.post("/api/auth/login", json={"email": "b@example.com", "password": PW}, headers=H)
+        assert r.status_code == 200, r.get_json()
+        with self.db.tx() as cur:
+            cur.execute(
+                "SELECT w.id FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id "
+                "WHERE m.user_id=%s AND w.type='personal'", (self.b["id"],))
+            self.b_personal = cur.fetchone()["id"]
+
+    def _pat(self, scopes=("director:read",), workspace_ids=None, audience="", user=None, ttl_days=30):
+        u = user or self.b
+        plaintext, row = self.tokens.create_pat(
+            u["id"], name="t", scopes=list(scopes), workspace_ids=workspace_ids,
+            ttl_days=ttl_days, audience=audience)
+        return plaintext, row
+
+    # ---- resolve 基本與失效路徑 ----
+    def test_resolve_happy_and_failures(self):
+        plaintext, _ = self._pat()
+        hit = self.tokens.resolve(plaintext, audience="")
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["user"]["id"], self.b["id"])
+        # 錯 token → None
+        self.assertIsNone(self.tokens.resolve("wrong-token", audience=""))
+        # 錯 audience（token 有 audience 值時）→ 401 來源：resolve 回 None
+        p2, _ = self._pat(audience="https://host/mcp")
+        self.assertIsNone(self.tokens.resolve(p2, audience="https://other/mcp"))
+        self.assertIsNotNone(self.tokens.resolve(p2, audience="https://host/mcp"))
+        # 撤銷 → 立即失效
+        rows = self.tokens.list_for_user(self.b["id"])
+        self.tokens.revoke(rows[0]["id"], self.b)
+        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+
+    def test_expired_token_fails(self):
+        plaintext, _ = self._pat(ttl_days=1)
+        with self.db.tx() as cur:
+            cur.execute("UPDATE access_tokens SET expires_at = now() - interval '1 minute'")
+        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+
+    # ---- gate：Bearer 路徑 ----
+    def test_gate_bearer_on_director_and_missing_scope(self):
+        plaintext, _ = self._pat(scopes=("director:read",))
+        r = self.c.get("/api/director/projects", headers={**H, "Authorization": f"Bearer {plaintext}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        # scope 不足：write 路由用 read token → 403
+        r = self.c.post("/api/director/projects", json={"title": "X"},
+                        headers={**H, "Authorization": f"Bearer {plaintext}"})
+        self.assertEqual(r.status_code, 403)
+        # 缺宣告：/api/voices 未宣告 token_scopes → Bearer 一律 403
+        plaintext_w, _ = self._pat(scopes=("director:read", "job:read"))
+        r = self.c.get("/api/voices", headers={**H, "Authorization": f"Bearer {plaintext_w}"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_gate_rejects_bad_tokens(self):
+        for tok in ("", "Bearer ", "Bearer wrong", "Bearer " + "x" * 40):
+            r = self.c.get("/api/director/projects", headers={**H, "Authorization": tok})
+            self.assertEqual(r.status_code, 401, tok)
+        # Cookie+Bearer 同時：只以 Bearer 判定（壞 Bearer → 401，即使 cookie 有效）
+        r = self.cb.get("/api/director/projects",
+                        headers={**H, "Authorization": "Bearer wrong"})
+        self.assertEqual(r.status_code, 401)
+
+    def test_bearer_on_page_rejected(self):
+        plaintext, _ = self._pat()
+        r = self.c.get("/login", headers={**H, "Authorization": f"Bearer {plaintext}"})
+        self.assertEqual(r.status_code, 403)
+
+    # ---- allowlist 交集（MCP_SERVER.md §5.1）----
+    def test_allowlist_workspace_isolation(self):
+        # B 的 token 只允許自己的 personal（A1）；建一個 B 可見的第二工作區情境：
+        # 對 b_personal 有成員資格 → 200；對任何其他 wid（allowlist 沒有）→ 404。
+        plaintext, _ = self._pat(workspace_ids=[self.b_personal])
+        # 建立 Director 專案需要 director:write——先測 read 的列表過濾
+        p_write, _ = self._pat(scopes=("director:write",), workspace_ids=[self.b_personal])
+        r = self.c.post("/api/director/projects", json={"title": "B 專案"},
+                        headers={**H, "Authorization": f"Bearer {p_write}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        dp_id = r.get_json()["project"]["id"]
+        # 列表：本人 token 只看到自己 allowlist 內的
+        r = self.c.get("/api/director/projects", headers={**H, "Authorization": f"Bearer {plaintext}"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([p["id"] for p in r.get_json()["projects"]], [dp_id])
+        # 對 B 的 allowlist 之外（用 a 的專案）：404 同非成員
+        ca = self.appmod.app.test_client()
+        r = ca.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        p_wa, _ = self._pat(user=self.a, scopes=("director:write",))
+        r = ca.post("/api/director/projects", json={"title": "A 專案"},
+                    headers={**H, "Authorization": f"Bearer {p_wa}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        a_dp = r.get_json()["project"]
+        a_wid = a_dp["workspace_id"]
+        # B 的 token（allowlist=b_personal）讀 A 的專案 → 404
+        r = self.c.get(f"/api/director/projects/{a_dp['id']}",
+                       headers={**H, "Authorization": f"Bearer {plaintext}"})
+        self.assertEqual(r.status_code, 404)
+
+    # ---- 撤銷時機 ----
+    def test_disable_user_revokes_tokens(self):
+        plaintext, _ = self._pat()
+        with self.db.tx() as cur:
+            cur.execute("SELECT * FROM users WHERE id=%s", (self.b["id"],))
+            target = cur.fetchone()
+        self.service.update_user(self.a | {"system_role": "owner"}, self.b["id"], "disabled", None, None)
+        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+
+    def test_change_password_revokes_tokens(self):
+        plaintext, _ = self._pat()
+        self.service.change_password(self.b, PW, "correct-horse-battery-v2", None)
+        self.assertIsNone(self.tokens.resolve(plaintext, audience=""))
+
+    # ---- PAT_ENABLED=false ----
+    def test_pat_disabled(self):
+        with mock.patch.dict(os.environ, {"PAT_ENABLED": "false"}):
+            with self.assertRaises(Exception):
+                self.tokens.create_pat(self.b["id"], name="t", scopes=["director:read"])
+        # 既有 token 也驗證失敗（gate 401）
+        plaintext, _ = self._pat()
+        with mock.patch.dict(os.environ, {"PAT_ENABLED": "false"}):
+            r = self.c.get("/api/director/projects", headers={**H, "Authorization": f"Bearer {plaintext}"})
+            self.assertEqual(r.status_code, 401)
+
+    # ---- 稽核無明文 ----
+    def test_audit_has_no_plaintext(self):
+        plaintext, _ = self._pat()
+        rows = self.tokens.list_for_user(self.b["id"])
+        self.tokens.revoke(rows[0]["id"], self.b)
+        with self.db.tx() as cur:
+            cur.execute("SELECT detail FROM audit_logs WHERE action LIKE 'token.%'")
+            blob = json.dumps([r["detail"] for r in cur.fetchall()], ensure_ascii=False)
+        self.assertNotIn(plaintext, blob)
+
+    # ---- 管理端點（M2-6）----
+    def test_token_management_endpoints(self):
+        r = self.cb.post("/api/auth/tokens", json={"name": "cli", "scopes": ["director:read"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.get_json())
+        self.assertIn("token", r.get_json())
+        r = self.cb.get("/api/auth/tokens", headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.get_json()["tokens"]), 1)
+        tid = r.get_json()["tokens"][0]["id"]
+        r = self.cb.delete(f"/api/auth/tokens/{tid}", headers=H)
+        self.assertEqual(r.status_code, 200)
+        r = self.cb.get("/api/auth/tokens", headers=H)
+        self.assertTrue(r.get_json()["tokens"][0]["revoked_at"])

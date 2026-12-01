@@ -10,7 +10,7 @@ from urllib.parse import quote, urlsplit
 
 from flask import Blueprint, Flask, g, jsonify, redirect, render_template, request
 
-from . import db, service
+from . import db, service, tokens as iam_tokens
 from .service import IamError
 
 COOKIE = "reach_session"
@@ -130,11 +130,33 @@ def _private_page(path: str) -> bool:
 def gate():
     """Default-deny gate：所有 /api/* 預設要求登入，只有 Public Allowlist 例外。
 
+    M2-3：Authorization: Bearer 存在 → 走 PAT token 驗證（不讀 Cookie；免 CSRF）。
+    Bearer 只能用於 /api/* 且「有宣告 token_scopes」的路由（scope 檢查在 app._ws_enforce）；
+    頁面路由一律拒絕 Bearer。同時帶 Cookie 時以 Bearer 為準。
     非 API 頁面：首頁／文件／插件／下載公開可瀏覽；studio/assets/canvas/workbench/director
     等應用頁面需登入（匿名 → 302 /login）。"""
     g.user = None
     g.session_id = None
+    g.principal = None  # M2-3：Bearer 時為 services.authz.Principal（Cookie 請求維持 None）
     path = request.path
+    bearer = request.headers.get("Authorization", "")
+    if bearer.startswith("Bearer "):
+        if not path.startswith("/api/"):
+            return _deny(403, "Bearer 僅可用於 API 路由")  # 頁面不接受 Bearer
+        if not iam_tokens.enabled():
+            return _deny(401, "請先登入")  # PAT_ENABLED=false：既有 PAT 一律驗證失敗（fail-closed）
+        hit = iam_tokens.resolve(bearer[7:].strip(), audience="")
+        if not hit:
+            return _deny(401, "請先登入")
+        from reach_video.services import authz as _authz
+        g.user = hit["user"]
+        g.principal = _authz.Principal(
+            user_id=hit["user"]["id"], token_id=str(hit["token"]["id"]),
+            scopes=frozenset(hit["token"]["scopes"] or ()),
+            workspace_allowlist=(frozenset(hit["token"]["workspace_ids"])
+                                 if hit["token"]["workspace_ids"] else None),
+        )
+        return None  # 免 CSRF；scope/allowlist 交集由 _ws_enforce 與 services.authz.authorize 執行
     if path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES):
         # 公開端點仍解析有效 Session（僅在 DB 已設定時），讓 redact() 能對 owner/admin 保留 key_mask；
         # DB 未設定或解析失敗時一律按匿名處理（fail-closed：遮蔽，公開頁不得 500）。
@@ -257,6 +279,50 @@ def logout():
 @bp.get("/api/auth/me")
 def me():
     return jsonify({"user": service.public_user(g.user) if g.user else None, "anonymous_dev": _dev_anonymous()})
+
+
+# ------------------------------------------------------------------ M2-6：PAT 管理（self）
+@bp.get("/api/auth/tokens")
+def tokens_list():
+    if not g.user:
+        return jsonify({"error": "請先登入"}), 401
+    from . import tokens as iam_tokens
+    return jsonify(tokens=iam_tokens.list_for_user(g.user["id"]))
+
+
+@bp.post("/api/auth/tokens")
+def tokens_create():
+    if not g.user:
+        return jsonify({"error": "請先登入"}), 401
+    if not _csrf_ok():
+        return jsonify({"error": "CSRF 檢查失敗"}), 403
+    from . import tokens as iam_tokens
+    b = request.get_json(silent=True) or {}  # _body() 只留字串欄位；scopes 是 list，須直接解析
+    try:
+        plaintext, row = iam_tokens.create_pat(
+            g.user["id"], name=b.get("name", ""),
+            scopes=b.get("scopes") or [],
+            workspace_ids=b.get("workspace_ids"),
+            ttl_days=int(b.get("ttl_days") or iam_tokens.DEFAULT_TTL_DAYS),
+            ip=_ip(),
+        )
+    except IamError as exc:
+        return jsonify({"error": str(exc)}), exc.status
+    return jsonify({"ok": True, "token": plaintext, "row": iam_tokens.list_for_user(g.user["id"])[-1]}), 201
+
+
+@bp.delete("/api/auth/tokens/<int:token_id>")
+def tokens_revoke(token_id: int):
+    if not g.user:
+        return jsonify({"error": "請先登入"}), 401
+    if not _csrf_ok():
+        return jsonify({"error": "CSRF 檢查失敗"}), 403
+    from . import tokens as iam_tokens
+    try:
+        revoked = iam_tokens.revoke(token_id, g.user, ip=_ip())
+    except IamError as exc:
+        return jsonify({"error": str(exc)}), exc.status
+    return jsonify({"ok": True, "revoked": revoked})
 
 
 @bp.post("/api/auth/password")
