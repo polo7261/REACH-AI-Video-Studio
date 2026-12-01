@@ -182,7 +182,7 @@ class TokensIamTest(unittest.TestCase):
             cur.execute(
                 "INSERT INTO workspace_members (workspace_id,user_id,role) VALUES (%s,%s,'owner') "
                 "ON CONFLICT DO NOTHING", (shared, self.b["id"]))
-        pt, _ = self._pat(scopes=("project:read", "project:create"), workspace_ids=[shared])
+        pt, _ = self._pat(scopes=("project:read",), workspace_ids=[shared])
         r = self.cb.post("/api/projects", json={"title": "屬 personal", "idea": "fx"}, headers=H)
         self.assertEqual(r.status_code, 200, r.get_json())
         r = self.cb.post("/api/projects", json={"title": "屬 shared", "idea": "fx", "workspace_id": shared}, headers=H)
@@ -263,6 +263,26 @@ class TokensIamTest(unittest.TestCase):
             cur.execute("SELECT detail FROM audit_logs WHERE action LIKE 'token.%'")
             blob = json.dumps([r["detail"] for r in cur.fetchall()], ensure_ascii=False)
         self.assertNotIn(plaintext, blob)
+
+    # ---- r1 P3：建立 PAT 的輸入驗證 ----
+    def test_create_pat_rejects_unknown_scope(self):
+        with self.assertRaises(self.service.IamError) as cm:
+            self.tokens.create_pat(self.b["id"], name="t", scopes=["bogus:read"])
+        self.assertEqual(cm.exception.status, 422)
+        # 未存入未知字串
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM access_tokens WHERE scopes && %s", (["bogus:read"],))
+            self.assertEqual(cur.fetchone()["n"], 0)
+
+    def test_create_pat_rejects_nonmember_workspace(self):
+        with self.db.tx() as cur:
+            cur.execute(
+                "SELECT w.id FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id "
+                "WHERE m.user_id=%s AND w.type='personal'", (self.a["id"],))
+            a_personal = cur.fetchone()["id"]
+        with self.assertRaises(self.service.IamError) as cm:
+            self.tokens.create_pat(self.b["id"], name="t", scopes=["project:read"], workspace_ids=[a_personal])
+        self.assertEqual(cm.exception.status, 422)
 
     # ---- 管理端點（M2-6）----
     def test_token_management_endpoints(self):

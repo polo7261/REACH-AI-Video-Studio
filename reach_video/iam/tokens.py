@@ -47,7 +47,20 @@ def create_pat(user_id: int, name: str, scopes: list[str], workspace_ids: list[s
     scopes = [str(s) for s in (scopes or []) if str(s).strip()]
     if not scopes:
         raise IamError("scopes 必填（至少一個）")
+    from reach_video import workspace as ws  # 函式內 import（避免與 iam.service 潛在環）
+    unknown = [s for s in scopes if s not in ws.KNOWN_SCOPES]  # r1 P3：不得存入未知字串
+    if unknown:
+        raise IamError(f"未知 scope：{'、'.join(unknown)}", 422)
     ws_ids = [str(w) for w in (workspace_ids or []) if str(w).strip()] or None
+    if ws_ids:
+        with tx() as cur:  # r1 P3：須為使用者「目前」的成員工作區
+            cur.execute(
+                "SELECT req.id FROM unnest(%s::text[]) AS req(id) "
+                "LEFT JOIN workspace_members m ON m.workspace_id = req.id AND m.user_id = %s "
+                "WHERE m.user_id IS NULL", (ws_ids, user_id))
+            missing = [r["id"] for r in cur.fetchall()]
+        if missing:
+            raise IamError(f"workspace_ids 含非成員工作區：{'、'.join(missing)}", 422)
     plaintext = secrets.token_urlsafe(32)  # 256-bit
     expires = _now() + timedelta(days=ttl_days)
     with tx() as cur:
