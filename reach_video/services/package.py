@@ -213,6 +213,20 @@ def safe_extract(zip_bytes: bytes, limits: Optional[ExtractLimits] = None) -> di
     return out
 
 
+def load_package_from_zip(zip_bytes: bytes) -> dict:
+    """§1 承載格式：從 ZIP 取出 package.json（完整 §7 檢查由 import_package 的 safe_extract 執行）。"""
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(zip_bytes))
+    except zipfile.BadZipFile as exc:
+        raise director.DirectorError(422, "validation_failed", f"非有效 ZIP：{exc}")
+    if "package.json" not in zf.namelist():
+        raise director.DirectorError(422, "validation_failed", "ZIP 缺少 package.json")
+    try:
+        return json.loads(zf.read("package.json").decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise director.DirectorError(422, "validation_failed", f"package.json 非有效 JSON：{exc}")
+
+
 def sniff_kind(data: bytes) -> Optional[str]:
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return "image"

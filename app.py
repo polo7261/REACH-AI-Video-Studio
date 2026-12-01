@@ -4065,20 +4065,34 @@ def api_director_project_patch(dp_id: str):
 @app.post("/api/director/projects/<dp_id>/import")
 @ws.requires("director:write")
 def api_director_import(dp_id: str):
-    """匯入 Production Package。dp_id="new" 為建新專案；否則為新 revision（需 expected_revision）。"""
-    body = request.get_json(silent=True) or {}
+    """匯入 Production Package。dp_id="new" 為建新專案；否則為新 revision（需 expected_revision）。
+
+    application/json 或 multipart/form-data（`package` 欄位為 .zip，內含 package.json）皆可。
+    """
     project_id = None if dp_id in ("new", "null", "") else dp_id
-    package = body.get("package") if isinstance(body.get("package"), dict) else body
-    expected = body.get("expected_revision") if isinstance(body.get("package"), dict) else None
-    if expected is None and project_id:
-        expected = request.args.get("expected_revision", type=int)
-    dry_run = body.get("dry_run") is True or request.args.get("dry_run") == "true"
     idem_key = request.headers.get("Idempotency-Key")
+    zip_bytes = None
+    if "package" in request.files:
+        f = request.files["package"]
+        if not (f.filename or "").lower().endswith(".zip"):
+            return jsonify(error="只接受 .zip 上傳"), 422
+        zip_bytes = f.read()
+        package = svc_package.load_package_from_zip(zip_bytes)
+        expected = request.form.get("expected_revision", type=int) if project_id else None
+        dry_run = request.form.get("dry_run") == "true" or request.args.get("dry_run") == "true"
+    else:
+        body = request.get_json(silent=True) or {}
+        package = body.get("package") if isinstance(body.get("package"), dict) else body
+        expected = body.get("expected_revision") if isinstance(body.get("package"), dict) else None
+        if expected is None and project_id:
+            expected = request.args.get("expected_revision", type=int)
+        dry_run = body.get("dry_run") is True or request.args.get("dry_run") == "true"
     result = svc_package.import_package(_director_principal(), package,
                                         project_id=project_id,
                                         idempotency_key=idem_key,
                                         expected_revision=expected,
-                                        dry_run=dry_run)
+                                        dry_run=dry_run,
+                                        zip_bytes=zip_bytes)
     return jsonify(result)
 
 

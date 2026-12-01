@@ -1,6 +1,9 @@
 """M1-6／M1-7：Director REST 路由與媒體路由（隔離、冪等、dry_run、revision/409、allowlist 列表）。"""
+import io
+import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -83,6 +86,49 @@ class DirectorRestTest(RestBase):
         self.assertEqual(r.status_code, 200, r.get_json())
         r = self.c.get(f"/api/director/projects/{dp['id']}/entities/shots", headers=H)
         self.assertEqual([s["title"] for s in r.get_json()["entities"]], ["鏡X"])
+
+
+class ZipImportRestTest(RestBase):
+    def _zip_pkg(self, members: dict[str, bytes]) -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in members.items():
+                z.writestr(name, data)
+        return buf.getvalue()
+
+    def _base_pkg(self):
+        return {"manifest": {"schema_version": "1.0.0", "title": "zip", "created_at": "2026-12-01T00:00:00Z"},
+                "shots": [{"shot_id": "sh_0123456789ab", "title": "z"}]}
+
+    def test_import_zip_multipart_success(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        pkg = self._base_pkg()
+        pkg["assets"] = [{"asset_ref": "a1", "kind": "image", "path": "assets/logo.png"}]
+        z = self._zip_pkg({"package.json": json.dumps(pkg, ensure_ascii=False).encode(),
+                           "assets/logo.png": png})
+        r = self.c.post("/api/director/projects/new/import",
+                        data={"package": (io.BytesIO(z), "pkg.zip")},
+                        content_type="multipart/form-data",
+                        headers={"Idempotency-Key": "ik-zip"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["status"], "imported")
+        self.assertEqual(len(list((self.tmp / "director").glob("*.json"))), 1)
+
+    def test_import_zip_slip_rejected_422(self):
+        z = self._zip_pkg({"package.json": json.dumps(self._base_pkg()).encode(),
+                           "../evil.txt": b"x"})
+        r = self.c.post("/api/director/projects/new/import",
+                        data={"package": (io.BytesIO(z), "pkg.zip")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 422)
+
+    def test_import_zip_bomb_rejected_422(self):
+        z = self._zip_pkg({"package.json": json.dumps(self._base_pkg()).encode(),
+                           "bomb.bin": b"\x00" * 500_000})
+        r = self.c.post("/api/director/projects/new/import",
+                        data={"package": (io.BytesIO(z), "pkg.zip")},
+                        content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 422)
 
 
 class MediaDirectorTest(RestBase):
