@@ -27,7 +27,7 @@
 | `director_create_project` | director:write | write | none | ✔ | 10s | 在指定 workspace 建 DirectorProject；回 `project_id`、`url` |
 | `director_list_projects` | director:read | none | none | – | 5s | 只列 DirectorProject；分頁 |
 | `director_get_project` | director:read | none | none | – | 5s | 回摘要 + 各實體 revision；不含全文來源 |
-| `director_import_markdown` | director:write | write | none | ✔ | 30s | 單一 Markdown → SourceDocument（不自動推導劇本） |
+| `director_import_markdown` | director:write | write | none | ✔ | 30s | 單一 Markdown → SourceDocument（不自動推導劇本）；**M2** |
 | `director_import_package` | director:write | write | none／`dry_run` | ✔ | 60s | Production Package；`dry_run=true` 回 Preview |
 | `director_get_sources` | director:read | none | none | – | 10s | 列來源 metadata；`include_content` 需逐一指定 source_id |
 | `director_update_script` | director:write | write | none | ✔ | 10s | 全量或 section 更新；需 expected_revision |

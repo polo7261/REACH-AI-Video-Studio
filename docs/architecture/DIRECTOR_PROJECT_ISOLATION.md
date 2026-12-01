@@ -64,7 +64,7 @@ erDiagram
 |---|---|---|
 | **DirectorProject** | `id, workspace_id, title, status(active|archived), target{aspect_ratio,fps,duration_target}, rev, created_by, import_receipts{import_id: receipt}`（見 PRODUCTION_PACKAGE.md §6.1） | 不再寫 `creation_source` 進 `data/projects/` |
 | **DirectorConversation** | `id, title, mode, messages[{id, role, response_type, content, refs[], at, model}]` | `response_type`：`text|question|proposal|patch|tool_result|error`（V3 不再強制 Draft 卡） |
-| **SourceDocument** | `id, filename, content_type, content_hash, origin, imported_at, classification, authority, size, storage_path` | 內容檔存 `data/director/<dp>/sources/<id>`；唯讀，不可原地修改（修訂＝新 SourceDocument） |
+| **SourceDocument** | `id, filename, content_type, content_hash, origin, imported_at, classification, authority, size, storage_path` | 內容檔存 `data/director/<dp>/sources/<id>`；唯讀，不可原地修改（修訂＝新 SourceDocument）。**M1 暫存**：`content` inline（≤2MB，Schema `maxLength`），`storage_path` 於 M3 遷移 |
 | **ScriptDraft** | `id, format, body, sections[{section_id, title, body, provenance}], revision, history[]` | `history` 存近 N 版差異；完整版本另存檔 |
 | **Storyboard** | `id, title, shot_order[shot_id]` | 一專案可有多個（如 A/B 版） |
 | **Shot** | 見 `PRODUCTION_PACKAGE.md` §4.4；另含 `state(draft|ready|locked)`、`selected_image_av`、`selected_video_av` | `locked` 後修改需解鎖並產生 Diff Preview |

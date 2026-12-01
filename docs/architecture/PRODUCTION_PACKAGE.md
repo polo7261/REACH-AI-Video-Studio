@@ -167,6 +167,11 @@ Server 匯入時解析 `skill/<分類>/<slug>/meta.json` 的 `version`，計算 
 
 ### 6.1 冪等紀錄（審查 P2-5）
 
+> **M1 實作階段性**：M1 冪等以 `data/idempotency/<sha256>.json`（`os.link` 原子搶佔）為
+> 唯一事實來源；PostgreSQL `idempotency_keys` 表已建（`005_director.sql`），於 M2 接上
+> Token principal 後切換為權威。兩者語意相同（同鍵同內容回第一次結果、同鍵不同內容 409、
+> pending 逾時接手、`reserved_ids` 固定）。
+
 PostgreSQL `idempotency_keys`：
 
 | 欄位 | 說明 |
