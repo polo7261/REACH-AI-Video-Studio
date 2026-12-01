@@ -28,7 +28,7 @@ PUBLIC_PATHS = {
     "/api/skills",
     "/api/docs",
 }
-PUBLIC_PREFIXES = ("/static/", "/api/skills/", "/api/docs/")
+PUBLIC_PREFIXES = ("/static/", "/api/skills/", "/api/docs/", "/oauth/", "/.well-known/")
 # 僅 admin 以上：供應商金鑰與路由設定
 ADMIN_ONLY = ("/api/providers", "/api/routing", "/api/config/local", "/api/config/test")
 ADMIN_ONLY_METHODS = {"/api/routing": {"PUT"}}
@@ -423,6 +423,9 @@ def admin_audit():
 
 def init_app(app: Flask) -> None:
     app.register_blueprint(bp)
+    from reach_video.iam import oauth_http  # M2c：OAuth 2.1 AS 端點
+
+    oauth_http.init_app(app)
     app.before_request(gate)
     app.after_request(redact)
     app.after_request(harden)

@@ -1,0 +1,628 @@
+import httpx
+
+"""M2c 驗收測試（MCP_SERVER.md §4：OAuth 2.1 AS＋Google OIDC）。
+
+涵蓋：migration 006（kind=oauth＋client_id、refresh_tokens、oauth_clients、oauth_codes、
+oauth_pending）、AS metadata、/oauth/authorize（PKCE S256、登入導向、參數驗證）、
+/oauth/token（authorization_code／refresh_token 輪替＋重用偵測整串撤銷、resource 綁定）、
+/oauth/revoke、Client ID Metadata Document（mock httpx）、Google OIDC 全流程（stub IdP）、
+OAuth access token 打 /mcp（ASGI root 整合）。
+環境：隔離 PG（TEST_DATABASE_URL）＋隔離 REACH_DATA_DIR；不碰 35350。
+"""
+import base64
+import hashlib
+import json
+import os
+import secrets
+import threading
+import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
+H = {"X-Requested-With": "fetch"}
+PW = "correct-horse-battery"
+ISSUER = "https://reach.test"
+
+
+def _tmp_data():
+    import tempfile
+
+    d = Path(tempfile.mkdtemp(prefix="reach-oauth-"))
+    for sub in ("projects", "jobs", "media", "director", "idempotency"):
+        (d / sub).mkdir()
+    return d
+
+
+def _pkce():
+    verifier = base64.urlsafe_b64encode(secrets.token_bytes(48)).decode().rstrip("=")
+    challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    return verifier, challenge
+
+
+def _qs(url: str) -> dict:
+    return {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class OauthM2cTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._data = _tmp_data()
+        cls._env = mock.patch.dict(os.environ, {
+            "DATABASE_URL": TEST_URL, "APP_ENV": "production",
+            "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",
+            "REACH_BASE_URL": ISSUER,
+        })
+        cls._env.start()
+        from reach_video.iam import db
+        import app as appmod
+        from reach_video import store
+        from reach_video.services import idempotency as svc_idem
+
+        cls.db = db
+        cls.appmod = appmod
+        cls.service = __import__("reach_video.iam.service", fromlist=["x"])
+        cls.tokens = __import__("reach_video.iam.tokens", fromlist=["x"])
+        cls.oauth = __import__("reach_video.iam.oauth", fromlist=["x"])
+        cls.oauth_http = __import__("reach_video.iam.oauth_http", fromlist=["x"])
+        cls._paths = mock.patch.multiple(
+            appmod, DATA=cls._data, PROJECTS=cls._data / "projects")
+        cls._paths.start()
+        cls._store_paths = mock.patch.multiple(
+            store, PROJECTS=cls._data / "projects",
+            JOBS=cls._data / "jobs", MEDIA=cls._data / "media",
+            DIRECTOR=cls._data / "director")
+        cls._store_paths.start()
+        cls._idem_paths = mock.patch.object(svc_idem, "IDEM_ROOT", cls._data / "idempotency")
+        cls._idem_paths.start()
+        cls.migrated = db.migrate()
+        appmod.ws.verify_route_declarations(appmod.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._idem_paths.stop()
+        cls._store_paths.stop()
+        cls._paths.stop()
+        cls._env.stop()
+
+    def setUp(self):
+        with self.db.tx() as cur:
+            cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, "
+                        "refresh_tokens, oauth_clients, oauth_codes, oauth_pending "
+                        "RESTART IDENTITY CASCADE")
+        self.c = self.appmod.app.test_client()
+        self.a = self.service.bootstrap_owner("a@example.com", PW)
+        r = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
+        assert r.status_code == 200, r.get_json()
+
+    def _client(self, client_id="app-client", redirect="http://127.0.0.1:19999/callback"):
+        self.oauth.create_client(client_id, name="M2c 測試", redirect_uris=[redirect],
+                                 scopes=["director:read", "director:write"])
+        return client_id, redirect
+
+    def _authorize(self, client_id, redirect, challenge, scopes="director:read director:write",
+                   resource=f"{ISSUER}/mcp", extra=""):
+        url = (f"/oauth/authorize?response_type=code&client_id={client_id}"
+               f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+               f"&scope={urllib.parse.quote(scopes)}&state=st123"
+               f"&code_challenge={challenge}&code_challenge_method=S256"
+               f"&resource={urllib.parse.quote(resource, safe='')}{extra}")
+        return self.c.get(url)
+
+    def _exchange(self, code, verifier, client_id, redirect, resource=f"{ISSUER}/mcp"):
+        return self.c.post("/oauth/token", data={
+            "grant_type": "authorization_code", "code": code, "code_verifier": verifier,
+            "client_id": client_id, "redirect_uri": redirect, "resource": resource,
+        })
+
+    # ---- M2c-1 migration ----
+    def test_migration_shape(self):
+        with self.db.tx() as cur:
+            cur.execute("INSERT INTO access_tokens (token_hash, kind, user_id, client_id, audience, scopes) "
+                        "VALUES ('h1', 'oauth', %s, 'app-client', 'reach:mcp', '{director:read}')",
+                        (self.a["id"],))
+            cur.execute("SELECT kind, client_id FROM access_tokens WHERE token_hash='h1'")
+            row = cur.fetchone()
+            cur.execute("SELECT to_regclass('refresh_tokens') IS NOT NULL AS ok")
+            self.assertTrue(cur.fetchone()["ok"])
+            cur.execute("SELECT to_regclass('oauth_clients') IS NOT NULL AS ok")
+            self.assertTrue(cur.fetchone()["ok"])
+            cur.execute("SELECT to_regclass('oauth_codes') IS NOT NULL AS ok")
+            self.assertTrue(cur.fetchone()["ok"])
+        self.assertEqual(row["kind"], "oauth")
+        self.assertEqual(row["client_id"], "app-client")
+
+    # ---- M2c-3 AS metadata ----
+    def test_as_metadata(self):
+        r = self.c.get("/.well-known/oauth-authorization-server")
+        self.assertEqual(r.status_code, 200, r.get_json())
+        body = r.get_json()
+        self.assertEqual(body["issuer"], ISSUER)
+        self.assertEqual(body["authorization_endpoint"], f"{ISSUER}/oauth/authorize")
+        self.assertEqual(body["token_endpoint"], f"{ISSUER}/oauth/token")
+        self.assertEqual(body["revocation_endpoint"], f"{ISSUER}/oauth/revoke")
+        self.assertEqual(body["code_challenge_methods_supported"], ["S256"])
+        self.assertIn("authorization_code", body["grant_types_supported"])
+        self.assertIn("refresh_token", body["grant_types_supported"])
+        self.assertNotIn("registration_endpoint", body)  # DCR 預設關閉
+
+    # ---- /oauth/authorize ----
+    def test_authorize_requires_login(self):
+        self._client()
+        v, ch = _pkce()
+        anon = self.appmod.app.test_client()
+        r = anon.get("/oauth/authorize?response_type=code&client_id=app-client"
+                     f"&redirect_uri=http%3A%2F%2F127.0.0.1%3A19999%2Fcallback&scope=director:read"
+                     f"&state=s&code_challenge={ch}&code_challenge_method=S256")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].startswith("/login?next="))
+
+    def test_authorize_param_validation(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        base = dict(client_id=cid, redirect=redirect, challenge=ch)
+        cases = [
+            # (覆寫參數, 預期失敗訊息)
+            (dict(scopes="director:read unknown:scope"), "未知 scope"),
+            (dict(scopes="generate:video"), "未授權 scope"),  # client 未註冊此 scope
+        ]
+        for over, msg in cases:
+            r = self._authorize(**base, **over)
+            self.assertEqual(r.status_code, 400, (over, r.get_json()))
+            self.assertIn(msg, r.get_json()["error_description"])
+        # 未知 client
+        r = self._authorize("ghost", redirect, ch)
+        self.assertEqual(r.status_code, 400)
+        # redirect_uri 未註冊
+        r = self._authorize(cid, "https://evil.example/cb", ch)
+        self.assertEqual(r.status_code, 400)
+        # 缺 PKCE
+        r = self.c.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                       f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                       f"&scope=director:read&state=s")
+        self.assertEqual(r.status_code, 400)
+        # method 非 S256
+        r = self.c.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                       f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                       f"&scope=director:read&state=s&code_challenge={ch}&code_challenge_method=plain")
+        self.assertEqual(r.status_code, 400)
+        # response_type 非 code
+        r = self.c.get(f"/oauth/authorize?response_type=token&client_id={cid}"
+                       f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                       f"&scope=director:read&state=s&code_challenge={ch}&code_challenge_method=S256")
+        self.assertEqual(r.status_code, 400)
+
+    def test_authorize_issues_code_redirect(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = self._authorize(cid, redirect, ch)
+        self.assertEqual(r.status_code, 302, r.get_json())
+        loc = r.headers["Location"]
+        self.assertTrue(loc.startswith(redirect), loc)
+        q = _qs(loc)
+        self.assertIn("code", q)
+        self.assertEqual(q["state"], "st123")
+        self.assertEqual(q["iss"], ISSUER)  # RFC 9207
+
+    # ---- /oauth/token：authorization_code ----
+    def test_full_flow_and_code_reuse(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = self._authorize(cid, redirect, ch)
+        code = _qs(r.headers["Location"])["code"]
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 200, tok.get_json())
+        body = tok.get_json()
+        self.assertEqual(body["token_type"], "Bearer")
+        self.assertEqual(body["expires_in"], 3600)
+        self.assertIn("refresh_token", body)
+        self.assertIn("director:read", body["scope"])
+        hit = self.tokens.resolve(body["access_token"], audience="reach:mcp")
+        self.assertIsNotNone(hit)
+        self.assertEqual(hit["token"]["kind"], "oauth")
+        self.assertEqual(hit["token"]["client_id"], cid)
+        # code 單次使用
+        again = self._exchange(code, v, cid, redirect)
+        self.assertEqual(again.status_code, 400)
+        self.assertEqual(again.get_json()["error"], "invalid_grant")
+        # 錯 verifier
+        r2 = self._authorize(cid, redirect, ch)
+        code2 = _qs(r2.headers["Location"])["code"]
+        bad = self._exchange(code2, "wrong-verifier-wrong-verifier-wrong-verifier", cid, redirect)
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(bad.get_json()["error"], "invalid_grant")
+
+    def test_code_expired(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        with self.db.tx() as cur:
+            cur.execute("UPDATE oauth_codes SET expires_at = now() - interval '1 second'")
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 400)
+        self.assertEqual(tok.get_json()["error"], "invalid_grant")
+
+    def test_resource_binding(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        tok = self._exchange(code, v, cid, redirect, resource=f"{ISSUER}/api")
+        self.assertEqual(tok.status_code, 400)
+        self.assertEqual(tok.get_json()["error"], "invalid_target")
+
+    # ---- /oauth/token：refresh 輪替與重用偵測 ----
+    def test_refresh_rotation_and_reuse_revoke(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        body = self._exchange(code, v, cid, redirect).get_json()
+        rt1 = body["refresh_token"]
+        # 輪替：舊 refresh → 新 pair
+        rot = self.c.post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": rt1, "client_id": cid})
+        self.assertEqual(rot.status_code, 200, rot.get_json())
+        rt2 = rot.get_json()["refresh_token"]
+        self.assertNotEqual(rt1, rt2)
+        # 舊 refresh 重用 → 整串撤銷
+        reuse = self.c.post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": rt1, "client_id": cid})
+        self.assertEqual(reuse.status_code, 400)
+        # rt2 也一併失效（同 family）
+        dead = self.c.post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": rt2, "client_id": cid})
+        self.assertEqual(dead.status_code, 400)
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM refresh_tokens WHERE revoked_at IS NULL")
+            self.assertEqual(cur.fetchone()["n"], 0)
+
+    # ---- /oauth/revoke ----
+    def test_revoke_endpoint(self):
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        body = self._exchange(code, v, cid, redirect).get_json()
+        rev = self.c.post("/oauth/revoke", data={"token": body["access_token"], "client_id": cid})
+        self.assertEqual(rev.status_code, 200)
+        self.assertIsNone(self.tokens.resolve(body["access_token"], audience="reach:mcp"))
+
+    # ---- Client ID Metadata Document ----
+    def test_cid_metadata_client(self):
+        doc = {"client_id": "https://agent.example/meta.json",
+               "redirect_uris": ["http://127.0.0.1:18888/callback"],
+               "token_endpoint_auth_method": "none",
+               "grant_types": ["authorization_code", "refresh_token"],
+               "response_types": ["code"], "client_name": "測試 Agent"}
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = doc
+        resp.raise_for_status = mock.Mock()
+        with mock.patch.object(self.oauth.httpx, "get", return_value=resp):
+            v, ch = _pkce()
+            r = self._authorize("https://agent.example/meta.json",
+                                "http://127.0.0.1:18888/callback", ch,
+                                scopes="director:read")
+        self.assertEqual(r.status_code, 302, r.get_json())
+        with self.db.tx() as cur:
+            cur.execute("SELECT kind FROM oauth_clients WHERE client_id=%s",
+                        ("https://agent.example/meta.json",))
+            self.assertEqual(cur.fetchone()["kind"], "cid-metadata")
+        # 取得失敗 → fail-closed
+        with mock.patch.object(self.oauth.httpx, "get",
+                               side_effect=OSError("down")):
+            r2 = self._authorize("https://agent2.example/meta.json",
+                                 "http://127.0.0.1:18888/callback", ch, scopes="director:read")
+        self.assertEqual(r2.status_code, 400)
+
+    # ---- Google OIDC（stub IdP）----
+    def test_google_flow_full(self):
+        stub = _GoogleStub(email="a@example.com")
+        stub.start()
+        try:
+            with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": stub.issuer,
+            }):
+                anon = self.appmod.app.test_client()  # 未登入：走 Google 登入銜接
+                cid, redirect = self._client()
+                v, ch = _pkce()
+                r = anon.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                             f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                             f"&scope=director:read director:write&state=st123"
+                             f"&code_challenge={ch}&code_challenge_method=S256"
+                             f"&resource={urllib.parse.quote(ISSUER + '/mcp', safe='')}")
+                self.assertEqual(r.status_code, 302)
+                loc = r.headers["Location"]
+                self.assertTrue(loc.startswith("/oauth/login/google"), loc)
+                pr = _qs(loc)["pr"]
+                g = anon.get(loc)  # → Google 授權頁（stub /auth；由瀏覽器側造訪）
+                self.assertEqual(g.status_code, 302)
+                import httpx as _httpx
+                g2 = _httpx.get(g.headers["Location"], follow_redirects=False)  # 瀏覽器打 stub
+                self.assertEqual(g2.status_code, 302, g2.text[:200])
+                cb_url = g2.headers["Location"]
+                self.assertTrue("/oauth/callback/google" in cb_url, cb_url)
+                cb_t = urllib.parse.urlsplit(cb_url)
+                cb = anon.get(cb_t.path + "?" + cb_t.query)
+                self.assertEqual(cb.status_code, 302, cb.get_json())
+                self.assertTrue(cb.headers["Location"].startswith("/oauth/authorize?pr="))
+                done = anon.get(cb.headers["Location"])
+                self.assertEqual(done.status_code, 302, done.get_json())
+                q = _qs(done.headers["Location"])
+                self.assertIn("code", q)
+                tok = self._exchange(q["code"], v, cid, redirect)
+                self.assertEqual(tok.status_code, 200, tok.get_json())
+                hit = self.tokens.resolve(tok.get_json()["access_token"], audience="reach:mcp")
+                self.assertIsNotNone(hit)
+        finally:
+            stub.stop()
+
+    def test_google_unknown_email_rejected(self):
+        stub = _GoogleStub(email="ghost@example.com")
+        stub.start()
+        try:
+            with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": stub.issuer,
+            }):
+                anon = self.appmod.app.test_client()
+                cid, redirect = self._client()
+                v, ch = _pkce()
+                loc = anon.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                               f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                               f"&scope=director:read&state=s&code_challenge={ch}"
+                               f"&code_challenge_method=S256"
+                               f"&resource={urllib.parse.quote(ISSUER + '/mcp', safe='')}"
+                               ).headers["Location"]
+                g = anon.get(loc)
+                import httpx as _httpx
+                g2 = _httpx.get(g.headers["Location"], follow_redirects=False)
+                self.assertEqual(g2.status_code, 302, g2.text[:200])
+                cb_target = urllib.parse.urlsplit(g2.headers["Location"])
+                cb = anon.get(cb_target.path + "?" + cb_target.query)
+                self.assertEqual(cb.status_code, 403, cb.get_json())
+        finally:
+            stub.stop()
+
+    # ---- 停用使用者 → refresh 全撤銷 ----
+    def test_disable_user_revokes_refresh(self):
+        inv = self.service.create_invitation(self.a | {"system_role": "owner"}, "m@example.com", "member")
+        m = self.service.redeem(inv["token"], PW)
+        cm = self.appmod.app.test_client()
+        r = cm.post("/api/auth/login", json={"email": "m@example.com", "password": PW}, headers=H)
+        assert r.status_code == 200, r.get_json()
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = cm.get(f"/oauth/authorize?response_type=code&client_id={cid}"
+                   f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
+                   f"&scope=director:read&state=s&code_challenge={ch}&code_challenge_method=S256"
+                   f"&resource={urllib.parse.quote(ISSUER + '/mcp', safe='')}")
+        self.assertEqual(r.status_code, 302, r.get_json())
+        code = _qs(r.headers["Location"])["code"]
+        body = self._exchange(code, v, cid, redirect).get_json()
+        owner = self.a | {"system_role": "owner"}
+        self.service.update_user(owner, m["id"], status="disabled", role=None,
+                                 display_name=None, ip="")
+        rot = self.c.post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": body["refresh_token"], "client_id": cid})
+        self.assertEqual(rot.status_code, 400)
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
+    """M2c-4：OAuth 發放的 access token 打 /mcp（ASGI root；Starlette middleware resolve）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._data = _tmp_data()
+        cls._env = mock.patch.dict(os.environ, {
+            "DATABASE_URL": TEST_URL, "APP_ENV": "production",
+            "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",
+            "REACH_BASE_URL": "http://127.0.0.1:35353",
+        })
+        cls._env.start()
+        import importlib
+
+        from reach_video.iam import db
+
+        cls.db = db
+        cls.appmod = __import__("app", fromlist=["x"])
+        cls.service = __import__("reach_video.iam.service", fromlist=["x"])
+        cls.oauth = __import__("reach_video.iam.oauth", fromlist=["x"])
+        cls.tokens = __import__("reach_video.iam.tokens", fromlist=["x"])
+        db.migrate()
+        cls.serve = importlib.import_module("serve_asgi")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._env.stop()
+
+    async def asyncSetUp(self):
+        with self.db.tx() as cur:
+            cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, refresh_tokens, "
+                        "oauth_clients, oauth_codes, oauth_pending RESTART IDENTITY CASCADE")
+        self.c = self.appmod.app.test_client()
+        self.a = self.service.bootstrap_owner("a@example.com", PW)
+        r = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
+        assert r.status_code == 200, r.get_json()
+        self.oauth.create_client("mcp-agent", name="MCP", redirect_uris=["http://127.0.0.1:17777/cb"],
+                                 scopes=["director:read", "director:write"])
+        v, ch = _pkce()
+        r = self.c.get(f"/oauth/authorize?response_type=code&client_id=mcp-agent"
+                       f"&redirect_uri={urllib.parse.quote('http://127.0.0.1:17777/cb', safe='')}"
+                       f"&scope=director:read&state=s&code_challenge={ch}&code_challenge_method=S256"
+                       f"&resource={urllib.parse.quote('http://127.0.0.1:35353/mcp', safe='')}")
+        code = _qs(r.headers["Location"])["code"]
+        tok = self.c.post("/oauth/token", data={
+            "grant_type": "authorization_code", "code": code, "code_verifier": v,
+            "client_id": "mcp-agent", "redirect_uri": "http://127.0.0.1:17777/cb",
+            "resource": "http://127.0.0.1:35353/mcp"})
+        assert tok.status_code == 200, tok.get_json()
+        self.access = tok.get_json()["access_token"]
+        # SDK session manager 需 lifespan：沿 M2b 模式起真 uvicorn thread（daemon 自收）
+        import socket
+        import threading
+        import time
+
+        import uvicorn
+
+        with socket.socket() as sk:
+            sk.bind(("127.0.0.1", 0))
+            port = sk.getsockname()[1]
+        config = uvicorn.Config(self.serve.build_root(), host="127.0.0.1", port=port,
+                                log_level="error")
+        self._server = uvicorn.Server(config)
+        self._thread = threading.Thread(target=self._server.run, daemon=True)
+        self._thread.start()
+        for _ in range(100):
+            with socket.socket() as sk:
+                if sk.connect_ex(("127.0.0.1", port)) == 0:
+                    break
+            time.sleep(0.05)
+        self._base = f"http://127.0.0.1:{port}"
+        self.http = httpx.AsyncClient(base_url=self._base)
+
+    async def asyncTearDown(self):
+        if hasattr(self, "_server"):
+            self._server.should_exit = True
+            self._thread.join(timeout=5)
+
+    async def _post_mcp(self, rid, method, arguments=None):
+        params = arguments if method == "tools/call" else {}
+        return await self.http.post(f"{self._base}/mcp",
+                                    headers={"Authorization": f"Bearer {self.access}"},
+                                    json={"jsonrpc": "2.0", "id": rid, "method": method,
+                                          "params": params})
+
+    async def test_oauth_token_calls_mcp(self):
+        r = await self._post_mcp(1, "tools/list")
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        tools = r.json()["result"]["tools"]
+        self.assertGreaterEqual(len(tools), 17)
+
+    async def test_oauth_scopes_enforced_on_mcp(self):
+        # 只發 director:read 的 token 打 write 工具 → 工具錯誤（forbidden_scope）
+        r = await self._post_mcp(2, "tools/call",
+                                 {"name": "director_create_project", "arguments": {"title": "X"}})
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        payload = r.json()["result"]
+        self.assertTrue(payload.get("isError"), payload)
+        self.assertIn("forbidden_scope", payload["content"][0]["text"])
+
+
+class _StubHandler(BaseHTTPRequestHandler):
+    stub = None  # 由 _GoogleStub 注入
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, payload, headers=None):
+        raw = json.dumps(payload).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        s = self.stub
+        if self.path.startswith("/.well-known/openid-configuration"):
+            self._send(200, {
+                "issuer": s.issuer,
+                "authorization_endpoint": f"{s.issuer}/auth",
+                "token_endpoint": f"{s.issuer}/token",
+                "jwks_uri": f"{s.issuer}/jwks",
+                "id_token_signing_alg_values_supported": ["RS256"],
+            })
+        elif self.path.startswith("/auth"):
+            q = _qs("http://x" + self.path)
+            s.nonce = q.get("nonce", "")
+            q2 = urllib.parse.urlencode({"code": "GCODE-STUB", "state": q.get("state", "")})
+            self.send_response(302)
+            self.send_header("Location", f"{s.issuer_reach}/oauth/callback/google?{q2}")
+            self.end_headers()
+        elif self.path.startswith("/jwks"):
+            self._send(200, s.jwks)
+        else:
+            self._send(404, {"err": "not found"})
+
+    def do_POST(self):
+        s = self.stub
+        if self.path.startswith("/token"):
+            n = int(self.headers.get("Content-Length", "0"))
+            form = urllib.parse.parse_qs(self.rfile.read(n).decode())
+            if form.get("code") != ["GCODE-STUB"] or form.get("client_id") != [s.client_id]:
+                self._send(400, {"error": "invalid_grant"})
+                return
+            import time as _t
+            import jwt as _pyjwt
+            from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+            now = int(_t.time())
+            idt = _pyjwt.encode(
+                {"iss": s.issuer, "aud": s.client_id, "sub": "stub-user",
+                 "email": s.email, "email_verified": True, "nonce": getattr(s, "nonce", ""),
+                 "iat": now, "exp": now + 300},
+                s.key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
+                algorithm="RS256", headers={"kid": "stub-1"})
+            self._send(200, {"access_token": "gg", "token_type": "Bearer",
+                             "id_token": idt})
+        else:
+            self._send(404, {"err": "not found"})
+
+
+class _GoogleStub:
+    """本機 stub Google OIDC：discovery／auth（302 帶固定 code）／token（回 RS256 id_token）／jwks。"""
+
+    def __init__(self, email: str, client_id: str = "google-app", issuer_reach: str = ISSUER):
+        import time
+
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        import jwt as pyjwt
+
+        self.email = email
+        self.client_id = client_id
+        self.issuer_reach = issuer_reach
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+        pub = self.key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+        numbers = self.key.public_key().public_numbers()
+        import base64 as b64
+
+        def b64u(i: int) -> str:
+            return b64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8)).decode().rstrip("=")
+
+        self.jwks = {"keys": [{"kty": "RSA", "kid": "stub-1", "use": "sig", "alg": "RS256",
+                               "n": b64u(numbers.n), "e": b64u(numbers.e)}]}
+        self.issuer = None  # start() 設定並簽 id_token
+
+    def start(self):
+        import socket
+
+        handler = type("H", (_StubHandler,), {"stub": self})
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.issuer = f"http://127.0.0.1:{srv.server_address[1]}"
+        # id_token 的 iss 在 start 後才填得進去：重簽
+        import time
+
+        import jwt as pyjwt
+        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+        now = int(time.time())
+        self.id_token = pyjwt.encode(
+            {"iss": self.issuer, "aud": self.client_id, "sub": "stub-user", "email": self.email,
+             "email_verified": True, "nonce": "stub-nonce", "iat": now, "exp": now + 300},
+            self.key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
+            algorithm="RS256", headers={"kid": "stub-1"})
+        self._srv = srv
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self._srv.shutdown()
+        self._srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

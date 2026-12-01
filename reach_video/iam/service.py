@@ -294,6 +294,12 @@ def _new_session(cur, user_id: int, ip: str, user_agent: str) -> str:
     return token
 
 
+def create_session(user_id: int, ip: str = "", user_agent: str = "") -> str:
+    """建立 session token（Google OIDC 等 OAuth 登入銜接用；M2c）。回明文。"""
+    with db.tx() as cur:
+        return _new_session(cur, user_id, ip, user_agent)
+
+
 def session_user(token: str) -> dict | None:
     """以 Session token 取得有效且啟用中的使用者；過期／停用回 None。"""
     if not token:

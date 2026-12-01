@@ -4195,6 +4195,10 @@ ws.EXACT_PUBLIC.update({
     "/api/config", "/api/comfy/models", "/studio", "/assets", "/canvas", "/workbench",
     "/director", "/plugins", "/plugin", "/libtv", "/api-page",
     "/login", "/api/auth/login", "/api/auth/register", "/api/auth/redeem",
+    # M2c：OAuth 2.1 AS（gate 的 /oauth/ 公開前綴；登入導向由端點自處）
+    "/.well-known/oauth-authorization-server",
+    "/oauth/authorize", "/oauth/token", "/oauth/revoke",
+    "/oauth/login/google", "/oauth/callback/google",
 })
 ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/api/schemas/", "/plugins/")
 

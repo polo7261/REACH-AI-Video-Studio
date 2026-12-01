@@ -1,0 +1,357 @@
+"""OAuth 2.1 Authorization Server 服務（M2c；MCP_SERVER.md §4.1/§4.2）。
+
+- REACH 是自己的 AS：授權碼（PKCE S256 必帶、單次使用、600s）→ 不透明 access token
+  （kind='oauth'、aud=reach:mcp、1h）＋ refresh token（30 天、輪替、重用偵測整串撤銷）。
+- Google OIDC 只是登入方式之一：id_token 只用來確認身份、對映「已存在且 active」的
+  REACH user；不儲存 Google token、不自動建號（邀請制政策不變）。
+- client 支援預先註冊與 Client ID Metadata Document（RFC 7591 風格）；DCR 預設關閉。
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import secrets
+import time
+import urllib.parse
+from datetime import timedelta
+
+import httpx
+from psycopg.types.json import Jsonb
+
+from reach_video.iam import db
+from reach_video.iam.db import tx
+from reach_video.iam.service import IamError, _now, audit, digest
+from reach_video.iam.tokens import MCP_AUDIENCE
+
+ACCESS_TTL_SECONDS = 3600          # §4.2：access 1h
+REFRESH_TTL_DAYS = 30              # §4.2：refresh 30 天
+CODE_TTL_SECONDS = 600             # 授權碼短時效、單次使用
+PENDING_TTL_SECONDS = 600
+GOOGLE_SCOPES = ("openid", "email", "profile")
+
+_OIDC_CACHE: dict = {}
+
+
+class OauthError(IamError):
+    """OAuth 錯誤（RFC 6749 §5.2 錯誤碼＋HTTP status）。"""
+
+    def __init__(self, error: str, description: str, status: int = 400):
+        super().__init__(description, status)
+        self.error = error
+        self.error_description = description
+
+
+def issuer() -> str:
+    """AS issuer／resource 根：REACH_BASE_URL 優先，否則 request.url_root（http 層呼叫）。"""
+    import os
+
+    base = os.environ.get("REACH_BASE_URL", "").rstrip("/")
+    if base:
+        return base
+    try:
+        from flask import has_request_context, request
+
+        if has_request_context():
+            return request.url_root.rstrip("/")
+    except Exception:
+        pass
+    return ""
+
+
+def google_configured() -> bool:
+    import os
+
+    return bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET"))
+
+
+def google_issuer() -> str:
+    import os
+
+    return os.environ.get("REACH_GOOGLE_ISSUER", "https://accounts.google.com").rstrip("/")
+
+
+def google_discovery() -> dict:
+    """OIDC discovery（1h cache）。"""
+    iss = google_issuer()
+    hit = _OIDC_CACHE.get(iss)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    r = httpx.get(f"{iss}/.well-known/openid-configuration", timeout=10)
+    r.raise_for_status()
+    doc = r.json()
+    _OIDC_CACHE[iss] = (time.time() + 3600, doc)
+    return doc
+
+
+# ------------------------------------------------------------------ clients
+def create_client(client_id: str, name: str, redirect_uris: list[str],
+                  scopes: list[str] | None = None, kind: str = "web") -> dict:
+    client_id = str(client_id or "").strip()
+    if not client_id:
+        raise IamError("client_id 必填", 422)
+    uris = [str(u) for u in (redirect_uris or []) if str(u).strip()]
+    if not uris:
+        raise IamError("redirect_uris 必填（至少一個）", 422)
+    with tx() as cur:
+        cur.execute(
+            "INSERT INTO oauth_clients (client_id, name, redirect_uris, scopes, kind) "
+            "VALUES (%s, %s, %s, %s, %s) RETURNING *",
+            (client_id, str(name or "")[:80], uris, [str(s) for s in (scopes or [])], kind))
+        return cur.fetchone()
+
+
+def _fetch_cid_metadata(client_id: str) -> dict:
+    """Client ID Metadata Document（fail-closed）：client_id 須為 https URL。"""
+    if not client_id.startswith("https://"):
+        raise OauthError("invalid_request", "未知 client_id", 400)
+    try:
+        r = httpx.get(client_id, timeout=10, follow_redirects=False)
+        r.raise_for_status()
+        doc = r.json()
+    except Exception:
+        raise OauthError("invalid_request", "無法取得 client metadata", 400)
+    uris = [u for u in (doc.get("redirect_uris") or []) if isinstance(u, str)]
+    if not uris or doc.get("token_endpoint_auth_method", "none") not in ("none", None):
+        raise OauthError("invalid_request", "client metadata 不符需求", 400)
+    if doc.get("grant_types") and "authorization_code" not in doc["grant_types"]:
+        raise OauthError("invalid_request", "client metadata 不符需求", 400)
+    if doc.get("response_types") and "code" not in doc["response_types"]:
+        raise OauthError("invalid_request", "client metadata 不符需求", 400)
+    row = create_client(client_id, str(doc.get("client_name") or ""), uris,
+                        scopes=doc.get("scope", "").split() or None, kind="cid-metadata")
+    with tx() as cur:
+        cur.execute("UPDATE oauth_clients SET metadata_doc = %s WHERE client_id = %s",
+                    (Jsonb(doc), client_id))
+    return row
+
+
+def resolve_client(client_id: str) -> dict | None:
+    """先查註冊表；未命中且為 https URL → 取 Client ID Metadata Document 並快取。"""
+    with tx() as cur:
+        cur.execute("SELECT * FROM oauth_clients WHERE client_id = %s", (client_id,))
+        row = cur.fetchone()
+    if row:
+        return row
+    if client_id.startswith("https://"):
+        return _fetch_cid_metadata(client_id)
+    return None
+
+
+def audience_for_resource(resource: str) -> str:
+    """RFC 8707 resource → 內部 audience；僅允許 <issuer>/mcp（遠端 MCP 用途）。"""
+    base = issuer()
+    res = str(resource or "").rstrip("/")
+    if not res:
+        return MCP_AUDIENCE
+    if base and res == f"{base}/mcp":
+        return MCP_AUDIENCE
+    raise OauthError("invalid_target", f"resource 僅允許 {base}/mcp", 400)
+
+
+# ------------------------------------------------------------------ authorize
+def begin_authorize(user_id: int, params: dict) -> str:
+    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。"""
+    client_id = str(params.get("client_id") or "")
+    if params.get("response_type") != "code":
+        raise OauthError("unsupported_response_type", "response_type 僅支援 code", 400)
+    client = resolve_client(client_id)
+    if not client:
+        raise OauthError("invalid_request", "未知 client_id", 400)
+    redirect_uri = str(params.get("redirect_uri") or "")
+    if redirect_uri not in (client["redirect_uris"] or []):
+        raise OauthError("invalid_request", "redirect_uri 未註冊", 400)
+    scope = str(params.get("scope") or "").split()
+    from reach_video import workspace as ws
+
+    unknown = [s for s in scope if s not in ws.KNOWN_SCOPES]
+    if unknown:
+        raise OauthError("invalid_scope", f"未知 scope：{'、'.join(unknown)}", 400)
+    registered = client["scopes"] or []
+    ungranted = [s for s in scope if registered and s not in registered]
+    if ungranted:
+        raise OauthError("invalid_scope", f"未授權 scope：{'、'.join(ungranted)}", 400)
+    challenge = str(params.get("code_challenge") or "")
+    if not (43 <= len(challenge) <= 128):
+        raise OauthError("invalid_request", "PKCE code_challenge 必填（43–128 字元）", 400)
+    if params.get("code_challenge_method") != "S256":
+        raise OauthError("invalid_request", "code_challenge_method 僅支援 S256", 400)
+    audience = audience_for_resource(str(params.get("resource") or ""))
+    code = secrets.token_urlsafe(32)
+    with tx() as cur:
+        cur.execute(
+            "INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, user_id, scopes, "
+            "resource, code_challenge, code_challenge_method, expires_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'S256', %s)",
+            (digest(code), client_id, redirect_uri, user_id, scope, audience,
+             challenge, _now() + timedelta(seconds=CODE_TTL_SECONDS)))
+        audit(cur, "oauth.code_issue", user_id, client_id, "",
+              {"scopes": scope, "audience": audience})
+    sep = "&" if urllib.parse.urlparse(redirect_uri).query else "?"
+    q = urllib.parse.urlencode({"code": code, "state": params.get("state") or "", "iss": issuer()})
+    return f"{redirect_uri}{sep}{q}"
+
+
+def consume_code(code: str, verifier: str, client_id: str, redirect_uri: str,
+                 resource: str) -> dict:
+    """兌換授權碼：驗單次使用／時效／client／redirect_uri／resource／PKCE S256。"""
+    if not code or not verifier:
+        raise OauthError("invalid_grant", "code 與 code_verifier 必填", 400)
+    with tx() as cur:
+        cur.execute("SELECT * FROM oauth_codes WHERE code_hash = %s FOR UPDATE", (digest(code),))
+        row = cur.fetchone()
+        if not row:
+            raise OauthError("invalid_grant", "授權碼無效", 400)
+        if row["used_at"] is not None or row["expires_at"] <= _now():
+            raise OauthError("invalid_grant", "授權碼已使用或過期", 400)
+        if row["client_id"] != client_id or row["redirect_uri"] != redirect_uri:
+            raise OauthError("invalid_grant", "client 或 redirect_uri 不符", 400)
+        audience = audience_for_resource(resource)
+        if row["resource"] != audience:
+            raise OauthError("invalid_target", "resource 不符", 400)
+        calc = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        if not secrets.compare_digest(calc, row["code_challenge"]):
+            raise OauthError("invalid_grant", "PKCE 驗證失敗", 400)
+        cur.execute("UPDATE oauth_codes SET used_at = now() WHERE code_hash = %s", (row["code_hash"],))
+    user = db_user_active(row["user_id"])
+    if not user:
+        raise OauthError("invalid_grant", "使用者不可用", 400)
+    return {"user_id": row["user_id"], "client_id": row["client_id"],
+            "scopes": row["scopes"] or [], "audience": audience, "user": user}
+
+
+def db_user_active(user_id: int) -> dict | None:
+    with tx() as cur:
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+    if not row or row["status"] != "active":
+        return None
+    return row
+
+
+# ------------------------------------------------------------------ token 發放
+def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: str,
+                     family_id: int | None = None) -> tuple[str, str, int]:
+    """發放 access（kind='oauth'、1h）＋ refresh（30 天）。
+
+    family_id 未給 → 新串（以 refresh id sequence 取唯一值）；輪替時必須傳入同一 family。
+    回 (access, refresh, family_id) 明文與串號。
+    """
+    access = secrets.token_urlsafe(32)
+    refresh = secrets.token_urlsafe(32)
+    with tx() as cur:
+        cur.execute(
+            "INSERT INTO access_tokens (token_hash, kind, user_id, client_id, audience, scopes, expires_at) "
+            "VALUES (%s, 'oauth', %s, %s, %s, %s, %s) RETURNING id",
+            (digest(access), user_id, client_id, audience, scopes,
+             _now() + timedelta(seconds=ACCESS_TTL_SECONDS)))
+        access_id = cur.fetchone()["id"]
+        cur.execute(
+            "INSERT INTO refresh_tokens (token_hash, family_id, user_id, client_id, audience, "
+            "scopes, expires_at) VALUES (%s, COALESCE(%s, nextval('refresh_tokens_id_seq')), "
+            "%s, %s, %s, %s, %s) RETURNING id, family_id",
+            (digest(refresh), family_id, user_id, client_id, audience, scopes,
+             _now() + timedelta(days=REFRESH_TTL_DAYS)))
+        row = cur.fetchone()
+        audit(cur, "token.issue", user_id, str(access_id), "",
+              {"kind": "oauth", "client_id": client_id, "scopes": scopes, "audience": audience})
+    return access, refresh, row["family_id"]
+
+
+def rotate_refresh(refresh_plaintext: str) -> tuple[str, str, dict]:
+    """refresh 輪替：舊 token 撤銷並換新 pair（同一 family，重用偵測以 family 為單位）。
+
+    偵測「已撤銷 token 被重用」→ 整串（family）撤銷（§4.2）。
+    回 (access, refresh, claims)；失敗 raise OauthError('invalid_grant')。
+    """
+    if not refresh_plaintext:
+        raise OauthError("invalid_grant", "refresh_token 必填", 400)
+    with tx() as cur:
+        cur.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s FOR UPDATE",
+                    (digest(refresh_plaintext),))
+        row = cur.fetchone()
+        if not row:
+            raise OauthError("invalid_grant", "refresh_token 無效", 400)
+        reused = row["revoked_at"] is not None  # 重用偵測（ revoke 須先 commit，見下）
+        if not reused and row["expires_at"] <= _now():
+            raise OauthError("invalid_grant", "refresh_token 已過期", 400)
+        if not reused:
+            user = db_user_active(row["user_id"])
+            if not user:
+                raise OauthError("invalid_grant", "使用者不可用", 400)
+    if reused:
+        with tx() as cur:  # 先 commit 整串撤銷，再回 400（同交易 raise 會被 rollback）
+            cur.execute("UPDATE refresh_tokens SET revoked_at = now() "
+                        "WHERE family_id = %s AND revoked_at IS NULL", (row["family_id"],))
+            audit(cur, "oauth.refresh_reuse", row["user_id"], str(row["id"]), "",
+                  {"family_id": row["family_id"]})
+        raise OauthError("invalid_grant", "refresh_token 已輪替或撤銷", 400)
+    access, refresh, family = issue_token_pair(
+        row["user_id"], row["client_id"], row["scopes"] or [],
+        row["audience"] or MCP_AUDIENCE, family_id=row["family_id"])
+    with tx() as cur:  # 舊 token 撤銷並指向新 refresh（同 family）
+        cur.execute("SELECT id FROM refresh_tokens WHERE token_hash = %s", (digest(refresh),))
+        new_id = cur.fetchone()["id"]
+        cur.execute("UPDATE refresh_tokens SET revoked_at = now(), replaced_by = %s WHERE id = %s",
+                    (new_id, row["id"]))
+        audit(cur, "oauth.refresh_rotate", row["user_id"], str(row["id"]), "",
+              {"family_id": family})
+    claims = {"user": user, "scopes": row["scopes"] or [], "audience": row["audience"] or MCP_AUDIENCE}
+    return access, refresh, claims
+
+
+def revoke_any(plaintext: str, client_id: str = "") -> bool:
+    """RFC 7009：撤銷 access 或 refresh token（client_id 有值時須相符）。"""
+    if not plaintext:
+        return False
+    with tx() as cur:
+        cur.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s", (digest(plaintext),))
+        row = cur.fetchone()
+        if row:
+            if client_id and row["client_id"] != client_id:
+                return False
+            cur.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL",
+                        (row["id"],))
+            audit(cur, "oauth.revoke", row["user_id"], str(row["id"]), "", {"kind": "refresh"})
+            return cur.rowcount > 0
+        cur.execute("SELECT * FROM access_tokens WHERE token_hash = %s", (digest(plaintext),))
+        row = cur.fetchone()
+        if row:
+            if client_id and (row["client_id"] or "") != client_id:
+                return False
+            cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL",
+                        (row["id"],))
+            audit(cur, "token.revoke", row["user_id"], str(row["id"]), "", {"kind": "oauth"})
+            return cur.rowcount > 0
+    return False
+
+
+# ------------------------------------------------------------------ pending（登入銜接）
+def stash_pending(payload: dict, google_nonce: str = "") -> str:
+    with tx() as cur:
+        cur.execute(
+            "INSERT INTO oauth_pending (payload, google_nonce, expires_at) VALUES (%s, %s, %s) RETURNING id",
+            (Jsonb(payload), google_nonce, _now() + timedelta(seconds=PENDING_TTL_SECONDS)))
+        return str(cur.fetchone()["id"])
+
+
+def load_pending(pr_id: str) -> dict | None:
+    with tx() as cur:
+        cur.execute("SELECT * FROM oauth_pending WHERE id = %s", (pr_id,))
+        row = cur.fetchone()
+    if not row or row["expires_at"] <= _now():
+        return None
+    return dict(row["payload"] or {})
+
+
+def pop_pending(pr_id: str) -> dict | None:
+    with tx() as cur:
+        cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload, google_nonce", (pr_id,))
+        row = cur.fetchone()
+    return dict(row["payload"] or {}) if row else None
+
+
+def google_nonce_of(pr_id: str) -> str:
+    with tx() as cur:
+        cur.execute("SELECT google_nonce FROM oauth_pending WHERE id = %s", (pr_id,))
+        row = cur.fetchone()
+    return (row["google_nonce"] if row else "") or ""

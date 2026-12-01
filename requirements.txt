@@ -14,3 +14,6 @@ asgi-lifespan==2.1.0
 httpx==0.28.1
 uvicorn==0.55.0
 starlette==1.10.0
+# OAuth 2.1 AS／Google OIDC（M2c）
+PyJWT==2.12.1
+cryptography==46.0.5

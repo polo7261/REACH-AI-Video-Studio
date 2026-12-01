@@ -21,7 +21,7 @@ DEFAULT_TTL_DAYS = 30
 AUDIENCES = ("reach:api", "reach:mcp")  # r1 P2：僅允許這兩個值（/mcp 給 M2b 用）
 API_AUDIENCE = "reach:api"
 MCP_AUDIENCE = "reach:mcp"
-_KINDS = ("pat",)
+_KINDS = ("pat", "oauth")  # M2c：access_tokens 同表雙用（遠端 MCP 發放走 'oauth'）
 
 
 def enabled() -> bool:
@@ -144,10 +144,14 @@ def revoke_all_for_user(user_id: int, ip: str = "", cur=None) -> int:
     """
     if cur is not None:
         cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
-        return cur.rowcount
+        n = cur.rowcount
+        cur.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
+        return n + cur.rowcount
     with tx() as cur2:
         cur2.execute("UPDATE access_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
         n = cur2.rowcount
+        cur2.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
+        n += cur2.rowcount
         if n:
             audit(cur2, "token.revoke_all", user_id, str(user_id), ip, {"count": n})
         return n
