@@ -83,6 +83,13 @@ def cimd_enabled() -> bool:
     return os.environ.get("OAUTH_CIMD_ENABLED", "false").strip().lower() == "true"
 
 
+def oauth_enabled() -> bool:
+    """OAuth 2.1 AS 開關（M2C-10）：預設 false，社長上線時再開；與 PAT_ENABLED 分開。"""
+    import os
+
+    return os.environ.get("OAUTH_ENABLED", "false").strip().lower() == "true"
+
+
 def google_discovery() -> dict:
     """OIDC discovery（1h cache）。"""
     iss = google_issuer()

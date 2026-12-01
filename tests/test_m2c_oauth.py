@@ -55,6 +55,7 @@ class OauthM2cTest(unittest.TestCase):
         cls._env = mock.patch.dict(os.environ, {
             "DATABASE_URL": TEST_URL, "APP_ENV": "production",
             "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",
+            "OAUTH_ENABLED": "true",  # M2C-10：OAuth 開關（預設 false，測試開啟）
             "REACH_BASE_URL": ISSUER,
         })
         cls._env.start()
@@ -432,6 +433,28 @@ class OauthM2cTest(unittest.TestCase):
             with self.assertRaises(oauth.OauthError):
                 oauth._fetch_cid_metadata("https://x.test/meta.json")
 
+    # ---- M2C-10：OAUTH_ENABLED 開關 ----
+    def test_oauth_gate_disabled_by_default(self):
+        """OAUTH_ENABLED=false（預設）→ OAuth 端點 404。"""
+        with mock.patch.dict(os.environ, {"OAUTH_ENABLED": "false"}):
+            r = self.c.get("/.well-known/oauth-authorization-server")
+            self.assertEqual(r.status_code, 404, r.get_json())
+            r2 = self.c.post("/oauth/token", data={"grant_type": "authorization_code"})
+            self.assertEqual(r2.status_code, 404, r2.get_json())
+
+    def test_oauth_token_works_with_pat_disabled(self):
+        """PAT_ENABLED=false 但 OAUTH_ENABLED=true → OAuth token 仍可發放與 resolve。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        with mock.patch.dict(os.environ, {"PAT_ENABLED": "false", "OAUTH_ENABLED": "true"}):
+            tok = self._exchange(code, v, cid, redirect)
+            self.assertEqual(tok.status_code, 200, tok.get_json())
+            hit = self.tokens.resolve(tok.get_json()["access_token"], audience="reach:mcp")
+            self.assertIsNotNone(hit)
+            self.assertEqual(hit["token"]["kind"], "oauth")
+
     # ---- M2C-01：同意畫面（§1-2）----
     def test_consent_required_before_code(self):
         """未同意的 client 開授權 URL → 顯示同意頁、不發 code；同意後才發。"""
@@ -719,6 +742,7 @@ class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
         cls._env = mock.patch.dict(os.environ, {
             "DATABASE_URL": TEST_URL, "APP_ENV": "production",
             "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",
+            "OAUTH_ENABLED": "true",  # M2C-10
             "REACH_BASE_URL": "http://127.0.0.1:35353",
         })
         cls._env.start()
@@ -811,6 +835,12 @@ class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
         payload = r.json()["result"]
         self.assertTrue(payload.get("isError"), payload)
         self.assertIn("forbidden_scope", payload["content"][0]["text"])
+
+    async def test_oauth_token_works_with_pat_disabled(self):
+        """M2C-10：PAT_ENABLED=false 但 OAUTH_ENABLED=true → OAuth token 打 /mcp 仍 200。"""
+        with mock.patch.dict(os.environ, {"PAT_ENABLED": "false", "OAUTH_ENABLED": "true"}):
+            r = await self._post_mcp(3, "tools/list")
+            self.assertEqual(r.status_code, 200, r.text[:200])
 
 
 class _StubHandler(BaseHTTPRequestHandler):

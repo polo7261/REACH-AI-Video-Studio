@@ -106,7 +106,9 @@ class McpAuthMiddleware:
         if not auth.startswith("Bearer ") or not auth[7:].strip():
             return await _send_json(send, 401, {"error": "unauthenticated"}, _unauthenticated_headers())
         from reach_video.iam import tokens as iam_tokens
-        if not iam_tokens.enabled():  # r2 AUTH-02：開關集中——關閉後 /mcp 一律 401（不查 resolve）
+        from reach_video.iam import oauth as iam_oauth
+        # M2C-10：PAT 與 OAuth 分開開關；兩者皆關才不查 resolve（fail-closed 401）
+        if not iam_tokens.enabled() and not iam_oauth.oauth_enabled():
             return await _send_json(send, 401, {"error": "unauthenticated"}, _unauthenticated_headers())
 
         try:
@@ -114,6 +116,11 @@ class McpAuthMiddleware:
         except Exception:  # DB 未設定／連線失敗：fail-closed 401
             hit = None
         if not hit:
+            return await _send_json(send, 401, {"error": "unauthenticated"}, _unauthenticated_headers())
+        # M2C-10：token kind 各自受開關節制（pat→PAT_ENABLED；oauth→OAUTH_ENABLED）
+        kind = hit["token"].get("kind", "")
+        if (kind == "pat" and not iam_tokens.enabled()) or \
+                (kind == "oauth" and not iam_oauth.oauth_enabled()):
             return await _send_json(send, 401, {"error": "unauthenticated"}, _unauthenticated_headers())
         from reach_video.services import authz as svc_authz
 

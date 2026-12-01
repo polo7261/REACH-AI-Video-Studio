@@ -33,6 +33,13 @@ def _state_hash(state: str, nonce: str) -> str:
     return hashlib.sha256(f"{state}|{nonce}".encode()).hexdigest()
 
 
+@bp.before_request
+def _oauth_gate():
+    """M2C-10：OAUTH_ENABLED=false（預設）時 OAuth 端點一律 404；與 PAT_ENABLED 分開。"""
+    if not asvc.oauth_enabled():
+        return jsonify({"error": "not_found", "error_description": "OAuth 未啟用"}), 404
+
+
 def _oauth_error(exc: OauthError):
     return jsonify({"error": exc.error, "error_description": exc.error_description}), exc.status
 
