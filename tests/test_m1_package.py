@@ -485,7 +485,8 @@ class F02RequestEnvelopeHashTest(PackageTestBase):
     def test_hash_covers_media_bytes(self):
         self._first()
         self.dp_id = self._dp_files_key()
-        self._expect_409(expected_revision=self.rev + 5,
+        # r2-low：expected_revision 與首次同值——409 只能來自媒體位元組摘要差異
+        self._expect_409(expected_revision=self.rev,
                          zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x01" * 16}))
 
     def test_hash_covers_declared_sha256_absence(self):
