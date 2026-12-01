@@ -10,7 +10,17 @@ import sys
 from . import __version__
 from .client import Client, CliError, DEFAULT_TIMEOUT, EXIT_CONNECT, EXIT_OK, EXIT_TIMEOUT, EXIT_USAGE
 from . import profiles
-from .commands import basic, canvas as cv, mcp as mcp_cmd, token as token_cmd
+from .commands import basic, canvas as cv, token as token_cmd
+
+
+def _mcp_entry(client, args):
+    """r2-1：MCP 相依（mcp/anyio/httpx2/…）為選用套件——延遲 import，缺套件給清楚錯誤。"""
+    try:
+        from .commands import mcp as mcp_cmd
+    except ImportError as exc:
+        raise CliError(f"MCP 套件未安裝（{exc.name}）：請先 pip install -r requirements.txt",
+                       EXIT_USAGE) from None
+    return mcp_cmd.main(client, args)
 
 
 def _positive_float(raw: str) -> float:
@@ -100,7 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     ms.add_argument("--port", type=int, default=None, help="本機 REACH 埠（預設 REACH_PORT 或 35350）")
     ms.add_argument("--base-url", default=None, help="直接指定 /mcp 位址（優先）")
     ms.add_argument("--token-env", default=None, help="存放 PAT 的環境變數（預設 REACH_TOKEN）")
-    ms.set_defaults(func=mcp_cmd.main, offline=True)
+    ms.set_defaults(func=_mcp_entry, offline=True)
 
     def pid(parser):
         parser.add_argument("project_id")
