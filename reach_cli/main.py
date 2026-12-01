@@ -10,7 +10,7 @@ import sys
 from . import __version__
 from .client import Client, CliError, DEFAULT_TIMEOUT, EXIT_CONNECT, EXIT_OK, EXIT_TIMEOUT, EXIT_USAGE
 from . import profiles
-from .commands import basic, canvas as cv, token as token_cmd
+from .commands import basic, canvas as cv, mcp as mcp_cmd, token as token_cmd
 
 
 def _positive_float(raw: str) -> float:
@@ -92,6 +92,13 @@ def build_parser() -> argparse.ArgumentParser:
     tr = tok.add_parser("revoke", help="撤銷 PAT")
     tr.add_argument("token_id", type=int)
     tr.set_defaults(func=token_cmd.revoke)
+
+    mcp = sub.add_parser("mcp", help="MCP（M2-11）").add_subparsers(dest="cmd", required=True, metavar="<sub>")
+    ms = mcp.add_parser("stdio", help="stdio 代理：轉呼叫 http://127.0.0.1:<port>/mcp（帶 REACH_TOKEN）")
+    ms.add_argument("--port", type=int, default=None, help="本機 REACH 埠（預設 REACH_PORT 或 35350）")
+    ms.add_argument("--base-url", default=None, help="直接指定 /mcp 位址（優先）")
+    ms.add_argument("--token-env", default=None, help="存放 PAT 的環境變數（預設 REACH_TOKEN）")
+    ms.set_defaults(func=mcp_cmd.main, offline=True)
 
     def pid(parser):
         parser.add_argument("project_id")
