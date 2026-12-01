@@ -553,7 +553,7 @@ def _publish_media(plan: list[dict], dp_id: str, staging: Path) -> list[dict]:
             except OSError:
                 intact = False
         if not intact:
-            os.replace(staging / fname, dest)
+            os.replace(staging / fname, dest)  # F-01：截斷／損毀殘檔以 staging 版本原子修復
         media.append({"asset_ref": m["asset_ref"], "file": fname, "sha256": m["sha256"],
                       "kind": m["kind"], "role": m["role"]})
     return media

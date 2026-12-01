@@ -552,3 +552,25 @@ class F08MediaAfterAuthzTest(PackageTestBase):
         self.assertEqual(cm.exception.status, 409)
         root = director.media_root(dp["id"])
         self.assertEqual([p.name for p in root.iterdir() if p.is_file()], [])
+
+
+class F01TruncatedMediaRepairTest(PackageTestBase):
+    """F-01：中斷寫入的正式媒體殘檔，重試時以 staging 版本修復（sha256 與 receipt 一致）。"""
+
+    def test_truncated_existing_media_repaired_on_retry(self):
+        dp = director.create_project(self.principal, title="F01")
+        data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        import hashlib
+        sha = hashlib.sha256(data).hexdigest()
+        truncated_name = f"{sha[:16]}.png"
+        root = director.media_root(dp["id"])
+        (root / truncated_name).write_bytes(data[:5])  # 預置截斷殘檔（同名、內容不符）
+        pkg = _pkg(assets=[{"asset_ref": "a1", "path": "shot1.png", "kind": "image"}])
+        r = package.import_package(self.principal, pkg, project_id=dp["id"],
+                                   expected_revision=dp["rev"],
+                                   zip_bytes=_zip({"shot1.png": data}))
+        self.assertEqual(r["status"], "imported", r)
+        got = (root / truncated_name).read_bytes()
+        self.assertEqual(hashlib.sha256(got).hexdigest(), sha)  # 修復為完整內容
+        self.assertEqual(r["result"]["media"][0]["sha256"], sha)
+        self.assertEqual(r["result"]["media"][0]["file"], truncated_name)
