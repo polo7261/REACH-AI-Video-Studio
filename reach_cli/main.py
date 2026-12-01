@@ -86,6 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     tk.add_argument("--scope", action="append", required=True,
                     help="可重複：--scope project:read（一般專案列表）、--scope director:read（Director 專案）")
     tk.add_argument("--workspace", action="append", help="可重複：限縮工作區（不給＝使用者全部）")
+    tk.add_argument("--audience", choices=["reach:api", "reach:mcp"], default=None,
+                    help="token 用途（r2 AUTH-07：MCP 工具用 reach:mcp；預設 reach:api）")
     tk.add_argument("--ttl-days", type=_positive_float, default=30, help="有效天數（≤90）")
     tk.set_defaults(func=token_cmd.create)
     tok.add_parser("list", help="列出本人 PAT").set_defaults(func=token_cmd.listing)

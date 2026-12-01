@@ -140,12 +140,15 @@ def gate():
     g.principal = None  # M2-3：Bearer 時為 services.authz.Principal（Cookie 請求維持 None）
     path = request.path
     bearer = request.headers.get("Authorization", "")
-    if bearer.startswith("Bearer "):
+    parts = bearer.split(None, 1)
+    if parts and parts[0].lower() == "bearer":
+        # r2 AUTH-01：scheme 大小寫不敏感；認得 Bearer 即不回退 Cookie（驗證失敗一律 401）
+        token = parts[1].strip() if len(parts) == 2 else ""
         if not path.startswith("/api/"):
             return _deny(403, "Bearer 僅可用於 API 路由")  # 頁面不接受 Bearer
-        if not iam_tokens.enabled():
+        if not token or not iam_tokens.enabled():
             return _deny(401, "請先登入")  # PAT_ENABLED=false：既有 PAT 一律驗證失敗（fail-closed）
-        hit = iam_tokens.resolve(bearer[7:].strip(), audience=iam_tokens.API_AUDIENCE)  # r1 P2：固定 reach:api
+        hit = iam_tokens.resolve(token, audience=iam_tokens.API_AUDIENCE)  # r1 P2：固定 reach:api
         if not hit:
             return _deny(401, "請先登入")
         from reach_video.services import authz as _authz
@@ -304,6 +307,7 @@ def tokens_create():
             scopes=b.get("scopes") or [],
             workspace_ids=b.get("workspace_ids"),
             ttl_days=int(b.get("ttl_days") or iam_tokens.DEFAULT_TTL_DAYS),
+            audience=(b.get("audience") or iam_tokens.API_AUDIENCE),  # r2 AUTH-07：白名單驗證在 create_pat
             ip=_ip(),
         )
     except IamError as exc:
@@ -319,7 +323,7 @@ def tokens_revoke(token_id: int):
         return jsonify({"error": "CSRF 檢查失敗"}), 403
     from . import tokens as iam_tokens
     try:
-        revoked = iam_tokens.revoke(token_id, g.user, ip=_ip())
+        revoked = iam_tokens.revoke(token_id, g.user, ip=_ip(), own_only=True)  # r2 AUTH-06
     except IamError as exc:
         return jsonify({"error": str(exc)}), exc.status
     return jsonify({"ok": True, "revoked": revoked})

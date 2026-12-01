@@ -850,12 +850,15 @@ def api_projects():
             raise ws.not_found()
         wids = {wid_filter}
     projects = list_projects()
+    # r2 AUTH-05：Bearer 未宣告 job:read → 回應不含 jobs 內容（PAT scope 限縮；session 照舊）
+    principal = g.get("principal")
+    include_jobs = principal is None or "job:read" in (principal.scopes or frozenset())
     if wids is not None:
         # §3：先過濾可見性、後排序截斷；未標記（遷移前）專案在 DB 模式一律不可見（fail-closed）
         projects = [p for p in projects if p.get("workspace_id") in wids]
-        jobs = list_jobs(predicate=lambda j: _project_ws_ok(j.get("project_id"), wids))
+        jobs = list_jobs(predicate=lambda j: _project_ws_ok(j.get("project_id"), wids)) if include_jobs else []
     else:
-        jobs = list_jobs()
+        jobs = list_jobs() if include_jobs else []
     return jsonify(projects=projects, jobs=jobs)
 
 

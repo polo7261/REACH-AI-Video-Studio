@@ -106,6 +106,8 @@ class McpAuthMiddleware:
         if not auth.startswith("Bearer ") or not auth[7:].strip():
             return await _send_json(send, 401, {"error": "unauthenticated"}, _unauthenticated_headers())
         from reach_video.iam import tokens as iam_tokens
+        if not iam_tokens.enabled():  # r2 AUTH-02：開關集中——關閉後 /mcp 一律 401（不查 resolve）
+            return await _send_json(send, 401, {"error": "unauthenticated"}, _unauthenticated_headers())
 
         try:
             hit = await asyncio.to_thread(iam_tokens.resolve, auth[7:].strip(), iam_tokens.MCP_AUDIENCE)

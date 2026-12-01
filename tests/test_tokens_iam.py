@@ -297,3 +297,100 @@ class TokensIamTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         r = self.cb.get("/api/auth/tokens", headers=H)
         self.assertTrue(r.get_json()["tokens"][0]["revoked_at"])
+
+    # ---- r2 findings（codex m2a 審查）----
+    def test_r2_auth01_bearer_scheme_case_insensitive(self):
+        """AUTH-01：scheme 大小寫不敏感；認得 Bearer 後驗證失敗一律 401，不回退 Cookie。"""
+        pt, _ = self._pat()
+        # 小寫 scheme + 有效 token → 200
+        r = self.c.get("/api/director/projects", headers={**H, "Authorization": f"bearer {pt}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        # 壞 token／空 token：即使有效 Cookie 也不回退
+        for hdr in ("bearer wrong", "BEARER wrong", "Bearer", "Bearer   "):
+            r = self.cb.get("/api/director/projects", headers={**H, "Authorization": hdr})
+            self.assertEqual(r.status_code, 401, hdr)
+
+    def test_r2_auth04_admin_reset_revokes_pat(self):
+        """AUTH-04：管理員發起密碼重設 → 同交易撤銷目標全部 PAT。"""
+        pt, _ = self._pat()
+        self.service.create_reset(self.a | {"system_role": "owner"}, self.b["id"])
+        self.assertIsNone(self.tokens.resolve(pt, audience="reach:api"))
+
+    def _seed_job(self, pid: str) -> None:
+        (self._data / "jobs" / "job_r2a05.json").write_text(json.dumps({
+            "job_id": "job_r2a05", "project_id": pid, "status": "queued",
+            "prompt": "機密提示詞", "kind": "t2v"}), encoding="utf-8")
+
+    def test_r2_auth05_projects_list_jobs_scoped(self):
+        """AUTH-05：/api/projects 的 jobs 須另外要求 job:read（PAT scope 限縮）。"""
+        r = self.cb.post("/api/projects", json={"title": "R2A05", "idea": "fx"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        pid = r.get_json()["plan"]["id"]
+        self._seed_job(pid)
+        # session：jobs 照舊回
+        r = self.cb.get("/api/projects", headers=H)
+        self.assertEqual([j["job_id"] for j in r.get_json()["jobs"]], ["job_r2a05"])
+        # PAT 只有 project:read → jobs 不外流
+        p1, _ = self._pat(scopes=("project:read",))
+        r = self.c.get("/api/projects", headers={**H, "Authorization": f"Bearer {p1}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["jobs"], [])
+        # 加 job:read → 回
+        p2, _ = self._pat(scopes=("project:read", "job:read"))
+        r = self.c.get("/api/projects", headers={**H, "Authorization": f"Bearer {p2}"})
+        self.assertEqual([j["job_id"] for j in r.get_json()["jobs"]], ["job_r2a05"])
+
+    def test_r2_auth06_self_revoke_strict(self):
+        """AUTH-06：self 撤銷端點嚴格限本人；admin 不得經此端點撤他人 token。"""
+        pt, row = self._pat(user=self.a)
+        inv = self.service.create_invitation(self.a | {"system_role": "owner"}, "c@example.com", "admin")
+        self.service.redeem(inv["token"], PW)
+        cc = self.appmod.app.test_client()
+        r = cc.post("/api/auth/login", json={"email": "c@example.com", "password": PW}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        # admin C 經 self 端點撤 A 的 token → 拒（且 token 未被撤銷）
+        r = cc.delete(f"/api/auth/tokens/{row['id']}", headers=H)
+        self.assertIn(r.status_code, (403, 404), r.get_json())
+        self.assertIsNotNone(self.tokens.resolve(pt, audience="reach:api"))
+        # 本人撤自己的（回歸）
+        pt2, row2 = self._pat()
+        r = self.cb.delete(f"/api/auth/tokens/{row2['id']}", headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertIsNone(self.tokens.resolve(pt2, audience="reach:api"))
+
+    def test_r2_auth07_create_with_mcp_audience(self):
+        """AUTH-07：公開建立流程可指定 audience（白名單驗證），未知值 422。"""
+        r = self.cb.post("/api/auth/tokens",
+                         json={"name": "m2", "scopes": ["director:read"], "audience": "reach:mcp"},
+                         headers=H)
+        self.assertEqual(r.status_code, 201, r.get_json())
+        plaintext = r.get_json()["token"]
+        self.assertIsNotNone(self.tokens.resolve(plaintext, audience="reach:mcp"))
+        self.assertIsNone(self.tokens.resolve(plaintext, audience="reach:api"))
+        r2 = self.cb.post("/api/auth/tokens",
+                          json={"name": "m3", "scopes": ["director:read"], "audience": "bogus"},
+                          headers=H)
+        self.assertEqual(r2.status_code, 422, r2.get_json())
+
+    def test_r2_auth08_cli_management_uses_session_only(self):
+        """AUTH-08：CLI token 管理（login＋後續請求）全程不帶 Bearer；結束後恢復。"""
+        from reach_cli.commands import token as tok_cmd
+
+        class FakeClient:
+            def __init__(self):
+                self._token = "legacy-bearer"
+                self.calls = []
+
+            def post(self, path, body=None):
+                self.calls.append(("POST", path, self._token))
+                return {"ok": True}
+
+            def get(self, path):
+                self.calls.append(("GET", path, self._token))
+                return {"tokens": []}
+
+        fc = FakeClient()
+        with mock.patch.dict(os.environ, {"REACH_EMAIL": "b@example.com", "REACH_PASSWORD": PW}):
+            tok_cmd.listing(fc, None)
+        self.assertEqual([c[2] for c in fc.calls], ["", ""])  # login 與 list 皆無 Bearer
+        self.assertEqual(fc._token, "legacy-bearer")  # 結束後恢復

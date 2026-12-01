@@ -108,15 +108,28 @@ def resolve(plaintext: str, audience: str) -> "dict | None":
     return {"token": row, "user": user}
 
 
-def revoke(token_id: int, actor: dict, ip: str = "") -> bool:
-    """撤銷單一 token（本人或 admin/owner）。回傳是否撤銷到東西。"""
+def revoke(token_id: int, actor: dict, ip: str = "", own_only: bool = False) -> bool:
+    """撤銷單一 token。回傳是否撤銷到東西。
+
+    own_only=True（self 政策端點）：嚴格限本人——他人 token 一律 404（不洩漏存在性）。
+    own_only=False（管理撤銷）：僅 admin/owner，且不可撤同級或更高角色使用者的 token
+    （角色階層，r2 AUTH-06）。
+    """
     with tx() as cur:
         cur.execute("SELECT * FROM access_tokens WHERE id = %s FOR UPDATE", (token_id,))
         row = cur.fetchone()
         if not row:
             raise IamError("找不到 token", 404)
-        if row["user_id"] != actor["id"] and actor["system_role"] not in ("admin", "owner"):
-            raise IamError("權限不足", 403)
+        if row["user_id"] != actor["id"]:
+            if own_only:
+                raise IamError("找不到 token", 404)  # r2 AUTH-06：self 端點嚴格限本人
+            if actor["system_role"] not in ("admin", "owner"):
+                raise IamError("權限不足", 403)
+            from reach_video.iam.service import ROLE_RANK
+            cur.execute("SELECT system_role FROM users WHERE id = %s", (row["user_id"],))
+            urow = cur.fetchone()
+            if urow and ROLE_RANK.get(urow["system_role"], 0) >= ROLE_RANK.get(actor["system_role"], 0):
+                raise IamError("權限不足：不可撤銷同級或更高角色的 token", 403)
         if row["revoked_at"] is not None:
             return False
         cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE id = %s", (token_id,))

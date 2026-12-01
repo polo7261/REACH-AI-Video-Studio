@@ -6,6 +6,7 @@
   scope 不足 → isError forbidden_scope、非成員 → not_found、ToolCall＋audit_logs 稽核。
 """
 import ast
+import asyncio
 import json
 import os
 import unittest
@@ -237,3 +238,62 @@ class McpToolsSdkTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class R2Auth02PatDisabledTest(unittest.TestCase):
+    """r2 AUTH-02：PAT_ENABLED=false → /mcp middleware 一律 401（不查 resolve）。"""
+
+    def test_mcp_gate_respects_pat_enabled(self):
+        from reach_mcp.server import McpAuthMiddleware
+        from reach_video.iam import tokens as iam_tokens
+
+        entered = []
+
+        async def endpoint(scope, receive, send):
+            entered.append(scope)
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        mw = McpAuthMiddleware(endpoint)
+        scope = {"type": "http", "method": "POST", "path": "/mcp",
+                 "headers": [(b"authorization", b"Bearer some-token")]}
+        with mock.patch.dict(os.environ, {"PAT_ENABLED": "false"}), \
+                mock.patch.object(iam_tokens, "resolve",
+                                  side_effect=AssertionError("關閉時不得查 resolve")) as mresolve:
+            asyncio.run(mw(scope, receive, send))
+        self.assertEqual(sent[0]["status"], 401)
+        self.assertEqual(entered, [])
+        mresolve.assert_not_called()  # 開關集中：關閉時連 resolve 都不查
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class R2Auth03IdemReplayReauthzTest(McpToolsSdkTest):
+    """r2 AUTH-03（§5.1）：冪等快取命中回傳前須重驗即時授權（成員資格移除 → 404）。"""
+
+    async def test_replay_after_membership_removed(self):
+        shared = "w_r2a03shared"
+        with self.db.tx() as cur:
+            cur.execute("INSERT INTO workspaces (id,name,type,created_by) VALUES (%s,'R2 Shared','team',%s) "
+                        "ON CONFLICT (id) DO NOTHING", (shared, self.b["id"]))
+            cur.execute("INSERT INTO workspace_members (workspace_id,user_id,role) VALUES (%s,%s,'owner') "
+                        "ON CONFLICT DO NOTHING", (shared, self.b["id"]))
+        pt, _ = self.tokens.create_pat(self.b["id"], name="idem",
+                                       scopes=["director:read", "director:write"],
+                                       workspace_ids=[shared], audience="reach:mcp")
+        r1 = await self._call(pt, "director_create_project",
+                              {"title": "R2 冪等", "workspace_id": shared, "idempotency_key": "k-r2a03"})
+        self.assertFalse(r1.is_error, r1.content)
+        # 移除成員資格 → 同鍵重送不得再取得專案
+        with self.db.tx() as cur:
+            cur.execute("DELETE FROM workspace_members WHERE workspace_id=%s AND user_id=%s",
+                        (shared, self.b["id"]))
+        r2 = await self._call(pt, "director_create_project",
+                              {"title": "R2 冪等", "workspace_id": shared, "idempotency_key": "k-r2a03"})
+        self.assertTrue(r2.is_error, r2.content)
+        self.assertEqual(r2.structured_content["error"]["code"], "not_found")

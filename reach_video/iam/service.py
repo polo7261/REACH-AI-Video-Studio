@@ -406,6 +406,9 @@ def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
         # c) 強制提示（未 ack 每次登入重現）
         notice_id = str(audit(cur, "password_reset", actor["id"], target["email"], ip, {"at": reset_at}))
         cur.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        # r2 AUTH-04：發起重設即撤銷目標全部 PAT（與 session 撤銷同交易；沿用 M2-2 時機）
+        from reach_video.iam import tokens as _tokens
+        _tokens.revoke_all_for_user(user_id, ip=ip, cur=cur)
         cur.execute(
             "UPDATE users SET reset_notice = %s WHERE id = %s",
             (json.dumps({"id": notice_id, "by": actor.get("display_name") or actor.get("email", ""), "at": reset_at}, ensure_ascii=False), user_id),

@@ -56,6 +56,34 @@ def _err(exc: Exception) -> CallToolResult:
     return _error_result("internal", "內部錯誤", status=500)
 
 
+def _cached_project_id(out: Any) -> str | None:
+    """從冪等快取結果取目標專案 id（所有寫入型工具的結果都內嵌 project）。"""
+    if not isinstance(out, dict):
+        return None
+    pid = out.get("project_id")
+    if isinstance(pid, str) and pid:
+        return pid
+    project = out.get("project")
+    if isinstance(project, dict) and isinstance(project.get("id"), str):
+        return project["id"]
+    return None
+
+
+def _reauthorize_cached(ctx: ToolCtx, out: Any, side_effect: str) -> None:
+    """r2 AUTH-03（§5.1）：冪等快取回傳前重驗目標的即時授權——成員資格／allowlist／
+    角色可能已變。以專案現值為準：非成員 → 404；write 工具角色不足 → 403。"""
+    pid = _cached_project_id(out)
+    if not pid:
+        return
+    dp = ctx.run(svc_director.get_project, ctx.principal, pid)  # read 即時重驗（非成員 404）
+    if side_effect == "write":
+        from reach_video.services import authz as svc_authz
+
+        wid = dp.get("workspace_id")
+        if wid:
+            ctx.run(svc_authz.authorize, ctx.principal, "write", wid)  # 角色即時重驗
+
+
 def _with_idem(ctx: ToolCtx, operation: str, key: str | None,
                request_payload: dict, run: Callable[[], Any], side_effect: str) -> CallToolResult:
     """寫入型工具的 24h 冪等（§1 Idempotency）：無 key 直接跑；有 key 走 svc_idem 搶佔。"""
@@ -65,7 +93,9 @@ def _with_idem(ctx: ToolCtx, operation: str, key: str | None,
     blob = json.dumps(_JSON_SAFE(request_payload), ensure_ascii=False, sort_keys=True).encode()
     status, rec = svc_idem.claim(principal_key, operation, key, hashlib.sha256(blob).hexdigest(), {})
     if status == svc_idem.DONE:
-        return _result(rec.get("result_ref") or {})
+        out = rec.get("result_ref") or {}
+        _reauthorize_cached(ctx, out, side_effect)  # r2 AUTH-03：快取回傳前重驗即時授權
+        return _result(out)
     if status == svc_idem.CONFLICT:
         return _error_result("conflict", "同 Idempotency-Key 但內容不同", status=409)
     if status == svc_idem.IN_PROGRESS:
