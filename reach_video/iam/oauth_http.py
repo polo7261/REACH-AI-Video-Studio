@@ -358,7 +358,9 @@ def google_callback():
         jwk = pyjwt.PyJWKClient(disc["jwks_uri"]).get_signing_key_from_jwt(id_token)
         claims = pyjwt.decode(id_token, jwk.key, algorithms=["RS256"],
                               audience=os.environ["GOOGLE_CLIENT_ID"],
-                              issuer=asvc.google_issuer())
+                              issuer=asvc.google_issuer(),
+                              options={"require": ["iss", "aud", "exp", "iat", "sub", "nonce"]},
+                              leeway=60)
         # M2C-06：nonce 一律驗證（不因 pr 有無而跳過）
         if claims.get("nonce") != nonce:
             return _iam_error(OauthError("invalid_request", "nonce 驗證失敗", 400))

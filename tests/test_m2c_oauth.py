@@ -522,6 +522,23 @@ class OauthM2cTest(unittest.TestCase):
         finally:
             stub.stop()
 
+    def test_google_id_token_required_claims(self):
+        """M2C-08：id_token 必含 iss/aud/exp/iat/sub/nonce（缺 exp → 拒絕）。"""
+        stub = _GoogleStub(email="a@example.com", omit=("exp", "iat"))
+        stub.start()
+        try:
+            with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": stub.issuer,
+            }):
+                anon = self.appmod.app.test_client()
+                cid, redirect = self._client()
+                self._grant(cid, ["director:read", "director:write"])
+                cb = self._google_callback(anon, stub, cid, redirect)
+                self.assertIn(cb.status_code, (400, 403), cb.get_json())
+        finally:
+            stub.stop()
+
     def test_google_flow_full(self):
         stub = _GoogleStub(email="a@example.com")
         stub.start()
@@ -806,10 +823,13 @@ class _StubHandler(BaseHTTPRequestHandler):
             import jwt as _pyjwt
             from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
             now = int(_t.time())
+            claims = {"iss": s.issuer, "aud": s.client_id, "sub": s.sub,
+                      "email": s.email, "email_verified": s.email_verified, "nonce": getattr(s, "nonce", ""),
+                      "iat": now, "exp": now + 300}
+            for k in getattr(s, "omit", ()):
+                claims.pop(k, None)
             idt = _pyjwt.encode(
-                {"iss": s.issuer, "aud": s.client_id, "sub": s.sub,
-                 "email": s.email, "email_verified": s.email_verified, "nonce": getattr(s, "nonce", ""),
-                 "iat": now, "exp": now + 300},
+                claims,
                 s.key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
                 algorithm="RS256", headers={"kid": "stub-1"})
             self._send(200, {"access_token": "gg", "token_type": "Bearer",
@@ -822,7 +842,7 @@ class _GoogleStub:
     """本機 stub Google OIDC：discovery／auth（302 帶固定 code）／token（回 RS256 id_token）／jwks。"""
 
     def __init__(self, email: str, client_id: str = "google-app", issuer_reach: str = ISSUER,
-                 sub: str = "stub-user", email_verified: bool = True):
+                 sub: str = "stub-user", email_verified: bool = True, omit: tuple[str, ...] = ()):
         import time
 
         from cryptography.hazmat.primitives.asymmetric import rsa
@@ -833,6 +853,7 @@ class _GoogleStub:
         self.issuer_reach = issuer_reach
         self.sub = sub
         self.email_verified = email_verified
+        self.omit = omit
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
         pub = self.key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
