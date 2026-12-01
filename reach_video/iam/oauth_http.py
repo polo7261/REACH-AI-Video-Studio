@@ -268,7 +268,8 @@ def token():
                 "scope": " ".join(claims["scopes"]),
             })
         if grant == "refresh_token":
-            access, refresh, claims = asvc.rotate_refresh(form.get("refresh_token", ""))
+            access, refresh, claims = asvc.rotate_refresh(form.get("refresh_token", ""),
+                                                         form.get("client_id", ""))
             return jsonify({
                 "access_token": access, "token_type": "Bearer",
                 "expires_in": ACCESS_TTL_SECONDS, "refresh_token": refresh,

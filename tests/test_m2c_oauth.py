@@ -314,7 +314,7 @@ class OauthM2cTest(unittest.TestCase):
         def worker():
             barrier.wait()
             try:
-                _a, _r, _c = self.oauth.rotate_refresh(rt1)
+                _a, _r, _c = self.oauth.rotate_refresh(rt1, client_id=cid)
                 results.append(("ok", _r))
             except Exception as exc:  # noqa: BLE001 — 期望 OauthError
                 results.append(("err", type(exc).__name__))
@@ -331,6 +331,26 @@ class OauthM2cTest(unittest.TestCase):
         with self.db.tx() as cur:
             cur.execute("SELECT count(*) AS n FROM refresh_tokens WHERE revoked_at IS NULL")
             self.assertEqual(cur.fetchone()["n"], 0, "family 應全部撤銷")
+
+    # ---- /oauth/revoke ----
+    def test_refresh_client_id_required_and_must_match(self):
+        """M2C-07：refresh grant 須驗證 client_id 與原 client 一致（省略或不符 → invalid_grant）。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        rt = self._exchange(code, v, cid, redirect).get_json()["refresh_token"]
+        omit = self.c.post("/oauth/token", data={"grant_type": "refresh_token", "refresh_token": rt})
+        self.assertEqual(omit.status_code, 400)
+        self.assertEqual(omit.get_json()["error"], "invalid_grant")
+        wrong = self.c.post("/oauth/token", data={"grant_type": "refresh_token",
+                                                  "refresh_token": rt, "client_id": "other-client"})
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(wrong.get_json()["error"], "invalid_grant")
+        # 不符不觸發 family 撤銷：正確 client_id 仍可輪替
+        ok = self.c.post("/oauth/token", data={"grant_type": "refresh_token",
+                                               "refresh_token": rt, "client_id": cid})
+        self.assertEqual(ok.status_code, 200, ok.get_json())
 
     # ---- /oauth/revoke ----
     def test_revoke_endpoint(self):

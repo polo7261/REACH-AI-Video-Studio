@@ -388,9 +388,10 @@ def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: 
     return access, refresh, family
 
 
-def rotate_refresh(refresh_plaintext: str) -> tuple[str, str, dict]:
+def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, str, dict]:
     """refresh 輪替：舊 token 撤銷並換新 pair（同一 family，重用偵測以 family 為單位）。
 
+    client_id 必填且須與 refresh 原 client 一致（M2C-07，省略或不符 → invalid_grant）。
     檢查舊 token → 發新 pair → 撤銷舊 token **同一交易**並以 `SELECT … FOR UPDATE`
     鎖舊 refresh（M2C-03）；併發下兩執行緒用同一 refresh 恰一個成功。
     偵測「已撤銷 token 被重用」→ 整串（family）撤銷（RFC 9700 §4.14），提交後再回 400。
@@ -404,6 +405,8 @@ def rotate_refresh(refresh_plaintext: str) -> tuple[str, str, dict]:
         row = cur.fetchone()
         if not row:
             raise OauthError("invalid_grant", "refresh_token 無效", 400)
+        if str(client_id or "") != str(row["client_id"] or ""):  # M2C-07：省略或不符一律 invalid_grant
+            raise OauthError("invalid_grant", "client_id 不符", 400)
         reused = row["revoked_at"] is not None
         if not reused and row["expires_at"] <= _now():
             raise OauthError("invalid_grant", "refresh_token 已過期", 400)
