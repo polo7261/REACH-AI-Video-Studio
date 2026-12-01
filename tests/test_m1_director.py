@@ -109,6 +109,18 @@ class DirectorStorageTest(unittest.TestCase):
         with self.assertRaises(workspace.AuthzError):
             director.get_project(self.principal, "aaaaaaaaaa")  # pid 格式，非 dp_
 
+    def test_non_dev_anonymous_list_empty_and_create_rejected(self):
+        from reach_video import workspace
+        store.save_document("director", "dp_aaaaaaaaaaaa",
+                            {"id": "dp_aaaaaaaaaaaa", "workspace_id": None, "rev": 0,
+                             "title": "A", "shots": []}, create=True)
+        p = authz.Principal(user_id=None)
+        with mock.patch.object(director, "_dev_anonymous", return_value=False):
+            self.assertEqual(director.list_projects(p), [])
+            with self.assertRaises(workspace.AuthzError) as cm:
+                director.create_project(p, title="x")
+            self.assertEqual(cm.exception.status, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -65,12 +65,15 @@ def _dev_anonymous() -> bool:
 
 
 def _visible_wids(principal: authz.Principal) -> Optional[set[str]]:
-    """本人可見 workspace 集合；None = 不過濾（dev 匿名／無 user）。
+    """本人可見 workspace 集合；None = 不過濾（僅 dev 匿名）。
 
     §5.1：清單型 API 也以「allowlist ∩ 即時成員資格」過濾，不得先取再濾。
+    非 dev 且無 user → 回空集合（fail-closed，不依賴 IAM gate）。
     """
-    if _dev_anonymous() or principal.user_id is None:
+    if _dev_anonymous():
         return None
+    if principal.user_id is None:
+        return frozenset()
     wids = set(workspace._roles_of(principal.user_id).keys())
     if principal.workspace_allowlist is not None:
         wids &= principal.workspace_allowlist
@@ -154,6 +157,8 @@ def _empty_document(dp_id: str, title: str, workspace_id: Optional[str],
 def create_project(principal: authz.Principal, *, title: str,
                    workspace_id: Optional[str] = None, target: Optional[dict] = None) -> dict:
     created_by = principal.user_id
+    if not _dev_anonymous() and created_by is None:
+        raise workspace.not_found()
     wid: Optional[str]
     if _dev_anonymous() or created_by is None:
         wid = None

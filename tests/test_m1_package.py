@@ -384,6 +384,13 @@ class CrossProjectTest(PackageTestBase):
             package.import_package(self.principal, p, idempotency_key="k1")
         self.assertEqual(cm.exception.status, 404)
 
+    def test_non_dev_anonymous_import_rejected(self):
+        from reach_video import workspace
+        with mock.patch.object(director, "_dev_anonymous", return_value=False):
+            with self.assertRaises(workspace.AuthzError) as cm:
+                package.import_package(self.principal, _pkg(), idempotency_key="k1")
+            self.assertEqual(cm.exception.status, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

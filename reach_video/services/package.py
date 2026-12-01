@@ -459,6 +459,8 @@ def import_package(principal: authz.Principal, package: dict, *,
       同鍵不同內容 409；建立前原子搶佔（reserved_ids 固定）。
     - 提交順序（§6.2）：媒體先（內容定址）、JSON（import_receipts）最後為唯一提交點。
     """
+    if not director._dev_anonymous() and principal.user_id is None:
+        raise workspace.not_found()
     package = copy.deepcopy(package)
     validate_package(package)
     warnings = normalize_provenance(package)
