@@ -72,6 +72,7 @@ class AuthzMatrixTest(unittest.TestCase):
         cls._env = mock.patch.dict(os.environ, {
             "DATABASE_URL": TEST_URL, "APP_ENV": "production",
             "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",  # M2a：token_id fixture 需 PAT
+            "OAUTH_ENABLED": "true",  # M2C-10：矩陣含 /api/admin/oauth/clients（OAuth 開關預設 false）
         })
         cls._env.start()
         from reach_video.iam import db
