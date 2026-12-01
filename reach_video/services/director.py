@@ -271,9 +271,14 @@ def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
                 raise DirectorError(422, "source_immutable",
                                     f"source_document {entity.get('source_id') or entity_id} "
                                     "內容不可原地覆寫；修訂請建立新 source_id")
+            # r2-high：metadata 修改同樣是寫入——需 expected_revision 並遞增 revision（F-03/F-10）
+            _check_revision(old.get("revision"), expected_revision)
             for mk in ("classification", "authority"):
                 if mk in entity:
                     old[mk] = entity[mk]
+            old["updated_at"] = _now()
+            old["updated_by"] = principal.user_id
+            old["revision"] = int(old.get("revision") or 0) + 1
             entity = old
         else:
             _check_revision(container[idx].get("revision"), expected_revision)

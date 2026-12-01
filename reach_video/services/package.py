@@ -436,6 +436,9 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
                 for mk in ("classification", "authority"):
                     if mk in item:
                         old[mk] = item[mk]
+                # r2-high：metadata merge 同樣是寫入 → 遞增 revision（F-03 契約）
+                old["updated_at"] = director._now()
+                old["revision"] = int(old.get("revision") or 0) + 1
             else:
                 if not mid:
                     item[id_field] = container[idx][id_field]
@@ -723,11 +726,12 @@ def import_package(principal: authz.Principal, package: dict, *,
                 target = (package.get("manifest") or {}).get("target")
                 dp = director._empty_document(dp_id, title, None, principal.user_id, target)
                 if not director._dev_anonymous() and principal.user_id is not None:
-                    me = workspace.personal_workspace(principal.user_id)
-                    if me is None:
+                    # r2-high：鎖內重用 step-2 解析的 workspace（與 request hash 同值）並重新授權
+                    if not target_wid:
                         raise director.DirectorError(409, "personal_workspace_missing",
                                                      "個人工作區尚未建立")
-                    dp["workspace_id"] = me["id"]
+                    authz.authorize(principal, "write", target_wid)
+                    dp["workspace_id"] = target_wid
             else:
                 dp = director._load(dp_id)  # 鎖內重讀
                 director._require(principal, "write", dp)

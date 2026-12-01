@@ -185,12 +185,44 @@ class F05RestSourceImmutableTest(RestBase):
                         headers=H)
         self.assertEqual(r2.status_code, 422, r2.get_json())
         self.assertEqual(r2.get_json()["error"], "source_immutable")
-        # 內容相同僅改 metadata → 200 且內容不變
+        # 內容相同僅改 metadata → 200 且內容不變（r2-high：需 expected_revision）
+        ents = self.c.get(f"/api/director/projects/{dp['id']}/entities/source_documents").get_json()["entities"]
         r3 = self.c.put(f"/api/director/projects/{dp['id']}/entities/source_documents/s1",
                         json={"source_id": "s1", "filename": "a.txt", "content": "原始內容",
-                              "classification": "public"},
+                              "classification": "public", "expected_revision": ents[0]["revision"]},
                         headers=H)
         self.assertEqual(r3.status_code, 200, r3.get_json())
         doc = r3.get_json()["entity"]
         self.assertEqual(doc["classification"], "public")
         self.assertEqual(doc["content"], "原始內容")
+
+
+class R2High1SourceUpsertRevisionTest(RestBase):
+    """r2-high：source_documents metadata 更新同樣是寫入——需 expected_revision 並遞增 revision。"""
+
+    def test_source_metadata_update_revision_contract(self):
+        dp = self._mk()
+        body = {"package": {"manifest": {"schema_version": "1.0.0", "title": "R",
+                                         "created_at": "2026-12-01T00:00:00Z"},
+                            "source_documents": [{"source_id": "s1", "filename": "a.txt",
+                                                  "content": "原始內容"}]}}
+        r = self.c.post(f"/api/director/projects/{dp['id']}/import",
+                        json={**body, "expected_revision": dp["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        url = f"/api/director/projects/{dp['id']}/entities/source_documents/s1"
+        ents = self.c.get(f"/api/director/projects/{dp['id']}/entities/source_documents").get_json()["entities"]
+        rev = ents[0]["revision"]
+        # 缺 expected_revision → 400（既有 missing_expected_revision 慣例）
+        r1 = self.c.put(url, json={"source_id": "s1", "filename": "a.txt", "content": "原始內容",
+                                   "classification": "public"}, headers=H)
+        self.assertEqual(r1.status_code, 400, r1.get_json())
+        # 舊 revision → 409
+        r2 = self.c.put(url, json={"source_id": "s1", "filename": "a.txt", "content": "原始內容",
+                                   "classification": "public", "expected_revision": rev - 1}, headers=H)
+        self.assertEqual(r2.status_code, 409, r2.get_json())
+        # 現值 → 200 且 revision +1
+        r3 = self.c.put(url, json={"source_id": "s1", "filename": "a.txt", "content": "原始內容",
+                                   "classification": "public", "expected_revision": rev}, headers=H)
+        self.assertEqual(r3.status_code, 200, r3.get_json())
+        self.assertEqual(r3.get_json()["entity"]["revision"], rev + 1)
+        self.assertEqual(r3.get_json()["entity"]["classification"], "public")

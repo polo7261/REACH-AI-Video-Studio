@@ -1,4 +1,5 @@
 """M1-3：Director 儲存（data/director 命名空間、dp_ id、實體 CRUD、revision/409、列表隔離）。"""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -327,3 +328,64 @@ class F10DeleteExpectedRevisionTest(unittest.TestCase):
                                expected_revision=self.e["revision"])
         with self.assertRaises(workspace.not_found().__class__):
             director.get_entity(self.p, self.dp["id"], "shots", "sh_0123456789ab")
+
+
+class R2High2LockReauthzImportTest(unittest.TestCase):
+    """r2-high：新建匯入鎖內須重用 step-2 解析的 workspace 並重新授權（撤權 → 404、零落盤）。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1r2h2_"))
+        for d in ("director", "projects", "jobs", "media", "idempotency"):
+            (self.tmp / d).mkdir(parents=True, exist_ok=True)
+        _start(self, self.tmp)
+        self.p_prod = mock.patch.object(director, "_dev_anonymous", return_value=False)
+        self.p_prod.start()
+        self.addCleanup(self.p_prod.stop)
+        from reach_video import workspace
+        self.workspace = workspace
+
+    def test_revoked_between_step2_and_lock_rejected(self):
+        from reach_video.services import package as pkgmod
+        calls = {"n": 0}
+
+        def flaky_authorize(action, wid, user_id=None):
+            calls["n"] += 1
+            if calls["n"] >= 2:  # step-2 通過；鎖內重新授權 → 撤權
+                raise self.workspace.forbidden()
+
+        with mock.patch.multiple(self.workspace,
+                                 personal_workspace=lambda uid: {"id": "w_personal"},
+                                 authorize=flaky_authorize):
+            p = authz.Principal(user_id=1)
+            pkg = {"manifest": {"schema_version": "1.0.0", "title": "H2",
+                                "created_at": "2026-12-01T00:00:00Z"},
+                   "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}
+            with self.assertRaises(self.workspace.AuthzError) as cm:
+                pkgmod.import_package(p, pkg)
+            self.assertIn(cm.exception.status, (403, 404))  # 撤權（角色不足 403／非成員 404）皆拒
+        self.assertEqual(list((self.tmp / "director").glob("*.json")), [])
+        staging_root = self.tmp / "media" / "director" / ".staging"
+        self.assertFalse(any(staging_root.rglob("*")) if staging_root.exists() else False)
+
+    def test_lock_uses_same_workspace_as_request_hash(self):
+        from reach_video.services import package as pkgmod
+        seen = []
+        real_authz = authz.authorize
+
+        def spy(action, wid, *a, **kw):
+            seen.append((action, wid))
+            return real_authz(action, wid, *a, **kw) if False else None
+
+        with mock.patch.multiple(self.workspace,
+                                 personal_workspace=lambda uid: {"id": "w_personal"},
+                                 authorize=lambda action, wid, user_id=None: seen.append((action, wid))):
+            p = authz.Principal(user_id=1, workspace_allowlist=frozenset({"w_personal"}))
+            pkg = {"manifest": {"schema_version": "1.0.0", "title": "H2b",
+                                "created_at": "2026-12-01T00:00:00Z"},
+                   "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}
+            r = pkgmod.import_package(p, pkg)
+            self.assertEqual(r["status"], "imported")
+        d = json.loads((self.tmp / "director" / f"{r['result']['project_id']}.json").read_text())
+        self.assertEqual(d["workspace_id"], "w_personal")
+        # step-2 與鎖內都對 w_personal 授權
+        self.assertTrue(all(w == "w_personal" for _, w in seen), seen)
