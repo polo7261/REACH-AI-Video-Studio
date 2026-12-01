@@ -20,6 +20,7 @@ MAX_TTL_DAYS = 90
 DEFAULT_TTL_DAYS = 30
 AUDIENCES = ("reach:api", "reach:mcp")  # r1 P2：僅允許這兩個值（/mcp 給 M2b 用）
 API_AUDIENCE = "reach:api"
+MCP_AUDIENCE = "reach:mcp"
 _KINDS = ("pat",)
 
 
