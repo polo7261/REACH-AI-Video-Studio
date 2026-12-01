@@ -267,7 +267,8 @@ def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
             container.append(entity)
         elif entity_type == "source_documents":
             old = container[idx]
-            if _source_content_key(old) != _source_content_key(entity):
+            from reach_video.services.package import _source_immutable_conflict
+            if _source_immutable_conflict(old, entity):
                 raise DirectorError(422, "source_immutable",
                                     f"source_document {entity.get('source_id') or entity_id} "
                                     "內容不可原地覆寫；修訂請建立新 source_id")

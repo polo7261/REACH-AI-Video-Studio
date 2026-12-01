@@ -686,3 +686,24 @@ class F09AssetOwnerPreciseMatchTest(PackageTestBase):
         with self.assertRaises(director.DirectorError) as cm:
             package.import_package(self.principal, self._pkg_with_av("av_body_only"))
         self.assertEqual(cm.exception.status, 404)
+
+
+class R2MediumSourceKeyBypassTest(PackageTestBase):
+    """r2-medium：不可變判定以實際 content 為準（保留舊 hash 換新內容 → 422）。"""
+
+    def test_old_hash_with_new_content_rejected(self):
+        dp = director.create_project(self.principal, title="R2M1")
+        pkg1 = _pkg(source_documents=[{"source_id": "s1", "filename": "a.txt",
+                                       "content": "只有一行", "content_hash": "whatever"}])
+        r = package.import_package(self.principal, pkg1, project_id=dp["id"],
+                                   expected_revision=dp["rev"])
+        self.assertEqual(r["status"], "imported")
+        d = director.get_project(self.principal, dp["id"])
+        # 保留「同一個 content_hash 值」、換新內容 → 應 422（不可被宣告 hash 繞過）
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal,
+                                   _pkg(source_documents=[{"source_id": "s1", "filename": "a.txt",
+                                                           "content": "假內容第一行\n第二行\n第三行",
+                                                           "content_hash": "whatever"}]),
+                                   project_id=dp["id"], expected_revision=d["rev"])
+        self.assertEqual((cm.exception.status, cm.exception.code), (422, "source_immutable"))

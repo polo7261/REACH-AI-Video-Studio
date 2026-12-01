@@ -379,8 +379,27 @@ def _require_existing_asset(principal: authz.Principal, av_id: str) -> None:
 
 # ------------------------------------------------------------------ 匯入 merge
 def _source_content_key(sd: dict) -> str:
-    """F-05：SourceDocument 內容身份（content_hash 優先，否則 content 的 sha256）。"""
-    return sd.get("content_hash") or hashlib.sha256((sd.get("content") or "").encode()).hexdigest()
+    """F-05/r2-medium：SourceDocument 內容身份。
+    實際 content 存在 → 以 sha256(content) 為準（宣告的 content_hash 可被保留舊值繞過）；
+    無 content 才退回宣告 content_hash。回傳帶型別前綴，避免 c:/h: 誤相等。"""
+    content = sd.get("content")
+    if content is not None:
+        return "c:" + hashlib.sha256(content.encode()).hexdigest()
+    ch = sd.get("content_hash")
+    return "h:" + ch if ch else "c:" + hashlib.sha256(b"").hexdigest()
+
+
+def _source_immutable_conflict(old: dict, new: dict) -> bool:
+    """r2-medium：不可變衝突判定。同型別直接比較；跨型別（一方實際內容、一方宣告
+    hash）以內容 sha 對宣告值互比——hash-only 重送正確宣告值不算衝突。"""
+    ko, kn = _source_content_key(old), _source_content_key(new)
+    if ko == kn:
+        return False
+    if ko.startswith("c:") and kn.startswith("h:"):
+        return kn[2:] != ko[2:]
+    if ko.startswith("h:") and kn.startswith("c:"):
+        return ko[2:] != kn[2:]
+    return True
 
 
 def _apply_merge(dp: dict, package: dict, warnings: list[str],
@@ -429,7 +448,7 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
             elif block == "source_documents":
                 # F-05：同 source_id 內容不可變（provenance 穩定性）；內容相同僅合併 metadata
                 old = container[idx]
-                if _source_content_key(old) != _source_content_key(item):
+                if _source_immutable_conflict(old, item):
                     raise director.DirectorError(422, "source_immutable",
                                                  f"source_document {old.get(merge_key) or old.get(id_field)} "
                                                  "內容不可原地覆寫；修訂請建立新 source_id")
