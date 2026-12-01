@@ -110,6 +110,8 @@ def _resolve_target_workspace(principal: authz.Principal, project_id: Optional[s
     me = workspace.personal_workspace(principal.user_id)
     if me is None:
         raise director.DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
+    # F-06：personal 分支同樣過 authz 交集（allowlist ∩ 即時成員）
+    authz.authorize(principal, "write", me["id"])
     return me["id"]
 
 

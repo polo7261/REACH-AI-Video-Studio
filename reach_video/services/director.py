@@ -169,6 +169,8 @@ def create_project(principal: authz.Principal, *, title: str,
         me = workspace.personal_workspace(created_by)
         if me is None:
             raise DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
+        # F-06：personal 分支同樣過 authz 交集（allowlist ∩ 即時成員）
+        authz.authorize(principal, "write", me["id"])
         wid = me["id"]
     dp_id = new_id("dp")
     doc = _empty_document(dp_id, title, wid, created_by, target)

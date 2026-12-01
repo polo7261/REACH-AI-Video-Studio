@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from reach_video import store
-from reach_video.services import authz, director
+from reach_video.services import authz, director, idempotency
 
 DP = "dp_0123456789ab"
 
@@ -124,3 +124,46 @@ class DirectorStorageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class F06PersonalAuthorizeTest(unittest.TestCase):
+    """F-06：personal workspace 建立分支不得繞過 authz.authorize 交集。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1f06_"))
+        for d in ("director", "projects", "jobs", "media", "idempotency"):
+            (self.tmp / d).mkdir(parents=True, exist_ok=True)
+        self.p_store = mock.patch.multiple(
+            store, DIRECTOR=self.tmp / "director", PROJECTS=self.tmp / "projects",
+            JOBS=self.tmp / "jobs", MEDIA=self.tmp / "media")
+        self.p_store.start()
+        self.addCleanup(self.p_store.stop)
+        self.p_idem = mock.patch.object(idempotency, "IDEM_ROOT", self.tmp / "idempotency")
+        self.p_idem.start()
+        self.addCleanup(self.p_idem.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.p_prod = mock.patch.object(director, "_dev_anonymous", return_value=False)
+        self.p_prod.start()
+        self.addCleanup(self.p_prod.stop)
+
+    def test_create_personal_rejected_when_allowlist_excludes_it(self):
+        from reach_video import workspace
+        p = authz.Principal(user_id=1, workspace_allowlist=frozenset({"w_team"}))
+        with mock.patch.object(workspace, "personal_workspace", return_value={"id": "w_personal"}):
+            with self.assertRaises(workspace.AuthzError) as cm:
+                director.create_project(p, title="偷渡")
+        self.assertEqual(cm.exception.status, 404)
+
+    def test_import_new_personal_rejected_when_allowlist_excludes_it(self):
+        from reach_video import workspace
+        from reach_video.services import package
+        p = authz.Principal(user_id=1, workspace_allowlist=frozenset({"w_team"}))
+        pkg = {"manifest": {"schema_version": "1.0.0", "title": "F06", "created_at": "2026-12-01T00:00:00Z"},
+               "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}
+        with mock.patch.object(workspace, "personal_workspace", return_value={"id": "w_personal"}):
+            with self.assertRaises(workspace.AuthzError) as cm:
+                package.import_package(p, pkg)
+        self.assertEqual(cm.exception.status, 404)
+        self.assertEqual(list((self.tmp / "director").glob("*.json")), [])
