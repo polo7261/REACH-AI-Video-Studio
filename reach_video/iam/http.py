@@ -302,12 +302,14 @@ def tokens_create():
     from . import tokens as iam_tokens
     b = request.get_json(silent=True) or {}  # _body() 只留字串欄位；scopes 是 list，須直接解析
     try:
+        # r2 AUTH-09：僅在欄位省略時套用預設；明確傳入空值／非字串交 create_pat 白名單驗證（422）
+        aud = b["audience"] if "audience" in b else iam_tokens.API_AUDIENCE
         plaintext, row = iam_tokens.create_pat(
             g.user["id"], name=b.get("name", ""),
             scopes=b.get("scopes") or [],
             workspace_ids=b.get("workspace_ids"),
             ttl_days=int(b.get("ttl_days") or iam_tokens.DEFAULT_TTL_DAYS),
-            audience=(b.get("audience") or iam_tokens.API_AUDIENCE),  # r2 AUTH-07：白名單驗證在 create_pat
+            audience=aud,
             ip=_ip(),
         )
     except IamError as exc:

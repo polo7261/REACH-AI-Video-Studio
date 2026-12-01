@@ -371,6 +371,12 @@ class TokensIamTest(unittest.TestCase):
                           json={"name": "m3", "scopes": ["director:read"], "audience": "bogus"},
                           headers=H)
         self.assertEqual(r2.status_code, 422, r2.get_json())
+        # r2 AUTH-09：明確傳入空值／非字串 → 422（不得靜默轉為預設 reach:api）
+        for bad in ("", False, 0, [], {}):
+            r3 = self.cb.post("/api/auth/tokens",
+                              json={"name": "m4", "scopes": ["director:read"], "audience": bad},
+                              headers=H)
+            self.assertEqual(r3.status_code, 422, bad)
 
     def test_r2_auth08_cli_management_uses_session_only(self):
         """AUTH-08：CLI token 管理（login＋後續請求）全程不帶 Bearer；結束後恢復。"""
