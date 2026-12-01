@@ -131,17 +131,36 @@ POLICY_ACTIONS: dict[str, str] = {
     "project:delete": "delete", "project:list": "read",
 }
 
+# Token scopes（MCP_SERVER.md §4.3；M2-4）：@requires(token_scopes=...) 只能宣告這些值，
+# 未知 scope 於 import 時即敗（與未知政策同待遇）。OAuth/agent scope 集合，M2c 不擴充。
+KNOWN_SCOPES: frozenset[str] = frozenset({
+    "project:read",  # 社長裁定 r1-1：一般專案列表（/api/projects）；director:read 只管 DirectorProject
+    "director:read", "director:write", "skill:read", "model:read",
+    "asset:read", "asset:write", "generate:image", "generate:video", "generate:audio",
+    "canvas:read", "canvas:write", "canvas:execute", "timeline:write", "export:write",
+    "job:read", "job:cancel",
+})
 
-def requires(policy: str) -> Callable:
+# endpoint → 該路由宣告的 token scopes。Bearer 請求只能打「有宣告」的路由
+#（缺宣告者一律 403，M2-3）；啟動檢查 verify_route_declarations 對 key 一致性驗證。
+TOKEN_SCOPES: dict[str, tuple[str, ...]] = {}
+
+
+def requires(policy: str, token_scopes: tuple[str, ...] = ()) -> Callable:
     """政策宣告裝飾器（D16a）。@bp.route 之下直接套在 view function 上（import 時登記）。
 
     未知政策 → RuntimeError（import 即敗）：保證 _ws_enforce 不會收到未知標籤而静默放行。
     """
     if policy not in KNOWN_POLICIES:
         raise RuntimeError(f"D16a：未知政策「{policy}」（須為 KNOWN_POLICIES 之一）")
+    bad = [s for s in token_scopes if s not in KNOWN_SCOPES]
+    if bad:
+        raise RuntimeError(f"D16a：未知 token scope「{bad[0]}」（須為 KNOWN_SCOPES 之一，MCP_SERVER.md §4.3）")
 
     def deco(fn: Callable) -> Callable:
         POLICIES[fn.__name__] = policy
+        if token_scopes:
+            TOKEN_SCOPES[fn.__name__] = tuple(token_scopes)
 
         @wraps(fn)
         def wrapper(*args, **kwargs):
@@ -173,3 +192,7 @@ def verify_route_declarations(app) -> None:
                     f"D16a：路由宣告未知政策「{policy}」—— {method} {rule.rule} ({rule.endpoint})"
                 )
             REQUIREMENTS[(rule.rule, method)] = policy
+    # M2-4：token_scopes 宣告的 endpoint 必須存在於 POLICIES（防：裝飾器拼錯函式名）
+    orphans = [k for k in TOKEN_SCOPES if k not in POLICIES]
+    if orphans:
+        raise RuntimeError(f"D16a：token_scopes 宣告在未知 endpoint「{orphans[0]}」")

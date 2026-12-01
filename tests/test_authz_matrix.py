@@ -28,6 +28,8 @@ ALLOW_400 = {
         "compose 節點無已生成影片輸入——資源語義 400，授權（project:write）已通過",
     ("/api/projects/<pid>/canvas/<nid>/audio-plan", "POST"):
         "compose 節點無影片剪輯片段——資源語義 400，授權（project:write）已通過",
+    ("/api/auth/tokens", "POST"):
+        "json body 無 name/scopes——參數語義 400；self 授權已通過（PAT 建立語義另測於 M2a 案例）",
     ("/api/auth/password", "POST"):
         "json body 無 current/new——參數語義 400；self 授權已通過（矩陣不改動任何角色密碼）",
     ("/api/auth/reset-notice-ack", "POST"):
@@ -67,7 +69,7 @@ class AuthzMatrixTest(unittest.TestCase):
         cls._data = _tmp_data()
         cls._env = mock.patch.dict(os.environ, {
             "DATABASE_URL": TEST_URL, "APP_ENV": "production",
-            "REACH_DATA_DIR": str(cls._data),
+            "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",  # M2a：token_id fixture 需 PAT
         })
         cls._env.start()
         from reach_video.iam import db
@@ -348,7 +350,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 108, "路由總數（98＋M1 director 9 條＋schema 1 條）")
+        self.assertEqual(len(rules), 111, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -453,6 +455,18 @@ class AuthzMatrixTest(unittest.TestCase):
                 self._victim_uid = u["id"]
         return self._victim_uid
 
+    def _tokens_create_for_matrix(self, who):
+        """M2a：矩陣用 PAT fixture（token_id 參數）。以「該角色的 clients session」建立，
+        免繞 service 簽名；每次呼叫建一顆（矩陣逐路由共用同一 fx dict，實際只建一次）。"""
+        if not hasattr(self, "_matrix_pat_cache"):
+            self._matrix_pat_cache = {}
+        uid = self.uid[who]
+        if uid not in self._matrix_pat_cache:
+            from reach_video.iam import tokens as iam_tokens
+            self._matrix_pat_cache[uid] = iam_tokens.create_pat(
+                uid, name="matrix-fx", scopes=["director:read"], ttl_days=1)
+        return self._matrix_pat_cache[uid]
+
     def _fx_conv(self, pid):
         r = self.clients["A"].post(f"/api/projects/{pid}/director", json={"text": "fx"}, headers=H)
         conv = (r.get_json() or {}).get("conversation") or {}
@@ -519,6 +533,10 @@ class AuthzMatrixTest(unittest.TestCase):
             return self._fx_dp_shot(fx.get("dp_id"))
         if arg == "jid":
             return self._fx_jid(pid)
+        if arg == "token_id":
+            # M2a：矩陣角色建「本人」PAT（self 政策：D/C/B revoke 自己的；撤銷語義另測於 M2a 案例）
+            _, row = self._tokens_create_for_matrix(who)
+            return str(row["id"])
         if arg == "nid":
             return self._fx_node(pid)
         if arg == "cid":
@@ -613,10 +631,11 @@ class AuthzMatrixTest(unittest.TestCase):
         key = (rule.rule, method)
         if method == "DELETE":
             # DELETE 會真刪資源（B 的 write 請求就足以把 fixture 刪掉，A 收尾必 404）
-            # → 不共用 cache，四個角色各自現建 fixture（角色順序 D→C→B→A 仍保留）
+            # → 不共用 cache，四個角色各自現建 fixture（角色順序 D→C→B→A 仍保留）。
+            # M2a：fixture 一律以「該角色本人」建（self 政策：非本人的資源走 403/404 語義）
             fx = {}
             for arg in sorted(rule.arguments, key=lambda a: (a != "pid", a)):
-                fx[arg] = self._fixture(arg, rule, method, "A", fx)
+                fx[arg] = self._fixture(arg, rule, method, who, fx)
         else:
             if key not in cache:
                 fx = {}

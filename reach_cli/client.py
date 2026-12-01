@@ -37,6 +37,7 @@ class Client:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._token = token
+        self.cookie = ""  # login 後由 Set-Cookie 捕捉（reach token 管理用；不記錄到輸出）
 
     def request(self, method: str, path: str, body: dict | None = None) -> dict:
         data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
@@ -45,9 +46,14 @@ class Client:
             headers["Content-Type"] = "application/json"
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
+        if self.cookie:
+            headers["Cookie"] = self.cookie
         req = urllib.request.Request(self.base_url + path, data=data, headers=headers, method=method)
         try:
             with _OPENER.open(req, timeout=self.timeout) as resp:
+                sc = resp.headers.get("Set-Cookie", "")
+                if sc:
+                    self.cookie = sc.split(";")[0]
                 return self._parse(resp.read())
         except urllib.error.HTTPError as exc:
             try:

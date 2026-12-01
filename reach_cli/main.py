@@ -10,7 +10,17 @@ import sys
 from . import __version__
 from .client import Client, CliError, DEFAULT_TIMEOUT, EXIT_CONNECT, EXIT_OK, EXIT_TIMEOUT, EXIT_USAGE
 from . import profiles
-from .commands import basic, canvas as cv
+from .commands import basic, canvas as cv, token as token_cmd
+
+
+def _mcp_entry(client, args):
+    """r2-1：MCP 相依（mcp/anyio/httpx2/…）為選用套件——延遲 import，缺套件給清楚錯誤。"""
+    try:
+        from .commands import mcp as mcp_cmd
+    except ImportError as exc:
+        raise CliError(f"MCP 套件未安裝（{exc.name}）：請先 pip install -r requirements.txt",
+                       EXIT_USAGE) from None
+    return mcp_cmd.main(client, args)
 
 
 def _positive_float(raw: str) -> float:
@@ -36,6 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"reach-video {__version__}")
     p.add_argument("--base-url", default=None, help="覆寫連線位址（優先於 profile）")
     p.add_argument("--profile", default=None, help="使用指定連線 profile（單機／Server）")
+    p.add_argument("--token-env", default=None, help="覆寫存放 token 的環境變數名稱（預設 REACH_TOKEN；不存明文）")
     p.add_argument("--timeout", type=_positive_float, default=DEFAULT_TIMEOUT, help="單次請求逾時秒數")
     sub = p.add_subparsers(dest="group", required=True, metavar="<command>")
 
@@ -78,6 +89,28 @@ def build_parser() -> argparse.ArgumentParser:
     jg = job.add_parser("get", help="查詢任務狀態")
     jg.add_argument("job_id")
     jg.set_defaults(func=basic.job_get)
+
+    tok = sub.add_parser("token", help="PAT 管理（M2-6；需 REACH_EMAIL／REACH_PASSWORD）").add_subparsers(dest="cmd", required=True, metavar="<sub>")
+    tk = tok.add_parser("create", help="建立 PAT（明文只在此次回應出現）")
+    tk.add_argument("--name", required=True)
+    tk.add_argument("--scope", action="append", required=True,
+                    help="可重複：--scope project:read（一般專案列表）、--scope director:read（Director 專案）")
+    tk.add_argument("--workspace", action="append", help="可重複：限縮工作區（不給＝使用者全部）")
+    tk.add_argument("--audience", choices=["reach:api", "reach:mcp"], default=None,
+                    help="token 用途（r2 AUTH-07：MCP 工具用 reach:mcp；預設 reach:api）")
+    tk.add_argument("--ttl-days", type=_positive_float, default=30, help="有效天數（≤90）")
+    tk.set_defaults(func=token_cmd.create)
+    tok.add_parser("list", help="列出本人 PAT").set_defaults(func=token_cmd.listing)
+    tr = tok.add_parser("revoke", help="撤銷 PAT")
+    tr.add_argument("token_id", type=int)
+    tr.set_defaults(func=token_cmd.revoke)
+
+    mcp = sub.add_parser("mcp", help="MCP（M2-11）").add_subparsers(dest="cmd", required=True, metavar="<sub>")
+    ms = mcp.add_parser("stdio", help="stdio 代理：轉呼叫 http://127.0.0.1:<port>/mcp（帶 REACH_TOKEN）")
+    ms.add_argument("--port", type=int, default=None, help="本機 REACH 埠（預設 REACH_PORT 或 35350）")
+    ms.add_argument("--base-url", default=None, help="直接指定 /mcp 位址（優先）")
+    ms.add_argument("--token-env", default=None, help="存放 PAT 的環境變數（預設 REACH_TOKEN）")
+    ms.set_defaults(func=_mcp_entry, offline=True)
 
     def pid(parser):
         parser.add_argument("project_id")
@@ -122,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
             if getattr(args, "offline", False)
             else profiles.resolve(args.base_url, args.profile)
         )
+        if getattr(args, "token_env", None):
+            conn["token_env"] = args.token_env
         client = Client(conn["base_url"], args.timeout, os.environ.get(conn["token_env"], ""))
         client.mode, client.profile = conn["mode"], conn["profile"]
         _emit(sys.stdout, {"ok": True, "data": args.func(client, args)})

@@ -4,3 +4,13 @@ requests>=2.31
 # IAM（reach_video/iam）
 psycopg[binary]>=3.1
 argon2-cffi>=23.1
+mcp==2.3.0
+a2wsgi==1.10.10
+# reach_cli/commands/mcp.py 直接 import（mcp 的傳遞相依；r2-2：直接 import 須明列鎖版本）
+anyio==4.16.0
+httpx2==2.17.0
+# 測試／ASGI 驗收用（M2-7/M2-8）
+asgi-lifespan==2.1.0
+httpx==0.28.1
+uvicorn==0.55.0
+starlette==1.10.0
