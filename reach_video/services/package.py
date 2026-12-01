@@ -96,6 +96,16 @@ def _media_digests(package: dict, zip_entries: dict[str, bytes]) -> list[dict]:
     return sorted(out, key=lambda m: (m["name"], m["sha256"]))
 
 
+def _reauthorize_result_target(principal: authz.Principal, receipt: dict) -> None:
+    """F-07：所有提前返回（DONE／TAKEOVER／鎖內 receipt 命中）先讀 receipt 目標現值、
+    重新授權 write；失敗 → 404（非成員＝不存在）。"""
+    dp_id = (receipt or {}).get("project_id")
+    if not dp_id:
+        return
+    dp = director._load(dp_id)
+    director._require(principal, "write", dp)
+
+
 def _resolve_target_workspace(principal: authz.Principal, project_id: Optional[str]) -> Optional[str]:
     """流程 step 2：解析最終目標現值（既有＝讀 dp 現值；新建＝personal）。
     授權 write 於此執行（F-06：personal 亦不得繞過）。dev 匿名回 None。
@@ -553,6 +563,7 @@ def import_package(principal: authz.Principal, package: dict, *,
         status, rec = idempotency.claim(principal_key, OPERATION, idem_key, request_sha,
                                         {"project_id": reserved_dp, "import_id": import_id})
         if status == idempotency.DONE:
+            _reauthorize_result_target(principal, rec.get("result_ref"))  # F-07
             return {"status": "done", "result": rec["result_ref"]}
         if status == idempotency.CONFLICT:
             raise director.DirectorError(409, "conflict", "同 Idempotency-Key 但內容不同")
@@ -566,6 +577,7 @@ def import_package(principal: authz.Principal, package: dict, *,
                 existing = director._load(reserved_dp)
                 if (existing.get("import_receipts") or {}).get(import_id):
                     receipt = existing["import_receipts"][import_id]
+                    _reauthorize_result_target(principal, receipt)  # F-07
                     idempotency.complete(principal_key, OPERATION, idem_key, receipt)
                     return {"status": "done", "result": receipt}
             except (FileNotFoundError, ValueError):
@@ -597,6 +609,7 @@ def import_package(principal: authz.Principal, package: dict, *,
         if existing is not None:
             rec = (existing.get("import_receipts") or {}).get(import_id)
             if rec is not None:
+                _reauthorize_result_target(principal, rec)  # F-07
                 if idem_key:
                     idempotency.complete(principal_key, OPERATION, idem_key, rec)
                 return {"status": "done", "result": rec}

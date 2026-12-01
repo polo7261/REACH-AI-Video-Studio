@@ -167,3 +167,70 @@ class F06PersonalAuthorizeTest(unittest.TestCase):
                 package.import_package(p, pkg)
         self.assertEqual(cm.exception.status, 404)
         self.assertEqual(list((self.tmp / "director").glob("*.json")), [])
+
+
+class F07EarlyReturnReauthzTest(unittest.TestCase):
+    """F-07：DONE／TAKEOVER receipt 命中的提前返回，須先讀「receipt 目標現值」重新授權。
+
+    場景：step-2 只驗請求者的 personal（allowlist 含 w_personal），但冪等紀錄指向的
+    receipt 目標專案在 w_other（allowlist 排除）——未修前提前返回會漏驗。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m1f07_"))
+        for d in ("director", "projects", "jobs", "media", "idempotency"):
+            (self.tmp / d).mkdir(parents=True, exist_ok=True)
+        self.p_store = mock.patch.multiple(
+            store, DIRECTOR=self.tmp / "director", PROJECTS=self.tmp / "projects",
+            JOBS=self.tmp / "jobs", MEDIA=self.tmp / "media")
+        self.p_store.start()
+        self.addCleanup(self.p_store.stop)
+        self.p_idem = mock.patch.object(idempotency, "IDEM_ROOT", self.tmp / "idempotency")
+        self.p_idem.start()
+        self.addCleanup(self.p_idem.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.p_prod = mock.patch.object(director, "_dev_anonymous", return_value=False)
+        self.p_prod.start()
+        self.addCleanup(self.p_prod.stop)
+        from reach_video import workspace
+        self.workspace = workspace
+        self.p_ws = mock.patch.multiple(
+            workspace, personal_workspace=lambda uid: {"id": "w_personal"},
+            authorize=lambda action, wid, user_id=None: None)
+        self.p_ws.start()
+        self.addCleanup(self.p_ws.stop)
+        from reach_video.services import package as _pkgmod
+        self.pkgmod = _pkgmod
+        self.principal = authz.Principal(user_id=1, workspace_allowlist=frozenset({"w_personal"}))
+        self.pkg = {"manifest": {"schema_version": "1.0.0", "title": "F07",
+                                 "created_at": "2026-12-01T00:00:00Z"},
+                    "shots": [{"shot_id": "sh_0123456789ab", "title": "鏡1"}]}
+        # receipt 目標專案：w_other（allowlist 排除）
+        self.dp_id = director.new_id("dp")
+        self.import_id = director.new_id("imp")
+        dp = director._empty_document(self.dp_id, "T", "w_other", 1, None)
+        self.receipt = {"import_id": self.import_id, "project_id": self.dp_id, "media": []}
+        dp["import_receipts"] = {self.import_id: self.receipt}
+        store.save_document(director.NS, self.dp_id, dp, create=True)
+        self.pkey = _pkgmod._principal_key(self.principal)
+
+    def test_done_replay_rejected_when_receipt_target_not_authorized(self):
+        # 種子：已完成（DONE）的冪等紀錄，result 指向 w_other 的專案（sha 須與重送 envelope 一致）
+        idempotency.claim(self.pkey, self.pkgmod.OPERATION, "k1",
+                          self.pkgmod.request_hash(self.pkg, None, "w_personal", None, []),
+                          {"project_id": self.dp_id, "import_id": self.import_id})
+        idempotency.complete(self.pkey, self.pkgmod.OPERATION, "k1", self.receipt)
+        with self.assertRaises(self.workspace.AuthzError) as cm:
+            self.pkgmod.import_package(self.principal, self.pkg, idempotency_key="k1")
+        self.assertEqual(cm.exception.status, 404)
+
+    def test_takeover_receipt_hit_rejected_when_receipt_target_not_authorized(self):
+        # 種子：pending 逾時（fail）→ takeover；JSON 已提交（receipt 存在於 w_other 專案）
+        idempotency.claim(self.pkey, self.pkgmod.OPERATION, "k1",
+                          self.pkgmod.request_hash(self.pkg, None, "w_personal", None, []),
+                          {"project_id": self.dp_id, "import_id": self.import_id})
+        idempotency.fail(self.pkey, self.pkgmod.OPERATION, "k1")
+        with self.assertRaises(self.workspace.AuthzError) as cm:
+            self.pkgmod.import_package(self.principal, self.pkg, idempotency_key="k1")
+        self.assertEqual(cm.exception.status, 404)
