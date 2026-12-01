@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import io
 import json
@@ -364,6 +365,7 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
 
 def preview(principal: authz.Principal, package: dict, project_id: Optional[str] = None) -> dict:
     """dry_run：回傳將新增/修改/刪除清單、警告、估計磁碟用量；不落盤、不搶佔。"""
+    package = copy.deepcopy(package)
     validate_package(package)
     warnings = normalize_provenance(package)
     if project_id is not None:
@@ -457,6 +459,7 @@ def import_package(principal: authz.Principal, package: dict, *,
       同鍵不同內容 409；建立前原子搶佔（reserved_ids 固定）。
     - 提交順序（§6.2）：媒體先（內容定址）、JSON（import_receipts）最後為唯一提交點。
     """
+    package = copy.deepcopy(package)
     validate_package(package)
     warnings = normalize_provenance(package)
     request_sha = content_hash(package)

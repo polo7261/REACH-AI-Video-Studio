@@ -209,6 +209,15 @@ class IdempotencyTest(PackageTestBase):
             package.import_package(self.principal, p2, idempotency_key="k1")
         self.assertEqual(cm.exception.status, 409)
 
+    def test_retry_same_dict_returns_done(self):
+        pkg = _pkg()
+        r1 = package.import_package(self.principal, pkg, idempotency_key="k1")
+        self.assertEqual(r1["status"], "imported")
+        # 同一 dict 第二次（同鍵）→ done，不因 merge 改寫呼叫端物件而觸發 additionalProperties
+        r2 = package.import_package(self.principal, pkg, idempotency_key="k1")
+        self.assertEqual(r2["status"], "done")
+        self.assertEqual(r2["result"], r1["result"])
+
     def test_concurrent_same_key_one_project(self):
         barrier = threading.Barrier(2)
         results = []
