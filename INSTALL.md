@@ -10,7 +10,8 @@
 
 ## 需求
 
-- Python 3.10 以上（Ubuntu 22.04＝3.10、24.04＝3.12、Debian 12＝3.11 皆可）
+- Python 3.11 以上（Ubuntu 24.04＝3.12、Debian 12＝3.11 皆可；Ubuntu 22.04 預設 3.10，
+  需另裝 `python3.11` 以上——`httpx2` 不支援 3.10）
 - ffmpeg / ffprobe（影片合成與剪輯用；沒裝其他功能照常）
 
 ## macOS
@@ -72,7 +73,15 @@ journalctl -u reach-video -f        # 看 log
 
 ## M2 升級（遠端 MCP／PAT）
 
-自 M2 之前版本升級時，合併後、啟動前**必須**先更新依賴（M2 新增 `mcp`、`a2wsgi` 等套件）：
+自 M2 之前版本升級時，合併後、啟動前**必須**先更新依賴（M2 新增 `mcp`、`a2wsgi` 等套件）。
+
+**既有 venv 若是 Python 3.10 建的，需先重建**（3.11+ 的 venv 直接跑下方 `pip install` 即可）：
+
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+Python 3.11+ 的 venv：
 
 ```bash
 ~/REACH-AI-Video-Studio/.venv/bin/pip install -r requirements.txt
