@@ -4199,6 +4199,7 @@ ws.EXACT_PUBLIC.update({
     "/.well-known/oauth-authorization-server",
     "/oauth/authorize", "/oauth/token", "/oauth/revoke",
     "/oauth/login/google", "/oauth/callback/google",
+    "/oauth/consent",
 })
 ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/api/schemas/", "/plugins/")
 
@@ -4210,6 +4211,8 @@ ws.POLICIES.update({
     "iam.admin_users": "account:admin", "iam.admin_user_update": "account:admin",
     "iam.admin_invite": "account:admin", "iam.admin_reset": "account:admin",
     "iam.admin_audit": "account:admin",
+    "oauth.admin_create_client": "account:admin",
+    "oauth.grants_list": "self", "oauth.grants_revoke": "self",
 })
 
 

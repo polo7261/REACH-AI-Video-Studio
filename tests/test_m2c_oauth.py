@@ -92,7 +92,7 @@ class OauthM2cTest(unittest.TestCase):
     def setUp(self):
         with self.db.tx() as cur:
             cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, "
-                        "refresh_tokens, oauth_clients, oauth_codes, oauth_pending "
+                        "refresh_tokens, oauth_clients, oauth_codes, oauth_pending, oauth_grants "
                         "RESTART IDENTITY CASCADE")
         self.c = self.appmod.app.test_client()
         self.a = self.service.bootstrap_owner("a@example.com", PW)
@@ -104,6 +104,9 @@ class OauthM2cTest(unittest.TestCase):
                                  scopes=["director:read", "director:write"])
         return client_id, redirect
 
+    def _grant(self, client_id, scopes, user=None):
+        self.oauth.record_grant((user or self.a)["id"], client_id, scopes)
+
     def _authorize(self, client_id, redirect, challenge, scopes="director:read director:write",
                    resource=f"{ISSUER}/mcp", extra=""):
         url = (f"/oauth/authorize?response_type=code&client_id={client_id}"
@@ -112,6 +115,18 @@ class OauthM2cTest(unittest.TestCase):
                f"&code_challenge={challenge}&code_challenge_method=S256"
                f"&resource={urllib.parse.quote(resource, safe='')}{extra}")
         return self.c.get(url)
+
+    def _authorize_code(self, client_id, redirect, challenge, scopes="director:read director:write",
+                        resource=f"{ISSUER}/mcp", extra=""):
+        """授權並自動走同意頁（M2C-01）：回 code。"""
+        r = self._authorize(client_id, redirect, challenge, scopes, resource, extra)
+        if r.status_code == 302 and r.headers["Location"].startswith("/oauth/consent"):
+            pr = _qs(r.headers["Location"])["pr"]
+            page = self.c.get(r.headers["Location"])
+            self.assertEqual(page.status_code, 200, page.get_data(as_text=True)[:300])
+            r = self.c.post("/oauth/consent", data={"pr": pr, "approve": "1"}, headers=H)
+        self.assertEqual(r.status_code, 302, r.get_json())
+        return _qs(r.headers["Location"])["code"]
 
     def _exchange(self, code, verifier, client_id, redirect, resource=f"{ISSUER}/mcp"):
         return self.c.post("/oauth/token", data={
@@ -198,6 +213,7 @@ class OauthM2cTest(unittest.TestCase):
 
     def test_authorize_issues_code_redirect(self):
         cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
         v, ch = _pkce()
         r = self._authorize(cid, redirect, ch)
         self.assertEqual(r.status_code, 302, r.get_json())
@@ -211,6 +227,7 @@ class OauthM2cTest(unittest.TestCase):
     # ---- /oauth/token：authorization_code ----
     def test_full_flow_and_code_reuse(self):
         cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
         v, ch = _pkce()
         r = self._authorize(cid, redirect, ch)
         code = _qs(r.headers["Location"])["code"]
@@ -238,6 +255,7 @@ class OauthM2cTest(unittest.TestCase):
 
     def test_code_expired(self):
         cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
         v, ch = _pkce()
         code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
         with self.db.tx() as cur:
@@ -248,6 +266,7 @@ class OauthM2cTest(unittest.TestCase):
 
     def test_resource_binding(self):
         cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
         v, ch = _pkce()
         code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
         tok = self._exchange(code, v, cid, redirect, resource=f"{ISSUER}/api")
@@ -257,6 +276,7 @@ class OauthM2cTest(unittest.TestCase):
     # ---- /oauth/token：refresh 輪替與重用偵測 ----
     def test_refresh_rotation_and_reuse_revoke(self):
         cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
         v, ch = _pkce()
         code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
         body = self._exchange(code, v, cid, redirect).get_json()
@@ -282,6 +302,7 @@ class OauthM2cTest(unittest.TestCase):
     # ---- /oauth/revoke ----
     def test_revoke_endpoint(self):
         cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
         v, ch = _pkce()
         code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
         body = self._exchange(code, v, cid, redirect).get_json()
@@ -299,7 +320,8 @@ class OauthM2cTest(unittest.TestCase):
         resp = mock.Mock(status_code=200)
         resp.json.return_value = doc
         resp.raise_for_status = mock.Mock()
-        with mock.patch.object(self.oauth.httpx, "get", return_value=resp):
+        with mock.patch.dict(os.environ, {"OAUTH_CIMD_ENABLED": "true"}), \
+                mock.patch.object(self.oauth.httpx, "get", return_value=resp):
             v, ch = _pkce()
             r = self._authorize("https://agent.example/meta.json",
                                 "http://127.0.0.1:18888/callback", ch,
@@ -310,11 +332,70 @@ class OauthM2cTest(unittest.TestCase):
                         ("https://agent.example/meta.json",))
             self.assertEqual(cur.fetchone()["kind"], "cid-metadata")
         # 取得失敗 → fail-closed
-        with mock.patch.object(self.oauth.httpx, "get",
-                               side_effect=OSError("down")):
+        with mock.patch.dict(os.environ, {"OAUTH_CIMD_ENABLED": "true"}), \
+                mock.patch.object(self.oauth.httpx, "get",
+                                  side_effect=OSError("down")):
             r2 = self._authorize("https://agent2.example/meta.json",
                                  "http://127.0.0.1:18888/callback", ch, scopes="director:read")
         self.assertEqual(r2.status_code, 400)
+
+    # ---- M2C-01：同意畫面（§1-2）----
+    def test_consent_required_before_code(self):
+        """未同意的 client 開授權 URL → 顯示同意頁、不發 code；同意後才發。"""
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = self._authorize(cid, redirect, ch)
+        self.assertEqual(r.status_code, 302, r.get_json())
+        loc = r.headers["Location"]
+        self.assertTrue(loc.startswith("/oauth/consent"), loc)
+        pr = _qs(loc)["pr"]
+        # 同意頁列出 client 名稱、redirect host、scope 中文說明
+        page = self.c.get(loc)
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        self.assertIn("M2c 測試", html)
+        self.assertIn("127.0.0.1", html)  # redirect host
+        self.assertIn("director:read", html)
+        # 尚未同意：資料庫無 code、無 grant
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM oauth_codes")
+            self.assertEqual(cur.fetchone()["n"], 0)
+            cur.execute("SELECT count(*) AS n FROM oauth_grants")
+            self.assertEqual(cur.fetchone()["n"], 0)
+        # 同意 → 302 回 client redirect_uri 並帶 code
+        sub = self.c.post("/oauth/consent", data={"pr": pr, "approve": "1"}, headers=H)
+        self.assertEqual(sub.status_code, 302, sub.get_json())
+        self.assertTrue(sub.headers["Location"].startswith(redirect))
+        code = _qs(sub.headers["Location"])["code"]
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 200, tok.get_json())
+
+    def test_consent_scope_expansion_requires_reconsent(self):
+        """scope 擴大需再次同意；子集才可靜默授權。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        # 子集（director:read）→ 靜默授權，不進同意頁
+        silent = self._authorize(cid, redirect, ch, scopes="director:read")
+        self.assertEqual(silent.status_code, 302)
+        self.assertTrue(silent.headers["Location"].startswith(redirect))
+        # 擴大（加 director:write）→ 需再次同意
+        wide = self._authorize(cid, redirect, ch, scopes="director:read director:write")
+        self.assertEqual(wide.status_code, 302)
+        self.assertTrue(wide.headers["Location"].startswith("/oauth/consent"))
+
+    def test_revoke_grant_revokes_refresh(self):
+        """撤銷 grant 後 refresh 失效。"""
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        code = self._authorize_code(cid, redirect, ch)
+        body = self._exchange(code, v, cid, redirect).get_json()
+        rt = body["refresh_token"]
+        rev = self.c.post("/api/auth/oauth/grants/revoke", json={"client_id": cid}, headers=H)
+        self.assertEqual(rev.status_code, 200, rev.get_json())
+        dead = self.c.post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": rt, "client_id": cid})
+        self.assertEqual(dead.status_code, 400)
 
     # ---- Google OIDC（stub IdP）----
     def test_google_flow_full(self):
@@ -327,6 +408,7 @@ class OauthM2cTest(unittest.TestCase):
             }):
                 anon = self.appmod.app.test_client()  # 未登入：走 Google 登入銜接
                 cid, redirect = self._client()
+                self._grant(cid, ["director:read", "director:write"])  # 預同意（Google 登入後靜默授權）
                 v, ch = _pkce()
                 r = anon.get(f"/oauth/authorize?response_type=code&client_id={cid}"
                              f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
@@ -394,6 +476,7 @@ class OauthM2cTest(unittest.TestCase):
         r = cm.post("/api/auth/login", json={"email": "m@example.com", "password": PW}, headers=H)
         assert r.status_code == 200, r.get_json()
         cid, redirect = self._client()
+        self._grant(cid, ["director:read"], user=m)
         v, ch = _pkce()
         r = cm.get(f"/oauth/authorize?response_type=code&client_id={cid}"
                    f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
@@ -442,13 +525,14 @@ class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         with self.db.tx() as cur:
             cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, refresh_tokens, "
-                        "oauth_clients, oauth_codes, oauth_pending RESTART IDENTITY CASCADE")
+                        "oauth_clients, oauth_codes, oauth_pending, oauth_grants RESTART IDENTITY CASCADE")
         self.c = self.appmod.app.test_client()
         self.a = self.service.bootstrap_owner("a@example.com", PW)
         r = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
         assert r.status_code == 200, r.get_json()
         self.oauth.create_client("mcp-agent", name="MCP", redirect_uris=["http://127.0.0.1:17777/cb"],
                                  scopes=["director:read", "director:write"])
+        self.oauth.record_grant(self.a["id"], "mcp-agent", ["director:read", "director:write"])
         v, ch = _pkce()
         r = self.c.get(f"/oauth/authorize?response_type=code&client_id=mcp-agent"
                        f"&redirect_uri={urllib.parse.quote('http://127.0.0.1:17777/cb', safe='')}"

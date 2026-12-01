@@ -70,6 +70,13 @@ def google_issuer() -> str:
     return os.environ.get("REACH_GOOGLE_ISSUER", "https://accounts.google.com").rstrip("/")
 
 
+def cimd_enabled() -> bool:
+    """Client ID Metadata Document 抓取開關（M2C-01 §1-1）：預設關閉。"""
+    import os
+
+    return os.environ.get("OAUTH_CIMD_ENABLED", "false").strip().lower() == "true"
+
+
 def google_discovery() -> dict:
     """OIDC discovery（1h cache）。"""
     iss = google_issuer()
@@ -132,7 +139,7 @@ def resolve_client(client_id: str) -> dict | None:
         row = cur.fetchone()
     if row:
         return row
-    if client_id.startswith("https://"):
+    if cimd_enabled() and client_id.startswith("https://"):
         return _fetch_cid_metadata(client_id)
     return None
 
@@ -149,8 +156,12 @@ def audience_for_resource(resource: str) -> str:
 
 
 # ------------------------------------------------------------------ authorize
-def begin_authorize(user_id: int, params: dict) -> str:
-    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。"""
+def _validate_authorize(params: dict) -> dict:
+    """驗證授權請求（不簽發）：client／redirect_uri／scope／PKCE S256／resource。
+
+    回 {client, redirect_uri, scope, audience}；任何不合規 → OauthError。
+    同意畫面（M2C-01）與簽發前共用同一驗證，確保壞參數先於同意頁被拒。
+    """
     client_id = str(params.get("client_id") or "")
     if params.get("response_type") != "code":
         raise OauthError("unsupported_response_type", "response_type 僅支援 code", 400)
@@ -176,19 +187,84 @@ def begin_authorize(user_id: int, params: dict) -> str:
     if params.get("code_challenge_method") != "S256":
         raise OauthError("invalid_request", "code_challenge_method 僅支援 S256", 400)
     audience = audience_for_resource(str(params.get("resource") or ""))
+    return {"client": client, "redirect_uri": redirect_uri, "scope": scope, "audience": audience}
+
+
+def begin_authorize(user_id: int, params: dict) -> str:
+    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。"""
+    v = _validate_authorize(params)
     code = secrets.token_urlsafe(32)
     with tx() as cur:
         cur.execute(
             "INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, user_id, scopes, "
             "resource, code_challenge, code_challenge_method, expires_at) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, 'S256', %s)",
-            (digest(code), client_id, redirect_uri, user_id, scope, audience,
-             challenge, _now() + timedelta(seconds=CODE_TTL_SECONDS)))
-        audit(cur, "oauth.code_issue", user_id, client_id, "",
-              {"scopes": scope, "audience": audience})
-    sep = "&" if urllib.parse.urlparse(redirect_uri).query else "?"
+            (digest(code), v["client"]["client_id"], v["redirect_uri"], user_id, v["scope"],
+             v["audience"], str(params.get("code_challenge") or ""),
+             _now() + timedelta(seconds=CODE_TTL_SECONDS)))
+        audit(cur, "oauth.code_issue", user_id, v["client"]["client_id"], "",
+              {"scopes": v["scope"], "audience": v["audience"]})
+    sep = "&" if urllib.parse.urlparse(v["redirect_uri"]).query else "?"
     q = urllib.parse.urlencode({"code": code, "state": params.get("state") or "", "iss": issuer()})
-    return f"{redirect_uri}{sep}{q}"
+    return f"{v['redirect_uri']}{sep}{q}"
+
+
+# ------------------------------------------------------------------ grants（M2C-01 同意畫面）
+def granted_scopes(user_id: int, client_id: str) -> set:
+    """該 (user, client) 已同意且未撤銷的 scope 聯集。"""
+    with tx() as cur:
+        cur.execute(
+            "SELECT scopes FROM oauth_grants "
+            "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL",
+            (user_id, client_id))
+        union: set = set()
+        for row in cur.fetchall():
+            union |= set(row["scopes"] or [])
+    return union
+
+
+def grant_covers(user_id: int, client_id: str, scopes: list[str]) -> bool:
+    """授權請求 scope 是否為已同意集合的子集（子集才可靜默授權，M2C-01 §1-2）。"""
+    return set(scopes or []) <= granted_scopes(user_id, client_id)
+
+
+def record_grant(user_id: int, client_id: str, scopes: list[str], ip: str = "") -> dict:
+    """記錄一次同意（附稽核）。scope 擴大 → 新列（聯集覆蓋）。"""
+    with tx() as cur:
+        cur.execute(
+            "INSERT INTO oauth_grants (user_id, client_id, scopes) VALUES (%s, %s, %s) RETURNING *",
+            (user_id, client_id, [str(s) for s in (scopes or [])]))
+        row = cur.fetchone()
+        audit(cur, "oauth.grant", user_id, client_id, ip, {"scopes": scopes})
+    return row
+
+
+def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
+    """撤銷 (user, client) 的同意，並同步撤銷該 client 的 refresh/access token（M2C-01 §1-2）。"""
+    with tx() as cur:
+        cur.execute(
+            "UPDATE oauth_grants SET revoked_at = now() "
+            "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
+        n = cur.rowcount
+        cur.execute(
+            "UPDATE refresh_tokens SET revoked_at = now() "
+            "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
+        n += cur.rowcount
+        cur.execute(
+            "UPDATE access_tokens SET revoked_at = now() "
+            "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
+        n += cur.rowcount
+        audit(cur, "oauth.grant_revoke", user_id, client_id, ip, {"count": n})
+    return n
+
+
+def list_grants(user_id: int) -> list[dict]:
+    """列出使用者的 grant 紀錄（不含未撤銷與否以外的敏感欄位）。"""
+    with tx() as cur:
+        cur.execute(
+            "SELECT id, client_id, scopes, granted_at, revoked_at "
+            "FROM oauth_grants WHERE user_id = %s ORDER BY id", (user_id,))
+        return cur.fetchall()
 
 
 def consume_code(code: str, verifier: str, client_id: str, redirect_uri: str,

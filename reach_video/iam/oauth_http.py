@@ -16,11 +16,11 @@ import urllib.parse
 
 import httpx
 import jwt as pyjwt
-from flask import Blueprint, jsonify, redirect, request
+from flask import Blueprint, jsonify, redirect, render_template_string, request
 
 from reach_video.iam import db
 from reach_video.iam import oauth as asvc
-from reach_video.iam.http import COOKIE, _ip, _safe_next, _secure_cookie, service
+from reach_video.iam.http import COOKIE, _csrf_ok, _ip, _safe_next, _secure_cookie, service
 from reach_video.iam.oauth import ACCESS_TTL_SECONDS, OauthError
 
 bp = Blueprint("oauth", __name__)
@@ -58,7 +58,8 @@ def _known_scopes() -> set:
 
 @bp.get("/oauth/authorize")
 def authorize():
-    """授權請求（瀏覽器）。已登入 → 簽發授權碼並 302 回 client；
+    """授權請求（瀏覽器）。已登入且 scope 為已同意子集 → 簽發授權碼並 302 回 client；
+    已登入但未同意／scope 擴大 → 302 /oauth/consent（不發 code，M2C-01）；
     未登入：Google 已設定 → 暫存請求轉 /oauth/login/google；否則 → /login?next=…。"""
     try:
         pr = request.args.get("pr", "")
@@ -76,12 +77,165 @@ def authorize():
                 return redirect(f"/oauth/login/google?pr={pr_id}")
             target = _safe_next(request.full_path if request.query_string else request.path)
             return redirect("/login?next=" + urllib.parse.quote(target, safe="/"))
+        # M2C-01：先驗參數（壞參數先於同意頁被拒），再判定是否需同意
+        v = asvc._validate_authorize(params)
+        client_id = v["client"]["client_id"]
+        if not asvc.grant_covers(user["id"], client_id, v["scope"]):
+            if pr:
+                asvc.pop_pending(pr)  # 拋棄 Google 登入的暫存，改存同意請求
+            new_pr = asvc.stash_pending(params)
+            return redirect(f"/oauth/consent?pr={new_pr}")
         redirect_to = asvc.begin_authorize(user["id"], params)
         if pr:
             asvc.pop_pending(pr)
         return redirect(redirect_to)
     except OauthError as exc:
         return _oauth_error(exc)
+    except Exception as exc:
+        return _iam_error(exc)
+
+
+# ------------------------------------------------------------------ 同意畫面（M2C-01）
+SCOPE_LABELS = {
+    "project:read": "列出／讀取有權限的一般專案",
+    "director:read": "列出／讀取有權限的 DirectorProject、來源、劇本、分鏡、artifact",
+    "director:write": "建立專案、匯入、修改劇本／分鏡／角色／場景／風格、掛 Skill",
+    "skill:read": "讀取 Skill 庫",
+    "model:read": "讀取 Model Registry",
+    "asset:read": "讀取素材列表",
+    "asset:write": "上傳素材",
+    "generate:image": "送出圖片生成 Job（另受額度與核准政策限制）",
+    "generate:video": "送出影片生成 Job（另受額度與核准政策限制）",
+    "generate:audio": "送出音訊生成 Job（另受額度與核准政策限制）",
+    "canvas:read": "讀取 Canvas Graph",
+    "canvas:write": "寫入 Canvas Graph",
+    "canvas:execute": "執行 Canvas Graph",
+    "timeline:write": "寫入時間軸",
+    "export:write": "匯出",
+    "job:read": "查詢 Job",
+    "job:cancel": "取消 Job",
+}
+
+_CONSENT_HTML = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<title>授權請求</title></head><body>
+<h1>授權請求</h1>
+<p><strong>{{ client_name }}</strong> 請求存取你的 REACH 帳號。</p>
+<p>轉向目標：{{ host }}</p>
+<p>要求的權限：</p>
+<ul>{% for scope, label in labels %}<li>{{ scope }} — {{ label }}</li>{% endfor %}</ul>
+<form method="post" action="/oauth/consent">
+  <input type="hidden" name="pr" value="{{ pr }}">
+  <button type="submit" name="approve" value="1">同意</button>
+  <button type="submit" name="approve" value="0">拒絕</button>
+</form>
+</body></html>"""
+
+
+@bp.get("/oauth/consent")
+def consent_page():
+    """同意頁：列出 client 名稱、redirect host、scope 中文說明；不發 code。"""
+    try:
+        pr = request.args.get("pr", "")
+        params = asvc.load_pending(pr) if pr else None
+        if not params or not params.get("client_id"):
+            return _iam_error(OauthError("invalid_request", "授權請求已過期或無效", 400))
+        from flask import g
+
+        user = g.user
+        if not user:
+            target = _safe_next(request.full_path if request.query_string else request.path)
+            return redirect("/login?next=" + urllib.parse.quote(target, safe="/"))
+        client = asvc.resolve_client(str(params.get("client_id") or ""))
+        if not client:
+            return _iam_error(OauthError("invalid_request", "未知 client_id", 400))
+        host = urllib.parse.urlsplit(str(params.get("redirect_uri") or "")).netloc or "(未指定)"
+        scopes = str(params.get("scope") or "").split()
+        labels = [(s, SCOPE_LABELS.get(s, s)) for s in scopes]
+        return render_template_string(_CONSENT_HTML, client_name=client["name"] or client["client_id"],
+                                      host=host, labels=labels, pr=pr)
+    except OauthError as exc:
+        return _oauth_error(exc)
+    except Exception as exc:
+        return _iam_error(exc)
+
+
+@bp.post("/oauth/consent")
+def consent_submit():
+    """同意提交：CSRF＋一次性 request id 綁定；同意才寫 grant 並發 code。"""
+    try:
+        if not _csrf_ok():
+            return _iam_error(OauthError("invalid_request", "CSRF 檢查失敗", 403))
+        from flask import g
+
+        user = g.user
+        if not user:
+            return _iam_error(OauthError("invalid_request", "請先登入", 401))
+        pr = request.form.get("pr", "")
+        params = asvc.load_pending(pr) if pr else None
+        if not params or not params.get("client_id"):
+            return _iam_error(OauthError("invalid_request", "授權請求已過期或無效", 400))
+        if request.form.get("approve", "").strip() != "1":
+            asvc.pop_pending(pr)
+            return redirect("/")
+        client_id = str(params.get("client_id") or "")
+        scopes = str(params.get("scope") or "").split()
+        asvc.record_grant(user["id"], client_id, scopes, ip=_ip())
+        asvc.pop_pending(pr)
+        redirect_to = asvc.begin_authorize(user["id"], params)
+        return redirect(redirect_to)
+    except OauthError as exc:
+        return _oauth_error(exc)
+    except Exception as exc:
+        return _iam_error(exc)
+
+
+# ------------------------------------------------------------------ 管理端 client 註冊＋self grant 管理（M2C-01 §1-1/1-2）
+@bp.post("/api/admin/oauth/clients")
+def admin_create_client():
+    """管理員預先註冊 OAuth client（admin 政策，gate 的 ADMIN_ONLY 已把關）。"""
+    try:
+        from flask import g
+
+        if not g.user:
+            return _iam_error(OauthError("invalid_request", "請先登入", 401))
+        b = request.get_json(silent=True) or {}
+        row = asvc.create_client(
+            str(b.get("client_id") or ""), str(b.get("name") or ""),
+            b.get("redirect_uris") or [], scopes=b.get("scopes"), kind="web")
+        return jsonify({k: row[k] for k in ("client_id", "name", "redirect_uris", "scopes", "kind")}), 201
+    except Exception as exc:
+        return _iam_error(exc)
+
+
+@bp.get("/api/auth/oauth/grants")
+def grants_list():
+    """列出本人 OAuth grant（帳號頁撤銷用）。"""
+    try:
+        from flask import g
+
+        if not g.user:
+            return _iam_error(OauthError("invalid_request", "請先登入", 401))
+        return jsonify(grants=asvc.list_grants(g.user["id"]))
+    except Exception as exc:
+        return _iam_error(exc)
+
+
+@bp.post("/api/auth/oauth/grants/revoke")
+def grants_revoke():
+    """撤銷本人某 client 的 grant（同步撤銷該 client 的 refresh/access token）。"""
+    try:
+        if not _csrf_ok():
+            return _iam_error(OauthError("invalid_request", "CSRF 檢查失敗", 403))
+        from flask import g
+
+        if not g.user:
+            return _iam_error(OauthError("invalid_request", "請先登入", 401))
+        b = request.get_json(silent=True) or {}
+        client_id = str(b.get("client_id") or "").strip()
+        if not client_id:
+            return _iam_error(OauthError("invalid_request", "client_id 必填", 400))
+        n = asvc.revoke_grant(g.user["id"], client_id, ip=_ip())
+        return jsonify({"ok": True, "revoked": n})
     except Exception as exc:
         return _iam_error(exc)
 
