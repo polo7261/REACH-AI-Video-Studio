@@ -287,10 +287,9 @@ def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
 def delete_entity(principal: authz.Principal, dp_id: str, entity_type: str, entity_id: str,
                   expected_revision: Optional[int] = None) -> dict:
     """刪除實體。F-10：必須帶 expected_revision（實體 revision），鎖內比對——
-    不符 409（實體保留）、缺少 422（每個寫入操作須驗版本的契約）。"""
+    不符 409（實體保留）、缺少 422。I4 優先序：非成員／缺實體一律 404（先驗存在與授權，
+    才輪到 missing_expected_revision——逐路由矩陣對不存在的 dp 期望 404）。"""
     key, id_field, _ = _entity_spec(entity_type)
-    if expected_revision is None:
-        raise DirectorError(422, "missing_expected_revision", "刪除需帶 expected_revision")
     with store.document_lock(NS, dp_id):
         dp = _load(dp_id)
         _require(principal, "delete", dp)
@@ -298,6 +297,8 @@ def delete_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
         idx = next((i for i, e in enumerate(container) if e.get(id_field) == entity_id), None)
         if idx is None:
             raise workspace.not_found()
+        if expected_revision is None:
+            raise DirectorError(422, "missing_expected_revision", "刪除需帶 expected_revision")
         _check_revision(container[idx].get("revision"), expected_revision)
         container.pop(idx)
         store.save_document(NS, dp_id, dp)

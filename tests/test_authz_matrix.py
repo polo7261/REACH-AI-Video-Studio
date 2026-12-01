@@ -629,6 +629,11 @@ class AuthzMatrixTest(unittest.TestCase):
             # converter 前綴相容：<uid> 與 <int:uid>（字面 replace 對 <int:uid> 失配 → 404）
             path = re.sub(rf"<(?:[^:>]+:)?{re.escape(arg)}>", val, path)
         body = self._body_for(rule, method, cache[key]) if method in ("POST", "PUT", "PATCH") else None
+        if rule.rule == "/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>" \
+                and method == "DELETE":
+            # F-10 契約：實體 DELETE 需 expected_revision（鎖內比對；缺少 422）
+            rev = self._dir_shot_rev(fx["dp_id"], fx["entity_id"])
+            body = {"expected_revision": rev} if rev is not None else None
         if rule.rule == "/api/projects/<pid>/uploads" and method == "POST":
             # 上傳是 multipart；json body 必 400「沒有檔案」——改送真檔案（成功分支 2xx）
             r = c.open(path, method=method,
