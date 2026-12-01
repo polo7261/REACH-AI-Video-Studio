@@ -21,6 +21,13 @@ _MASK = (
     "    sys.modules[_m] = None\n"
 )
 
+# M2c：OAuth OIDC 相依（PyJWT／cryptography）為選用——未裝時 import app 與 python app.py 仍可用
+_MASK_OAUTH = (
+    "import sys\n"
+    "for _m in ('jwt', 'cryptography'):\n"
+    "    sys.modules[_m] = None\n"
+)
+
 
 def _run(code: str, *argv: str, timeout: int = 30) -> subprocess.CompletedProcess:
     return subprocess.run([PY, "-c", code, *argv], capture_output=True, text=True,
@@ -44,23 +51,23 @@ class CliOptionalDepsTest(unittest.TestCase):
         blob = r.stdout + r.stderr
         self.assertIn("pip install", blob)  # 明確提示安裝方式
 
-    def test_app_server_boots_without_mcp_packages(self):
-        """python app.py（waitress）在缺 MCP 套件時可啟動並接受連線。"""
+    def test_import_app_without_oauth_deps(self):
+        r = _run(_MASK_OAUTH + "import app")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def _assert_server_boots(self, code_mask: str):
+        """python app.py（waitress）在缺選用相依時可啟動並接受連線（子程序隔離）。"""
         import socket
         import time
 
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        code = (_MASK + "import runpy; runpy.run_path('app.py', run_name='__main__')")
+        code = (code_mask + "import runpy; runpy.run_path('app.py', run_name='__main__')")
         env = {**os.environ, "REACH_PORT": str(port),
                "REACH_HOST": "127.0.0.1",  # M2-R2-02：不得繼承 0.0.0.0（LAN 暴露）
                "REACH_DATA_DIR": tempfile.mkdtemp(prefix="reach-m2r2-boot-"),
                "DATABASE_URL": "", "APP_ENV": "development"}
-        # M2-R2-02（codex r2 複審）：子程序環境必須隔離——
-        #   1) 固定 REACH_HOST=127.0.0.1（繼承 0.0.0.0 會短暫向 LAN 暴露）
-        #   2) REACH_DATA_DIR 須為暫存目錄（不得落在正式 data/）
-        #   3) 清除繼承的 DATABASE_URL（測試不得碰正式 DB）
         self.assertEqual(env.get("REACH_HOST"), "127.0.0.1",
                          "啟動測試須固定 REACH_HOST=127.0.0.1（不得繼承 0.0.0.0）")
         self.assertTrue(env.get("REACH_DATA_DIR", "").startswith(tempfile.gettempdir()),
@@ -83,6 +90,12 @@ class CliOptionalDepsTest(unittest.TestCase):
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+
+    def test_app_server_boots_without_mcp_packages(self):
+        self._assert_server_boots(_MASK)
+
+    def test_app_server_boots_without_oauth_deps(self):
+        self._assert_server_boots(_MASK_OAUTH)
 
 
 if __name__ == "__main__":

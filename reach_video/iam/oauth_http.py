@@ -16,7 +16,6 @@ import secrets
 import urllib.parse
 
 import httpx
-import jwt as pyjwt
 from flask import Blueprint, jsonify, redirect, render_template_string, request
 
 from reach_video.iam import db
@@ -363,6 +362,7 @@ def google_callback():
         }, timeout=15)
         tr.raise_for_status()
         id_token = (tr.json() or {}).get("id_token", "")
+        import jwt as pyjwt  # 延遲 import：未裝 PyJWT 時 import app／python app.py 仍可啟動
         jwk = pyjwt.PyJWKClient(disc["jwks_uri"]).get_signing_key_from_jwt(id_token)
         claims = pyjwt.decode(id_token, jwk.key, algorithms=["RS256"],
                               audience=os.environ["GOOGLE_CLIENT_ID"],
