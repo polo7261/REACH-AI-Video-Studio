@@ -239,7 +239,7 @@ class IdempotencyTest(PackageTestBase):
 
     def test_failed_takeover_concurrent_one_project(self):
         principal_key = package._principal_key(self.principal)
-        sha = package.content_hash(_pkg())
+        sha = package.request_hash(_pkg(), None, None, None, [])
         idempotency.claim(principal_key, package.OPERATION, "k1", sha,
                           {"project_id": director.new_id("dp"), "import_id": director.new_id("imp")})
         idempotency.fail(principal_key, package.OPERATION, "k1")
@@ -425,3 +425,70 @@ class F11ZipStreamFirstTest(PackageTestBase):
         return c.post("/api/director/projects/new/import",
                       data={"package": (io.BytesIO(zip_bytes), "pkg.zip")},
                       content_type="multipart/form-data")
+
+
+class F02RequestEnvelopeHashTest(PackageTestBase):
+    """F-02：request 雜湊須涵蓋 {operation, target_project_id, workspace_id,
+    expected_revision, package(正規化), media:[{name, sha256(實際內容)}]}。"""
+
+    def _full_pkg(self, with_sha=True, media=b"\x89PNG\r\n\x1a\n" + b"\x00" * 16):
+        pkg = _pkg(assets=[{"asset_ref": "a1", "path": "shot1.png", "kind": "image"}])
+        if with_sha:
+            import hashlib
+            pkg["assets"][0]["sha256"] = hashlib.sha256(media).hexdigest()
+        return pkg
+
+    def _first(self):
+        dp = director.create_project(self.principal, title="F02")
+        self.rev = dp["rev"]
+        r = package.import_package(self.principal, self._full_pkg(),
+                                   project_id=dp["id"], idempotency_key="K",
+                                   expected_revision=self.rev,
+                                   zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16}))
+        self.assertEqual(r["status"], "imported", r)
+
+    def _expect_409(self, **kw):
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, kw.pop("pkg", self._full_pkg()),
+                                   project_id=kw.pop("project_id", self.dp_id),
+                                   idempotency_key="K", **kw)
+        self.assertEqual(cm.exception.status, 409)
+
+    def test_same_key_replays_done(self):
+        self._first()
+        self.dp_id = package.import_package(
+            self.principal, self._full_pkg(), project_id=self._dp_files_key(),
+            idempotency_key="K", expected_revision=self.rev,
+            zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16}))["result"]["project_id"]
+        self.assertEqual(self.dp_id, self._dp_files_key())
+
+    def _dp_files_key(self):
+        # 取第一次匯入建立的專案 id（DONE replay 需同鍵同內容）
+        files = list((self.tmp / "director").glob("*.json"))
+        self.assertEqual(len(files), 1)
+        return json.loads(files[0].read_text())["id"]
+
+    def test_hash_covers_target(self):
+        self._first()
+        other = director.create_project(self.principal, title="其他")
+        self.dp_id = other["id"]
+        self._expect_409(expected_revision=other["rev"],
+                         zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16}))
+
+    def test_hash_covers_expected_revision(self):
+        self._first()
+        self.dp_id = self._dp_files_key()
+        self._expect_409(expected_revision=self.rev + 5,
+                         zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16}))
+
+    def test_hash_covers_media_bytes(self):
+        self._first()
+        self.dp_id = self._dp_files_key()
+        self._expect_409(expected_revision=self.rev + 5,
+                         zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x01" * 16}))
+
+    def test_hash_covers_declared_sha256_absence(self):
+        self._first()
+        self.dp_id = self._dp_files_key()
+        self._expect_409(pkg=self._full_pkg(with_sha=False), expected_revision=self.rev + 5,
+                         zip_bytes=_zip({"shot1.png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16}))

@@ -76,6 +76,43 @@ def content_hash(package: dict) -> str:
     return hashlib.sha256(_canonical_json(d).encode()).hexdigest()
 
 
+def request_hash(package: dict, target_project_id: Optional[str], workspace_id: Optional[str],
+                 expected_revision: Optional[int], media: list[dict]) -> str:
+    """F-02：request envelope 雜湊——{operation, target_project_id, workspace_id,
+    expected_revision, package(正規化), media:[{name, sha256(實際內容)}]}。
+    目標／版本／媒體位元組任一改變 → 同鍵 409（不回原 receipt）。"""
+    env = {"operation": OPERATION, "target_project_id": target_project_id,
+           "workspace_id": workspace_id, "expected_revision": expected_revision,
+           "package": package, "media": media}
+    return hashlib.sha256(_canonical_json(env).encode()).hexdigest()
+
+
+def _media_digests(package: dict, zip_entries: dict[str, bytes]) -> list[dict]:
+    """ZIP 內實際媒體內容的摘要（不落盤；F-02/F-08：授權與搶佔前即可計算）。"""
+    out: list[dict] = []
+    for a in (package.get("assets") or []):
+        if isinstance(a, dict) and a.get("path") and a["path"] in zip_entries:
+            out.append({"name": a["path"], "sha256": hashlib.sha256(zip_entries[a["path"]]).hexdigest()})
+    return sorted(out, key=lambda m: (m["name"], m["sha256"]))
+
+
+def _resolve_target_workspace(principal: authz.Principal, project_id: Optional[str]) -> Optional[str]:
+    """流程 step 2：解析最終目標現值（既有＝讀 dp 現值；新建＝personal）。
+    授權 write 於此執行（F-06：personal 亦不得繞過）。dev 匿名回 None。
+    revision 預檢在 claim 之後（同鍵 DONE replay 帶的是第一次請求的 expected_revision，
+    此時目標 rev 已推進——先驗會把合法冪等重試擋成 409；權威檢查在鎖內）。"""
+    if project_id is not None:
+        dp = director._load(project_id)
+        director._require(principal, "write", dp)
+        return dp.get("workspace_id")
+    if director._dev_anonymous() or principal.user_id is None:
+        return None
+    me = workspace.personal_workspace(principal.user_id)
+    if me is None:
+        raise director.DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
+    return me["id"]
+
+
 def validate_package(package: dict) -> None:
     """Schema 驗證（additionalProperties:false、字串上限、shot/character/scene id 格式）。"""
     try:
@@ -489,7 +526,6 @@ def import_package(principal: authz.Principal, package: dict, *,
     package = copy.deepcopy(package)
     validate_package(package)
     warnings = normalize_provenance(package)
-    request_sha = content_hash(package)
     idem_key = idempotency_key or (package.get("manifest") or {}).get("package_id")
     principal_key = _principal_key(principal)
 
@@ -500,6 +536,11 @@ def import_package(principal: authz.Principal, package: dict, *,
     # 不得二次解壓；直接呼叫端仍可傳 zip_bytes（內部串流解壓，同樣受限）。
     if zip_entries is None:
         zip_entries = safe_extract(zip_bytes) if zip_bytes is not None else {}
+
+    # 流程 step 2：解析最終目標現值＋授權；step 3：request envelope 雜湊（F-02）
+    target_wid = _resolve_target_workspace(principal, project_id)
+    request_sha = request_hash(package, project_id, target_wid, expected_revision,
+                               _media_digests(package, zip_entries))
 
     # 冪等搶佔（建立專案／檔案之前）
     import_id = director.new_id("imp")
@@ -532,6 +573,12 @@ def import_package(principal: authz.Principal, package: dict, *,
         dp_id = director.new_id("dp")  # 新專案且無冪等鍵 → 現產生
 
     create_new = project_id is None
+
+    # 既有專案 revision 預檢（claim 之後、staging 之前——F-08：stale revision 不得落盤；
+    # 同鍵 DONE replay 已在上面返回，不會被此檔；權威檢查仍在鎖內）
+    if not create_new:
+        dp_pre = director._load(dp_id)
+        director._check_revision(dp_pre.get("rev"), expected_revision)
 
     # 媒體先（內容定址，§6.2 step 2）；此時 JSON 尚未寫 → 崩潰只留無引用媒體
     media = _materialize_assets(principal, package, zip_entries, dp_id)
