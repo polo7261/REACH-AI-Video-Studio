@@ -374,13 +374,18 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
             if not isinstance(item, dict):
                 continue
             if item.get("deleted"):
-                mk = item.get(merge_key) or item.get(id_field)
+                # F-04：刪除必須帶非空 id（id_field；merge_key 僅作第二精確比對鍵），
+                # 不得無識別清空整個集合。
+                idv = item.get(id_field) or (item.get(merge_key) if merge_key != id_field else None)
+                if not idv:
+                    raise director.DirectorError(422, "deleted_missing_id",
+                                                 f"{block} 刪除項必須帶非空 {id_field}")
                 before = len(container)
                 container[:] = [e for e in container
-                                if (item.get(id_field) and e.get(id_field) != item.get(id_field))
-                                or (mk and e.get(merge_key) != mk)]
+                                if e.get(id_field) != idv
+                                and (merge_key == id_field or e.get(merge_key) != idv)]
                 if len(container) < before:
-                    deleted.append(mk)
+                    deleted.append(idv)
                 continue
             mid = item.get(id_field)
             idx = None

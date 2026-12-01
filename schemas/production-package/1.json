@@ -163,7 +163,11 @@
         "last_frame_ref": {},
         "deleted": {"type": "boolean"},
         "provenance": {"$ref": "#/$defs/provenance"}
-      }
+      },
+      "anyOf": [
+        {"required": ["shot_id"]},
+        {"properties": {"deleted": {"const": false}}}
+      ]
     },
     "character": {
       "type": "object",
@@ -180,7 +184,11 @@
         "consistency_constraints": {"type": "object"},
         "deleted": {"type": "boolean"},
         "provenance": {"$ref": "#/$defs/provenance"}
-      }
+      },
+      "anyOf": [
+        {"required": ["character_id"]},
+        {"properties": {"deleted": {"const": false}}}
+      ]
     },
     "scene": {
       "type": "object",
@@ -194,7 +202,11 @@
         "reference_images": {"type": "array"},
         "deleted": {"type": "boolean"},
         "provenance": {"$ref": "#/$defs/provenance"}
-      }
+      },
+      "anyOf": [
+        {"required": ["scene_id"]},
+        {"properties": {"deleted": {"const": false}}}
+      ]
     },
     "visual_bible": {
       "type": "object",

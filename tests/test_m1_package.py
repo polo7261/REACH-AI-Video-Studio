@@ -574,3 +574,38 @@ class F01TruncatedMediaRepairTest(PackageTestBase):
         self.assertEqual(hashlib.sha256(got).hexdigest(), sha)  # 修復為完整內容
         self.assertEqual(r["result"]["media"][0]["sha256"], sha)
         self.assertEqual(r["result"]["media"][0]["file"], truncated_name)
+
+
+class F04DeletedRequiresIdTest(PackageTestBase):
+    """F-04：deleted 項目必須有非空 id；刪除只用 id 精確比對（不得清空集合）。"""
+
+    def test_deleted_without_id_rejected(self):
+        dp = director.create_project(self.principal, title="F04")
+        base = _pkg(shots=[{"shot_id": "sh_0123456789ab", "title": "鏡1"}])
+        r = package.import_package(self.principal, base, project_id=dp["id"],
+                                   expected_revision=dp["rev"])
+        self.assertEqual(r["status"], "imported")
+        d = director.get_project(self.principal, dp["id"])
+        self.assertEqual(len(d["shots"]), 1)
+        # schema 缺 id → 422；shots 不變
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal, _pkg(shots=[{"deleted": True}]),
+                                   project_id=dp["id"], expected_revision=d["rev"])
+        self.assertEqual(cm.exception.status, 422)
+        d2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(len(d2["shots"]), 1, d2["shots"])  # 未被清空
+
+    def test_deleted_with_id_precise_match(self):
+        dp = director.create_project(self.principal, title="F04b")
+        base = _pkg(shots=[{"shot_id": "sh_0123456789ab", "title": "鏡1"},
+                           {"shot_id": "sh_aaaaaaaaaaaa", "title": "鏡2"}])
+        package.import_package(self.principal, base, project_id=dp["id"],
+                               expected_revision=dp["rev"])
+        d = director.get_project(self.principal, dp["id"])
+        self.assertEqual(len(d["shots"]), 2)
+        r = package.import_package(self.principal,
+                                   _pkg(shots=[{"shot_id": "sh_aaaaaaaaaaaa", "deleted": True}]),
+                                   project_id=dp["id"], expected_revision=d["rev"])
+        self.assertEqual(r["result"]["deleted"], ["sh_aaaaaaaaaaaa"])
+        d2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual([s["shot_id"] for s in d2["shots"]], ["sh_0123456789ab"])
