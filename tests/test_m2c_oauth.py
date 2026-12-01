@@ -95,6 +95,7 @@ class OauthM2cTest(unittest.TestCase):
                         "refresh_tokens, oauth_clients, oauth_codes, oauth_pending, oauth_grants "
                         "RESTART IDENTITY CASCADE")
         self.c = self.appmod.app.test_client()
+        self.appmod.iam_http._attempts.clear()  # 每測試重置登入限流（本檔 login 次數多）
         self.a = self.service.bootstrap_owner("a@example.com", PW)
         r = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
         assert r.status_code == 200, r.get_json()
@@ -298,6 +299,38 @@ class OauthM2cTest(unittest.TestCase):
         with self.db.tx() as cur:
             cur.execute("SELECT count(*) AS n FROM refresh_tokens WHERE revoked_at IS NULL")
             self.assertEqual(cur.fetchone()["n"], 0)
+
+    def test_refresh_rotation_concurrent_single_winner(self):
+        """M2C-03：兩執行緒並行用同一 refresh → 恰一個成功，另一個觸發 family 撤銷。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        body = self._exchange(code, v, cid, redirect).get_json()
+        rt1 = body["refresh_token"]
+        barrier = threading.Barrier(2)
+        results: list[tuple[str, str]] = []
+
+        def worker():
+            barrier.wait()
+            try:
+                _a, _r, _c = self.oauth.rotate_refresh(rt1)
+                results.append(("ok", _r))
+            except Exception as exc:  # noqa: BLE001 — 期望 OauthError
+                results.append(("err", type(exc).__name__))
+
+        threads = [threading.Thread(target=worker) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        oks = [r for r in results if r[0] == "ok"]
+        self.assertEqual(len(oks), 1, f"應恰一個成功，得 {results}")
+        self.assertEqual(len(results) - len(oks), 1, f"應恰一個失敗，得 {results}")
+        # 重用觸發整條 family 撤銷：新發的 refresh 也失效
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM refresh_tokens WHERE revoked_at IS NULL")
+            self.assertEqual(cur.fetchone()["n"], 0, "family 應全部撤銷")
 
     # ---- /oauth/revoke ----
     def test_revoke_endpoint(self):
@@ -527,6 +560,7 @@ class OauthMcpIntegrationTest(unittest.IsolatedAsyncioTestCase):
             cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens, refresh_tokens, "
                         "oauth_clients, oauth_codes, oauth_pending, oauth_grants RESTART IDENTITY CASCADE")
         self.c = self.appmod.app.test_client()
+        self.appmod.iam_http._attempts.clear()
         self.a = self.service.bootstrap_owner("a@example.com", PW)
         r = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
         assert r.status_code == 200, r.get_json()

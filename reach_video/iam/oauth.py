@@ -306,72 +306,84 @@ def db_user_active(user_id: int) -> dict | None:
 
 # ------------------------------------------------------------------ token 發放
 def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: str,
-                     family_id: int | None = None) -> tuple[str, str, int]:
+                     family_id: int | None = None, cur=None) -> tuple[str, str, int]:
     """發放 access（kind='oauth'、1h）＋ refresh（30 天）。
 
     family_id 未給 → 新串（以 refresh id sequence 取唯一值）；輪替時必須傳入同一 family。
+    cur 傳入時沿用呼叫者的交易（refresh 輪替需與舊 token 撤銷同一交易，M2C-03）。
     回 (access, refresh, family_id) 明文與串號。
     """
     access = secrets.token_urlsafe(32)
     refresh = secrets.token_urlsafe(32)
-    with tx() as cur:
-        cur.execute(
+
+    def _do(c) -> int:
+        c.execute(
             "INSERT INTO access_tokens (token_hash, kind, user_id, client_id, audience, scopes, expires_at) "
             "VALUES (%s, 'oauth', %s, %s, %s, %s, %s) RETURNING id",
             (digest(access), user_id, client_id, audience, scopes,
              _now() + timedelta(seconds=ACCESS_TTL_SECONDS)))
-        access_id = cur.fetchone()["id"]
-        cur.execute(
+        access_id = c.fetchone()["id"]
+        c.execute(
             "INSERT INTO refresh_tokens (token_hash, family_id, user_id, client_id, audience, "
             "scopes, expires_at) VALUES (%s, COALESCE(%s, nextval('refresh_tokens_id_seq')), "
             "%s, %s, %s, %s, %s) RETURNING id, family_id",
             (digest(refresh), family_id, user_id, client_id, audience, scopes,
              _now() + timedelta(days=REFRESH_TTL_DAYS)))
-        row = cur.fetchone()
-        audit(cur, "token.issue", user_id, str(access_id), "",
+        row = c.fetchone()
+        audit(c, "token.issue", user_id, str(access_id), "",
               {"kind": "oauth", "client_id": client_id, "scopes": scopes, "audience": audience})
-    return access, refresh, row["family_id"]
+        return row["family_id"]
+
+    if cur is not None:
+        family = _do(cur)
+    else:
+        with tx() as c:
+            family = _do(c)
+    return access, refresh, family
 
 
 def rotate_refresh(refresh_plaintext: str) -> tuple[str, str, dict]:
     """refresh 輪替：舊 token 撤銷並換新 pair（同一 family，重用偵測以 family 為單位）。
 
-    偵測「已撤銷 token 被重用」→ 整串（family）撤銷（§4.2）。
-    回 (access, refresh, claims)；失敗 raise OauthError('invalid_grant')。
+    檢查舊 token → 發新 pair → 撤銷舊 token **同一交易**並以 `SELECT … FOR UPDATE`
+    鎖舊 refresh（M2C-03）；併發下兩執行緒用同一 refresh 恰一個成功。
+    偵測「已撤銷 token 被重用」→ 整串（family）撤銷（RFC 9700 §4.14），提交後再回 400。
     """
     if not refresh_plaintext:
         raise OauthError("invalid_grant", "refresh_token 必填", 400)
+    reused = False
     with tx() as cur:
         cur.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s FOR UPDATE",
                     (digest(refresh_plaintext),))
         row = cur.fetchone()
         if not row:
             raise OauthError("invalid_grant", "refresh_token 無效", 400)
-        reused = row["revoked_at"] is not None  # 重用偵測（ revoke 須先 commit，見下）
+        reused = row["revoked_at"] is not None
         if not reused and row["expires_at"] <= _now():
             raise OauthError("invalid_grant", "refresh_token 已過期", 400)
-        if not reused:
-            user = db_user_active(row["user_id"])
-            if not user:
-                raise OauthError("invalid_grant", "使用者不可用", 400)
-    if reused:
-        with tx() as cur:  # 先 commit 整串撤銷，再回 400（同交易 raise 會被 rollback）
+        if reused:
             cur.execute("UPDATE refresh_tokens SET revoked_at = now() "
                         "WHERE family_id = %s AND revoked_at IS NULL", (row["family_id"],))
             audit(cur, "oauth.refresh_reuse", row["user_id"], str(row["id"]), "",
                   {"family_id": row["family_id"]})
+        else:
+            cur.execute("SELECT * FROM users WHERE id = %s", (row["user_id"],))
+            urow = cur.fetchone()
+            if not urow or urow["status"] != "active":
+                raise OauthError("invalid_grant", "使用者不可用", 400)
+            access, refresh, family = issue_token_pair(
+                row["user_id"], row["client_id"], row["scopes"] or [],
+                row["audience"] or MCP_AUDIENCE, family_id=row["family_id"], cur=cur)
+            cur.execute("SELECT id FROM refresh_tokens WHERE token_hash = %s", (digest(refresh),))
+            new_id = cur.fetchone()["id"]
+            cur.execute("UPDATE refresh_tokens SET revoked_at = now(), replaced_by = %s WHERE id = %s",
+                        (new_id, row["id"]))
+            audit(cur, "oauth.refresh_rotate", row["user_id"], str(row["id"]), "",
+                  {"family_id": family})
+            claims = {"user": urow, "scopes": row["scopes"] or [],
+                      "audience": row["audience"] or MCP_AUDIENCE}
+    if reused:  # 先提交 family 撤銷，再回 400（同交易 raise 會被 rollback）
         raise OauthError("invalid_grant", "refresh_token 已輪替或撤銷", 400)
-    access, refresh, family = issue_token_pair(
-        row["user_id"], row["client_id"], row["scopes"] or [],
-        row["audience"] or MCP_AUDIENCE, family_id=row["family_id"])
-    with tx() as cur:  # 舊 token 撤銷並指向新 refresh（同 family）
-        cur.execute("SELECT id FROM refresh_tokens WHERE token_hash = %s", (digest(refresh),))
-        new_id = cur.fetchone()["id"]
-        cur.execute("UPDATE refresh_tokens SET revoked_at = now(), replaced_by = %s WHERE id = %s",
-                    (new_id, row["id"]))
-        audit(cur, "oauth.refresh_rotate", row["user_id"], str(row["id"]), "",
-              {"family_id": family})
-    claims = {"user": user, "scopes": row["scopes"] or [], "audience": row["audience"] or MCP_AUDIENCE}
     return access, refresh, claims
 
 
