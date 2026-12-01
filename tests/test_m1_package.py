@@ -237,6 +237,34 @@ class IdempotencyTest(PackageTestBase):
         self.assertEqual(len(results), 2)
         self.assertTrue(any(r[0] == "ok" for r in results), results)
 
+    def test_failed_takeover_concurrent_one_project(self):
+        principal_key = package._principal_key(self.principal)
+        sha = package.content_hash(_pkg())
+        idempotency.claim(principal_key, package.OPERATION, "k1", sha,
+                          {"project_id": director.new_id("dp"), "import_id": director.new_id("imp")})
+        idempotency.fail(principal_key, package.OPERATION, "k1")
+        barrier = threading.Barrier(2)
+        results = []
+
+        def run():
+            barrier.wait()
+            try:
+                r = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+                results.append(("ok", r["result"]))
+            except director.DirectorError as e:
+                results.append((e.status, e.code))
+
+        ts = [threading.Thread(target=run) for _ in range(2)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        self.assertEqual(len(self._dp_files()), 1)
+        oks = [r for st, r in results if st == "ok"]
+        self.assertEqual(len(oks), 1, results)
+        # 完成後 retry → done 回同一 receipt
+        r = package.import_package(self.principal, _pkg(), idempotency_key="k1")
+        self.assertEqual(r["status"], "done")
+        self.assertEqual(r["result"], oks[0])
+
 
 class CommitOrderTest(PackageTestBase):
     def _import_with_media(self, zip_bytes, asset_ref="a1", path="assets/logo.png"):

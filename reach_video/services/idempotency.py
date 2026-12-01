@@ -104,17 +104,17 @@ def claim(principal: str, operation: str, key: str, request_sha256: str,
             return CONFLICT, existing
         if existing.get("state") == "done":
             return DONE, existing
-        if existing.get("state") == "failed":
-            return TAKEOVER, existing
-        # pending：未逾時 → in_progress；逾時 → 以 flock 序列化接手（重讀再判定）
+        # failed 或 pending：需在 flock 內重讀再判定（避免兩個併發重試都接手重做）
         with _lock(path):
             fresh = _read(path) or existing
             if fresh.get("request_sha256") != request_sha256:
                 return CONFLICT, fresh
             if fresh.get("state") == "done":
                 return DONE, fresh
-            if float(fresh.get("expires_at") or 0) > _now_ts():
+            if fresh.get("state") == "pending" and float(fresh.get("expires_at") or 0) > _now_ts():
                 return IN_PROGRESS, fresh
+            # failed，或 pending 已逾時 → 接手：轉 pending、刷新 expires_at（只有一個執行緒成功）
+            fresh["state"] = "pending"
             fresh["expires_at"] = _now_ts() + TTL_SECONDS
             fresh["updated_at"] = _now_iso()
             _atomic_write(path, fresh)

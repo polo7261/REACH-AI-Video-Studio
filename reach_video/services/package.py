@@ -510,6 +510,20 @@ def import_package(principal: authz.Principal, package: dict, *,
     # 套用 merge＋JSON 提交（唯一提交點 §6.2 step 3）；授權與 revision 檢查在鎖內、
     # 與寫入同一原子範圍（避免 expected_revision 檢查與寫入之間被併發寫入穿越）。
     with store.document_lock(director.NS, dp_id):
+        # 6b：鎖內再查——已提交本 import_id 的 receipt → 回原 receipt，不重做；
+        # create_new 但檔案已存在且無此 receipt → 409，不得覆寫。
+        try:
+            existing = store.load_document(director.NS, dp_id)
+        except (FileNotFoundError, ValueError):
+            existing = None
+        if existing is not None:
+            rec = (existing.get("import_receipts") or {}).get(import_id)
+            if rec is not None:
+                if idem_key:
+                    idempotency.complete(principal_key, OPERATION, idem_key, rec)
+                return {"status": "done", "result": rec}
+            if create_new:
+                raise director.DirectorError(409, "conflict", "專案已存在，不得覆寫")
         if create_new:
             title = (package.get("manifest") or {}).get("title") or "匯入專案"
             target = (package.get("manifest") or {}).get("target")
