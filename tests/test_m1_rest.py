@@ -163,3 +163,34 @@ class AllowlistListTest(RestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class F05RestSourceImmutableTest(RestBase):
+    """F-05（REST）：source_documents upsert 禁止修改內容，僅允許 metadata。"""
+
+    def test_upsert_source_content_change_422(self):
+        dp = self._mk()
+        body = {"package": {"manifest": {"schema_version": "1.0.0", "title": "R",
+                                         "created_at": "2026-12-01T00:00:00Z"},
+                            "source_documents": [{"source_id": "s1", "filename": "a.txt",
+                                                  "content": "原始內容"}]}}
+        r = self.c.post(f"/api/director/projects/{dp['id']}/import",
+                        json={**body, "expected_revision": dp["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        d = self.c.get(f"/api/director/projects/{dp['id']}").get_json()["project"]
+        self.assertEqual(len(d["source_documents"]), 1)
+        # 同 source_id 改 content → 422
+        r2 = self.c.put(f"/api/director/projects/{dp['id']}/entities/source_documents/s1",
+                        json={"source_id": "s1", "filename": "a.txt", "content": "改過的內容"},
+                        headers=H)
+        self.assertEqual(r2.status_code, 422, r2.get_json())
+        self.assertEqual(r2.get_json()["error"], "source_immutable")
+        # 內容相同僅改 metadata → 200 且內容不變
+        r3 = self.c.put(f"/api/director/projects/{dp['id']}/entities/source_documents/s1",
+                        json={"source_id": "s1", "filename": "a.txt", "content": "原始內容",
+                              "classification": "public"},
+                        headers=H)
+        self.assertEqual(r3.status_code, 200, r3.get_json())
+        doc = r3.get_json()["entity"]
+        self.assertEqual(doc["classification"], "public")
+        self.assertEqual(doc["content"], "原始內容")

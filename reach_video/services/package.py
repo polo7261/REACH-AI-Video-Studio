@@ -360,6 +360,11 @@ def _require_existing_asset(principal: authz.Principal, av_id: str) -> None:
 
 
 # ------------------------------------------------------------------ 匯入 merge
+def _source_content_key(sd: dict) -> str:
+    """F-05：SourceDocument 內容身份（content_hash 優先，否則 content 的 sha256）。"""
+    return sd.get("content_hash") or hashlib.sha256((sd.get("content") or "").encode()).hexdigest()
+
+
 def _apply_merge(dp: dict, package: dict, warnings: list[str],
                  id_map: dict) -> tuple[list[str], list[str], list[str]]:
     """§6 merge：以穩定 id 合併；未提供區塊保留原值；deleted:true 刪除。回傳 created/updated/deleted。"""
@@ -403,6 +408,16 @@ def _apply_merge(dp: dict, package: dict, warnings: list[str],
                 created.append(mid)
                 if item.get(merge_key) and item.get(merge_key) != mid:
                     id_map[item[merge_key]] = mid
+            elif block == "source_documents":
+                # F-05：同 source_id 內容不可變（provenance 穩定性）；內容相同僅合併 metadata
+                old = container[idx]
+                if _source_content_key(old) != _source_content_key(item):
+                    raise director.DirectorError(422, "source_immutable",
+                                                 f"source_document {old.get(merge_key) or old.get(id_field)} "
+                                                 "內容不可原地覆寫；修訂請建立新 source_id")
+                for mk in ("classification", "authority"):
+                    if mk in item:
+                        old[mk] = item[mk]
             else:
                 if not mid:
                     item[id_field] = container[idx][id_field]

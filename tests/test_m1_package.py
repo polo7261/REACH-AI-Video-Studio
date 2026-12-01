@@ -609,3 +609,40 @@ class F04DeletedRequiresIdTest(PackageTestBase):
         self.assertEqual(r["result"]["deleted"], ["sh_aaaaaaaaaaaa"])
         d2 = director.get_project(self.principal, dp["id"])
         self.assertEqual([s["shot_id"] for s in d2["shots"]], ["sh_0123456789ab"])
+
+
+class F05SourceDocumentImmutableTest(PackageTestBase):
+    """F-05：SourceDocument 同 id 內容不可變；REST upsert 僅允許 metadata 修改。"""
+
+    def _base(self):
+        return _pkg(source_documents=[{"source_id": "s1", "filename": "a.txt",
+                                       "content": "第一版內容", "classification": "internal"}])
+
+    def test_import_same_id_different_content_422(self):
+        dp = director.create_project(self.principal, title="F05")
+        package.import_package(self.principal, self._base(), project_id=dp["id"],
+                               expected_revision=dp["rev"])
+        d = director.get_project(self.principal, dp["id"])
+        with self.assertRaises(director.DirectorError) as cm:
+            package.import_package(self.principal,
+                                   _pkg(source_documents=[{"source_id": "s1", "filename": "a.txt",
+                                                           "content": "改成不同的內容"}]),
+                                   project_id=dp["id"], expected_revision=d["rev"])
+        self.assertEqual((cm.exception.status, cm.exception.code), (422, "source_immutable"))
+        d2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(d2["source_documents"][0]["content"], "第一版內容")
+
+    def test_import_same_content_resends_metadata_only(self):
+        dp = director.create_project(self.principal, title="F05b")
+        package.import_package(self.principal, self._base(), project_id=dp["id"],
+                               expected_revision=dp["rev"])
+        d = director.get_project(self.principal, dp["id"])
+        r = package.import_package(self.principal,
+                                   _pkg(source_documents=[{"source_id": "s1", "filename": "a.txt",
+                                                           "content": "第一版內容",
+                                                           "classification": "public"}]),
+                                   project_id=dp["id"], expected_revision=d["rev"])
+        d2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(d2["source_documents"][0]["classification"], "public")  # metadata 可改
+        self.assertEqual(d2["source_documents"][0]["content"], "第一版內容")  # 內容不變
+        self.assertNotIn("s1", r["result"]["updated"] or [])  # 內容相同不算 updated

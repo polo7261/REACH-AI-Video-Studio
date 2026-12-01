@@ -240,8 +240,13 @@ def get_entity(principal: authz.Principal, dp_id: str, entity_type: str, entity_
 
 def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, entity: dict,
                   expected_revision: Optional[int] = None) -> dict:
-    """依 id 建立或更新單一實體；更新時需 expected_revision（實體 revision）。"""
+    """依 id 建立或更新單一實體；更新時需 expected_revision（實體 revision）。
+
+    F-05：source_documents 內容不可變——同 id（或 source_id）內容雜湊不同 → 422
+    source_immutable；內容相同僅允許 metadata（classification/authority）修改。
+    """
     key, id_field, prefix = _entity_spec(entity_type)
+    from reach_video.services.package import _source_content_key  # 局部匯入避免循環
     with store.document_lock(NS, dp_id):
         dp = _load(dp_id)
         _require(principal, "write", dp)
@@ -249,12 +254,27 @@ def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
         entity_id = entity.get(id_field)
         idx = next((i for i, e in enumerate(container) if e.get(id_field) == entity_id), None) \
             if entity_id else None
+        if idx is None and entity_type == "source_documents":
+            sid = entity.get("source_id")
+            if sid:
+                idx = next((i for i, e in enumerate(container)
+                            if e.get("source_id") == sid), None)
         if idx is None:
             if not entity_id:
                 entity_id = new_id(prefix)
                 entity[id_field] = entity_id
             _stamp(entity, principal.user_id, create=True)
             container.append(entity)
+        elif entity_type == "source_documents":
+            old = container[idx]
+            if _source_content_key(old) != _source_content_key(entity):
+                raise DirectorError(422, "source_immutable",
+                                    f"source_document {entity.get('source_id') or entity_id} "
+                                    "內容不可原地覆寫；修訂請建立新 source_id")
+            for mk in ("classification", "authority"):
+                if mk in entity:
+                    old[mk] = entity[mk]
+            entity = old
         else:
             _check_revision(container[idx].get("revision"), expected_revision)
             _stamp(entity, principal.user_id, create=False,
