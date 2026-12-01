@@ -139,6 +139,143 @@ class DirectorApiTest(unittest.TestCase):
         self.assertEqual(draft["shot_count"], 0)
         self.assertTrue(any("8 鏡" in w and "0 鏡" in w for w in draft["warnings"]))
 
+    # ---- D6：各模式實際輸出格式都要解析得到（2026-12-01 0 鏡 bug 回歸） ----
+    def test_direct_mode_json_block_parsed(self):
+        pid = self._project("json 分鏡")["id"]
+        c = self._director(pid)["id"]
+        shots = [self._shot(i) for i in range(1, 4)]
+        self.chat.return_value = ("### 分鏡拍攝指南\n鏡頭 1 …\n\n```json\n"
+                                  + json.dumps({"shots": shots}, ensure_ascii=False) + "\n```\n導演，以上 3 鏡。")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "請做 3 鏡", "mode": "direct"}, headers=H)
+        draft = r.get_json()["draft"]
+        self.assertEqual(draft["shot_count"], 3)
+        self.assertEqual(draft["warnings"], [])
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(len(r.get_json()["session"]["shots"]), 3)
+
+    def test_original_mode_script_block_becomes_script(self):
+        pid = self._project("markdown 劇本")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = ("好的，以下是劇本。\n```script\n# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。"
+                                  "\n\n## 角色表\n- 小雨\n\n## 第一場\n內景，夜。\n```")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "寫個短劇", "mode": "original"}, headers=H)
+        draft = r.get_json()["draft"]
+        self.assertIn("雨夜紙鶴", draft["script"])
+        self.assertEqual(draft["shot_count"], 0)
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+
+    def test_direct_mode_plain_text_not_promoted_to_script(self):
+        pid = self._project("純文字")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "請問片長大約幾秒？"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "幫我拆鏡", "mode": "direct"}, headers=H)
+        draft = r.get_json()["draft"]
+        self.assertEqual((draft["script"], draft["shot_count"]), ("", 0))
+
+    def test_clarifying_question_does_not_overwrite_script(self):
+        # 審查 P1-4 重現：已有劇本 → 模型回澄清問題 → 存入工作台，不得以問題取代劇本
+        pid = self._project("澄清")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "```script\n# 雨夜紙鶴\n\n## 一句話梗概\n少女追逐紙鶴。\n\n## 角色表\n- 小雨\n```"
+        self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "寫劇本", "mode": "original"}, headers=H)
+        # 審查 r2 重現：多標題＋劇本關鍵字的純提問
+        self.chat.return_value = "## 角色設定\n請問主角年齡與職業？\n\n## 劇本方向\n希望喜劇還是懸疑？"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "再調整", "mode": "original"}, headers=H)
+        self.assertEqual(r.get_json()["draft"]["script"], "")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertIn("雨夜紙鶴", r.get_json()["session"]["script"])
+        self.assertNotIn("片長大約", r.get_json()["session"]["script"])
+
+    def test_question_only_conversation_cannot_export(self):
+        pid = self._project("只有問題")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "請問要拍幾秒？"
+        self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "x", "mode": "original"}, headers=H)
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 400)
+
+    def test_shots_found_after_other_json_blocks(self):
+        # 審查 P2-8 重現：先角色 JSON、最後才是合法 shots JSON
+        pid = self._project("多 json")["id"]
+        c = self._director(pid)["id"]
+        shots = [self._shot(i) for i in range(1, 3)]
+        self.chat.return_value = ('```json\n{"characters":[{"name":"A"}]}\n```\n說明\n```json\n'
+                                  + json.dumps({"shots": shots}, ensure_ascii=False) + "\n```")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "x", "mode": "direct"}, headers=H)
+        d = r.get_json()["draft"]
+        self.assertEqual((d["shot_count"], d["warnings"]), (2, []))
+
+    def test_multiple_shots_blocks_warns_and_uses_last(self):
+        pid = self._project("兩份分鏡")["id"]
+        c = self._director(pid)["id"]
+        a = json.dumps({"shots": [self._shot(1)]}, ensure_ascii=False)
+        b = json.dumps({"shots": [self._shot(i) for i in range(1, 4)]}, ensure_ascii=False)
+        self.chat.return_value = f"```json\n{a}\n```\n修正版：\n```json\n{b}\n```"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "x", "mode": "direct"}, headers=H)
+        d = r.get_json()["draft"]
+        self.assertEqual(d["shot_count"], 3)
+        self.assertTrue(any("2 份分鏡" in w for w in d["warnings"]))
+
+    def test_unmarked_script_not_adopted_but_warned(self):
+        # 審查 r2 新 P2：粗體章名的完整改編成果未包 ```script → 不採用，但必須警示（不靜默）
+        pid = self._project("未標記")["id"]
+        c = self._director(pid)["id"]
+        body = ("**改編策略**\n保留主線、合併兩名配角，刪去倒敘段落以符合短劇節奏。\n\n"
+                "**角色表**\n- 林雨：二十歲學生\n- 阿哲：書店老闆\n\n"
+                "**分場大綱**\n1. 雨夜書店相遇\n2. 紙鶴飛走\n3. 天台重逢")
+        self.chat.return_value = body
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "改編", "mode": "adapt"}, headers=H)
+        d = r.get_json()["draft"]
+        self.assertEqual(d["script"], "")
+        self.assertTrue(any("```script" in w for w in d["warnings"]))
+
+    def test_unmarked_script_with_shots_warns_and_keeps_workbench_script(self):
+        # 審查 r3 重現：未標記劇本＋合法分鏡 JSON → 必須警示；存入既有工作台不得清空原劇本
+        pid = self._project("混合")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "```script\n# 原劇本\n\n## 梗概\n原本的故事。\n```"
+        self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "寫", "mode": "original"}, headers=H)
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        shots = json.dumps({"shots": [self._shot(1), self._shot(2)]}, ensure_ascii=False)
+        self.chat.return_value = ("**改編策略**\n保留主線、合併兩名配角，刪去倒敘段落以符合短劇節奏。\n\n"
+                                  "**角色表**\n- 林雨：二十歲學生\n- 阿哲：書店老闆\n\n"
+                                  f"**分場大綱**\n1. 雨夜相遇\n2. 天台重逢\n\n```json\n{shots}\n```")
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "改", "mode": "original"}, headers=H)
+        d = r.get_json()["draft"]
+        self.assertEqual((d["script"], d["shot_count"]), ("", 2))
+        self.assertTrue(any("```script" in w for w in d["warnings"]))
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/to-workbench", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        ss = r.get_json()["session"]
+        self.assertIn("原劇本", ss["script"])
+        self.assertEqual(len(ss["shots"]), 2)
+
+    def test_adapt_bold_headings_inside_block_adopted(self):
+        pid = self._project("粗體改編")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = "```script\n**改編策略**\n保留主線。\n\n**角色表**\n- 林雨\n```"
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat", json={"text": "改編", "mode": "adapt"}, headers=H)
+        self.assertIn("改編策略", r.get_json()["draft"]["script"])
+
+    def test_mode_prompts_declare_script_protocol(self):
+        for mode in ("original", "adapt"):
+            self.assertIn("```script", self.appmod.DIRECTOR_MODES[mode])
+
+    def test_json_block_without_shots_key_ignored(self):
+        pid = self._project("非分鏡 json")["id"]
+        c = self._director(pid)["id"]
+        self.chat.return_value = '```json\n{"note": "x"}\n```'
+        r = self.client.post(f"/api/projects/{pid}/director/{c}/chat",
+                             json={"text": "x", "mode": "direct"}, headers=H)
+        self.assertEqual(r.get_json()["draft"]["shot_count"], 0)
+
     # ---- P0-4：草稿經共享文件服務寫入 Workbench，內容一致 ----
     def test_draft_to_workbench_content_identical(self):
         pid = self._project("同步")["id"]

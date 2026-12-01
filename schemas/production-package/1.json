@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reach.local/schemas/production-package/1.json",
+  "title": "REACH Production Package v1",
+  "description": "Production Package（PRODUCTION_PACKAGE.md §2）。Schema ID：reach.production-package/1。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifest"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "manifest": {"$ref": "#/$defs/manifest"},
+    "source_documents": {"type": "array", "items": {"$ref": "#/$defs/source_document"}},
+    "script": {"$ref": "#/$defs/script"},
+    "narration": {"type": "array", "items": {"$ref": "#/$defs/narration"}},
+    "storyboard": {"$ref": "#/$defs/storyboard"},
+    "shots": {"type": "array", "items": {"$ref": "#/$defs/shot"}},
+    "characters": {"type": "array", "items": {"$ref": "#/$defs/character"}},
+    "scenes": {"type": "array", "items": {"$ref": "#/$defs/scene"}},
+    "visual_bible": {"$ref": "#/$defs/visual_bible"},
+    "skill_references": {"type": "array", "items": {"$ref": "#/$defs/skill_reference"}},
+    "model_preferences": {"$ref": "#/$defs/model_preferences"},
+    "production_settings": {"type": "object"},
+    "timeline_draft": {"type": "object"},
+    "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}}
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"type": "string", "enum": ["fact", "derived", "creative"]},
+        "source_refs": {"type": "array", "items": {"$ref": "#/$defs/source_ref"}},
+        "confidence": {},
+        "verified_by": {}
+      }
+    },
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id"],
+      "properties": {
+        "source_id": {"type": "string", "maxLength": 200},
+        "span": {"$ref": "#/$defs/span"}
+      }
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_line": {"type": "integer", "minimum": 1},
+        "end_line": {"type": "integer", "minimum": 1}
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "title", "created_at"],
+      "properties": {
+        "schema_version": {"type": "string", "pattern": "^1\\.\\d+\\.\\d+$", "maxLength": 32},
+        "package_id": {"type": "string", "maxLength": 64},
+        "title": {"type": "string", "maxLength": 300},
+        "language": {"type": "string", "maxLength": 32},
+        "created_at": {"type": "string", "maxLength": 64},
+        "generator": {"$ref": "#/$defs/generator"},
+        "content_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "target": {"$ref": "#/$defs/target"}
+      }
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "agent": {"type": "string", "maxLength": 64},
+        "version": {"type": "string", "maxLength": 32},
+        "run_id": {"type": "string", "maxLength": 64}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "aspect_ratio": {"type": "string", "maxLength": 16},
+        "fps": {"type": "string", "maxLength": 16},
+        "duration_target": {"type": "string", "maxLength": 16}
+      }
+    },
+    "source_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "filename"],
+      "properties": {
+        "source_id": {"type": "string", "maxLength": 200},
+        "filename": {"type": "string", "maxLength": 500},
+        "content_type": {"type": "string", "maxLength": 100},
+        "content_hash": {"type": "string", "maxLength": 200},
+        "origin": {"type": "string", "enum": ["agent_upload", "user_upload", "mcp_reference"]},
+        "imported_at": {},
+        "path": {"type": "string", "maxLength": 1000},
+        "content": {"type": "string", "maxLength": 2097152},
+        "classification": {"type": "string", "enum": ["public", "internal", "confidential"]},
+        "authority": {"type": "string", "enum": ["meeting_minutes", "spec", "reference", "draft"]}
+      }
+    },
+    "script": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {"type": "string", "maxLength": 32},
+        "body": {"type": "string", "maxLength": 4194304},
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_id": {"type": "string", "maxLength": 100},
+              "title": {"type": "string", "maxLength": 300},
+              "body": {"type": "string", "maxLength": 4194304},
+              "provenance": {"$ref": "#/$defs/provenance"}
+            }
+          }
+        }
+      }
+    },
+    "narration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "narration_id": {"type": "string", "maxLength": 100},
+        "shot_ids": {"type": "array", "items": {"type": "string", "maxLength": 100}},
+        "speaker": {"type": "string", "maxLength": 100},
+        "text": {"type": "string", "maxLength": 200000},
+        "language": {"type": "string", "maxLength": 32},
+        "voice_profile_ref": {"type": "string", "maxLength": 200},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    },
+    "storyboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "storyboard_id": {"type": "string", "maxLength": 100},
+        "title": {"type": "string", "maxLength": 300},
+        "shot_order": {"type": "array", "items": {"type": "string", "maxLength": 100}}
+      }
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shot_id": {"type": "string", "pattern": "^sh_[a-f0-9]{12}$"},
+        "title": {"type": "string", "maxLength": 300},
+        "duration_estimate": {"type": "string", "maxLength": 32},
+        "description": {"type": "string", "maxLength": 100000},
+        "camera": {"type": "object"},
+        "prompt": {"type": "string", "maxLength": 200000},
+        "negative_prompt": {"type": "string", "maxLength": 200000},
+        "motion": {"type": "string", "maxLength": 200000},
+        "character_ids": {"type": "array", "items": {"type": "string", "maxLength": 100}},
+        "scene_id": {"type": "string", "maxLength": 100},
+        "first_frame_ref": {},
+        "last_frame_ref": {},
+        "deleted": {"type": "boolean"},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      },
+      "anyOf": [
+        {"required": ["shot_id"]},
+        {"properties": {"deleted": {"const": false}}}
+      ]
+    },
+    "character": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "character_id": {"type": "string", "pattern": "^chr_[a-f0-9]{12}$"},
+        "name": {"type": "string", "maxLength": 200},
+        "description": {"type": "string", "maxLength": 200000},
+        "appearance": {"type": "object"},
+        "costume": {"type": "array"},
+        "personality": {"type": "string", "maxLength": 200000},
+        "reference_images": {"type": "array"},
+        "voice_profile": {"type": "object"},
+        "consistency_constraints": {"type": "object"},
+        "deleted": {"type": "boolean"},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      },
+      "anyOf": [
+        {"required": ["character_id"]},
+        {"properties": {"deleted": {"const": false}}}
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scene_id": {"type": "string", "pattern": "^scn_[a-f0-9]{12}$"},
+        "name": {"type": "string", "maxLength": 200},
+        "description": {"type": "string", "maxLength": 200000},
+        "location": {"type": "string", "maxLength": 200000},
+        "time_of_day": {"type": "string", "maxLength": 100},
+        "reference_images": {"type": "array"},
+        "deleted": {"type": "boolean"},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      },
+      "anyOf": [
+        {"required": ["scene_id"]},
+        {"properties": {"deleted": {"const": false}}}
+      ]
+    },
+    "visual_bible": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visual_bible_id": {"type": "string", "maxLength": 100},
+        "visual_style": {"type": "string", "maxLength": 200000},
+        "color_palette": {"type": "array"},
+        "lighting_style": {"type": "string", "maxLength": 200000},
+        "lens_preferences": {"type": "object"},
+        "camera_language": {"type": "array"},
+        "aspect_ratio": {"type": "string", "maxLength": 16},
+        "fps": {"type": "string", "maxLength": 16},
+        "reference_assets": {"type": "array"},
+        "negative_constraints": {"type": "array"},
+        "skill_refs": {"type": "array"}
+      }
+    },
+    "skill_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slug": {"type": "string", "maxLength": 200},
+        "version": {"type": "string", "maxLength": 32},
+        "content_sha256": {},
+        "applies_to": {"type": "array", "items": {"type": "string", "maxLength": 64}}
+      }
+    },
+    "model_preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {"$ref": "#/$defs/model_choice"},
+        "video": {"$ref": "#/$defs/model_choice"},
+        "tts": {"$ref": "#/$defs/model_choice"},
+        "music": {"$ref": "#/$defs/model_choice"},
+        "sfx": {"$ref": "#/$defs/model_choice"}
+      }
+    },
+    "model_choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {"type": "string", "maxLength": 100},
+        "model": {"type": "string", "maxLength": 200}
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_ref"],
+      "properties": {
+        "asset_ref": {"type": "string", "maxLength": 100},
+        "kind": {"type": "string", "enum": ["image", "video", "audio", "doc"]},
+        "path": {"type": "string", "maxLength": 1000},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "role": {"type": "string", "maxLength": 100},
+        "for": {"type": "object"},
+        "existing_asset_version_id": {"type": "string", "maxLength": 100}
+      }
+    }
+  }
+}

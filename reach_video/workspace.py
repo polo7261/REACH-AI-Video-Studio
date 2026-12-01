@@ -119,6 +119,7 @@ REQUIREMENTS: dict[tuple[str, str], str] = {}
 # （設計 D16a 預設拒絕——打錯字在啟動即敗，不得静默放行）。
 KNOWN_POLICIES: frozenset[str] = frozenset({
     "project:list", "project:create", "project:read", "project:write", "project:delete",
+    "director:list", "director:create", "director:read", "director:write", "director:delete",
     "to-project", "voice:list", "voice:clone", "voice:use",
     "system:admin", "account:admin", "self", "page",
 })

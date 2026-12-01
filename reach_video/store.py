@@ -12,7 +12,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from .config import JOBS, MEDIA, PROJECTS
+from .config import DIRECTOR, JOBS, MEDIA, PROJECTS
+
+try:  # POSIX（macOS／Linux 部署）；其他平台退回只有程序內鎖
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover
+    _fcntl = None
 
 
 class ProjectMissingError(ValueError):
@@ -30,6 +35,34 @@ def _safe(pid: str) -> str:
     return pid
 
 
+# M1：document 命名空間（save_document／load_document）。與 PROJECTS（pid 10 hex）分離，
+# list_projects() 只 glob PROJECTS，故 Director 專案天然不會混入既有清單。
+# 注意：_ns_root 必須在「呼叫時」讀 module global（DIRECTOR），才能被 mock.patch.object
+# 指名綁定隔離（比照 store.PROJECTS 的既有測試手法）；模組層 dict 快照會讓 patch 失效。
+_NS_ID_RE: dict[str, re.Pattern] = {
+    "director": re.compile(r"dp_[a-f0-9]{12}"),
+}
+
+
+def _ns_root(namespace: str) -> Path:
+    if namespace == "director":
+        return DIRECTOR
+    raise ValueError(f"unknown namespace: {namespace}")
+
+
+def _safe_document(namespace: str, doc_id: str) -> str:
+    pat = _NS_ID_RE.get(namespace)
+    if pat is None:
+        raise ValueError(f"unknown namespace: {namespace}")
+    if not pat.fullmatch(doc_id or ""):
+        raise ValueError(f"invalid {namespace} id")
+    return doc_id
+
+
+def _document_path(namespace: str, doc_id: str) -> Path:
+    return _ns_root(namespace) / f"{_safe_document(namespace, doc_id)}.json"
+
+
 def _atomic_write(path: Path, obj: Any) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.parent.mkdir(parents=True, exist_ok=True)
@@ -43,13 +76,102 @@ _LOCKS: dict[str, threading.RLock] = {}
 _LOCKS_GUARD = threading.Lock()
 
 
+# M1-1 跨程序檔案鎖：threading.RLock 只在單一程序內互斥；同一份 data 若有第二個程序
+# （另一個 server worker、MCP、CLI 維護腳本）同時寫入，需再疊一層 fcntl.flock。
+# flock 以「開啟的檔案描述」為單位，同程序重入時不可重複 flock（會自我死結），
+# 因此只在最外層取得、以深度計數釋放；計數只在持有對應 RLock 的執行緒內異動。
+_FLOCKS: dict[str, list] = {}  # key -> [fd, depth]
+
+
+def _lock_path(kind: str, key: str) -> Path:
+    if kind == "director":
+        root = DIRECTOR
+    elif kind == "project":
+        root = PROJECTS
+    else:
+        root = JOBS
+    base = root.parent / "locks"
+    base.mkdir(parents=True, exist_ok=True)
+    return base / f"{kind}-{key}.lock"
+
+
+@contextlib.contextmanager
+def _file_lock(kind: str, key: str) -> Iterator[None]:
+    """須在對應 threading.RLock 內呼叫。"""
+    if _fcntl is None:
+        yield
+        return
+    slot = _FLOCKS.get(f"{kind}:{key}")
+    if slot is not None:  # 同執行緒重入：已持有 flock
+        slot[1] += 1
+        try:
+            yield
+        finally:
+            slot[1] -= 1
+        return
+    fd = os.open(_lock_path(kind, key), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _fcntl.flock(fd, _fcntl.LOCK_EX)
+        _FLOCKS[f"{kind}:{key}"] = [fd, 1]
+        try:
+            yield
+        finally:
+            del _FLOCKS[f"{kind}:{key}"]
+            _fcntl.flock(fd, _fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 @contextlib.contextmanager
 def project_lock(pid: str) -> Iterator[None]:
     pid = _safe(pid)
     with _LOCKS_GUARD:
         lock = _LOCKS.setdefault(pid, threading.RLock())
-    with lock:
+    with lock, _file_lock("project", pid):
         yield
+
+
+@contextlib.contextmanager
+def document_lock(namespace: str, doc_id: str) -> Iterator[None]:
+    """DirectorProject 等 document 命名空間的寫入鎖（threading + fcntl.flock，同 project_lock）。"""
+    doc_id = _safe_document(namespace, doc_id)
+    with _LOCKS_GUARD:
+        lock = _LOCKS.setdefault(f"{namespace}:{doc_id}", threading.RLock())
+    with lock, _file_lock(namespace, doc_id):
+        yield
+
+
+def load_document(namespace: str, doc_id: str) -> dict:
+    path = _document_path(namespace, doc_id)
+    if not path.is_file():
+        raise FileNotFoundError(doc_id)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_document(namespace: str, doc_id: str, doc: dict, create: bool = False) -> dict:
+    """M1-1b：document 通用寫入（沿用 save_project 模式）。
+
+    - 鎖內重讀現檔；``rev`` +1；值未變不寫；現檔不存在／損毀且非 ``create=True`` → raise
+      ``ProjectMissingError``（與 save_project 同語義）。
+    - ``create=True`` 為首次建立例外（可覆寫損毀檔）；否則不得藉寫回重建 hard-delete 後的 document。
+    """
+    doc_id = _safe_document(namespace, doc_id)
+    path = _document_path(namespace, doc_id)
+    with document_lock(namespace, doc_id):
+        current: dict | None = None
+        if path.is_file():
+            try:
+                current = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                current = None
+        if current is None and not create:
+            raise ProjectMissingError(
+                f"{namespace} {doc_id}: 現檔不存在或損毀，非首次建立不得寫入")
+        if current is not None and doc == current:
+            return doc  # 值未變不寫
+        doc["rev"] = int(doc.get("rev") or 0) + 1
+        _atomic_write(path, doc)
+    return doc
 
 
 def _legacy_version(shot: dict, kind: str, file: str) -> dict:
@@ -433,7 +555,7 @@ def job_lock(jid: str) -> Iterator[None]:
         raise ValueError("invalid job id")
     with _LOCKS_GUARD:
         lock = _LOCKS.setdefault(f"job:{jid}", threading.RLock())
-    with lock:
+    with lock, _file_lock("job", jid):
         yield
 
 

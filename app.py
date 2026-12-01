@@ -36,6 +36,9 @@ from reach_video.store import (
     save_job,
     save_project,
 )
+from reach_video.services import authz as svc_authz
+from reach_video.services import director as svc_director
+from reach_video.services import package as svc_package
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
@@ -2587,14 +2590,22 @@ def api_canvas_bind(pid: str, nid: str):
 
 
 # --------------------------------------------------------------------- AI 導演（對話）
+# 成果／提問協定（審查 r2 P1）：劇本成果只認 ```script 區塊，不以啟發式猜測回覆是否為劇本。
+_DIRECTOR_SCRIPT_PROTOCOL = (
+    "\n\n輸出協定（務必遵守）：完整的劇本成果必須整份放在一個 ```script 區塊內（區塊內使用 Markdown）；"
+    "區塊外只寫 1–3 句說明。若資訊不足需要先詢問使用者，只寫問題，不要輸出 ```script 區塊。"
+)
+
 DIRECTOR_MODES = {
     "original": (
         "你是資深影視編劇，擅長短劇與電影劇本原創。依使用者的題材與設定，產出：一句話梗概、角色表（姓名／外觀／性格）、"
         "分集或分場大綱、第一場的完整劇本（場景、動作、對白）。用繁體中文，結構清楚，使用 Markdown 標題與條列。"
+        + _DIRECTOR_SCRIPT_PROTOCOL
     ),
     "adapt": (
         "你是影視改編編劇。使用者會提供故事或劇本原文，請保留核心情節與人物，改編成適合短影片／短劇拍攝的版本："
         "改編策略、角色表、分場大綱、關鍵場次劇本。指出刪減或合併了什麼。用繁體中文，使用 Markdown。"
+        + _DIRECTOR_SCRIPT_PROTOCOL
     ),
     "direct": (
         "你是電影導演兼分鏡師。把使用者的故事或劇本拆成可拍攝的分鏡，每鏡寫：景別、運鏡、畫面動作、光線、時長。"
@@ -2660,9 +2671,11 @@ def _director_summary(conv: dict) -> dict:
 
 
 def _director_last_draft(conv: dict) -> dict:
+    # 取「最後一份有內容」的草稿：之後的澄清問題／一般說明（空草稿）不得遮蔽或覆寫既有成果。
     for m in reversed(conv.get("messages") or []):
-        if m.get("role") == "assistant" and isinstance(m.get("draft"), dict):
-            return {"script": m["draft"].get("script") or "", "shots": m["draft"].get("shots") or []}
+        d = m.get("draft") if m.get("role") == "assistant" else None
+        if isinstance(d, dict) and ((d.get("script") or "").strip() or d.get("shots")):
+            return {"script": d.get("script") or "", "shots": d.get("shots") or []}
     return {"script": "", "shots": []}
 
 
@@ -2676,18 +2689,49 @@ def _director_requested_duration(text: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _director_parse(reply: str, requested_shots: int | None = None, requested_duration: int | None = None) -> dict:
+_SCRIPT_MARKERS = ("梗概", "角色", "分場", "大綱", "場次", "劇本", "改編策略", "對白")
+
+
+def _director_looks_like_script(reply: str) -> bool:
+    """「疑似未標記的劇本成果」：至少 2 個 Markdown 標題或粗體章名、長度足夠、命中 2 個以上劇本要素。
+    只用於產生警示，**不會**把回覆升級為劇本（劇本只認 ```script 區塊）。"""
+    text = reply or ""
+    headings = re.findall(r"^\s{0,3}(?:#{1,4}\s+\S|\*\*[^*\n]{1,30}\*\*)", text, re.M)
+    if len(headings) < 2 or len(text) < 60:
+        return False
+    return sum(1 for k in _SCRIPT_MARKERS if k in text) >= 2
+
+
+def _director_parse(reply: str, requested_shots: int | None = None, requested_duration: int | None = None,
+                    mode: str | None = None) -> dict:
     """用共享的 Workbench 解析器（_wb_blocks/_wb_json/_wb_clean_shots）解析導演回覆的 script/shots。
 
     回傳結構化草稿＋診斷（鏡數／總片長／警示）；避免前端用脆弱 Markdown 正則數鏡，也絕不靜默漏鏡。"""
     parts = _wb_blocks(reply)
-    script = parts.get("script") or ""
+    warnings: list[str] = []
     shots: list[dict] = []
     if parts.get("shots"):
         data = _wb_json(parts["shots"])
         shots = _wb_clean_shots((data or {}).get("shots") if isinstance(data, dict) else data)
+    else:
+        # DIRECTOR_MODES["direct"] 要求 ```json 區塊（Workbench 解析器只認 ```shots）。回覆可能含多個 JSON
+        # 區塊（角色表、設定…）：逐一驗證，只收 {"shots": [...]}；多份分鏡時採用最後一份並警示，不靜默。
+        found = []
+        for block in re.findall(r"```json[^\n]*\n(.*?)(?:```|\Z)", reply or "", re.S | re.I):
+            data = _wb_json(block)
+            if isinstance(data, dict) and isinstance(data.get("shots"), list):
+                found.append(_wb_clean_shots(data["shots"]))
+        if found:
+            shots = found[-1]
+            if len(found) > 1:
+                warnings.append(f"回覆含 {len(found)} 份分鏡 JSON，已採用最後一份（{len(shots)} 鏡），請確認。")
+    script = parts.get("script") or ""
+    if not script.strip() and mode in ("original", "adapt") and _director_looks_like_script(reply):
+        # 劇本成果只認 ```script 區塊（_DIRECTOR_SCRIPT_PROTOCOL）。疑似成果卻未標記時不採用、但不得靜默：
+        # 提示使用者要求 AI 依協定重新輸出（審查 r2 P1／新 P2）。
+        warnings.append("這則回覆看起來像劇本，但沒有放在 ```script 區塊中，未納入草稿；"
+                        "請要求 AI「把完整劇本放進 ```script 區塊重新輸出」。")
     total = round(sum(float(x.get("seconds") or 5) for x in shots), 1)
-    warnings: list[str] = []
     if requested_shots and requested_shots != len(shots):
         warnings.append(f"你要求 {requested_shots} 鏡，AI 只產出 {len(shots)} 鏡，請要求補足，不要以少代多。")
     if requested_duration is not None and shots and abs(total - requested_duration) > 0.5:
@@ -2895,7 +2939,7 @@ def api_director_chat(pid: str, conv_id: str):
         conv = d["conversations"].get(conv_id)
         if conv is None:
             raise ws.not_found()  # 編號32：統一 404 body（D34）
-        draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text))
+        draft = _director_parse(reply, _director_requested_shots(text), _director_requested_duration(text), mode)
         now = _director_now()
         shown = text or f"（上傳：{att_name or '故事原文'}）"
         if attachment:
@@ -2936,6 +2980,8 @@ def api_director_to_workbench(pid: str, conv_id: str):
         if script is None and shots is None:
             draft = _director_last_draft(conv)
             script, shots = draft["script"], draft["shots"]
+            if not str(script or "").strip():
+                script = None  # 草稿只有分鏡：保留工作台既有劇本，不以空字串清空（審查 r3 P2）
         shots = _wb_clean_shots(shots) if shots else []
         if not shots and not str(script or "").strip():
             return jsonify(error="這份對話還沒有可用的劇本或分鏡草稿"), 400
@@ -3970,6 +4016,144 @@ def api_doc(slug: str):
     return jsonify(slug=slug, markdown=path.read_text(encoding="utf-8"))
 
 
+@app.get("/api/schemas/production-package")
+def api_schema_production_package():
+    """§8：公開 Production Package JSON Schema（登入即可取；匿名公開於 M2 與 MCP 接上後評估）。"""
+    from reach_video.services import schema
+    return jsonify(schema.load_schema())
+
+
+# ------------------------------------------------------------------ M1 Director REST（Application Service 層，授權經 services.authz.authorize）
+def _director_principal() -> svc_authz.Principal:
+    return svc_authz.principal_from_user(g.get("user"))
+
+
+@app.get("/api/director/projects")
+@ws.requires("director:list")
+def api_director_projects():
+    return jsonify(projects=svc_director.list_projects(_director_principal()))
+
+
+@app.post("/api/director/projects")
+@ws.requires("director:create")
+def api_director_project_create():
+    body = request.get_json(silent=True) or {}
+    title = str(body.get("title") or "").strip()
+    if not title:
+        return jsonify(error="title 必填"), 400
+    dp = svc_director.create_project(_director_principal(), title=title,
+                                     workspace_id=body.get("workspace_id"),
+                                     target=body.get("target"))
+    return jsonify(project=dp)
+
+
+@app.get("/api/director/projects/<dp_id>")
+@ws.requires("director:read")
+def api_director_project_get(dp_id: str):
+    return jsonify(project=svc_director.get_project(_director_principal(), dp_id))
+
+
+@app.patch("/api/director/projects/<dp_id>")
+@ws.requires("director:write")
+def api_director_project_patch(dp_id: str):
+    body = request.get_json(silent=True) or {}
+    expected = body.pop("expected_revision", None)
+    dp = svc_director.update_project(_director_principal(), dp_id, body, expected)
+    return jsonify(project=dp)
+
+
+@app.post("/api/director/projects/<dp_id>/import")
+@ws.requires("director:write")
+def api_director_import(dp_id: str):
+    """匯入 Production Package。dp_id="new" 為建新專案；否則為新 revision（需 expected_revision）。
+
+    application/json 或 multipart/form-data（`package` 欄位為 .zip，內含 package.json）皆可。
+    """
+    project_id = None if dp_id in ("new", "null", "") else dp_id
+    idem_key = request.headers.get("Idempotency-Key")
+    zip_bytes = None
+    zip_entries = None
+    if "package" in request.files:
+        f = request.files["package"]
+        if not (f.filename or "").lower().endswith(".zip"):
+            return jsonify(error="只接受 .zip 上傳"), 422
+        zip_bytes = f.read()
+        # F-11：先受限串流解壓（§7 全部檢查），再從已驗證成員取 package.json——
+        # 不得自行 zf.read("package.json") 無界解壓。
+        zip_entries = svc_package.safe_extract(zip_bytes)
+        package = svc_package.package_from_entries(zip_entries)
+        expected = request.form.get("expected_revision", type=int) if project_id else None
+        dry_run = request.form.get("dry_run") == "true" or request.args.get("dry_run") == "true"
+    else:
+        body = request.get_json(silent=True) or {}
+        package = body.get("package") if isinstance(body.get("package"), dict) else body
+        expected = body.get("expected_revision") if isinstance(body.get("package"), dict) else None
+        if expected is None and project_id:
+            expected = request.args.get("expected_revision", type=int)
+        dry_run = body.get("dry_run") is True or request.args.get("dry_run") == "true"
+    result = svc_package.import_package(_director_principal(), package,
+                                        project_id=project_id,
+                                        idempotency_key=idem_key,
+                                        expected_revision=expected,
+                                        dry_run=dry_run,
+                                        zip_entries=zip_entries)
+    return jsonify(result)
+
+
+@app.get("/api/director/projects/<dp_id>/entities/<entity_type>")
+@ws.requires("director:read")
+def api_director_entities(dp_id: str, entity_type: str):
+    return jsonify(entities=svc_director.get_entities(_director_principal(), dp_id, entity_type))
+
+
+@app.put("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
+@ws.requires("director:write")
+def api_director_entity_put(dp_id: str, entity_type: str, entity_id: str):
+    body = request.get_json(silent=True) or {}
+    _, id_field, _ = svc_director._entity_spec(entity_type)
+    body[id_field] = entity_id
+    expected = body.pop("expected_revision", None)
+    entity = svc_director.upsert_entity(_director_principal(), dp_id, entity_type, body, expected)
+    return jsonify(entity=entity)
+
+
+@app.delete("/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>")
+@ws.requires("director:delete")
+def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
+    # F-10：DELETE 需 expected_revision（JSON body 或 query；鎖內比對實體 revision）
+    body = request.get_json(silent=True) or {}
+    expected = body.get("expected_revision")
+    if expected is None and "expected_revision" in request.args:
+        # r2-medium-3：原樣傳字串，型別驗證交服務層（type=int 會把 "abc" 吞成 None）
+        expected = request.args["expected_revision"]
+    svc_director.delete_entity(_director_principal(), dp_id, entity_type, entity_id,
+                               expected_revision=expected)
+    return jsonify(ok=True)
+
+
+@app.get("/media/director/<dp_id>/<name>")
+@ws.requires("director:read")
+def media_director_file(dp_id: str, name: str):
+    # D34（編號32）：非成員與「檔案不存在」的 404 body 一致 → 走 ws.not_found／get_project 404
+    if "/" in name or ".." in name:
+        raise ws.not_found()
+    svc_director.get_project(_director_principal(), dp_id)  # read 授權（非成員/缺檔 → 404）
+    directory = svc_director.media_root(dp_id)
+    if not (directory / name).is_file():
+        raise ws.not_found()
+    return send_from_directory(directory, name)
+
+
+@app.errorhandler(svc_director.DirectorError)
+def _director_service_error(exc: svc_director.DirectorError):
+    if exc.status == 404:
+        return jsonify(error="找不到專案"), 404  # I4：與非成員/缺檔一致
+    payload = {"error": exc.code}
+    if isinstance(exc, svc_director.RevisionConflict):
+        payload["current_revision"] = exc.current_revision
+    return jsonify(payload), exc.status
+
+
 # ------------------------------------------------------------------ S2 啟動檢查（D16a，設計 §7a）
 # 必須在全部路由註冊完成之後（模組尾端）：python app.py／waitress/WSGI import／
 # app.test_client() 三種載入都會執行此處 → 缺政策宣告的啟動即失敗。
@@ -3979,7 +4163,7 @@ ws.EXACT_PUBLIC.update({
     "/director", "/plugins", "/plugin", "/libtv", "/api-page",
     "/login", "/api/auth/login", "/api/auth/register", "/api/auth/redeem",
 })
-ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/plugins/")
+ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/api/schemas/", "/plugins/")
 
 # IAM bp 端點政策（請求時由 iam gate 執行登入/admin 檢查；此處為 D16a 宣告，§7c/§13）
 ws.POLICIES.update({
