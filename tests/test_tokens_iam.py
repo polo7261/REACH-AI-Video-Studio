@@ -145,6 +145,15 @@ class TokensIamTest(unittest.TestCase):
         self.assertEqual(r.status_code, 403)
 
     # ---- allowlist 交集（MCP_SERVER.md §5.1）----
+    # ---- 社長裁定 r1-1：director:read 不得列出一般專案；project:read 才能 ----
+    def test_project_read_scope_separates_lists(self):
+        p_dir, _ = self._pat(scopes=("director:read",))
+        r = self.c.get("/api/projects", headers={**H, "Authorization": f"Bearer {p_dir}"})
+        self.assertEqual(r.status_code, 403)
+        p_proj, _ = self._pat(scopes=("project:read",))
+        r = self.c.get("/api/projects", headers={**H, "Authorization": f"Bearer {p_proj}"})
+        self.assertEqual(r.status_code, 200, r.get_json())
+
     def test_allowlist_workspace_isolation(self):
         # B 的 token 只允許自己的 personal（A1）；建一個 B 可見的第二工作區情境：
         # 對 b_personal 有成員資格 → 200；對任何其他 wid（allowlist 沒有）→ 404。

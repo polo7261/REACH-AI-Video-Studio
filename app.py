@@ -832,7 +832,7 @@ def _s2_audit(action: str, target: str, detail: dict | None = None) -> None:
 
 # --------------------------------------------------------------------- projects
 @app.get("/api/projects")
-@ws.requires("project:list", token_scopes=("director:read",))
+@ws.requires("project:list", token_scopes=("project:read",))
 def api_projects():
     wids = _visible_wids()
     # D46 P2-3（Codex r1）：?workspace_id 篩選——指定本人所屬 workspace 才縮限；

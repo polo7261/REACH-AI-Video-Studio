@@ -134,6 +134,7 @@ POLICY_ACTIONS: dict[str, str] = {
 # Token scopes（MCP_SERVER.md §4.3；M2-4）：@requires(token_scopes=...) 只能宣告這些值，
 # 未知 scope 於 import 時即敗（與未知政策同待遇）。OAuth/agent scope 集合，M2c 不擴充。
 KNOWN_SCOPES: frozenset[str] = frozenset({
+    "project:read",  # 社長裁定 r1-1：一般專案列表（/api/projects）；director:read 只管 DirectorProject
     "director:read", "director:write", "skill:read", "model:read",
     "asset:read", "asset:write", "generate:image", "generate:video", "generate:audio",
     "canvas:read", "canvas:write", "canvas:execute", "timeline:write", "export:write",

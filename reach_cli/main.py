@@ -83,7 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
     tok = sub.add_parser("token", help="PAT 管理（M2-6；需 REACH_EMAIL／REACH_PASSWORD）").add_subparsers(dest="cmd", required=True, metavar="<sub>")
     tk = tok.add_parser("create", help="建立 PAT（明文只在此次回應出現）")
     tk.add_argument("--name", required=True)
-    tk.add_argument("--scope", action="append", required=True, help="可重複：--scope director:read")
+    tk.add_argument("--scope", action="append", required=True,
+                    help="可重複：--scope project:read（一般專案列表）、--scope director:read（Director 專案）")
     tk.add_argument("--workspace", action="append", help="可重複：限縮工作區（不給＝使用者全部）")
     tk.add_argument("--ttl-days", type=_positive_float, default=30, help="有效天數（≤90）")
     tk.set_defaults(func=token_cmd.create)

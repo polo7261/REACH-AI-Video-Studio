@@ -101,6 +101,7 @@ sequenceDiagram
 
 | Scope | 允許 |
 |---|---|
+| `project:read` | 列出/讀取有權限的一般專案（`GET /api/projects`）（社長裁定 r1-1） |
 | `director:read` | 列出/讀取有權限的 DirectorProject、來源、劇本、分鏡、artifact |
 | `director:write` | 建立專案、匯入、修改劇本/分鏡/角色/場景/風格、掛 Skill |
 | `skill:read`、`model:read` | Skill 庫、Model Registry |
