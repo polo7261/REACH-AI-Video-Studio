@@ -194,6 +194,37 @@ class M3ServicesTest(unittest.TestCase):
         cur = director.get_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
         self.assertEqual(cur["title"], "人工修改", "舊提案不得以最新 rev 自動覆寫")
 
+    def test_apply_proposal_records_receipt(self):
+        """M3-r1 M3-05（伺服端）：套用 proposal 後在 turn 記錄 applied_receipts
+        （UI 重新開啟對話時依此還原操作區狀態）。"""
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        envelope = {"response_type": "proposal", "text": "",
+                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
+                                            "duration_estimate": "5/1"}]}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        turn = director.get_turn(self.principal, dp["id"], conv["id"], out["turn_id"])
+        receipts = turn.get("applied_receipts")
+        self.assertEqual(len(receipts), 1)
+        self.assertEqual(receipts[0]["types"], ["shots"])
+        self.assertIn("at", receipts[0])
+        self.assertIn("rev", receipts[0])
+        # 部分套用再記一筆（types 只含本次）
+        envelope2 = {"response_type": "proposal", "text": "",
+                     "proposal": {"characters": [{"character_id": "chr_0123456789ab",
+                                                  "name": "小方"}]}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope2, ensure_ascii=False)):
+            out2 = director.start_turn(self.principal, dp["id"], conv["id"], text="y", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out2["turn_id"])
+        director.apply_proposal(self.principal, dp["id"], conv["id"], out2["turn_id"])
+        turn2 = director.get_turn(self.principal, dp["id"], conv["id"], out2["turn_id"])
+        self.assertEqual([r["types"] for r in turn2["applied_receipts"]], [["characters"]])
+
     def test_apply_proposal_schema_validation_422_zero_write(self):
         """M3-r1 M3-02：套用前完整驗證所有選取內容——任何一項不合法 → 422 且零寫入。"""
         dp = self._dp()

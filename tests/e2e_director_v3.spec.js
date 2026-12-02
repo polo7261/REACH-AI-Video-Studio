@@ -95,3 +95,52 @@ test.describe.serial("director v3 screenshots", () => {
     });
   }
 });
+
+test.describe.serial("director v3 turn restore（M3-05）", () => {
+  // e2e server 需帶 REACH_MOCK_CHAT（分派表：proposal 與 question 各一個 envelope）。
+  const PROPOSAL_TXT = "請給我分鏡提案";
+  const QUESTION_TXT = "請問主角設定？";
+
+  test("proposal 完成 → 重新整理 → 仍可套用；切換對話再切回 → question 選項仍在", async ({ page, request }) => {
+    const dp = await seedProject(request);
+    await page.goto(`/director/${dp.id}`);
+    await expect(page.locator("#dv3-msgs")).toBeVisible();
+
+    // 1) proposal turn：完成後操作區出現（全部套用＋shots）
+    await page.fill("#dv3-input", PROPOSAL_TXT);
+    await page.click("#dv3-send");
+    const applyAll = page.locator(".dv3-actions .primary", { hasText: "套用" }).first();
+    await expect(applyAll).toBeVisible({ timeout: 30000 });
+    await expect(page.locator(".dv3-actions button", { hasText: "shots" }).first())
+      .toBeVisible({ timeout: 30000 });
+
+    // 2) 重新整理 → 仍可套用（restoreTurnExtras 從持久化 turns 還原）
+    await page.reload({ waitUntil: "load" });
+    await expect(applyAll).toBeVisible({ timeout: 15000 });
+
+    // 3) 套用 → 成功（已套用收據）；再重新整理 → 顯示已套用、不再提供套用鈕
+    await applyAll.click();
+    await expect(page.locator(".toast").first()).toBeVisible({ timeout: 15000 });
+    await page.reload({ waitUntil: "load" });
+    await expect(page.locator(".dv3-warn", { hasText: "已套用" }).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(".dv3-actions .primary", { hasText: "套用" })).toHaveCount(0);
+
+    // 4) question turn 在另一個對話：選項按鈕出現；切換對話再切回 → 選項仍在
+    const rr = await request.post(`/api/director/projects/${dp.id}/conversations`,
+      { data: { title: "restore-問答" } });
+    expect(rr.ok()).toBeTruthy();
+    const conv2 = (await rr.json()).conversation;
+    await page.reload({ waitUntil: "load" });
+    await page.locator(".dv3-conv", { hasText: "restore-問答" }).click();
+    await page.fill("#dv3-input", QUESTION_TXT);
+    await page.click("#dv3-send");
+    await expect(page.locator(".dv3-actions button").filter({ hasNotText: "套用" }).first())
+      .toBeVisible({ timeout: 30000 });
+    // 切回第一個對話再切回 question 對話 → 選項仍在
+    await page.locator(".dv3-conv").first().click();
+    await expect(page.locator("#dv3-msgs .dv3-msg").first()).toBeVisible();
+    await page.locator(".dv3-conv", { hasText: "restore-問答" }).click();
+    await expect(page.locator(".dv3-actions button").filter({ hasNotText: "套用" }).first())
+      .toBeVisible({ timeout: 15000 });
+  });
+});

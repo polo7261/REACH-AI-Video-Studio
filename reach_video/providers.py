@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import functools
 import json
+import os
 import time
 from typing import Any
 
@@ -200,8 +201,28 @@ def _minimax_ok(provider: str, body: dict) -> dict:
 
 
 # ---------------------------------------------------------------- text
+def _mock_chat_reply(canned: str, messages: list[dict]) -> str:
+    """REACH_MOCK_CHAT 的值：JSON envelope 字串，或 {使用者訊息: envelope} 分派表
+    （依最後一則 user 訊息選取，找不到 key 時用第一個值）。"""
+    try:
+        parsed = json.loads(canned)
+    except ValueError:
+        return canned
+    if isinstance(parsed, dict):
+        last_user = next((m.get("content") for m in reversed(messages)
+                          if m.get("role") == "user"), "")
+        if last_user in parsed:
+            return parsed[last_user]
+        return next(iter(parsed.values()))
+    return canned
+
+
 @_mark_gen
 def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800, timeout: int = TIMEOUT) -> str:
+    # 除錯／e2e 用：REACH_MOCK_CHAT 設了固定回覆時直接回傳（不打任何付費模型）。
+    canned = os.environ.get("REACH_MOCK_CHAT")
+    if canned:
+        return _mock_chat_reply(canned, messages)
     if provider == "minimax":
         body = _post(provider, "/text/chatcompletion_v2", {"model": model, "messages": messages, "max_tokens": max_tokens}, timeout=timeout)
         body = _minimax_ok(provider, body)

@@ -776,6 +776,13 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
                 applied.append(block_type)
         dp["updated_at"] = _now()
         out = store.save_document(NS, dp_id, dp)
+        # M3-r1 M3-05：套用收據記在 turn 上——UI 重新開啟對話依此還原操作區狀態
+        conv = _get_conv(out, conv_id)
+        turn_doc = (conv.get("turns") or {}).get(turn_id)
+        if turn_doc is not None:
+            turn_doc.setdefault("applied_receipts", []).append(
+                {"at": _now(), "types": list(applied), "rev": out["rev"]})
+            out = store.save_document(NS, dp_id, out)
     return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": []}
 
 

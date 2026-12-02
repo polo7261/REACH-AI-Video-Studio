@@ -176,13 +176,52 @@
     S.activeConv = convId;
     renderConvList();
     const r = await api(`/api/director/projects/${S.dp.id}/conversations/${convId}`);
+    S.conv = r.conversation;
     S.msgs = r.conversation.messages || [];
     renderMsgs();
+    restoreTurnExtras();  // M3-r1 M3-05：從持久化 turns 還原 question／proposal 操作區
     // 重新整理不遺失：有 running turn → 續接輪詢（M3-2a）
     const turns = r.conversation.turns || {};
     const running = Object.values(turns).find((t) => t.status === "running");
     if (running) pollTurn(convId, running.id);
     else saveState("dv3-turn-state", "");
+  }
+  function restoreTurnExtras() {
+    // M3-r1 M3-05：最新一輪 done 的 question／proposal 還原操作區；狀態依 server 端紀錄
+    //（applied_receipts）——已套用者顯示已套用，未套的區塊仍可（部分）套用。
+    const turns = (S.conv && S.conv.turns) || {};
+    const done = Object.values(turns)
+      .filter((t) => t.status === "done"
+        && (t.response_type === "question" || t.response_type === "proposal"))
+      .sort((a, b) => String(a.finished_at || "").localeCompare(String(b.finished_at || "")));
+    const last = done[done.length - 1];
+    if (!last) return;
+    if (last.response_type === "question") { renderTurnExtras(last.id, last); return; }
+    const receipts = last.applied_receipts || [];
+    const doneTypes = new Set(receipts.flatMap((r) => r.types || []));
+    const rest = Object.keys(last.proposal || {})
+      .filter((k) => last.proposal[k] && !doneTypes.has(k));
+    const box = $("dv3-msgs");
+    if (receipts.length) {
+      const p = document.createElement("p");
+      p.className = "muted dv3-warn";
+      p.textContent = `${T("dv3.applied")}: ${(receipts[receipts.length - 1].types || []).join(", ") || "—"}`;
+      box.appendChild(p);
+    }
+    if (!rest.length) { box.scrollTop = box.scrollHeight; return; }
+    const row = document.createElement("div"); row.className = "dv3-actions";
+    const all = document.createElement("button"); all.type = "button"; all.className = "primary small";
+    all.textContent = `${T("dv3.applyAll")}（${rest.join(" · ")}）`;
+    all.onclick = () => applyProposal(last.id, rest);
+    row.appendChild(all);
+    for (const t of rest) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "ghost small";
+      b.textContent = T(`dv3.type.${t}`) === `dv3.type.${t}` ? t : T(`dv3.type.${t}`);
+      b.onclick = () => applyProposal(last.id, [t]);
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
   }
   function renderMsgs() {
     const box = $("dv3-msgs"); box.innerHTML = "";
