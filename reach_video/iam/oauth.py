@@ -278,18 +278,31 @@ def _tls_read(tls, incoming, outgoing, sock: _DeadlineSocket, size: int) -> byte
 
 
 def _parse_head(head: bytes) -> tuple[int, dict]:
-    """解析 status line 與 headers（key 一律小寫）。"""
+    """解析 status line 與 headers（key 一律小寫）。
+
+    r5（M2C-09 P3）：Transfer-Encoding 以**欄位存在**拒絕——重複 TE（chunked ＋ 空值）
+    的最後一個空值會蓋掉前者而繞過值判斷；同時拒絕重複且歧義的 Content-Length。
+    """
     lines = head.decode("latin-1").split("\r\n")
     parts = lines[0].split(" ", 2)
     if len(parts) < 2 or not parts[1].isdigit():
         raise OauthError("invalid_request", "client metadata 回應格式錯誤", 400)
     status = int(parts[1])
     headers: dict[str, str] = {}
+    content_lengths: set[str] = set()
     for line in lines[1:]:
         if not line.strip():
             continue
         name, _, value = line.partition(":")
-        headers[name.strip().lower()] = value.strip()
+        lname = name.strip().lower()
+        value = value.strip()
+        if lname == "transfer-encoding":
+            raise OauthError("invalid_request", "client metadata 回應不支援 Transfer-Encoding", 400)
+        if lname == "content-length":
+            content_lengths.add(value)
+        headers[lname] = value
+    if len(content_lengths) > 1:
+        raise OauthError("invalid_request", "client metadata 回應 Content-Length 歧義", 400)
     return status, headers
 
 
@@ -298,8 +311,8 @@ def _pinned_https_get(ip: str, host: str, path: str, deadline: float | None = No
 
     r4（M2C-09）：**所有**阻塞 I/O（connect、TLS handshake、status line／header、body）
     都經過 `_DeadlineSocket`，每次呼叫前重設 timeout 並檢查同一個 absolute deadline；
-    只接受帶 `Content-Length`（≤64KB）的回應，`Transfer-Encoding: chunked` 一律拒絕
-    （metadata 很小，不需要 chunked → 直接消除 chunk-size／trailer 的路徑）；
+    `Transfer-Encoding` 欄位**存在即拒絕**（r5：含重複空 TE；metadata 很小，
+    不需要任何 TE → 直接消除 chunk-size／trailer 的路徑）；
     成功返回前再檢查一次期限。
     """
     if deadline is None:
@@ -326,8 +339,6 @@ def _pinned_https_get(ip: str, host: str, path: str, deadline: float | None = No
                 raise OauthError("invalid_request", "client metadata 標頭過大", 400)
         head, _, rest = bytes(buf).partition(b"\r\n\r\n")
         status, headers = _parse_head(head)
-        if headers.get("transfer-encoding"):
-            raise OauthError("invalid_request", "client metadata 回應不支援 Transfer-Encoding", 400)
         raw_len = headers.get("content-length")
         if raw_len is None:
             raise OauthError("invalid_request", "client metadata 回應缺 Content-Length", 400)
