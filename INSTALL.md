@@ -160,3 +160,29 @@ bash install_server.sh --port 35350 --service
 
 `deploy/server_ltx.py` 讀環境變數 `REACH_LTX_KEY`（未設定會拒絕啟動），
 部署到 GPU 主機時請在該主機設定此變數，並在本機 `.env` 填相同值。
+
+## 寄信設定（選填，M3-r1）
+
+邀請、重設密碼與註冊申請通知可經 SMTP 寄信；不設定就維持純 API 回覆（不影響原有流程）。
+
+在 `.env` 加上：
+
+```
+MAIL_ENABLED=true
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=<應用程式密碼>   # Gmail：Google 帳號 → 安全性 → 應用程式密碼（不可用登入密碼）
+MAIL_FROM=you@gmail.com       # 省略時用 SMTP_USER
+PUBLIC_BASE_URL=https://reach.example.com   # 設了才會在信中附兌換端點資訊
+```
+
+- `MAIL_ENABLED` 未設或非 true，或 SMTP_HOST／SMTP_USER／SMTP_PASSWORD 缺一 → 信件功能回 `disabled`（不連線），API 照常運作。
+- 邀請／重設信中的 token 各有期限（邀請見 `INVITE_DAYS`；重設 1 小時）；`PUBLIC_BASE_URL` 未設定時信內不附連結，收件人需向管理員索取操作方式。
+- 寄信結果會記在 `audit_logs`（`mail.sent`／`mail.failed`，內容只含收件人與用途，不含密碼或 token）。
+
+手動冒煙測試（只輸出 sent/failed/disabled，不印憑證）：
+
+```
+python -m reach_video.mailer --test you@example.com
+```

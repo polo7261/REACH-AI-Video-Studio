@@ -82,6 +82,14 @@ def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: s
     return cur.fetchone()["id"]
 
 
+def active_admin_emails() -> list[str]:
+    """M3-r1 G：active 的 Owner/Admin emails（register 申請通知收件人）。"""
+    with db.tx() as cur:
+        cur.execute("SELECT email FROM users WHERE status = 'active' AND system_role IN ('owner', 'admin')"
+                    " ORDER BY id")
+        return [r["email"] for r in cur.fetchall()]
+
+
 def public_user(row: dict) -> dict:
     return {k: row[k] for k in ("id", "email", "display_name", "system_role", "status")}
 
