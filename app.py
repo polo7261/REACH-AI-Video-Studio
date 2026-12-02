@@ -4371,6 +4371,8 @@ def _director_service_error(exc: svc_director.DirectorError):
     if exc.status == 404:
         return jsonify(error="找不到專案"), 404  # I4：與非成員/缺檔一致
     payload = {"error": exc.code}
+    if exc.payload:
+        payload.update(exc.payload)
     if isinstance(exc, svc_director.RevisionConflict):
         payload["current_revision"] = exc.current_revision
     return jsonify(payload), exc.status

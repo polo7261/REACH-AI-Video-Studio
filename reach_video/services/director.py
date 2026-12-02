@@ -41,9 +41,10 @@ DEFAULT_TARGET = {"aspect_ratio": "16:9", "fps": "24000/1001", "duration_target"
 
 class DirectorError(Exception):
     """Director service 錯誤（status/code/message），由 app 統一錯誤 handler 轉 JSON。"""
-    def __init__(self, status: int, code: str, message: str = ""):
+    def __init__(self, status: int, code: str, message: str = "", payload: Optional[dict] = None):
         super().__init__(message or code)
         self.status, self.code, self.message = status, code, message
+        self.payload = payload or {}
 
 
 class RevisionConflict(DirectorError):
@@ -651,13 +652,13 @@ def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
                                       "current_revision": cur, "reason": "revision_conflict"})
             continue
         container = dp.get(btype) or []
+        idf = _PROPOSAL_ID_FIELD.get(btype, "")
         cur_map = {e.get(idf): int(e.get("revision") or 0)
                    for e in container if isinstance(e, dict)}
         for item in (payload if isinstance(payload, list) else []):
             if not isinstance(item, dict):
                 conflicts.append({"type": btype, "reason": "invalid_entity"})
                 continue
-            idf = _PROPOSAL_ID_FIELD.get(btype, "")
             eid = item.get(idf)
             if not eid:
                 continue  # 建立新實體
@@ -713,60 +714,67 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
                    types: Optional[tuple] = None) -> dict:
     """把 turn 的 proposal 部分套用到專案（AI_DIRECTOR_V3.md：部分套用、產生新 revision）。
 
-    - types：只套指定區塊（None＝全部）。套用順序 script→shots→characters→scenes→visual_bible。
-    - 新實體（無 id）自動簽 id；更新既有實體需帶 revision，衝突 → 記入 skipped（不中斷）。
-    - provenance：無 provenance 的提案實體標 origin=ai_chat。"""
+    M3-r1 M3-03：整批原子——同一把 document 鎖內先驗證全部（schema、base_revision），
+    全部通過才在記憶體套用並一次 save_document；任一衝突 → 409（payload.conflicts 逐項、
+    零寫入）。"""
     turn = get_turn(principal, dp_id, conv_id, turn_id)
-    dp = _load(dp_id)
-    _require(principal, "write", dp)  # 套用是寫入操作——proposal 為空也須過 write 授權
     proposal = turn.get("proposal")
     if not isinstance(proposal, dict) or not proposal:
         raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
     pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
     wanted = list(_PROPOSAL_TYPES) if types is None else [t for t in _PROPOSAL_TYPES if t in types]
-    _validate_proposal_blocks(proposal, wanted)  # M3-r1 M3-02：先驗全部，任何一項不合法 → 422
-    applied: list[str] = []
-    skipped: list[dict] = []
-    new_rev = None
-    for block_type in wanted:
-        payload = proposal.get(block_type)
-        if payload in (None, [], {}, ""):
-            continue
-        try:
+    with store.document_lock(NS, dp_id):
+        dp = _load(dp_id)
+        _require(principal, "write", dp)  # 套用是寫入操作——proposal 為空也須過 write 授權
+        _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
+        conflicts = _proposal_conflicts(dp, proposal, pbase, wanted)  # M3-01
+        if conflicts:
+            raise DirectorError(409, "conflict", "proposal 與現值衝突",
+                                payload={"conflicts": conflicts})
+        applied: list[str] = []
+        for block_type in wanted:
+            payload = proposal.get(block_type)
+            if payload in (None, [], {}, ""):
+                continue
             if block_type in ("script", "visual_bible"):
-                dp = get_project(principal, dp_id)
-                # M3-01：singleton 以提案當下 base 比對現值——不符即衝突，不得自動覆寫
-                if pbase and block_type in pbase:
-                    old = dp.get(block_type)
-                    cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
-                    if int(pbase[block_type]) != cur:
-                        raise RevisionConflict(cur)
                 value = dict(payload or {})
                 prov = value.get("provenance") or {}
                 if not prov.get("origin"):
                     prov["origin"] = "ai_chat"
                 value["provenance"] = prov
-                dp2 = update_project(principal, dp_id, {block_type: value}, dp["rev"])
-                new_rev = dp2["rev"]
+                _push_singleton_history(dp, block_type)  # 覆寫前快照（M3-2d）
+                old = dp.get(block_type)
+                value["revision"] = int((old or {}).get("revision") or 0) + 1  # M3-06
+                dp[block_type] = value
                 applied.append(block_type)
             else:
-                items = list(payload)
                 idf = _PROPOSAL_ID_FIELD.get(block_type, "")
-                for entity in items:
+                prefix = LIST_ENTITIES[block_type][2]
+                container = dp.setdefault(block_type, [])
+                for entity in (payload if isinstance(payload, list) else []):
                     entity = dict(entity)
                     prov = entity.get("provenance") or {}
                     if not prov.get("origin"):
                         prov["origin"] = "ai_chat"
                     entity["provenance"] = prov
-                    upsert_entity(principal, dp_id, block_type, entity,
-                                  expected_revision=_base_exp(block_type, entity, pbase))
+                    eid = entity.get(idf)
+                    idx = next((i for i, e in enumerate(container)
+                                if e.get(idf) == eid), None) if eid else None
+                    if idx is None:
+                        if not eid:
+                            eid = new_id(prefix)
+                            entity[idf] = eid
+                        _stamp(entity, principal.user_id, create=True)
+                        container.append(entity)
+                    else:
+                        _push_history(dp, block_type, container[idx])  # 覆寫前快照（M3-2d）
+                        _stamp(entity, principal.user_id, create=False,
+                               base_revision=int(container[idx].get("revision") or 0))  # F-03
+                        container[idx] = entity
                 applied.append(block_type)
-        except RevisionConflict:
-            for entity in (proposal.get(block_type) or []):
-                skipped.append({"type": block_type,
-                                **({idf: entity.get(idf)} if idf else {}),
-                                "reason": "revision_conflict"})
-    return {"applied": applied, "skipped": skipped, "rev": new_rev}
+        dp["updated_at"] = _now()
+        out = store.save_document(NS, dp_id, dp)
+    return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": []}
 
 
 # ============================================================ M3-2d：歷史與 diff

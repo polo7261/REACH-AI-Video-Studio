@@ -166,7 +166,7 @@ class M3ServicesTest(unittest.TestCase):
 
     def test_apply_proposal_stale_base_revision_not_overwrite(self):
         """M3-r1 M3-01：proposal 產生時記錄各目標 base_revision；套用時逐一比對，
-        舊提案覆寫新人工修改 → 衝突（不得以最新 rev 自動覆寫）。"""
+        舊提案覆寫新人工修改 → 409 衝突（不得以最新 rev 自動覆寫）。"""
         dp = self._dp()
         conv = director.create_conversation(self.principal, dp["id"])
         director.upsert_entity(self.principal, dp["id"], "shots",
@@ -184,10 +184,13 @@ class M3ServicesTest(unittest.TestCase):
         director.upsert_entity(self.principal, dp["id"], "shots",
                                {"shot_id": "sh_0123456789ab", "title": "人工修改"},
                                expected_revision=0)
-        applied = director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
-        self.assertNotIn("shots", applied["applied"])
-        self.assertEqual(applied["skipped"], [{"type": "shots", "shot_id": "sh_0123456789ab",
-                                               "reason": "revision_conflict"}])
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertEqual(getattr(ctx.exception, "payload", {}).get("conflicts"),
+                         [{"type": "shots", "shot_id": "sh_0123456789ab",
+                           "base_revision": 0, "current_revision": 1,
+                           "reason": "revision_conflict"}])
         cur = director.get_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
         self.assertEqual(cur["title"], "人工修改", "舊提案不得以最新 rev 自動覆寫")
 
@@ -221,6 +224,39 @@ class M3ServicesTest(unittest.TestCase):
             director.apply_proposal(self.principal, dp["id"], conv["id"], out2["turn_id"],
                                     types=("visual_bible",))
         self.assertEqual(ctx2.exception.status, 422)
+
+    def test_apply_proposal_atomic_batch_409(self):
+        """M3-r1 M3-03：整批套用原子——第二項衝突 → 409（conflicts 逐項）、
+        applied=[] 且第一項（新實體）確實未落盤。"""
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
+        envelope = {"response_type": "proposal", "text": "",
+                    "proposal": {"shots": [
+                        {"shot_id": "sh_aaaaaaaaaaaa", "title": "新鏡"},
+                        {"shot_id": "sh_0123456789ab", "title": "提案鏡"}]}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        # 提案後人工改既有鏡 → 第二項 base 衝突
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "人工修改"},
+                               expected_revision=0)
+        rev0 = director.get_project(self.principal, dp["id"])["rev"]
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(ctx.exception.status, 409)
+        conflicts = getattr(ctx.exception, "payload", {}).get("conflicts")
+        self.assertEqual([(c.get("type"), c.get("shot_id")) for c in conflicts],
+                         [("shots", "sh_0123456789ab")])
+        dp2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(dp2["rev"], rev0, "衝突批次必須零寫入")
+        self.assertNotIn("sh_aaaaaaaaaaaa", [s["shot_id"] for s in dp2["shots"]],
+                         "衝突時第一項不得落盤")
+        self.assertEqual([s["title"] for s in dp2["shots"] if s["shot_id"] == "sh_0123456789ab"],
+                         ["人工修改"])
 
     # ================= M3-2d（先測，2c 需 DB） =================
     def test_singleton_revision_increments(self):
