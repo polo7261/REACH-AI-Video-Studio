@@ -720,12 +720,14 @@ class OauthM2cTest(unittest.TestCase):
                 at_pause.set()  # T1 停在輪替寫完、commit 前（真交易，非模擬）
                 go.wait(timeout=15)
 
-        with mock.patch.object(self.oauth, "audit", audit_pausing):
+        with mock.patch.object(self.oauth, "audit", audit_pausing), self._tx_pids() as pids:
             j1 = self._spawn(self.oauth.rotate_refresh, b, client_id=cid)  # T1：合法輪替 b
             self.assertTrue(at_pause.wait(timeout=20), "rotation 未停在 commit 前")
             try:
                 j2 = self._spawn(self.oauth.rotate_refresh, a, client_id=cid)  # T2：ancestor 重放
-                self.assertTrue(self._await_lock_wait(), "重放未卡在 rotation 的鎖上")
+                self.assertTrue(
+                    self._await_blocked_by(self._pid_of(pids, j2[0]), self._pid_of(pids, j1[0])),
+                    "重放未被 rotation 的連線阻擋")
                 go.set()
                 j1[0].join(30)
                 j2[0].join(30)
@@ -803,12 +805,21 @@ class OauthM2cTest(unittest.TestCase):
         """
         with self._fake_google_idp({"code-A": ("sub-A", "nonce-A"), "code-B": ("sub-B", "nonce-B")}):
             barrier = threading.Barrier(2)
-            jobs = []
+            pairs = []
             for tag, (nonce, code) in (("A", ("nonce-A", "code-A")), ("B", ("nonce-B", "code-B"))):
                 _pr, state = self._google_state_pair(nonce, tag)
-                jobs.append(self._spawn(self._callback_get, state, nonce, code, barrier))
-            for j, _ in jobs:
-                j.join(30)
+                pairs.append((state, nonce, code))
+            # r4（D）：證明交易內真的重疊——先到的 callback 鎖住 user 列後暫停，
+            # 另一個必須被它的連線阻擋（pg_blocking_pids），而非只是同時進來。
+            with self._pause_after_sql("FROM users WHERE lower(email) = %s FOR UPDATE") as (pids, at, go):
+                jobs = [self._spawn(self._callback_get, state, nonce, code, barrier)
+                        for state, nonce, code in pairs]
+                self.assertTrue(at.wait(timeout=20), "link_identity 未停在 user 鎖")
+                blocked, holder = self._assert_one_blocked_by_other(pids, jobs)
+                self.assertIsNotNone(blocked, "另一個 callback 未被 user 鎖阻擋（交易未重疊）")
+                go.set()
+                for j, _ in jobs:
+                    j.join(30)
             self.assertFalse(any(j.is_alive() for j, _ in jobs), "callback 未結束")
             for _, box in jobs:
                 self.assertIsNone(box.get("error"), f"callback 例外外洩：{box.get('error')!r}")
@@ -880,19 +891,6 @@ class OauthM2cTest(unittest.TestCase):
         inv = self.service.create_invitation(self.a, email, "member", ip="")
         return self.service.redeem(inv["token"], PW, "Member", ip="")
 
-    def _await_lock_wait(self, timeout=8.0):
-        """輪詢直到另一連線真的卡在鎖上：確保命中交錯時機，不靠 sleep 猜。"""
-        limit = time.monotonic() + timeout
-        while time.monotonic() < limit:
-            with self.db.tx() as cur:
-                cur.execute(
-                    "SELECT count(*) AS n FROM pg_stat_activity "
-                    "WHERE wait_event_type = 'Lock' AND state = 'active' AND pid <> pg_backend_pid()")
-                if cur.fetchone()["n"]:
-                    return True
-            time.sleep(0.05)
-        return False
-
     def _spawn(self, fn, *args, **kwargs):
         """獨立執行緒跑 fn（tx() 各自新連線）；例外存 box 交回主測試，不吞。"""
         box: dict = {}
@@ -907,11 +905,60 @@ class OauthM2cTest(unittest.TestCase):
         t.start()
         return t, box
 
-    def _join(self, jobs, allow=(), timeout=30):
-        """等待各執行緒並回傳結果／被允許的例外。
+    @contextlib.contextmanager
+    def _tx_pids(self):
+        """記錄各執行緒的交易連線 backend pid（供 pg_blocking_pids 驗證鎖關係）。
 
-        deadlock_detected／serialization_failure 一律視為失敗；`allow` 以外的例外
-        直接丟回主測試（不得吞 exception）。
+        回 pids：{thread ident: backend pid}。
+        """
+        real_tx = self.db.tx
+        pids: dict[int, int] = {}
+
+        @contextlib.contextmanager
+        def traced():
+            with real_tx() as cur:
+                cur.execute("SELECT pg_backend_pid() AS pid")
+                pids[threading.get_ident()] = cur.fetchone()["pid"]
+                yield cur
+
+        with mock.patch.object(self.db, "tx", traced):
+            yield pids
+
+    def _pid_of(self, pids, thread, timeout=10.0):
+        """等某執行緒的 backend pid 出現（交易剛開、pid 才被記錄）。"""
+        limit = time.monotonic() + timeout
+        while time.monotonic() < limit:
+            pid = pids.get(thread.ident)
+            if pid:
+                return pid
+            time.sleep(0.02)
+        return None
+
+    def _await_blocked_by(self, blocked_pid, blocker_pid, timeout=8.0):
+        """斷言 blocked_pid 那條連線**確實被** blocker_pid 阻擋。
+
+        r4（M2C-05 D）：舊的 `_await_lock_wait` 只看「cluster 內有人等鎖」，
+        無關連線即可滿足 → 可能退化成順序執行。改用 pg_blocking_pids 指定 blocker。
+        """
+        self.assertIsNotNone(blocked_pid, "拿不到被阻擋連線的 backend pid")
+        self.assertIsNotNone(blocker_pid, "拿不到阻擋者的 backend pid")
+        limit = time.monotonic() + timeout
+        while time.monotonic() < limit:
+            with self.db.tx() as cur:
+                cur.execute("SELECT pg_blocking_pids(%s) AS blockers", (blocked_pid,))
+                blockers = list(cur.fetchone()["blockers"] or [])
+                if blocker_pid in blockers:
+                    return True
+            time.sleep(0.05)
+        return False
+
+    def _join(self, jobs, allow_codes=(), allow_errors=(), timeout=30):
+        """等待各執行緒並回傳結果；只接受明確列出的錯誤。
+
+        r4（M2C-05 D）：舊版允許「任意 OauthError」→ 錯拒也可能通過。改為：
+        - `allow_codes`：OauthError 的 error 碼白名單（如 invalid_grant）；
+        - `allow_errors`：(例外型別, status) 白名單（如業務錯誤 IamError 403）。
+        其餘例外（含 deadlock／serialization failure）一律使測試失敗。
         """
         import psycopg
 
@@ -923,9 +970,15 @@ class OauthM2cTest(unittest.TestCase):
             err = box.get("error")
             if err is not None:
                 self.assertNotIsInstance(err, fatal, f"交易不得以 {type(err).__name__} 收場")
-                if not isinstance(err, allow):
-                    raise err
-            out.append(box.get("result", err))
+                code = getattr(err, "error", None)
+                if code is not None:
+                    self.assertIn(code, allow_codes, f"非預期錯誤碼：{code}（{err}）")
+                else:
+                    self.assertIn((type(err), getattr(err, "status", None)), allow_errors,
+                                  f"非預期例外：{type(err).__name__}({err})")
+                out.append(None)
+                continue
+            out.append(box.get("result"))
         return out
 
     @contextlib.contextmanager
@@ -971,13 +1024,18 @@ class OauthM2cTest(unittest.TestCase):
         self._grant(cid, ["director:read"])
         v, ch = _pkce()
         code = self._authorize_code(cid, redirect, ch, scopes="director:read")
-        with self._paused_before_issue() as (at_issue, release):
+        with self._tx_pids() as pids, self._paused_before_issue() as (at_issue, release):
             j1 = self._spawn(self.oauth.exchange_code, code, v, cid, redirect, f"{ISSUER}/mcp")
             self.assertTrue(at_issue.wait(timeout=20), "exchange 未停在發 token 前")
             j2 = self._spawn(self.oauth.revoke_grant, self.a["id"], cid)
-            self.assertTrue(self._await_lock_wait(), "revoke_grant 未卡在 exchange 的鎖上")
+            self.assertTrue(
+                self._await_blocked_by(self._pid_of(pids, j2[0]), self._pid_of(pids, j1[0])),
+                "revoke_grant 未被 exchange 的連線阻擋")
             release.set()
-            self._join([j1, j2], allow=self.oauth.OauthError)
+            results = self._join([j1, j2])
+        self.assertIsNotNone(results[0], "exchange 必須成功回傳 token")
+        self.assertEqual(self.db.tx_attempts("exchange_code"), 1, "exchange 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("revoke_grant"), 1, "revoke_grant 發生過 deadlock")
         self.assertEqual(self._live_tokens(self.a["id"], cid), 0, "撤銷後不得留下 active token")
 
     def test_exchange_x_change_password_leaves_no_live_token(self):
@@ -987,13 +1045,18 @@ class OauthM2cTest(unittest.TestCase):
         self._grant(cid, ["director:read"])
         v, ch = _pkce()
         code = self._authorize_code(cid, redirect, ch, scopes="director:read")
-        with self._paused_before_issue() as (at_issue, release):
+        with self._tx_pids() as pids, self._paused_before_issue() as (at_issue, release):
             j1 = self._spawn(self.oauth.exchange_code, code, v, cid, redirect, f"{ISSUER}/mcp")
             self.assertTrue(at_issue.wait(timeout=20), "exchange 未停在發 token 前")
             j2 = self._spawn(self.service.change_password, self.a, PW, PW2, None, "")
-            self.assertTrue(self._await_lock_wait(), "change_password 未卡在 exchange 的鎖上")
+            self.assertTrue(
+                self._await_blocked_by(self._pid_of(pids, j2[0]), self._pid_of(pids, j1[0])),
+                "change_password 未被 exchange 的連線阻擋")
             release.set()
-            self._join([j1, j2], allow=self.oauth.OauthError)
+            results = self._join([j1, j2])
+        self.assertIsNotNone(results[0], "exchange 必須成功回傳 token")
+        self.assertEqual(self.db.tx_attempts("exchange_code"), 1, "exchange 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("change_password"), 1, "change_password 發生過 deadlock")
         self.assertEqual(self._live_tokens(self.a["id"]), 0, "改密碼後不得留下 active token")
 
     def test_exchange_x_update_user_no_deadlock(self):
@@ -1007,13 +1070,18 @@ class OauthM2cTest(unittest.TestCase):
         login = c2.post("/api/auth/login", json={"email": "b@example.com", "password": PW}, headers=H)
         self.assertEqual(login.status_code, 200, login.get_json())
         code = self._authorize_code(cid, redirect, ch, scopes="director:read", client=c2)
-        with self._paused_exchange() as (at, go, worker):
+        with self._tx_pids() as pids, self._paused_exchange() as (at, go, worker):
             j1 = self._spawn(worker, code, v, cid, redirect)
             self.assertTrue(at.wait(timeout=20), "exchange 未停在 code 鎖後")
             j2 = self._spawn(self.service.update_user, self.a, b["id"], None, "member", None, "")
-            self.assertTrue(self._await_lock_wait(), "update_user 未卡在 exchange 的鎖上")
+            self.assertTrue(
+                self._await_blocked_by(self._pid_of(pids, j2[0]), self._pid_of(pids, j1[0])),
+                "update_user 未被 exchange 的連線阻擋")
             go.set()
-            self._join([j1, j2], allow=self.oauth.OauthError)
+            results = self._join([j1, j2])
+        self.assertIsNotNone(results[0], "exchange 必須成功回傳 token")
+        self.assertEqual(self.db.tx_attempts("exchange_code"), 1, "exchange 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("update_user"), 1, "update_user 發生過 deadlock")
         self.assertEqual(self._live_tokens(b["id"]), 0, "改權限後不得留下 active token")
 
     def test_exchange_x_create_reset_no_deadlock(self):
@@ -1022,13 +1090,18 @@ class OauthM2cTest(unittest.TestCase):
         self._grant(cid, ["director:read"])
         v, ch = _pkce()
         code = self._authorize_code(cid, redirect, ch, scopes="director:read")
-        with self._paused_exchange() as (at, go, worker):
+        with self._tx_pids() as pids, self._paused_exchange() as (at, go, worker):
             j1 = self._spawn(worker, code, v, cid, redirect)
             self.assertTrue(at.wait(timeout=20), "exchange 未停在 code 鎖後")
             j2 = self._spawn(self.service.create_reset, self.a, self.a["id"], "")
-            self.assertTrue(self._await_lock_wait(), "create_reset 未卡在 exchange 的鎖上")
+            self.assertTrue(
+                self._await_blocked_by(self._pid_of(pids, j2[0]), self._pid_of(pids, j1[0])),
+                "create_reset 未被 exchange 的連線阻擋")
             go.set()
-            self._join([j1, j2], allow=self.oauth.OauthError)
+            results = self._join([j1, j2])
+        self.assertIsNotNone(results[0], "exchange 必須成功回傳 token")
+        self.assertEqual(self.db.tx_attempts("exchange_code"), 1, "exchange 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("create_reset"), 1, "create_reset 發生過 deadlock")
         self.assertEqual(self._live_tokens(self.a["id"]), 0, "重設後不得留下 active token")
 
     def test_exchange_x_reset_redeem_no_deadlock(self):
@@ -1041,13 +1114,18 @@ class OauthM2cTest(unittest.TestCase):
         login = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
         self.assertEqual(login.status_code, 200, login.get_json())
         code = self._authorize_code(cid, redirect, ch, scopes="director:read")
-        with self._paused_exchange() as (at, go, worker):
+        with self._tx_pids() as pids, self._paused_exchange() as (at, go, worker):
             j1 = self._spawn(worker, code, v, cid, redirect)
             self.assertTrue(at.wait(timeout=20), "exchange 未停在 code 鎖後")
             j2 = self._spawn(self.service.redeem, tok, PW2, "", "")
-            self.assertTrue(self._await_lock_wait(), "reset redeem 未卡在 exchange 的鎖上")
+            self.assertTrue(
+                self._await_blocked_by(self._pid_of(pids, j2[0]), self._pid_of(pids, j1[0])),
+                "reset redeem 未被 exchange 的連線阻擋")
             go.set()
-            self._join([j1, j2], allow=self.oauth.OauthError)
+            results = self._join([j1, j2])
+        self.assertIsNotNone(results[0], "exchange 必須成功回傳 token")
+        self.assertEqual(self.db.tx_attempts("exchange_code"), 1, "exchange 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("redeem"), 1, "reset redeem 發生過 deadlock")
         self.assertEqual(self._live_tokens(self.a["id"]), 0, "reset redeem 後不得留下 active token")
 
     def test_deadlock_retried_once_then_succeeds(self):
@@ -1156,10 +1234,12 @@ class OauthM2cTest(unittest.TestCase):
     def _pause_after_sql(self, pattern: str, timeout: float = 20.0):
         """讓第一個命中 pattern 的 SQL **執行完**（鎖已取得）後暫停該執行緒。
 
-        回 (at, go)：at ＝ 已暫停；go.set() 放行。用來製造真實的鎖交錯。
+        同時記錄各執行緒的 backend pid（供 pg_blocking_pids 驗證鎖關係）。
+        回 (pids, at, go)：pids ＝ {thread ident: backend pid}；at ＝ 已暫停；go.set() 放行。
         """
         at, go = threading.Event(), threading.Event()
         real_tx = self.db.tx
+        pids: dict[int, int] = {}
 
         class _Cur:
             def __init__(self, cur):
@@ -1178,11 +1258,35 @@ class OauthM2cTest(unittest.TestCase):
 
         @contextlib.contextmanager
         def traced():
+            tid = threading.get_ident()
             with real_tx() as cur:
+                cur.execute("SELECT pg_backend_pid() AS pid")
+                pids[tid] = cur.fetchone()["pid"]
                 yield _Cur(cur)
 
         with mock.patch.object(self.db, "tx", traced):
-            yield at, go
+            yield pids, at, go
+
+    def _assert_one_blocked_by_other(self, pids, jobs, timeout=8.0):
+        """兩個並行工作中恰有一個被另一個阻擋；回 (被阻擋 pid, 阻擋 pid)。
+
+        r4（M2C-05 D）：證明交易內真的重疊（不是只有 HTTP 起點同時進來）。
+        """
+        limit = time.monotonic() + timeout
+        while time.monotonic() < limit:
+            known = [self._pid_of(pids, j[0], timeout=1.0) for j in jobs]
+            if all(known):
+                with self.db.tx() as cur:
+                    blockers = {}
+                    for pid in known:
+                        cur.execute("SELECT pg_blocking_pids(%s) AS b", (pid,))
+                        blockers[pid] = list(cur.fetchone()["b"] or [])
+                for blocked in known:
+                    for holder in known:
+                        if blocked != holder and holder in blockers[blocked]:
+                            return blocked, holder
+            time.sleep(0.05)
+        return None, None
 
     def test_db_failure_maps_to_503_on_all_entrypoints(self):
         """r4（M2C-05）：真正被 retriable_tx 包住的 service 重試耗盡 → HTTP 503＋中性描述。
@@ -1233,14 +1337,15 @@ class OauthM2cTest(unittest.TestCase):
         member = self._member("m@example.com")
         reset = self.service.create_reset(self.a, member["id"], ip="")
         self.db.reset_tx_attempts()  # 只計這次交錯的嘗試
-        with self._pause_after_sql("FROM invitations WHERE token_hash = %s FOR UPDATE") as (at, go):
+        with self._pause_after_sql("FROM invitations WHERE token_hash = %s FOR UPDATE") as (_pids, at, go):
             j1 = self._spawn(self.service.redeem, reset["token"], PW2, "", "")
             self.assertTrue(at.wait(timeout=20), "redeem 未停在 invitation 鎖")
             j2 = self._spawn(self.service.change_password, member, PW, PW2 + "-x", None, "")
             time.sleep(0.4)
             self.assertTrue(j2[0].is_alive(), "change_password 應卡在 users 鎖上（T1 持鎖）")
             go.set()
-            self._join([j1, j2], allow=(self.service.IamError,))
+            # redeem 先提交（密碼已換成 PW2）→ change_password 以「密碼不正確」收場（預期）
+            self._join([j1, j2], allow_errors=((self.service.IamError, 403),))
         # 不得發生死鎖（否則會被 retriable_tx 重試掩蓋）：嘗試次數必須是 1
         self.assertEqual(self.db.tx_attempts("redeem"), 1, "redeem 發生過 deadlock（被重試掩蓋）")
         self.assertEqual(self.db.tx_attempts("change_password"), 1, "change_password 發生過 deadlock")
@@ -1256,14 +1361,15 @@ class OauthM2cTest(unittest.TestCase):
         """
         member = self._member("m@example.com")
         self.db.reset_tx_attempts()  # 只計這次交錯的嘗試
-        with self._pause_after_sql("FROM users WHERE id = %s FOR UPDATE") as (at, go):
+        with self._pause_after_sql("FROM users WHERE id = %s FOR UPDATE") as (_pids, at, go):
             j1 = self._spawn(self.service.change_password, member, PW, PW2, None, "")
             self.assertTrue(at.wait(timeout=20), "change_password 未停在 users 鎖")
             j2 = self._spawn(self.service.login, "m@example.com", PW, "", "")
             time.sleep(0.4)
             self.assertTrue(j2[0].is_alive(), "login 應卡在 users 鎖上（T1 持鎖）")
             go.set()
-            self._join([j1, j2], allow=(self.service.IamError,))
+            # change_password 先提交（密碼已換成 PW2）→ login 以「帳號或密碼錯誤」收場（預期）
+            self._join([j1, j2], allow_errors=((self.service.IamError, 401),))
         # 不得發生死鎖（否則會被 retriable_tx 重試掩蓋）：嘗試次數必須是 1
         self.assertEqual(self.db.tx_attempts("change_password"), 1, "change_password 發生過 deadlock")
         self.assertEqual(self.db.tx_attempts("login"), 1, "login 發生過 deadlock（被重試掩蓋）")
@@ -1302,10 +1408,17 @@ class OauthM2cTest(unittest.TestCase):
         self.oauth.record_google_state(pr, state, "nonce1")
         barrier = threading.Barrier(2)
         with self._fake_google_idp({"code-A": ("sub-A", "nonce1"), "code-B": ("sub-B", "nonce1")}):
-            jobs = [self._spawn(self._callback_get, state, "nonce1", code, barrier)
-                    for code in ("code-A", "code-B")]
-            for j, _ in jobs:
-                j.join(30)
+            # r4（D）：證明交易內重疊——先到的 callback 消耗 state（UPDATE pending 列）後暫停，
+            # 另一個必須被它的連線阻擋（pg_blocking_pids）。
+            with self._pause_after_sql("SET google_state_consumed_at = now()") as (pids, at, go):
+                jobs = [self._spawn(self._callback_get, state, "nonce1", code, barrier)
+                        for code in ("code-A", "code-B")]
+                self.assertTrue(at.wait(timeout=20), "consume_google_state 未停在 pending 列鎖")
+                blocked, holder = self._assert_one_blocked_by_other(pids, jobs)
+                self.assertIsNotNone(blocked, "另一個 callback 未被 pending 列鎖阻擋（交易未重疊）")
+                go.set()
+                for j, _ in jobs:
+                    j.join(30)
             self.assertFalse(any(j.is_alive() for j, _ in jobs), "callback 未結束")
             for _, box in jobs:
                 self.assertIsNone(box.get("error"), f"callback 例外外洩：{box.get('error')!r}")
