@@ -503,17 +503,23 @@ def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> d
     先**無鎖探查** invitation 的 user_id → 鎖 users 該列 → 再以 FOR UPDATE 重讀
     invitation 並重新驗證（未使用、未過期）。舊順序（先鎖 invitations、再鎖 users）
     會與 change_password（先鎖 users、再更新 invitations）形成循環死鎖。
+
+    r5（M2C-05）：invitation 引用兩個 users 列（user_id ＋ created_by），UPDATE 該列
+    時 FK 檢查會對**兩者**取 KEY SHARE → 必須事先依 id 遞增順序鎖齊，否則與
+    update_user（鎖 actor ＋ target）互等。
     """
     bad = IamError("連結無效或已過期", 400)
     if not isinstance(token, str) or not token:
         raise bad
     with db.tx() as cur:
-        cur.execute("SELECT id, purpose, user_id FROM invitations WHERE token_hash = %s", (digest(token),))
+        cur.execute("SELECT id, purpose, user_id, created_by FROM invitations WHERE token_hash = %s",
+                    (digest(token),))
         probe = cur.fetchone()
         if not probe:
             raise bad
-        if probe["purpose"] != "invite" and probe["user_id"]:
-            db.lock_user(cur, probe["user_id"])  # ① users（reset 才有的既有帳號）
+        # ① users：鎖齊 invitation 會碰到的所有 users 列（依 id 遞增，固定次序）
+        for uid in sorted({int(u) for u in (probe["user_id"], probe["created_by"]) if u}):
+            db.lock_user(cur, uid)
         cur.execute("SELECT * FROM invitations WHERE token_hash = %s FOR UPDATE", (digest(token),))  # ② invitations
         inv = cur.fetchone()
         if not inv or inv["used_at"] or inv["expires_at"] <= _now():

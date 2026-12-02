@@ -1161,6 +1161,53 @@ class OauthM2cTest(unittest.TestCase):
             self.assertNotIn(leak, body.lower(), body[:400])
         self.assertEqual(r.get_json()["error"], "temporarily_unavailable")
 
+    # ---- r5：PAT revoke × change_password、update_user × reset redeem ----
+    def test_pat_revoke_x_change_password_no_deadlock(self):
+        """r5（M2C-05）：PAT revoke × change_password 交錯 → 不得死鎖。
+
+        鎖順序 users → tokens：revoke 先鎖 users（token 擁有者＋actor，audit_logs.actor_id
+        也是 users FK）再鎖 token；change_password 先鎖 users 再撤 token → 同一序列化點。
+        修正前 revoke 先鎖 access_tokens、再寫 audit（要 users 的 KEY SHARE），
+        而 change_password 持 users FOR UPDATE 又要 token → 循環。
+        """
+        member = self._member("m@example.com")
+        _plain, row = self.tokens.create_pat(member["id"], "mypat", ["director:read"])
+        self.db.reset_tx_attempts()
+        with self._pause_after_sql("FROM access_tokens WHERE id = %s FOR UPDATE") as (pids, at, go):
+            j1 = self._spawn(self.tokens.revoke, row["id"], member, "", True)
+            self.assertTrue(at.wait(timeout=20), "revoke 未停在 token 鎖")
+            j2 = self._spawn(self.service.change_password, member, PW, PW2, None, "")
+            blocked, holder = self._assert_one_blocked_by_other(pids, [j1, j2])
+            self.assertIsNotNone(blocked, "change_password 未被 revoke 的連線阻擋（交易未重疊）")
+            go.set()
+            self._join([j1, j2])
+        self.assertEqual(self.db.tx_attempts("revoke"), 1, "revoke 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("change_password"), 1, "change_password 發生過 deadlock")
+        with self.db.tx() as cur:
+            cur.execute("SELECT revoked_at FROM access_tokens WHERE id = %s", (row["id"],))
+            self.assertIsNotNone(cur.fetchone()["revoked_at"], "PAT 應已撤銷")
+
+    def test_update_user_x_reset_redeem_no_deadlock(self):
+        """r5（M2C-05）：update_user × reset redeem 交錯 → 不得死鎖。
+
+        redeem 先鎖 users 再鎖 invitation；update_user 先鎖 users（actor＋target）→
+        同一序列化點。修正前 redeem 先鎖 invitation 再等 users，與 update_user 的
+        user→DELETE invitations 形成循環。
+        """
+        member = self._member("m@example.com")
+        tok = self.service.create_reset(self.a, member["id"], ip="")["token"]
+        self.db.reset_tx_attempts()
+        with self._pause_after_sql("FROM invitations WHERE token_hash = %s FOR UPDATE") as (pids, at, go):
+            j1 = self._spawn(self.service.redeem, tok, PW2, "", "")
+            self.assertTrue(at.wait(timeout=20), "reset redeem 未停在 invitation 鎖")
+            j2 = self._spawn(self.service.update_user, self.a, member["id"], None, "member", None, "")
+            blocked, holder = self._assert_one_blocked_by_other(pids, [j1, j2])
+            self.assertIsNotNone(blocked, "update_user 未被 redeem 的連線阻擋（交易未重疊）")
+            go.set()
+            self._join([j1, j2])
+        self.assertEqual(self.db.tx_attempts("redeem"), 1, "redeem 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("update_user"), 1, "update_user 發生過 deadlock")
+
     # ---- r4 C：authorize?pr= 的 pending 擁有者 ----
     def test_authorize_pr_cannot_consume_other_users_pending(self):
         """r4（M2C-01 P3）：A 的 consent pending 不得被 B 以 /oauth/authorize?pr= 消耗。

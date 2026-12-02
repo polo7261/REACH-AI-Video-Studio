@@ -39,6 +39,23 @@ def lock_user(cur, user_id: int) -> dict | None:
     return cur.fetchone()
 
 
+def holds_user_lock(reason: str):
+    """標記：此 helper 只在「呼叫端已持 users 鎖」的交易內執行。
+
+    r5（M2C-05）：鎖順序靜態掃描需要一個**明確**的呼叫端前置條件，不能靠
+    「有 cur 參數就跳過」猜。帶此標記的函式會被掃描器略過（但 reason 必填，
+    讓契約可被人工審查）；未標記卻寫入帶 users FK 的表者一律視為違規。
+
+    reason 應說明為何呼叫端已持鎖（或該列不涉及既有 users 列）。
+    """
+    def deco(fn):
+        fn.__iam_holds_user_lock__ = reason
+        return fn
+
+    return deco
+
+
+
 @contextmanager
 def tx():
     """交易：正常結束 commit，例外 rollback。"""
