@@ -108,7 +108,8 @@ nav.side a.soon:hover { background: transparent; color: var(--muted); }
 nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .ver { font-size: 11px; margin: 10px 10px 0; }
 .topbar { display: flex; align-items: center; gap: 12px; padding: 14px 28px; position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); }
+  /* M3 UI hotfix：半透明＋blur 在捲動時內容透出——改完全不透明 */
+  background: var(--bg); }
 .crumb { flex: 1; min-width: 0; }
 .crumbs { display: flex; align-items: center; gap: 6px; font-size: 12.5px; min-width: 0; overflow: hidden; }
 .crumbs a { color: var(--muted); }
