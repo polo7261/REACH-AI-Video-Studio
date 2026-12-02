@@ -37,9 +37,22 @@ class M3RestTest(unittest.TestCase):
         cls.svc = __import__("reach_video.services.director", fromlist=["x"])
         cls.wt = __import__("reach_video.services.wtemplates", fromlist=["x"])
         db.migrate()
+        # M2C-02 後續：from-legacy 測試會直接 store.save_project——仿 test_m2c_oauth
+        # 指名綁定隔離（config 在別的測試模組 import 時綁到 repo data/ 會吃到殘留檔）。
+        from reach_video import store as _store
+        cls._store_paths = mock.patch.multiple(
+            _store, PROJECTS=cls._data / "projects", JOBS=cls._data / "jobs",
+            MEDIA=cls._data / "media", DIRECTOR=cls._data / "director")
+        cls._store_paths.start()
+        import app as _appmod
+        cls._app_paths = mock.patch.multiple(
+            _appmod, DATA=cls._data, PROJECTS=cls._data / "projects")
+        cls._app_paths.start()
 
     @classmethod
     def tearDownClass(cls):
+        cls._app_paths.stop()
+        cls._store_paths.stop()
         cls._env.stop()
 
     def setUp(self):
