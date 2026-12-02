@@ -50,6 +50,22 @@ def tx():
 RETRYABLE_TX = (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure)
 TX_ATTEMPTS = 2  # 首次＋一次有界重試
 
+_TX_ATTEMPT_COUNT: dict[str, int] = {}  # 測試用：函式名 → 交易嘗試次數（含成功那次）
+
+
+def tx_attempts(name: str) -> int:
+    """測試用：某個 retriable_tx 函式目前的交易嘗試次數。
+
+    「不應發生死鎖」的交錯測試可據此斷言嘗試次數 == 1——重試掩蓋過的 deadlock
+    會讓次數 > 1（r4 M2C-05）。
+    """
+    return _TX_ATTEMPT_COUNT.get(name, 0)
+
+
+def reset_tx_attempts() -> None:
+    """測試用：歸零交易嘗試計數。"""
+    _TX_ATTEMPT_COUNT.clear()
+
 
 def retriable_tx(fn):
     """自開交易的頂層入口：PG 死鎖／序列化失敗時重跑一次（M2C-01/05 r3）。
@@ -63,6 +79,7 @@ def retriable_tx(fn):
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         for attempt in range(TX_ATTEMPTS):
+            _TX_ATTEMPT_COUNT[fn.__name__] = _TX_ATTEMPT_COUNT.get(fn.__name__, 0) + 1
             try:
                 return fn(*args, **kwargs)
             except RETRYABLE_TX:

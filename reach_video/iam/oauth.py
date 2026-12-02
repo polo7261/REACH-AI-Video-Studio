@@ -5,6 +5,14 @@
 - Google OIDC 只是登入方式之一：id_token 只用來確認身份、對映「已存在且 active」的
   REACH user；不儲存 Google token、不自動建號（邀請制政策不變）。
 - client 支援預先註冊與 Client ID Metadata Document（RFC 7591 風格）；DCR 預設關閉。
+
+**鎖順序（r4 M2C-05；與 iam/service.py 同一套）**
+
+    users → invitations → password_credentials → sessions
+          → oauth_codes → oauth_grants → tokens（access/refresh）
+
+凡會發放或撤銷某使用者憑證的交易，第一步一律 `db.lock_user(cur, user_id)`
+（鎖 users 該列），其後才碰 code／grant／token；不得反向取得下游鎖再回頭要 users。
 """
 from __future__ import annotations
 
@@ -25,7 +33,7 @@ import httpx
 from psycopg.types.json import Jsonb
 
 from reach_video.iam import db
-from reach_video.iam.db import lock_user, retriable_tx, tx
+from reach_video.iam.db import lock_user, retriable_tx
 from reach_video.iam.service import IamError, _now, audit, digest
 from reach_video.iam.tokens import MCP_AUDIENCE
 
@@ -113,7 +121,7 @@ def create_client(client_id: str, name: str, redirect_uris: list[str],
     uris = [str(u) for u in (redirect_uris or []) if str(u).strip()]
     if not uris:
         raise IamError("redirect_uris 必填（至少一個）", 422)
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "INSERT INTO oauth_clients (client_id, name, redirect_uris, scopes, kind) "
             "VALUES (%s, %s, %s, %s, %s) RETURNING *",
@@ -270,7 +278,7 @@ def _fetch_cid_metadata(client_id: str) -> dict:
         raise OauthError("invalid_request", "client metadata 不符需求", 400)
     row = create_client(client_id, str(doc.get("client_name") or ""), uris,
                         scopes=doc.get("scope", "").split() or None, kind="cid-metadata")
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("UPDATE oauth_clients SET metadata_doc = %s WHERE client_id = %s",
                     (Jsonb(doc), client_id))
     return row
@@ -278,7 +286,7 @@ def _fetch_cid_metadata(client_id: str) -> dict:
 
 def resolve_client(client_id: str) -> dict | None:
     """先查註冊表；未命中且為 https URL → 取 Client ID Metadata Document 並快取。"""
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT * FROM oauth_clients WHERE client_id = %s", (client_id,))
         row = cur.fetchone()
     if row:
@@ -365,7 +373,7 @@ def begin_authorize(user_id: int, params: dict) -> str:
     發放憑證 → 第一步鎖 user（r3 統一序列化）。
     """
     v = _validate_authorize(params)
-    with tx() as cur:
+    with db.tx() as cur:
         lock_user(cur, user_id)
         return _begin_authorize_cur(cur, user_id, params, v)
 
@@ -380,7 +388,7 @@ def approve_consent(user_id: int, pr_id: str, ip: str = "") -> str:
     """
     if not _valid_pr(pr_id):
         raise OauthError("invalid_request", "授權請求已過期或無效", 400)
-    with tx() as cur:
+    with db.tx() as cur:
         lock_user(cur, user_id)  # ① user 鎖（與發放／撤銷同一序列化點）
         cur.execute(
             "DELETE FROM oauth_pending "
@@ -398,7 +406,7 @@ def approve_consent(user_id: int, pr_id: str, ip: str = "") -> str:
 # ------------------------------------------------------------------ grants（M2C-01 同意畫面）
 def granted_scopes(user_id: int, client_id: str) -> set:
     """該 (user, client) 已同意且未撤銷的 scope 聯集。"""
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "SELECT scopes FROM oauth_grants "
             "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL",
@@ -432,7 +440,7 @@ def _record_grant_cur(cur, user_id: int, client_id: str, scopes: list[str], ip: 
 @retriable_tx
 def record_grant(user_id: int, client_id: str, scopes: list[str], ip: str = "") -> dict:
     """記錄一次同意（附稽核）。scope 擴大 → 新列（聯集覆蓋）。第一步鎖 user（r3）。"""
-    with tx() as cur:
+    with db.tx() as cur:
         lock_user(cur, user_id)
         return _record_grant_cur(cur, user_id, client_id, scopes, ip)
 
@@ -445,7 +453,7 @@ def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
     user → code → grant → token。如此撤銷必定看到 exchange 已提交的全部憑證，
     exchange 也不可能「在撤銷跑完之後」才 committing 出新 token（殘留活 token）。
     """
-    with tx() as cur:
+    with db.tx() as cur:
         lock_user(cur, user_id)  # ① user 鎖
         cur.execute(
             "DELETE FROM oauth_codes WHERE user_id = %s AND client_id = %s AND used_at IS NULL",
@@ -469,7 +477,7 @@ def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
 
 def list_grants(user_id: int) -> list[dict]:
     """列出使用者的 grant 紀錄（不含未撤銷與否以外的敏感欄位）。"""
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "SELECT id, client_id, scopes, granted_at, revoked_at "
             "FROM oauth_grants WHERE user_id = %s ORDER BY id", (user_id,))
@@ -490,7 +498,7 @@ def exchange_code(code: str, verifier: str, client_id: str, redirect_uri: str,
     """
     if not code or not verifier:
         raise OauthError("invalid_grant", "code 與 code_verifier 必填", 400)
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT user_id FROM oauth_codes WHERE code_hash = %s", (digest(code),))
         probe = cur.fetchone()
         if not probe:
@@ -527,7 +535,7 @@ def identity_user(iss: str, sub: str) -> dict | None:
     """以 (iss, sub) 取得已綁定且 active 的 REACH 使用者；未綁定／停用回 None。"""
     if not iss or not sub:
         return None
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "SELECT u.* FROM user_identities i JOIN users u ON u.id = i.user_id "
             "WHERE i.iss = %s AND i.sub = %s", (iss, sub))
@@ -546,7 +554,7 @@ def link_identity(email: str, iss: str, sub: str, ip: str = "") -> dict | None:
     """
     if not email or not iss or not sub:
         return None
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT * FROM users WHERE lower(email) = %s FOR UPDATE", (email,))
         cand = cur.fetchone()
         if not cand or cand["status"] != "active" or str(cand["email"] or "").lower() != email:
@@ -565,7 +573,7 @@ def link_identity(email: str, iss: str, sub: str, ip: str = "") -> dict | None:
 
 def bind_identity(user_id: int, iss: str, sub: str, email: str, ip: str = "") -> None:
     """綁定 (iss, sub) → user（首次以 email 對映既有帳號時呼叫；寫稽核）。"""
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "INSERT INTO user_identities (user_id, iss, sub) VALUES (%s, %s, %s) "
             "ON CONFLICT (iss, sub) DO NOTHING", (user_id, iss, sub))
@@ -575,16 +583,16 @@ def bind_identity(user_id: int, iss: str, sub: str, email: str, ip: str = "") ->
 def revoke_codes_for_user(user_id: int, cur=None) -> int:
     """作廢該使用者未兌換的 authorization code（M2C-05：改密碼／停用／改權限同步掛鉤）。
 
-    cur 傳入時沿用呼叫者的交易；未傳入自開交易。
+    cur 傳入時沿用呼叫者的交易（呼叫者已持 users 鎖）；未傳入自開交易時先鎖 users。
     """
-    def _do(c) -> int:
-        c.execute("DELETE FROM oauth_codes WHERE user_id = %s AND used_at IS NULL", (user_id,))
-        return c.rowcount
-
+    sql = "DELETE FROM oauth_codes WHERE user_id = %s AND used_at IS NULL"
     if cur is not None:
-        return _do(cur)
-    with tx() as c:
-        return _do(c)
+        cur.execute(sql, (user_id,))
+        return cur.rowcount
+    with db.tx() as c:
+        lock_user(c, user_id)  # r4：自開交易時也要先鎖 users（鎖順序）
+        c.execute(sql, (user_id,))
+        return c.rowcount
 
 
 # ------------------------------------------------------------------ token 發放
@@ -620,7 +628,7 @@ def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: 
     if cur is not None:
         family = _do(cur)
     else:
-        with tx() as c:
+        with db.tx() as c:
             family = _do(c)
     return access, refresh, family
 
@@ -637,7 +645,7 @@ def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, st
     if not refresh_plaintext:
         raise OauthError("invalid_grant", "refresh_token 必填", 400)
     reused = False
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT family_id, user_id FROM refresh_tokens WHERE token_hash = %s",
                     (digest(refresh_plaintext),))
         fam = cur.fetchone()
@@ -692,7 +700,7 @@ def revoke_any(plaintext: str, client_id: str = "") -> bool:
     """
     if not plaintext:
         return False
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s", (digest(plaintext),))
         row = cur.fetchone()
         if row:
@@ -729,7 +737,7 @@ def _valid_pr(pr_id: str) -> bool:
 
 
 def stash_pending(payload: dict, google_nonce: str = "", user_id: int | None = None) -> str:
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "INSERT INTO oauth_pending (payload, google_nonce, user_id, expires_at) "
             "VALUES (%s, %s, %s, %s) RETURNING id",
@@ -749,7 +757,7 @@ def revoke_pending_for_user(user_id: int, cur=None) -> int:
 
     if cur is not None:
         return _do(cur)
-    with tx() as c:
+    with db.tx() as c:
         return _do(c)
 
 
@@ -758,7 +766,7 @@ def record_google_state(pr_id: str, state: str, nonce: str) -> None:
     if not _valid_pr(pr_id):
         raise OauthError("invalid_request", "授權請求已過期", 400)
     h = hashlib.sha256(f"{state}|{nonce}".encode()).hexdigest()
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("UPDATE oauth_pending SET google_state_hash = %s WHERE id = %s", (h, pr_id))
 
 
@@ -767,7 +775,7 @@ def consume_google_state(pr_id: str, state: str, nonce: str) -> bool:
     if not _valid_pr(pr_id):
         return False
     h = hashlib.sha256(f"{state}|{nonce}".encode()).hexdigest()
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "UPDATE oauth_pending SET google_state_consumed_at = now() "
             "WHERE id = %s AND google_state_consumed_at IS NULL AND google_state_hash = %s",
@@ -778,7 +786,7 @@ def consume_google_state(pr_id: str, state: str, nonce: str) -> bool:
 def load_pending(pr_id: str) -> dict | None:
     if not _valid_pr(pr_id):
         return None
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT * FROM oauth_pending WHERE id = %s", (pr_id,))
         row = cur.fetchone()
     if not row or row["expires_at"] <= _now():
@@ -793,7 +801,7 @@ def pop_pending(pr_id: str, user_id: int | None = None) -> dict | None:
     """
     if not _valid_pr(pr_id):
         return None
-    with tx() as cur:
+    with db.tx() as cur:
         if user_id is None:
             cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload, google_nonce",
                         (pr_id,))
@@ -809,7 +817,7 @@ def pending_owner(pr_id: str) -> int | None:
     """pending 的擁有者 user_id；pending 不存在或為匿名 pending → None。"""
     if not _valid_pr(pr_id):
         return None
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT user_id FROM oauth_pending WHERE id = %s", (pr_id,))
         row = cur.fetchone()
     return row["user_id"] if row else None
@@ -818,7 +826,7 @@ def pending_owner(pr_id: str) -> int | None:
 def google_nonce_of(pr_id: str) -> str:
     if not _valid_pr(pr_id):
         return ""
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute("SELECT google_nonce FROM oauth_pending WHERE id = %s", (pr_id,))
         row = cur.fetchone()
     return (row["google_nonce"] if row else "") or ""

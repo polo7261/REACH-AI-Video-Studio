@@ -1,4 +1,15 @@
-"""IAM 核心：本地帳號、Session、邀請/重設、稽核。不含 HTTP，方便單元測試。"""
+"""IAM 核心：本地帳號、Session、邀請/重設、稽核。不含 HTTP，方便單元測試。
+
+**鎖順序（r4 M2C-05；全專案一致，違者可能死鎖）**
+
+    users → invitations → password_credentials → sessions
+          → oauth_codes → oauth_grants → tokens（access/refresh）
+
+規則：一個交易若會同時碰到多張表，必須**依序**取得鎖，且 `users` 該列的鎖
+（`db.lock_user`）必須是第一個鎖。不得先鎖下游表再回頭要 users 的鎖
+（例：redeem 先鎖 invitations、再鎖 users → 與 change_password 先鎖 users、
+再更新 invitations 形成循環）。
+"""
 from __future__ import annotations
 
 import hashlib
@@ -198,8 +209,7 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
     if status not in (None, "active", "disabled") or role not in (None, "admin", "member"):
         raise IamError("status 或 role 值不正確")
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
-        target = cur.fetchone()
+        target = db.lock_user(cur, user_id)  # r4：統一以 db.lock_user 取 users 鎖
         if not target:
             raise IamError("找不到使用者", 404)
         if target["system_role"] == "owner" and (status == "disabled" or role):
@@ -232,8 +242,15 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
 
 
 # ------------------------------------------------------------------ login / session
+@db.retriable_tx
 def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tuple[str, dict]:
-    """成功回傳 (session_token, user)。所有失敗一律同一訊息，避免洩漏帳號是否存在。"""
+    """成功回傳 (session_token, user)。所有失敗一律同一訊息，避免洩漏帳號是否存在。
+
+    r4（M2C-05）鎖順序：users → password_credentials → sessions。
+    先**無鎖探查** user → 鎖 users 該列 → 再鎖 password_credentials → 最後 INSERT session。
+    舊順序（先鎖 password_credentials，再由 session 的 FK 要 users 的 KEY SHARE）會與
+    change_password（先鎖 users FOR UPDATE、再等同一 credential）互相等待。
+    """
     generic = IamError("帳號或密碼錯誤，或帳號已被鎖定／停用", 401)
     try:
         email = normalize_email(email)
@@ -243,28 +260,31 @@ def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tupl
         raise generic
     session_token, user, pending = "", None, False
     with db.tx() as cur:
-        cur.execute(
-            "SELECT u.*, c.password_hash, c.failed_count, c.locked_until FROM users u "
-            "JOIN password_credentials c ON c.user_id = u.id WHERE u.email = %s FOR UPDATE OF c",
-            (email,),
-        )
-        row = cur.fetchone()
-        if not row:
+        cur.execute("SELECT id FROM users WHERE email = %s", (email,))
+        probe = cur.fetchone()
+        if not probe:
             _verify(_DUMMY_HASH, password)
             audit(cur, "login_fail", None, "", ip, {"reason": "unknown"})  # 不記錄未知帳號輸入（常是誤填的密碼）
         else:
-            locked = bool(row["locked_until"] and row["locked_until"] > _now())
-            ok = _verify(row["password_hash"], password)
+            db.lock_user(cur, probe["id"])  # ① users（統一序列化起點）
+            cur.execute(
+                "SELECT password_hash, failed_count, locked_until FROM password_credentials "
+                "WHERE user_id = %s FOR UPDATE", (probe["id"],))  # ② password_credentials
+            cred = cur.fetchone()
+            cur.execute("SELECT * FROM users WHERE id = %s", (probe["id"],))
+            row = cur.fetchone()
+            locked = bool(cred and cred["locked_until"] and cred["locked_until"] > _now())
+            ok = bool(cred) and not locked and _verify(cred["password_hash"], password)
             if locked or row["status"] != "active" or not ok:
-                if not ok and not locked:
-                    _record_failure(cur, row)
+                if not ok and not locked and cred:
+                    _record_failure(cur, {**cred, "id": row["id"]})
                 pending = ok and not locked and row["status"] == "pending"  # 密碼正確才告知待核准
                 reason = "locked" if locked else row["status"] if row["status"] != "active" else "bad_password"
                 audit(cur, "login_fail", row["id"], email, ip, {"reason": reason})
             else:
                 cur.execute("UPDATE password_credentials SET failed_count = 0, locked_until = NULL WHERE user_id = %s", (row["id"],))
                 ensure_personal_workspace(cur, row)  # S2：登入即保證個人工作區存在（冪等）
-                session_token = _new_session(cur, row["id"], ip, user_agent)
+                session_token = _new_session(cur, row["id"], ip, user_agent)  # ③ sessions
                 audit(cur, "login_ok", row["id"], email, ip)
                 user = public_user(row)
                 if row.get("reset_notice"):  # D28 c：未 ack 前每次登入都帶提示
@@ -300,9 +320,14 @@ def _new_session(cur, user_id: int, ip: str, user_agent: str) -> str:
 
 
 def create_session(user_id: int, ip: str = "", user_agent: str = "") -> str:
-    """建立 session token（Google OIDC 等 OAuth 登入銜接用；M2c）。回明文。"""
+    """建立 session token（Google OIDC 等 OAuth 登入銜接用；M2c）。回明文。
+
+    r4（M2C-05）：先鎖 users 該列再 INSERT session——sessions 的 FK 需要 users 的
+    KEY SHARE，與其他交易持 users FOR UPDATE 等待時依鎖順序排隊。
+    """
     with db.tx() as cur:
-        return _new_session(cur, user_id, ip, user_agent)
+        db.lock_user(cur, user_id)  # ① users
+        return _new_session(cur, user_id, ip, user_agent)  # ② sessions
 
 
 def session_user(token: str) -> dict | None:
@@ -389,6 +414,7 @@ def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
     if role == "admin" and actor["system_role"] != "owner":
         raise IamError("只有 Owner 可邀請 Admin", 403)
     with db.tx() as cur:
+        db.lock_user(cur, actor["id"])  # r4：鎖順序 users → invitations（invitations 的 FK 指向 users）
         cur.execute("SELECT 1 FROM users WHERE email = %s", (email,))
         if cur.fetchone():
             raise IamError("此 Email 已有帳號", 409)
@@ -410,8 +436,7 @@ def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
     （audit_logs.id；設計 §6：notice id 為該次 reset 的唯一識別）。
     """
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
-        target = cur.fetchone()
+        target = db.lock_user(cur, user_id)  # r4：統一以 db.lock_user 取 users 鎖
         if not target:
             raise IamError("找不到使用者", 404)
         if ROLE_RANK[target["system_role"]] >= ROLE_RANK[actor["system_role"]] and target["id"] != actor["id"]:
@@ -472,12 +497,24 @@ def clear_reset_notice(user: dict, notice_id: str) -> None:
 
 @db.retriable_tx
 def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> dict:
-    """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。"""
+    """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。
+
+    r4（M2C-05）鎖順序：users → invitations。
+    先**無鎖探查** invitation 的 user_id → 鎖 users 該列 → 再以 FOR UPDATE 重讀
+    invitation 並重新驗證（未使用、未過期）。舊順序（先鎖 invitations、再鎖 users）
+    會與 change_password（先鎖 users、再更新 invitations）形成循環死鎖。
+    """
     bad = IamError("連結無效或已過期", 400)
     if not isinstance(token, str) or not token:
         raise bad
     with db.tx() as cur:
-        cur.execute("SELECT * FROM invitations WHERE token_hash = %s FOR UPDATE", (digest(token),))
+        cur.execute("SELECT id, purpose, user_id FROM invitations WHERE token_hash = %s", (digest(token),))
+        probe = cur.fetchone()
+        if not probe:
+            raise bad
+        if probe["purpose"] != "invite" and probe["user_id"]:
+            db.lock_user(cur, probe["user_id"])  # ① users（reset 才有的既有帳號）
+        cur.execute("SELECT * FROM invitations WHERE token_hash = %s FOR UPDATE", (digest(token),))  # ② invitations
         inv = cur.fetchone()
         if not inv or inv["used_at"] or inv["expires_at"] <= _now():
             raise bad
@@ -486,8 +523,10 @@ def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> d
             # S2 §2.2：兌換即建立個人工作區——由 _create_user 內的 ensure_personal_workspace 涵蓋
         else:
             check_password_policy(password)
-            cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (inv["user_id"],))
+            cur.execute("SELECT * FROM users WHERE id = %s", (inv["user_id"],))
             user = cur.fetchone()
+            if not user:
+                raise bad
             _set_password(cur, user["id"], password, None)
         cur.execute("UPDATE invitations SET used_at = now() WHERE id = %s", (inv["id"],))
         audit(cur, f"{inv['purpose']}_redeem", user["id"], user["email"], ip)
@@ -509,8 +548,11 @@ def unlock_account(email: str, new_password: str = "") -> dict:
     """Owner 救援（僅供 CLI／主機存取）：解除鎖定，可選擇同時重設密碼並撤銷所有 Session。"""
     email = normalize_email(email)
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE email = %s FOR UPDATE", (email,))  # r3：可能改密碼→先鎖 user
-        user = cur.fetchone()
+        cur.execute("SELECT id FROM users WHERE email = %s", (email,))  # r4：無鎖探查
+        probe = cur.fetchone()
+        if not probe:
+            raise IamError("找不到使用者", 404)
+        user = db.lock_user(cur, probe["id"])  # 可能改密碼→先鎖 user
         if not user:
             raise IamError("找不到使用者", 404)
         if new_password:

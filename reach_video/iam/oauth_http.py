@@ -58,6 +58,16 @@ def _iam_error(exc):
     return jsonify({"error": "invalid_request", "error_description": msg}), status
 
 
+@bp.errorhandler(psycopg.Error)
+def _db_error(exc: psycopg.Error):
+    """DB 層例外（死鎖／序列化衝突重試耗盡等）→ 503＋中性描述。
+
+    r4（M2C-05）：OAuth blueprint 全部端點統一映射；不得回傳例外字串。
+    """
+    return jsonify({"error": "temporarily_unavailable",
+                    "error_description": "服務暫時無法處理，請稍後重試"}), 503
+
+
 @bp.get("/.well-known/oauth-authorization-server")
 def as_metadata():
     base = asvc.issuer()
@@ -305,6 +315,8 @@ def revoke():
         return jsonify({"revoked": True})
     except OauthError as exc:
         return _oauth_error(exc)
+    except Exception as exc:  # r4（M2C-05）：DB 層例外也要走 503 映射，不得 500
+        return _iam_error(exc)
 
 
 # ------------------------------------------------------------------ Google OIDC

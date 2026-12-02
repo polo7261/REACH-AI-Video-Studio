@@ -105,6 +105,7 @@ class OauthM2cTest(unittest.TestCase):
         self.a = self.service.bootstrap_owner("a@example.com", PW)
         r = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
         assert r.status_code == 200, r.get_json()
+        self.db.reset_tx_attempts()  # r4：歸零交易嘗試計數（驗「不得 deadlock」）
 
     def _client(self, client_id="app-client", redirect="http://127.0.0.1:19999/callback"):
         self.oauth.create_client(client_id, name="M2c 測試", redirect_uris=[redirect],
@@ -983,7 +984,7 @@ class OauthM2cTest(unittest.TestCase):
         import psycopg
 
         cid, _ = self._client()
-        real_tx = self.oauth.tx
+        real_tx = self.db.tx  # r4：oauth.py 一律走 db.tx（可被測試替換交易工廠）
         state = {"n": 0}
 
         def flaky_tx():
@@ -992,7 +993,7 @@ class OauthM2cTest(unittest.TestCase):
                 raise psycopg.errors.DeadlockDetected("deadlock detected")
             return real_tx()
 
-        with mock.patch.object(self.oauth, "tx", flaky_tx):
+        with mock.patch.object(self.db, "tx", flaky_tx):
             self.oauth.revoke_grant(self.a["id"], cid)
         self.assertEqual(state["n"], 2, "應重試一次後成功")
 
@@ -1010,6 +1011,159 @@ class OauthM2cTest(unittest.TestCase):
         for leak in ("deadlock", "detail", "process 4242", "sharelock", "oauth_codes"):
             self.assertNotIn(leak, body.lower(), body[:400])
         self.assertEqual(r.get_json()["error"], "temporarily_unavailable")
+
+    # ---- r4 A：503 全面化 ＋ 鎖順序（users → invitations → credentials）----
+    @contextlib.contextmanager
+    def _tx_raising_on(self, pattern: str):
+        """讓 db.tx 的代理在命中 pattern 的 SQL 上拋 DeadlockDetected。
+
+        回 (hits)：被觸發的 SQL 清單——真正被 retriable_tx 包住的 service 會重試，
+        因此同一個 pattern 應出現 2 次（第 1 次失敗、第 2 次仍失敗 → 拋出）。
+        """
+        import psycopg
+
+        real_tx = self.db.tx
+        hits: list[str] = []
+
+        class _Cur:
+            def __init__(self, cur):
+                self._cur = cur
+
+            def execute(self, sql, params=None):
+                if pattern in sql:
+                    hits.append(" ".join(sql.split()))
+                    raise psycopg.errors.DeadlockDetected(
+                        "deadlock detected\nDETAIL: Process 4242 waits for ShareLock")
+                if params is None:
+                    return self._cur.execute(sql)
+                return self._cur.execute(sql, params)
+
+            def __getattr__(self, name):
+                return getattr(self._cur, name)
+
+        @contextlib.contextmanager
+        def traced():
+            with real_tx() as cur:
+                yield _Cur(cur)
+
+        with mock.patch.object(self.db, "tx", traced):
+            yield hits
+
+    @contextlib.contextmanager
+    def _pause_after_sql(self, pattern: str, timeout: float = 20.0):
+        """讓第一個命中 pattern 的 SQL **執行完**（鎖已取得）後暫停該執行緒。
+
+        回 (at, go)：at ＝ 已暫停；go.set() 放行。用來製造真實的鎖交錯。
+        """
+        at, go = threading.Event(), threading.Event()
+        real_tx = self.db.tx
+
+        class _Cur:
+            def __init__(self, cur):
+                self._cur = cur
+
+            def execute(self, sql, params=None):
+                res = self._cur.execute(sql, params) if params is not None else self._cur.execute(sql)
+                if pattern in sql and not at.is_set():
+                    at.set()
+                    if not go.wait(timeout=timeout):
+                        raise AssertionError("暫停點未於期限內放行")
+                return res
+
+            def __getattr__(self, name):
+                return getattr(self._cur, name)
+
+        @contextlib.contextmanager
+        def traced():
+            with real_tx() as cur:
+                yield _Cur(cur)
+
+        with mock.patch.object(self.db, "tx", traced):
+            yield at, go
+
+    def test_db_failure_maps_to_503_on_all_entrypoints(self):
+        """r4（M2C-05）：真正被 retriable_tx 包住的 service 重試耗盡 → HTTP 503＋中性描述。
+
+        覆蓋 5 個端點：/oauth/revoke、reset redeem、change password、login、
+        admin update user。body 不得含 DB 例外文字（deadlock／DETAIL／SQL）。
+        """
+        member = self._member("m@example.com")
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        code = self._authorize_code(cid, redirect, ch, scopes="director:read")
+        refresh = self._exchange(code, v, cid, redirect).get_json()["refresh_token"]
+        reset = self.service.create_reset(self.a, member["id"], ip="")
+        cases = [
+            # (端點, method, body, body 形式, 觸發重試的 SQL 樣式)
+            ("/oauth/revoke", "post", {"token": refresh, "client_id": cid}, "form", "FROM refresh_tokens"),
+            ("/api/auth/redeem", "post", {"token": reset["token"], "password": PW2}, "json", "FROM invitations"),
+            ("/api/auth/password", "post", {"current": PW, "new": PW2}, "json",
+             "FROM users WHERE id = %s FOR UPDATE"),
+            ("/api/auth/login", "post", {"email": "a@example.com", "password": PW}, "json", "password_credentials"),
+            (f"/api/admin/users/{member['id']}", "patch", {"status": "disabled"}, "json",
+             "FROM users WHERE id = %s FOR UPDATE"),
+        ]
+        for path, method, body, form, pattern in cases:
+            with self.subTest(path=path):
+                with self._tx_raising_on(pattern) as hits:
+                    if form == "form":
+                        r = self.c.post(path, data=body, headers=H)
+                    elif method == "post":
+                        r = self.c.post(path, json=body, headers=H)
+                    else:
+                        r = self.c.patch(path, json=body, headers=H)
+                self.assertEqual(r.status_code, 503, (path, r.get_data(as_text=True)[:200]))
+                text = r.get_data(as_text=True)
+                for leak in ("deadlock", "detail", "sharelock", "process 4242"):
+                    self.assertNotIn(leak, text.lower(), text[:300])
+                self.assertEqual(r.get_json()["error"], "temporarily_unavailable", path)
+                self.assertEqual(len(hits), 2, f"{path}: 應重試 2 次，實得 {len(hits)}")
+
+    def test_reset_redeem_x_change_password_no_deadlock(self):
+        """r4（M2C-05）：reset redeem 與 change_password 交錯 → 不得死鎖。
+
+        鎖順序 users → invitations：redeem 先鎖 users 再鎖 invitation；
+        change_password 先鎖 users 再更新 invitation。修正前 redeem 先鎖 invitation、
+        再等 users，而 change_password 持 users 又要 invitation → 循環等待。
+        """
+        member = self._member("m@example.com")
+        reset = self.service.create_reset(self.a, member["id"], ip="")
+        self.db.reset_tx_attempts()  # 只計這次交錯的嘗試
+        with self._pause_after_sql("FROM invitations WHERE token_hash = %s FOR UPDATE") as (at, go):
+            j1 = self._spawn(self.service.redeem, reset["token"], PW2, "", "")
+            self.assertTrue(at.wait(timeout=20), "redeem 未停在 invitation 鎖")
+            j2 = self._spawn(self.service.change_password, member, PW, PW2 + "-x", None, "")
+            time.sleep(0.4)
+            self.assertTrue(j2[0].is_alive(), "change_password 應卡在 users 鎖上（T1 持鎖）")
+            go.set()
+            self._join([j1, j2], allow=(self.service.IamError,))
+        # 不得發生死鎖（否則會被 retriable_tx 重試掩蓋）：嘗試次數必須是 1
+        self.assertEqual(self.db.tx_attempts("redeem"), 1, "redeem 發生過 deadlock（被重試掩蓋）")
+        self.assertEqual(self.db.tx_attempts("change_password"), 1, "change_password 發生過 deadlock")
+        # redeem 必須成功（密碼已換成 PW2）
+        self.assertEqual(self.service.login("m@example.com", PW2, ip="")[1]["id"], member["id"])
+
+    def test_login_x_change_password_no_deadlock(self):
+        """r4（M2C-05）：change_password 與 login 交錯 → 不得死鎖。
+
+        修正前 login 先鎖 password_credentials、再由 session 的 FK 要 users 的
+        KEY SHARE；change_password 先鎖 users、再等同一 credential → 循環等待。
+        修正後 login 也先鎖 users → 同一序列化點排隊。
+        """
+        member = self._member("m@example.com")
+        self.db.reset_tx_attempts()  # 只計這次交錯的嘗試
+        with self._pause_after_sql("FROM users WHERE id = %s FOR UPDATE") as (at, go):
+            j1 = self._spawn(self.service.change_password, member, PW, PW2, None, "")
+            self.assertTrue(at.wait(timeout=20), "change_password 未停在 users 鎖")
+            j2 = self._spawn(self.service.login, "m@example.com", PW, "", "")
+            time.sleep(0.4)
+            self.assertTrue(j2[0].is_alive(), "login 應卡在 users 鎖上（T1 持鎖）")
+            go.set()
+            self._join([j1, j2], allow=(self.service.IamError,))
+        # 不得發生死鎖（否則會被 retriable_tx 重試掩蓋）：嘗試次數必須是 1
+        self.assertEqual(self.db.tx_attempts("change_password"), 1, "change_password 發生過 deadlock")
+        self.assertEqual(self.db.tx_attempts("login"), 1, "login 發生過 deadlock（被重試掩蓋）")
 
     # ---- M2C-06：state/nonce 一次性 ----
     def test_google_state_single_use(self):

@@ -8,6 +8,7 @@ import time
 from collections import defaultdict, deque
 from urllib.parse import quote, urlsplit
 
+import psycopg
 from flask import Blueprint, Flask, g, jsonify, redirect, render_template, request
 
 from . import db, service, tokens as iam_tokens
@@ -223,6 +224,17 @@ def harden(resp):
 @bp.errorhandler(IamError)
 def _iam_error(exc: IamError):
     return jsonify({"error": exc.message}), exc.status
+
+
+@bp.errorhandler(psycopg.Error)
+def _db_error(exc: psycopg.Error):
+    """DB 層例外（死鎖／序列化衝突重試耗盡等）→ 503＋中性描述。
+
+    r4（M2C-05）：IAM blueprint 全部端點統一映射；不得把例外字串（含 DETAIL／SQL／
+    relation 名）回傳給前端。
+    """
+    return jsonify({"error": "temporarily_unavailable",
+                    "error_description": "服務暫時無法處理，請稍後重試"}), 503
 
 
 def _body() -> dict:
