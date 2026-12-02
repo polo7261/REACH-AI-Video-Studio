@@ -1,0 +1,732 @@
+diff --git a/.scratch/m3-followups.md b/.scratch/m3-followups.md
+index dd1bd23..50921d9 100644
+--- a/.scratch/m3-followups.md
++++ b/.scratch/m3-followups.md
+@@ -12,3 +12,17 @@
+   turn 永遠 `running`，UI 會無限輪詢（openConv 續接輪詢）。
+ - 建議：啟動時掃描 `running` 且超過時限（如 10 分鐘）的 turn → 標記 `failed`（error="stale_worker"）；
+   worker try/except 兜底已存在者，補足讓「未捕捉例外」也落入 failed。
++
++## r2 追蹤（2026-12-03，Codex r2 4×P2 完成後新增；不修）
++- 跨檔 $ref 內層 reference context 錯誤：proposal 內容若為跨檔 $ref，套用階段的
++  `_validate_proposal_blocks`／`_proposal_conflicts` 內層 reference context 解析會錯誤（仍會拒絕，
++  不會誤套；但錯誤訊息不精確）。
++- `fact_confirmed` schema 過寬：應只能由確認 API 產生；模型輸出若含 `fact_confirmed`
++  應於套用前剝除（現況模型可自帶該欄位通過驗證）。
++- M3-05 捨棄狀態未持久化：proposal 捨棄只在前端記憶，重新開啟對話會再次呈現操作按鈕
++  （收據還原不含「已捨棄」狀態）。
++- 內容與收據分兩次寫入：`apply_proposal` 先存內容再存收據（兩次 save_document）；
++  中間崩潰會有內容已套但無收據——併入 M3-09 一併處理（單一寫入或補償）。
++- M3-10（同上）。
++- 邀請兌換前端頁面不存在：寄信功能（M3-r1 G）會把兌換連結寄給受邀者，但前端尚無
++  兌換頁（/invite/accept 之類），受邀者點連結會 404——需補前端頁面。
+diff --git a/reach_video/iam/service.py b/reach_video/iam/service.py
+index 3866dcc..b93d8b0 100644
+--- a/reach_video/iam/service.py
++++ b/reach_video/iam/service.py
+@@ -56,7 +56,10 @@ def digest(token: str) -> str:
+ 
+ def normalize_email(raw: str) -> str:
+     email = (raw or "").strip().lower()
+-    if not email.isascii() or not EMAIL_RE.fullmatch(email):
++    # M3-r2：多位址／顯示名稱字元（, ; < > 引號）→ 422（語義是「多個值」而非單純格式錯）
++    if not email.isascii() or any(c in email for c in ",;<>\"'"):
++        raise IamError("Email 格式不正確（不可含多位址或 , ; < > 引號）", 422)
++    if not EMAIL_RE.fullmatch(email):
+         raise IamError("Email 格式不正確")
+     return email
+ 
+diff --git a/reach_video/mailer.py b/reach_video/mailer.py
+index 575b201..349432f 100644
+--- a/reach_video/mailer.py
++++ b/reach_video/mailer.py
+@@ -17,10 +17,13 @@ import smtplib
+ import ssl
+ import sys
+ from email.message import EmailMessage
++from email.utils import getaddresses
+ 
+ from .config import env
+ 
+ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
++# M3-r2：逗號／分號／角括號／引號／冒號等位址分隔或顯示名稱字元一律拒絕
++_RECIPIENT_BAD = re.compile(r"[,;<>\"':]|\s")
+ 
+ 
+ def enabled() -> bool:
+@@ -31,6 +34,19 @@ def base_url() -> str:
+     return env("PUBLIC_BASE_URL").strip().rstrip("/")
+ 
+ 
++def _single_recipient(to: str) -> str | None:
++    """M3-r2：收件人必須恰好一個位址且與原字串一致——
++    拒絕逗號／分號／角括號／引號／任何空白（含 CR/LF）；
++    getaddresses 解析後需恰 1 個位址、且等於原字串（防 display-name 夾帶）。"""
++    s = str(to or "").strip()
++    if not s or _RECIPIENT_BAD.search(s):
++        return None
++    addrs = [a for _, a in getaddresses([s]) if a]
++    if len(addrs) != 1 or addrs[0] != s or not _EMAIL_RE.fullmatch(s):
++        return None
++    return s
++
++
+ def _smtp_conf() -> dict | None:
+     host = env("SMTP_HOST")
+     user = env("SMTP_USER")
+@@ -41,7 +57,12 @@ def _smtp_conf() -> dict | None:
+         port = int(env("SMTP_PORT", "587") or 587)
+     except ValueError:
+         return None
+-    return {"host": host, "port": port, "user": user, "password": password}
++    # M3-r2：MAIL_FROM 有設但不合法（多位址／換行）→ 視為設定不完整 → disabled
++    mail_from = env("MAIL_FROM").strip()
++    if mail_from and _single_recipient(mail_from) is None:
++        return None
++    return {"host": host, "port": port, "user": user, "password": password,
++            "from": mail_from or user}
+ 
+ 
+ def _audit(result: str, to: str, purpose: str, note: str = "", err_cls: str = "") -> None:
+@@ -60,24 +81,30 @@ def _audit(result: str, to: str, purpose: str, note: str = "", err_cls: str = ""
+ 
+ 
+ def send(to: str, subject: str, text: str, purpose: str = "", note: str = "") -> str:
+-    to = str(to or "").strip()
+-    if not _EMAIL_RE.fullmatch(to):
+-        _audit("failed", to, purpose, note, "invalid_recipient")
++    raw = str(to or "").strip()
++    to = _single_recipient(raw)
++    if to is None:
++        _audit("failed", raw, purpose, note, "invalid_recipient")
+         return "failed"
+     subject = " ".join(str(subject or "").split())  # 去 CR/LF（標頭注入）
+     conf = _smtp_conf() if enabled() else None
+     if conf is None:
+         return "disabled"
+-    msg = EmailMessage()
+-    msg["From"] = env("MAIL_FROM") or conf["user"]
+-    msg["To"] = to
+-    msg["Subject"] = subject
+-    msg.set_content(str(text or ""), charset="utf-8")
++    # M3-r2：組裝整段納入 try——任何例外（如標頭值含不合法字元）→ failed，不得 raise
++    try:
++        msg = EmailMessage()
++        msg["From"] = conf["from"]
++        msg["To"] = to
++        msg["Subject"] = subject
++        msg.set_content(str(text or ""), charset="utf-8")
++    except Exception as exc:
++        _audit("failed", to, purpose, note, type(exc).__name__)
++        return "failed"
+     try:
+         with smtplib.SMTP(conf["host"], conf["port"], timeout=10) as s:
+             s.starttls(context=ssl.create_default_context())
+             s.login(conf["user"], conf["password"])
+-            s.send_message(msg)
++            s.send_message(msg, to_addrs=[to])  # M3-r2：明確單一地址名單
+     except Exception as exc:
+         _audit("failed", to, purpose, note, type(exc).__name__)
+         return "failed"
+diff --git a/reach_video/providers.py b/reach_video/providers.py
+index 7cf28dd..9aef230 100644
+--- a/reach_video/providers.py
++++ b/reach_video/providers.py
+@@ -9,6 +9,7 @@ import base64
+ import functools
+ import json
+ import os
++import sys
+ import time
+ from typing import Any
+ 
+@@ -203,12 +204,14 @@ def _minimax_ok(provider: str, body: dict) -> dict:
+ # ---------------------------------------------------------------- text
+ def _mock_chat_reply(canned: str, messages: list[dict]) -> str:
+     """REACH_MOCK_CHAT 的值：JSON envelope 字串，或 {使用者訊息: envelope} 分派表
+-    （依最後一則 user 訊息選取，找不到 key 時用第一個值）。"""
++    （依最後一則 user 訊息選取）。含 response_type 的 dict 視為單一 envelope，原樣回傳。"""
+     try:
+         parsed = json.loads(canned)
+     except ValueError:
+         return canned
+     if isinstance(parsed, dict):
++        if "response_type" in parsed:
++            return canned  # 單一 envelope（不是分派表）
+         last_user = next((m.get("content") for m in reversed(messages)
+                           if m.get("role") == "user"), "")
+         if last_user in parsed:
+@@ -217,12 +220,30 @@ def _mock_chat_reply(canned: str, messages: list[dict]) -> str:
+     return canned
+ 
+ 
++_MOCK_WARNED = False
++
++
++def _mock_chat_allowed() -> bool:
++    """M3-r2：REACH_MOCK_CHAT 僅在 APP_ENV ∈ {development, test} 生效；其他環境忽略
++    並照常呼叫 Provider（記一次 warning）。"""
++    global _MOCK_WARNED
++    canned = os.environ.get("REACH_MOCK_CHAT")
++    if not canned:
++        return False
++    env = os.environ.get("APP_ENV", "").strip().lower()
++    if env in ("development", "test"):
++        return True
++    if not _MOCK_WARNED:
++        _MOCK_WARNED = True
++        print("providers: REACH_MOCK_CHAT 已忽略（APP_ENV 非 development/test）", file=sys.stderr)
++    return False
++
++
+ @_mark_gen
+ def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800, timeout: int = TIMEOUT) -> str:
+     # 除錯／e2e 用：REACH_MOCK_CHAT 設了固定回覆時直接回傳（不打任何付費模型）。
+-    canned = os.environ.get("REACH_MOCK_CHAT")
+-    if canned:
+-        return _mock_chat_reply(canned, messages)
++    if _mock_chat_allowed():
++        return _mock_chat_reply(os.environ["REACH_MOCK_CHAT"], messages)
+     if provider == "minimax":
+         body = _post(provider, "/text/chatcompletion_v2", {"model": model, "messages": messages, "max_tokens": max_tokens}, timeout=timeout)
+         body = _minimax_ok(provider, body)
+diff --git a/reach_video/services/director.py b/reach_video/services/director.py
+index 85c74ff..9e9a5af 100644
+--- a/reach_video/services/director.py
++++ b/reach_video/services/director.py
+@@ -514,6 +514,9 @@ def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: st
+         conv["turns"][turn_id]["context_snapshot"] = [
+             {"role": m.get("role"), "content": m.get("content")}
+             for m in (conv.get("messages") or [])[-20:]]
++        # M3-r2 M3-01：base_revision 於建立 turn 當下擷取（與 context_snapshot 同一時點）；
++        # worker 完成後只沿用此快照挑選 proposal 目標，不得在模型回覆後重讀現值。
++        conv["turns"][turn_id]["base_revision_map"] = _snapshot_base_map(dp)
+         conv["updated_at"] = now
+         dp["active_conversation_id"] = conv_id
+         dp["updated_at"] = now
+@@ -555,10 +558,12 @@ def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str
+                         "parse_warning"):
+                 if envelope.get(key) is not None:
+                     turn[key] = envelope[key]
+-            # M3-r1 M3-01：proposal 產生當下記錄各目標 base_revision（singleton＝現值
+-            # revision、既有實體＝鎖內現值 revision）；套用時逐一比對，不得以最新 rev 覆寫。
++            # M3-r2 M3-01：base 沿用建立 turn 當下的快照（start_turn 的 base_revision_map）；
++            # 模型回覆後不得重讀現值。舊 turn（無快照）→ 不記 base → 套用時 409 stale_proposal。
+             if isinstance(envelope.get("proposal"), dict) and envelope["proposal"]:
+-                turn["proposal_base"] = _snapshot_proposal_base(dp, envelope["proposal"])
++                bmap = turn.get("base_revision_map")
++                turn["proposal_base"] = _pick_proposal_base(bmap, envelope["proposal"]) \
++                    if isinstance(bmap, dict) else None
+             now = _now()
+             # 使用者訊息已在 start_turn 落盤；此處只補 assistant 回覆
+             conv["messages"].append(
+@@ -611,34 +616,52 @@ _PROPOSAL_TYPES = ("script", "shots", "characters", "scenes", "visual_bible")
+ _PROPOSAL_ID_FIELD = {"shots": "shot_id", "characters": "character_id", "scenes": "scene_id"}
+ 
+ 
+-def _snapshot_proposal_base(dp: dict, proposal: dict) -> dict:
+-    """M3-r1 M3-01：在（鎖內）現值上記錄 proposal 各目標的 base_revision。
++def _snapshot_base_map(dp: dict) -> dict:
++    """M3-r2 M3-01：建立 turn 當下的全量 base_revision 快照。
+ 
+-    - script／visual_bible：base＝現值 revision（None/缺 → 0）。
+-    - 陣列實體：帶 id 且存在 → base＝該實體現值 revision；新實體（無 id 或不存在）不記錄
+-     （套用時視為建立，無衝突可能）。"""
++    - singleton（script／visual_bible）：一律記現值 revision（無值 → 0）。
++    - 陣列實體：所有現存實體的 {id: revision}。"""
+     base: dict = {}
++    for skey in ("script", "visual_bible"):
++        old = dp.get(skey)
++        base[skey] = int((old or {}).get("revision") or 0)
++    for btype, idf in _PROPOSAL_ID_FIELD.items():
++        items = {e.get(idf): int(e.get("revision") or 0)
++                 for e in (dp.get(btype) or []) if isinstance(e, dict)}
++        if items:
++            base[btype] = items
++    return base
++
++
++def _pick_proposal_base(base_map: dict, proposal: dict) -> dict:
++    """M3-r2 M3-01：從建立 turn 當下的快照挑出 proposal 目標的 base。
++
++    目標 id 不在快照中（模型幻造 id／模型等待期間新建）→ 記 None（套用時 stale）。"""
++    pb: dict = {}
+     for skey in ("script", "visual_bible"):
+         if isinstance(proposal.get(skey), dict):
+-            old = dp.get(skey)
+-            base[skey] = int((old or {}).get("revision") or 0)
++            pb[skey] = int(base_map.get(skey) or 0)
+     for btype, idf in _PROPOSAL_ID_FIELD.items():
+         items = proposal.get(btype)
+         if not isinstance(items, list):
+             continue
+-        container = dp.get(btype) or []
+-        cur_map = {e.get(idf): int(e.get("revision") or 0) for e in container if isinstance(e, dict)}
++        known = base_map.get(btype) or {}
+         for item in items:
+-            if isinstance(item, dict) and item.get(idf) and item[idf] in cur_map:
+-                base.setdefault(btype, {})[item[idf]] = cur_map[item[idf]]
+-    return base
++            if isinstance(item, dict) and item.get(idf):
++                eid = item[idf]
++                pb.setdefault(btype, {})[eid] = (
++                    int(known[eid]) if eid in known else None)
++    return pb
+ 
+ 
+ def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
+                         wanted: list) -> list[dict]:
+-    """M3-r1 M3-01/M3-03：逐一比對提案目標的 base_revision；回衝突清單（空＝可套用）。
++    """M3-r1/M3-r2 M3-01：逐一比對提案目標的 base_revision；回衝突清單（空＝可套用）。
+ 
+-    base 優先序：turn 記錄的 proposal_base ＞ 提案實體自帶 revision ＞（無 id）建立。"""
++    M3-r2：base 只信 turn 建立時的快照（無 item revision／現值 fallback）——
++    - 目標 id 不在 base 快照 → reason stale_proposal（base 未知，不得套用）；
++    - 目標已被刪除 → reason target_deleted（不得復活）；
++    - base 與現值不符 → reason revision_conflict。"""
+     conflicts: list[dict] = []
+     pb = proposal_base or {}
+     for btype in wanted:
+@@ -646,32 +669,34 @@ def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
+         if payload in (None, [], {}, ""):
+             continue
+         if btype in ("script", "visual_bible"):
+-            if isinstance(payload, dict) and btype in pb:
+-                old = dp.get(btype)
+-                cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
+-                if int(pb[btype]) != cur:
+-                    conflicts.append({"type": btype, "base_revision": int(pb[btype]),
+-                                      "current_revision": cur, "reason": "revision_conflict"})
++            if isinstance(payload, dict) and btype not in pb:
++                conflicts.append({"type": btype, "reason": "stale_proposal"})
++                continue
++            old = dp.get(btype)
++            cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
++            if int(pb[btype]) != cur:
++                conflicts.append({"type": btype, "base_revision": int(pb[btype]),
++                                  "current_revision": cur, "reason": "revision_conflict"})
+             continue
+         container = dp.get(btype) or []
+         idf = _PROPOSAL_ID_FIELD.get(btype, "")
+         cur_map = {e.get(idf): int(e.get("revision") or 0)
+                    for e in container if isinstance(e, dict)}
++        pb_items = pb.get(btype) if isinstance(pb.get(btype), dict) else {}
+         for item in (payload if isinstance(payload, list) else []):
+             if not isinstance(item, dict):
+                 conflicts.append({"type": btype, "reason": "invalid_entity"})
+                 continue
+             eid = item.get(idf)
+             if not eid:
+-                continue  # 建立新實體
+-            if btype in pb and isinstance(pb[btype], dict) and eid in pb[btype]:
+-                base = int(pb[btype][eid])
+-            elif item.get("revision") is not None:
+-                base = int(item["revision"])
+-            else:
+-                base = cur_map.get(eid, 0)  # 提案未記錄（相容 M2 舊提案）：以現值為 base
+-            if eid in cur_map and base != cur_map[eid]:
+-                conflicts.append({"type": btype, idf: eid, "base_revision": base,
++                continue  # 建立新實體（無 id → 無 base 概念）
++            if eid not in pb_items or pb_items[eid] is None:
++                conflicts.append({"type": btype, idf: eid, "reason": "stale_proposal"})
++            elif eid not in cur_map:
++                conflicts.append({"type": btype, idf: eid, "base_revision": int(pb_items[eid]),
++                                  "reason": "target_deleted"})
++            elif int(pb_items[eid]) != cur_map[eid]:
++                conflicts.append({"type": btype, idf: eid, "base_revision": int(pb_items[eid]),
+                                   "current_revision": cur_map[eid], "reason": "revision_conflict"})
+     return conflicts
+ 
+@@ -727,7 +752,12 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
+         proposal = turn.get("proposal")
+         if not isinstance(proposal, dict) or not proposal:
+             raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
+-        pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
++        # M3-r2 M3-01：建立 turn 當下的 base 快照（worker 一定寫入本 key——
++        # 純建立提案可能為空 dict，但 key 必存在；舊資料（無 key／None）→ stale_proposal）
++        if "proposal_base" not in turn or turn.get("proposal_base") is None:
++            raise DirectorError(409, "stale_proposal",
++                                "此提案缺少 base_revision 快照（舊資料），請重新產生")
++        pbase = turn["proposal_base"]
+         _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
+         conflicts = _proposal_conflicts(dp, proposal, pbase, wanted)  # M3-01
+         if conflicts:
+diff --git a/tests/test_authz_matrix.py b/tests/test_authz_matrix.py
+index 98e7d0a..050d7cf 100644
+--- a/tests/test_authz_matrix.py
++++ b/tests/test_authz_matrix.py
+@@ -402,6 +402,10 @@ class AuthzMatrixTest(unittest.TestCase):
+         # preview 不 mutate（r1 確認）：read(來源) 即可——viewer（C）也放行
+         ("/api/projects/<pid>/workbench/<sid>/to-project/preview", "POST"):
+             {"D": "404", "C": "ok", "B": "ok", "A": "ok"},
++        # M3-r2 M3-01：apply 需 base 相符——B 先套成功（revision 推進）後，
++        # A 重套同一 turn 為 revision_conflict 409（重複套用歸 M3-09 追蹤）
++        ("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>/apply", "POST"):
++            {"D": "404", "C": "403", "B": "ok", "A": "409"},
+     }
+ 
+     def _fx_pid(self):
+@@ -544,10 +548,18 @@ class AuthzMatrixTest(unittest.TestCase):
+             conv = dp["conversations"][conv_id]
+             tid = _d.new_id("turn")
+             now = "2026-01-01T00:00:00+00:00"
++            # M3-r2：目標實體必須存在且 base 相符，apply 才能 2xx
++            if not any(s.get("shot_id") == "sh_fab0aaaaaaaa" for s in (dp.get("shots") or [])):
++                dp.setdefault("shots", []).append(
++                    {"shot_id": "sh_fab0aaaaaaaa", "title": "Fx 鏡",
++                     "duration_estimate": "5/1", "revision": 0,
++                     "provenance": {"origin": "user"}})
+             conv.setdefault("turns", {})[tid] = {
+                 "id": tid, "status": "done", "response_type": "proposal",
+                 "proposal": {"shots": [{"shot_id": "sh_fab0aaaaaaaa", "title": "Fx 鏡",
+                                         "duration_estimate": "5/1"}]},
++                "proposal_base": {"script": 0, "visual_bible": 0,
++                                  "shots": {"sh_fab0aaaaaaaa": 0}},  # M3-r2：base 必記
+                 "request": {"text": "fx", "mode": "original", "provider": None,
+                             "model": None, "attachment_name": ""},
+                 "started_at": now, "finished_at": now}
+@@ -785,6 +797,8 @@ class AuthzMatrixTest(unittest.TestCase):
+                         self.assertEqual(status, 404, f"{who} {method} {rule.rule}（{policy}）應 404，得 {status}")
+                     elif want == "403":
+                         self.assertEqual(status, 403, f"{who} {method} {rule.rule}（{policy}）應 403，得 {status}")
++                    elif want == "409":
++                        self.assertEqual(status, 409, f"{who} {method} {rule.rule}（{policy}）應 409，得 {status}")
+                     elif method == "GET":
+                         # D48 P2-①：GET 成功分支嚴格 2xx（Provider/ComfyUI 已 mock）
+                         self.assertTrue(200 <= status < 300,
+diff --git a/tests/test_m3_services.py b/tests/test_m3_services.py
+index 59d844f..3efd3de 100644
+--- a/tests/test_m3_services.py
++++ b/tests/test_m3_services.py
+@@ -131,9 +131,8 @@ class M3ServicesTest(unittest.TestCase):
+         conv = director.create_conversation(self.principal, dp["id"])
+         envelope = {"response_type": "proposal", "text": "已擬分鏡",
+                     "proposal": {"script": {"format": "script_v1", "body": "FADE IN…"},
+-                                 "shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
+-                                            "duration_estimate": "5/1"}],
+-                                 "characters": [{"character_id": "chr_0123456789ab", "name": "小方",
++                                 "shots": [{"title": "開場", "duration_estimate": "5/1"}],
++                                 "characters": [{"name": "小方",
+                                                  "provenance": {"kind": "fact"}}]}}
+         with mock.patch("reach_video.providers.chat",
+                         return_value=json.dumps(envelope, ensure_ascii=False)):
+@@ -200,8 +199,7 @@ class M3ServicesTest(unittest.TestCase):
+         dp = self._dp()
+         conv = director.create_conversation(self.principal, dp["id"])
+         envelope = {"response_type": "proposal", "text": "",
+-                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
+-                                            "duration_estimate": "5/1"}]}}
++                    "proposal": {"shots": [{"title": "開場", "duration_estimate": "5/1"}]}}
+         with mock.patch("reach_video.providers.chat",
+                         return_value=json.dumps(envelope, ensure_ascii=False)):
+             out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+@@ -215,8 +213,7 @@ class M3ServicesTest(unittest.TestCase):
+         self.assertIn("rev", receipts[0])
+         # 部分套用再記一筆（types 只含本次）
+         envelope2 = {"response_type": "proposal", "text": "",
+-                     "proposal": {"characters": [{"character_id": "chr_0123456789ab",
+-                                                  "name": "小方"}]}}
++                     "proposal": {"characters": [{"name": "小方"}]}}
+         with mock.patch("reach_video.providers.chat",
+                         return_value=json.dumps(envelope2, ensure_ascii=False)):
+             out2 = director.start_turn(self.principal, dp["id"], conv["id"], text="y", mode="adapt")
+@@ -258,35 +255,37 @@ class M3ServicesTest(unittest.TestCase):
+ 
+     def test_apply_proposal_atomic_batch_409(self):
+         """M3-r1 M3-03：整批套用原子——第二項衝突 → 409（conflicts 逐項）、
+-        applied=[] 且第一項（新實體）確實未落盤。"""
++        applied=[] 且第一項（base 相符的更新）確實未落盤。"""
+         dp = self._dp()
+         conv = director.create_conversation(self.principal, dp["id"])
+         director.upsert_entity(self.principal, dp["id"], "shots",
+                                {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
++        director.upsert_entity(self.principal, dp["id"], "shots",
++                               {"shot_id": "sh_aaaaaaaaaaaa", "title": "將被衝突"})
+         envelope = {"response_type": "proposal", "text": "",
+                     "proposal": {"shots": [
+-                        {"shot_id": "sh_aaaaaaaaaaaa", "title": "新鏡"},
+-                        {"shot_id": "sh_0123456789ab", "title": "提案鏡"}]}}
++                        {"shot_id": "sh_0123456789ab", "title": "提案改"},
++                        {"shot_id": "sh_aaaaaaaaaaaa", "title": "提案改二"}]}}
+         with mock.patch("reach_video.providers.chat",
+                         return_value=json.dumps(envelope, ensure_ascii=False)):
+             out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+             _wait_turn(dp["id"], conv["id"], out["turn_id"])
+-        # 提案後人工改既有鏡 → 第二項 base 衝突
++        # 提案後人工改第二項 → base 衝突
+         director.upsert_entity(self.principal, dp["id"], "shots",
+-                               {"shot_id": "sh_0123456789ab", "title": "人工修改"},
++                               {"shot_id": "sh_aaaaaaaaaaaa", "title": "人工修改"},
+                                expected_revision=0)
+         rev0 = director.get_project(self.principal, dp["id"])["rev"]
+         with self.assertRaises(DirectorError) as ctx:
+             director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+         self.assertEqual(ctx.exception.status, 409)
+         conflicts = getattr(ctx.exception, "payload", {}).get("conflicts")
+-        self.assertEqual([(c.get("type"), c.get("shot_id")) for c in conflicts],
+-                         [("shots", "sh_0123456789ab")])
++        self.assertEqual([(c.get("type"), c.get("shot_id"), c.get("reason")) for c in conflicts],
++                         [("shots", "sh_aaaaaaaaaaaa", "revision_conflict")])
+         dp2 = director.get_project(self.principal, dp["id"])
+         self.assertEqual(dp2["rev"], rev0, "衝突批次必須零寫入")
+-        self.assertNotIn("sh_aaaaaaaaaaaa", [s["shot_id"] for s in dp2["shots"]],
+-                         "衝突時第一項不得落盤")
+         self.assertEqual([s["title"] for s in dp2["shots"] if s["shot_id"] == "sh_0123456789ab"],
++                         ["既有鏡"], "衝突時第一項不得落盤")
++        self.assertEqual([s["title"] for s in dp2["shots"] if s["shot_id"] == "sh_aaaaaaaaaaaa"],
+                          ["人工修改"])
+ 
+     def test_turn_context_snapshot_model_input(self):
+@@ -330,6 +329,86 @@ class M3ServicesTest(unittest.TestCase):
+         self.assertTrue(turn1.get("context_snapshot"))
+         self.assertEqual(turn1["context_snapshot"][-1]["content"], "FIRST")
+ 
++    def test_proposal_base_captured_at_turn_creation(self):
++        """M3-r2 M3-01：base 在建立 turn 當下擷取——模型等待期間的人工修改，
++        套用時必須 409（修正前：worker 完成時才取 base → 人工修改反被當成 base）。"""
++        import threading as _th
++        release = _th.Event()
++
++        def fake_chat(provider, model, messages, **kw):
++            release.wait(timeout=5)  # 模擬模型等待
++            return json.dumps({"response_type": "proposal", "text": "",
++                               "proposal": {"shots": [{"shot_id": "sh_0123456789ab",
++                                                       "title": "提案鏡"}]}},
++                              ensure_ascii=False)
++
++        dp = self._dp()
++        conv = director.create_conversation(self.principal, dp["id"])
++        director.upsert_entity(self.principal, dp["id"], "shots",
++                               {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
++        with mock.patch("reach_video.providers.chat", side_effect=fake_chat):
++            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
++            # 模型等待期間：人工把既有鏡改到 revision 1
++            director.upsert_entity(self.principal, dp["id"], "shots",
++                                   {"shot_id": "sh_0123456789ab", "title": "人工修改"},
++                                   expected_revision=0)
++            release.set()
++            _wait_turn(dp["id"], conv["id"], out["turn_id"])
++        with self.assertRaises(DirectorError) as ctx:
++            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
++        self.assertEqual(ctx.exception.status, 409)
++        conflicts = ctx.exception.payload.get("conflicts") or []
++        self.assertEqual(conflicts[0].get("base_revision"), 0, "base 必須是建立 turn 當下的 0")
++        self.assertEqual(conflicts[0].get("current_revision"), 1)
++        cur = director.get_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
++        self.assertEqual(cur["title"], "人工修改")
++
++    def test_apply_proposal_missing_base_stale_409(self):
++        """M3-r2 M3-01：proposal 缺 base（舊資料）→ 409 stale_proposal，不得套用。"""
++        dp = self._dp()
++        conv = director.create_conversation(self.principal, dp["id"])
++        with store.document_lock(director.NS, dp["id"]):
++            d = director._load(dp["id"])
++            c = d["conversations"][conv["id"]]
++            tid = director.new_id("turn")
++            now = director._now()
++            c.setdefault("turns", {})[tid] = {
++                "id": tid, "status": "done", "response_type": "proposal",
++                "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "舊提案"}]},
++                "request": {"text": "x", "mode": "original", "provider": None, "model": None,
++                            "attachment_name": ""},
++                "started_at": now, "finished_at": now}
++            store.save_document(director.NS, dp["id"], d)
++        with self.assertRaises(DirectorError) as ctx:
++            director.apply_proposal(self.principal, dp["id"], conv["id"], tid)
++        self.assertEqual(ctx.exception.status, 409)
++        self.assertEqual(ctx.exception.code, "stale_proposal")
++        dp2 = director.get_project(self.principal, dp["id"])
++        self.assertEqual(dp2["shots"], [], "缺 base 的舊提案不得套用")
++
++    def test_apply_proposal_deleted_target_409_no_revive(self):
++        """M3-r2 M3-01：目標實體已刪除 → 409 target_deleted，不得復活。"""
++        dp = self._dp()
++        conv = director.create_conversation(self.principal, dp["id"])
++        director.upsert_entity(self.principal, dp["id"], "shots",
++                               {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
++        envelope = {"response_type": "proposal", "text": "",
++                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "提案鏡"}]}}
++        with mock.patch("reach_video.providers.chat",
++                        return_value=json.dumps(envelope, ensure_ascii=False)):
++            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
++            _wait_turn(dp["id"], conv["id"], out["turn_id"])
++        director.delete_entity(self.principal, dp["id"], "shots", "sh_0123456789ab",
++                               expected_revision=0)
++        with self.assertRaises(DirectorError) as ctx:
++            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
++        self.assertEqual(ctx.exception.status, 409)
++        conflicts = ctx.exception.payload.get("conflicts") or []
++        self.assertEqual(conflicts[0].get("reason"), "target_deleted")
++        dp2 = director.get_project(self.principal, dp["id"])
++        self.assertNotIn("sh_0123456789ab", [s["shot_id"] for s in dp2["shots"]],
++                         "已刪除的目標不得被提案復活")
++
+     # ================= M3-2d（先測，2c 需 DB） =================
+     def test_singleton_revision_increments(self):
+         """M3-r1 M3-06：script／visual_bible 每次更新 revision＝鎖內既有值＋1（同清單實體）；
+diff --git a/tests/test_mail.py b/tests/test_mail.py
+index 6c8c756..159fc6f 100644
+--- a/tests/test_mail.py
++++ b/tests/test_mail.py
+@@ -18,11 +18,15 @@ ENV_ON = {"MAIL_ENABLED": "true", "SMTP_HOST": "smtp.example.test", "SMTP_PORT":
+           "SMTP_USER": "sender@example.test", "SMTP_PASSWORD": "  secret-pw  ",
+           "PUBLIC_BASE_URL": "http://127.0.0.1:35357"}
+ 
++TO_ADDRS_LOG: list = []  # FakeSMTP.send_message 收到的 to_addrs（_patch_smtp 每次清空）
++
+ 
+ def _patch_smtp():
+-    """patch reach_video.mailer 的 smtplib.SMTP；回 (mock class, sent_messages)。"""
++    """patch reach_video.mailer 的 smtplib.SMTP；回 (mock class, sent_messages)。
++    send_message 的 to_addrs 另記到 TO_ADDRS_LOG（斷言 send 恰以單一地址名單呼叫）。"""
+     import reach_video.mailer as m
+     sent = []
++    TO_ADDRS_LOG.clear()
+ 
+     class FakeSMTP:
+         def __init__(self, host, port, timeout=None):
+@@ -41,8 +45,9 @@ def _patch_smtp():
+         def login(self, user, password):
+             self.calls.append(("login", user, password))
+ 
+-        def send_message(self, msg):
++        def send_message(self, msg, to_addrs=None):
+             sent.append(msg)
++            TO_ADDRS_LOG.append(list(to_addrs or []))
+             self.calls.append(("send", msg["To"], msg["Subject"]))
+ 
+     return mock.patch.object(m.smtplib, "SMTP", FakeSMTP), sent
+@@ -141,6 +146,54 @@ class MailerTest(unittest.TestCase):
+         blob = repr(sent) + repr(self.audits)
+         self.assertNotIn("secret-pw", blob)
+ 
++    def test_send_message_single_addr_list(self):
++        """M3-r2：send_message 必須明確帶單一地址名單（不靠 msg['To'] 解析）。"""
++        smtp, sent = _patch_smtp()
++        with mock.patch.dict(os.environ, ENV_ON, clear=False):
++            with smtp:
++                self.m.send("to@example.test", "s", "b")
++        self.assertEqual(TO_ADDRS_LOG, [["to@example.test"]])
++
++    def test_multi_recipient_rejected_no_send(self):
++        """M3-r2：多地址／引號樣本 → failed、不寄、audit invalid_recipient。"""
++        samples = ["legit@example.com,root", "a@x.com;b@y.com",
++                   '"A" <a@x.com>, b@y.com', "a@x.com\nb@y.com"]
++        for to in samples:
++            with self.subTest(to=to):
++                smtp, sent = _patch_smtp()
++                with mock.patch.dict(os.environ, ENV_ON, clear=False):
++                    with smtp:
++                        r = self.m.send(to, "s", "b", purpose="invite")
++                self.assertEqual(r, "failed")
++                self.assertEqual(sent, [])
++                args = self.audits[-1][0]
++                self.assertEqual(args[0], "failed")
++                self.assertEqual(args[4], "invalid_recipient")
++
++    def test_assembly_exception_failed_not_raise(self):
++        """M3-r2：EmailMessage 組裝任何例外 → failed＋audit，不得 raise。"""
++        import reach_video.mailer as m
++        smtp, sent = _patch_smtp()
++        with mock.patch.dict(os.environ, ENV_ON, clear=False):
++            with smtp:
++                with mock.patch.object(m, "EmailMessage", side_effect=RuntimeError("boom")):
++                    r = self.m.send("to@example.test", "s", "b", purpose="invite")
++        self.assertEqual(r, "failed")
++        self.assertEqual(sent, [])
++        args = self.audits[-1][0]
++        self.assertEqual(args[0], "failed")
++        self.assertEqual(args[4], "RuntimeError")
++
++    def test_invalid_mail_from_disabled(self):
++        """M3-r2：MAIL_FROM 有設但不合法（含換行等）→ disabled（不寄）。"""
++        env = dict(ENV_ON)
++        env["MAIL_FROM"] = '"A" <a@x.com>\nb@x.com'
++        with mock.patch.dict(os.environ, env, clear=False):
++            smtp, sent = _patch_smtp()
++            with smtp:
++                self.assertEqual(self.m.send("to@example.test", "s", "b"), "disabled")
++        self.assertEqual(sent, [])
++
+ 
+ @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+ class MailRestTest(unittest.TestCase):
+@@ -227,6 +280,29 @@ class MailRestTest(unittest.TestCase):
+         self.assertEqual(rows[-1]["action"], "mail.failed")
+         self.assertEqual(rows[-1]["detail"].get("error"), "OSError")
+ 
++    def test_invite_multi_recipient_email_422(self):
++        """M3-r2：多位址 email → 邀請建立 422（不寄信、不建立）。"""
++        for email in ("legit@example.com,root", "a@x.com;b@y.com", '"A" <a@x.com>, b@y.com'):
++            with self.subTest(email=email):
++                r = self.c.post("/api/admin/invitations",
++                                json={"email": email, "role": "member"}, headers=H)
++                self.assertEqual(r.status_code, 422, r.get_json())
++
++    def test_invite_bad_mail_from_still_201(self):
++        """M3-r2：MAIL_FROM 不合法 → 邀請仍 201、回應含 token、mail=disabled。"""
++        env = dict(ENV_ON)
++        env["MAIL_FROM"] = '"A" <a@x.com>\nb@x.com'
++        smtp, sent = _patch_smtp()
++        with mock.patch.dict(os.environ, env, clear=False):
++            with smtp:
++                r = self.c.post("/api/admin/invitations",
++                                json={"email": "new5@example.com", "role": "member"}, headers=H)
++        self.assertEqual(r.status_code, 201, r.get_json())
++        body = r.get_json()
++        self.assertIn("token", body)
++        self.assertEqual(body["mail"], "disabled")
++        self.assertEqual(sent, [])
++
+     def test_invite_no_base_url_note_and_admin_hint(self):
+         env = {k: v for k, v in ENV_ON.items() if k != "PUBLIC_BASE_URL"}
+         smtp, sent = _patch_smtp()
+diff --git a/tests/test_providers_mock.py b/tests/test_providers_mock.py
+new file mode 100644
+index 0000000..0d07f02
+--- /dev/null
++++ b/tests/test_providers_mock.py
+@@ -0,0 +1,43 @@
++"""M3-r2：REACH_MOCK_CHAT 限定模式——只有 APP_ENV in ("development","test") 才生效；
++其他環境忽略該變數並照常呼叫 Provider（記一次 warning）。"""
++import os
++import unittest
++from unittest import mock
++
++
++class MockChatGatingTest(unittest.TestCase):
++    def _chat(self, provider="aliyun", model="m"):
++        from reach_video import providers
++        return providers.chat(provider, model, [{"role": "user", "content": "hi"}])
++
++    def test_mock_chat_active_in_development(self):
++        env = {"REACH_MOCK_CHAT": '{"response_type":"text","text":"canned"}',
++               "APP_ENV": "development"}
++        with mock.patch.dict(os.environ, env, clear=False):
++            self.assertEqual(self._chat(), '{"response_type":"text","text":"canned"}')  # chat 回原始字串
++
++    def test_mock_chat_active_in_test(self):
++        env = {"REACH_MOCK_CHAT": '{"response_type":"text","text":"canned"}',
++               "APP_ENV": "test"}
++        with mock.patch.dict(os.environ, env, clear=False):
++            self.assertEqual(self._chat(), '{"response_type":"text","text":"canned"}')  # chat 回原始字串
++
++    def test_mock_chat_ignored_in_production(self):
++        """APP_ENV=production：mock 變數被忽略，照常走 Provider（_post 恰好 1 次）。"""
++        from reach_video import providers
++        env = {"REACH_MOCK_CHAT": '{"response_type":"text","text":"canned"}',
++               "APP_ENV": "production"}
++        calls = []
++
++        def fake_post(provider, path, payload, timeout=None):
++            calls.append(1)
++            return {"choices": [{"message": {"content": "provider-reply"}}]}
++
++        with mock.patch.dict(os.environ, env, clear=False):
++            with mock.patch.object(providers, "_post", side_effect=fake_post):
++                self.assertEqual(self._chat(), "provider-reply")
++        self.assertEqual(len(calls), 1, "production 不得吃 canned 回覆，必須打 Provider")
++
++
++if __name__ == "__main__":
++    unittest.main()

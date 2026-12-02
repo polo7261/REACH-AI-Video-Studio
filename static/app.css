@@ -942,3 +942,134 @@ body.wb-immersive aside { display: none; }
 .btn-danger:hover { filter: brightness(1.08); }
 #wb-session-del { flex: none; }
 .wb-head .wb-head-field { min-width: 0; }
+
+/* ===== M3：AI Director V3（dv3）——三欄工作區／tabs／mobile 抽屜（≤760px） ===== */
+.dv3{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
+.dv3-list-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 16px}
+.dv3-list-bar h1{font-size:19px;margin:0}
+.dv3-list-actions{display:flex;gap:8px}
+.dv3-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.dv3-card{text-align:left;cursor:pointer}
+.dv3-card:hover{border-color:var(--line-hover)}
+.dv3-card p{margin:2px 0;font-size:12px}
+.dv3-empty{color:var(--muted);font-size:13px}
+
+.dv3-ws{display:grid;grid-template-columns:250px minmax(0,1fr) 260px;gap:14px;align-items:start}
+.dv3-side,.dv3-props{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius,10px);
+  padding:12px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 140px);overflow:auto}
+.dv3-side h2{font-size:14.5px;margin:2px 0}
+.dv3-side h3,.dv3-props h3{font-size:12px;color:var(--muted);margin:8px 0 4px;text-transform:none}
+.dv3-props h4{font-size:12px;margin:6px 0 4px}
+.dv3-proj-info p{margin:2px 0;font-size:12px}
+.dv3-conv-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted)}
+.dv3-convs{display:flex;flex-direction:column;gap:4px}
+.dv3-conv{display:flex;justify-content:space-between;gap:6px;align-items:center;width:100%;text-align:left;
+  background:none;border:1px solid transparent;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;
+  color:var(--fg);cursor:pointer}
+.dv3-conv:hover{border-color:var(--line-hover)}
+.dv3-conv.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.dv3-conv .muted{font-size:11px}
+.dv3-skill ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:12px}
+
+.dv3-mobile-nav{display:none;grid-column:1/-1}
+.dv3-center{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius,10px);
+  display:flex;flex-direction:column;min-height:calc(100vh - 140px)}
+.dv3-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dv3-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);
+  font:inherit;font-size:13px;padding:7px 10px;cursor:pointer}
+.dv3-tabs button:hover{color:var(--fg)}
+.dv3-tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+.dv3-pane{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.dv3-pane-bar{display:flex;align-items:center;gap:10px}
+.dv3-save-state{font-size:12px;color:var(--muted);min-height:1em}
+.dv3-rev{font-size:12px;color:var(--muted);margin-left:auto}
+
+/* 對話 */
+.dv3-pane#dv3-pane-chat{padding:0}
+.dv3-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:280px}
+.dv3-msg{max-width:78%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+.dv3-msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent,#0b1220)}
+.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line)}
+.dv3-msg.pending{opacity:.75}
+.dv3-turn-hint{font-size:11px;margin-top:4px}
+.dv3-actions{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
+.dv3-warn{font-size:12px;color:var(--warn,#d7a13d);margin:0}
+.dv3-composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
+.dv3-composer textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  color:var(--fg);font:inherit;font-size:13px;padding:8px;resize:vertical}
+.dv3-composer-bar{display:flex;align-items:center;gap:10px}
+.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dv3-mode select{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
+  font:inherit;font-size:12px;padding:3px 6px}
+.dv3-composer-bar #dv3-send{margin-left:auto}
+
+/* 表單元件 */
+.dv3-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:2px 0}
+.dv3-field input,.dv3-field textarea,.dv3-field select{background:var(--panel-2);border:1px solid var(--line);
+  border-radius:7px;color:var(--fg);font:inherit;font-size:13px;padding:6px 8px;width:100%}
+.dv3-check{display:flex;align-items:center;gap:6px;font-size:12.5px}
+
+/* 劇本 */
+.dv3-script-body{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  color:var(--fg);font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px;resize:vertical}
+.dv3-script-view{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px;white-space:pre-wrap;max-height:320px;overflow:auto}
+.dv3-shotlist{font-size:13px;color:var(--fg);padding-left:20px;margin:8px 0 0}
+.dv3-shotlist li{margin:4px 0}
+
+/* 分鏡／角色卡 */
+.dv3-shots,.dv3-cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.dv3-cast h4{grid-column:1/-1;margin:6px 0 0;font-size:12px;color:var(--muted)}
+.dv3-shot-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
+.dv3-shot-head strong{font-size:12.5px}
+.dv3-shot-head .muted{font-size:11px}
+.dv3-card .btn-danger,.dv3-entity .btn-danger{margin-top:6px}
+
+/* 匯入／差異 */
+.dv3-import-form{display:flex;flex-direction:column;gap:8px;max-width:520px}
+.dv3-receipts{display:flex;flex-direction:column;gap:8px}
+.dv3-receipt p{margin:4px 0 0;font-size:12px;word-break:break-all}
+.dv3-diff-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.dv3-diff-form .dv3-field{min-width:170px}
+.dv3-diff-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.dv3-diff-table th,.dv3-diff-table td{border:1px solid var(--line);padding:6px 8px;text-align:left;
+  vertical-align:top;word-break:break-all}
+.dv3-diff-table th{color:var(--muted);font-weight:500}
+
+/* 屬性面板 */
+.dv3-prop-block{display:flex;flex-direction:column;gap:6px}
+.dv3-prop-block p{margin:0;font-size:12px}
+.dv3-target-row{font-size:12px;color:var(--muted)}
+.dv3-tpl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.dv3-tpl-list li{display:flex;align-items:center;gap:6px;font-size:12.5px;justify-content:space-between}
+.dv3-tpl-list li span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dv3-hint{color:var(--muted)}
+
+/* 對話框（沿 wb-mask 模式；dv3-dialog 備用樣式） */
+.dv3-dialog{border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:12px;padding:16px;min-width:320px;max-width:520px}
+.dv3-dialog::backdrop{background:rgba(0,0,0,.45)}
+.dv3-dialog-body{display:flex;flex-direction:column;gap:8px}
+
+/* mobile ≤760px：抽屜模式 */
+.dv3-mobile-nav{display:none}
+@media (max-width:760px){
+  .dv3{padding:12px 12px 32px}
+  .dv3-ws{display:block}
+  .dv3-mobile-nav{display:flex;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel);margin-bottom:10px}
+  .dv3-mobile-nav button{flex:1;background:none;border:1px solid var(--line);border-radius:8px;
+    color:var(--muted);font:inherit;font-size:12.5px;padding:6px 4px;cursor:pointer}
+  .dv3-mobile-nav button.on{color:var(--fg);border-color:var(--accent)}
+  .dv3-side,.dv3-props{display:none;max-height:none;border-radius:0;border-left:0;border-right:0}
+  .dv3-ws[data-mview="side"] .dv3-side{display:flex}
+  .dv3-ws[data-mview="props"] .dv3-props{display:flex}
+  .dv3-ws[data-mview="side"] .dv3-center,
+  .dv3-ws[data-mview="props"] .dv3-center{display:none}
+  .dv3-ws[data-mview="center"] .dv3-side,.dv3-ws[data-mview="center"] .dv3-props{display:none}
+  .dv3-msgs{min-height:200px}
+}
+
+/* M3-6：Legacy 升級 banner */
+.dv3-upgrade.banner{display:flex;align-items:center;gap:10px;justify-content:space-between;
+  background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--accent);
+  border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px}

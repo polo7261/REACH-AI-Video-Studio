@@ -13,7 +13,7 @@
   const KIND = { text: "文字", image: "圖片", video: "影片", tts: "語音", music: "音樂" };
   const SCOPE = { cloud: "雲端", local: "地端" };
   const NUM = ["①", "②", "③", "④", "⑤", "⑥", "⑦"];
-  // 與 studio.js/canvas.js/workbench.js/director.js 同款 api()（外掛登入牆統一攔截）：
+  // 與 studio.js/canvas.js/workbench.js/director_legacy.js 同款 api()（外掛登入牆統一攔截）：
   // 401 且 body.code=login_required → 彈登入牆，登入成功後原地重送同一請求一次；
   // 並發 401 共享同一個登入等待（showAuth 只保留最後一個 callback）。
   let loginWait = null;

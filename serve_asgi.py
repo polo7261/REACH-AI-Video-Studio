@@ -20,9 +20,15 @@ from starlette.routing import Mount, Route
 
 from reach_mcp.server import McpAuthMiddleware, build_server
 from reach_video import config
+from reach_video.services import flags
 from reach_video.workspace import KNOWN_SCOPES
 
 PROTOCOL_VERSION = "2026-07-28"
+
+
+def _mcp_disabled(request: Request) -> JSONResponse:
+    """M2C-12 P2：MCP_REMOTE=off 時 /mcp 與 metadata 的固定 404（不洩漏端點存在）。"""
+    return JSONResponse({"error": "not_found"}, status_code=404)
 
 
 def _protected_resource_metadata(request: Request) -> JSONResponse:
@@ -44,16 +50,28 @@ def _flask_app():
 
 
 def build_root() -> Starlette:
-    server = build_server()
-    mcp_app = server.streamable_http_app(stateless_http=True, json_response=True)
-    # 取 SDK 組好的 /mcp Route endpoint（低層 ASGI callable）→ 外包 auth middleware
-    mcp_route = next(r for r in mcp_app.routes if getattr(r, "path", None) == "/mcp")
-    routes = [
-        Route("/.well-known/oauth-protected-resource", _protected_resource_metadata, methods=["GET"]),
-        Route("/mcp", McpAuthMiddleware(mcp_route.endpoint), methods=["GET", "POST", "DELETE"]),
-        Mount("/", app=a2wsgi.WSGIMiddleware(_flask_app())),
-    ]
-    return Starlette(routes=routes, lifespan=mcp_app.router.lifespan_context)
+    routes: list = []
+    mcp_on = flags.mcp_remote()  # M2C-12 P2：flag 讀取點唯一（此處）；關閉時 /mcp 與
+    # /.well-known/oauth-protected-resource 一併不掛載（→ 404，不洩漏端點存在）
+    lifespan = None
+    if mcp_on:
+        server = build_server()
+        mcp_app = server.streamable_http_app(stateless_http=True, json_response=True)
+        # 取 SDK 組好的 /mcp Route endpoint（低層 ASGI callable）→ 外包 auth middleware
+        mcp_route = next(r for r in mcp_app.routes if getattr(r, "path", None) == "/mcp")
+        routes = [
+            Route("/.well-known/oauth-protected-resource", _protected_resource_metadata, methods=["GET"]),
+            Route("/mcp", McpAuthMiddleware(mcp_route.endpoint), methods=["GET", "POST", "DELETE"]),
+        ]
+        lifespan = mcp_app.router.lifespan_context
+    else:
+        # 不落進 Flask 的 Mount（否則 POST /mcp 會吃 CSRF 403 而非 404）
+        routes = [
+            Route("/.well-known/oauth-protected-resource", _mcp_disabled, methods=["GET"]),
+            Route("/mcp", _mcp_disabled, methods=["GET", "POST", "DELETE"]),
+        ]
+    routes.append(Mount("/", app=a2wsgi.WSGIMiddleware(_flask_app())))
+    return Starlette(routes=routes, lifespan=lifespan)
 
 
 root = build_root()

@@ -14,6 +14,56 @@ from flask import Blueprint, Flask, g, jsonify, redirect, render_template, reque
 from . import db, service, tokens as iam_tokens
 from .service import IamError
 
+
+# ------------------------------------------------------------------ M3-r1 G：郵件本文組裝
+def _mail_invite(email: str, token: str, days: int) -> str:
+    """邀請信：token 進信件本文；audit／回應不新增 token（既有回應欄位保留）。
+
+    程式中唯一的兌換面是 POST /api/auth/redeem（無前端兌換頁）——信中註明該端點；
+    PUBLIC_BASE_URL 未設定 → 不附任何連結，改提示向管理員索取（audit 註記 no_base_url）。"""
+    from reach_video import mailer
+    base = mailer.base_url()
+    if base:
+        text = (f"您受邀使用 REACH。\n\n"
+                f"邀請 token（{days} 天內有效）：\n{token}\n\n"
+                f"兌換方式：POST {base}/api/auth/redeem\n"
+                f"（JSON 內容：token、password、display_name）\n\n"
+                f"若非您本人操作請忽略此信。")
+        note = ""
+    else:
+        text = ("您受邀使用 REACH。\n"
+                "請向管理員索取兌換連結與操作方式。")
+        note = "no_base_url"
+    return mailer.send(email, "REACH 邀請", text, purpose="invite", note=note)
+
+
+def _mail_reset(email: str, token: str) -> str:
+    """重設密碼信：token 1 小時有效（create_reset 的 expires）——信中註明。"""
+    from reach_video import mailer
+    base = mailer.base_url()
+    if base:
+        text = (f"您的 REACH 密碼已由管理員重設。\n\n"
+                f"重設 token（1 小時內有效）：\n{token}\n\n"
+                f"兌換方式：POST {base}/api/auth/redeem\n"
+                f"（JSON 內容：token、password）\n\n"
+                f"若非您本人操作請立即聯絡管理員。")
+        note = ""
+    else:
+        text = ("您的 REACH 密碼已由管理員重設。\n"
+                "請向管理員索取重設連結與操作方式。")
+        note = "no_base_url"
+    return mailer.send(email, "REACH 密碼重設", text, purpose="reset", note=note)
+
+
+def _mail_register_notice(email: str) -> str:
+    """註冊申請通知（給 active Owner/Admin）：無連結無 token。"""
+    from reach_video import mailer
+    return mailer.send_many(
+        service.active_admin_emails(),
+        "REACH 新帳號申請",
+        f"有新的註冊申請：{email}\n請至管理介面核准或拒絕。",
+        purpose="register_notice")
+
 COOKIE = "reach_session"
 # 匿名可存取的「公開」端點（Public Allowlist）：登入／註冊／兌換，以及服務行銷／文件／設定頁需要的唯讀資料。
 # 其餘 /api/* 一律 default-deny（需登入）。
@@ -280,7 +330,9 @@ def register():
         return jsonify({"error": "CSRF 檢查失敗"}), 403
     b = _body()
     service.register(b.get("email", ""), b.get("password", ""), b.get("display_name", ""), _ip())
-    return jsonify({"ok": True, "message": "已送出申請，管理員核准後即可登入"}), 202
+    # M3-r1 G：通知 active Owner/Admin（無連結無 token）；回應保留既有欄位＋mail
+    return jsonify({"ok": True, "message": "已送出申請，管理員核准後即可登入",
+                    "mail": _mail_register_notice(b.get("email", ""))}), 202
 
 
 @bp.post("/api/auth/logout")
@@ -420,12 +472,21 @@ def admin_invite():
     if denied:
         return denied
     b = _body()
-    return jsonify(service.create_invitation(g.user, b.get("email", ""), b.get("role", "member"), _ip())), 201
+    r = service.create_invitation(g.user, b.get("email", ""), b.get("role", "member"), _ip())
+    # M3-r1 G：邀請信（create_invitation 的交易已提交後才寄）
+    r["mail"] = _mail_invite(r["email"], r["token"], r["expires_in_days"])
+    return jsonify(r), 201
 
 
 @bp.post("/api/admin/users/<int:uid>/reset")
 def admin_reset(uid: int):
-    return _need_admin() or (jsonify(service.create_reset(g.user, uid, _ip())), 201)
+    denied = _need_admin()
+    if denied:
+        return denied
+    r = service.create_reset(g.user, uid, _ip())
+    # M3-r1 G：重設密碼信（交易已提交後才寄；信中註明 1 小時有效）
+    r["mail"] = _mail_reset(r["email"], r["token"])
+    return jsonify(r), 201
 
 
 @bp.get("/api/admin/audit")

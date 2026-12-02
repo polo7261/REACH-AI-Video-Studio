@@ -65,6 +65,29 @@ class AsgiRootTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(body["scopes_supported"])
         self.assertIn("header", body["bearer_methods_supported"])
 
+    async def test_mcp_remote_flag_off_404(self):
+        """M2C-12 P2：MCP_REMOTE=off → /mcp 與 protected-resource metadata 都不掛載（404）。"""
+        with mock.patch.dict(os.environ, {"MCP_REMOTE": "false"}):
+            root = self.serve.build_root()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=root),
+                                     base_url="http://127.0.0.1:35353") as c:
+            r1 = await c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+            r2 = await c.get("/.well-known/oauth-protected-resource")
+            # 一般頁面不受影響（Flask 仍服務）
+            r3 = await c.get("/")
+        self.assertEqual(r1.status_code, 404, r1.text[:200])
+        self.assertEqual(r2.status_code, 404, r2.text[:200])
+        self.assertEqual(r3.status_code, 200, r3.text[:200])
+
+    async def test_mcp_remote_flag_on_requires_token(self):
+        """M2C-12 P2：MCP_REMOTE=on（明確）→ /mcp 掛載、未帶 token 401。"""
+        with mock.patch.dict(os.environ, {"MCP_REMOTE": "true"}):
+            root = self.serve.build_root()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=root),
+                                     base_url="http://127.0.0.1:35353") as c:
+            r = await c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(r.status_code, 401, r.text[:200])
+
     async def test_mcp_rejects_bad_token(self):
         r = await self.c.post("/mcp", headers={"Authorization": "Bearer wrong"},
                               json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})

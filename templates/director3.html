@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% set active = "director" %}
+{% set main_class = "full" %}
+{% block title %}AI 導演 V3{% endblock %}
+{% block content %}
+<div class="dv3" id="dv3">
+  <!-- 列表檢視 -->
+  <section class="dv3-list" id="dv3-list">
+    <header class="dv3-list-bar">
+      <h1 data-i18n="dv3.listTitle">導演專案</h1>
+      <div class="dv3-list-actions">
+        <button type="button" class="ghost small" id="dv3-import-legacy" data-i18n="dv3.fromLegacy">從 Legacy 對話升級</button>
+        <button type="button" class="primary small" id="dv3-new" data-i18n="dv3.newProject">新增導演專案</button>
+      </div>
+    </header>
+    <div class="dv3-cards" id="dv3-cards" aria-live="polite"></div>
+    <p class="dv3-empty hidden" id="dv3-empty" data-i18n="dv3.empty">還沒有導演專案——新增一個，或從 Legacy 對話升級。</p>
+  </section>
+
+  <!-- 工作區檢視（三欄） -->
+  <section class="dv3-ws hidden" id="dv3-ws" data-mview="center">
+    <div class="dv3-mobile-nav" id="dv3-mobile-nav">
+      <button type="button" data-mview="side" data-i18n="dv3.mSide">專案</button>
+      <button type="button" data-mview="center" class="on" data-i18n="dv3.mCenter">工作區</button>
+      <button type="button" data-mview="props" data-i18n="dv3.mProps">屬性</button>
+    </div>
+    <aside class="dv3-side" id="dv3-side">
+      <div class="dv3-side-head">
+        <button type="button" class="ghost small" id="dv3-back" data-i18n="dv3.back">← 專案列表</button>
+      </div>
+      <div class="dv3-proj-info" id="dv3-proj-info"></div>
+      <div class="dv3-conv-head">
+        <span data-i18n="dv3.conversations">對話</span>
+        <button type="button" class="icon-btn sm" id="dv3-conv-new" title="新對話" aria-label="新對話">＋</button>
+      </div>
+      <nav class="dv3-convs" id="dv3-convs" aria-label="對話列表"></nav>
+      <div class="dv3-skill" id="dv3-skill">
+        <h3 data-i18n="dv3.skills">Skill 狀態</h3>
+        <ul id="dv3-skill-list"></ul>
+      </div>
+    </aside>
+
+    <div class="dv3-center" id="dv3-center">
+      <nav class="dv3-tabs" id="dv3-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="chat" class="on" data-i18n="dv3.tabChat">對話</button>
+        <button type="button" role="tab" data-tab="script" data-i18n="dv3.tabScript">劇本</button>
+        <button type="button" role="tab" data-tab="shots" data-i18n="dv3.tabShots">分鏡</button>
+        <button type="button" role="tab" data-tab="cast" data-i18n="dv3.tabCast">角色場景</button>
+        <button type="button" role="tab" data-tab="preview" data-i18n="dv3.tabPreview">預覽</button>
+        <button type="button" role="tab" data-tab="import" data-i18n="dv3.tabImport">匯入摘要</button>
+        <button type="button" role="tab" data-tab="diff" data-i18n="dv3.tabDiff">版本差異</button>
+      </nav>
+
+      <div class="dv3-pane" id="dv3-pane-chat">
+        <div class="dv3-msgs" id="dv3-msgs" aria-live="polite"></div>
+        <form class="dv3-composer" id="dv3-composer">
+          <textarea id="dv3-input" rows="2" placeholder="輸入指示…" data-i18n-ph="dv3.inputPh"></textarea>
+          <div class="dv3-composer-bar">
+            <label class="dv3-mode"><span data-i18n="dv3.mode">模式</span>
+              <select id="dv3-mode-sel" aria-label="模式">
+                <option value="original" data-i18n="dv3.modeOriginal">原創</option>
+                <option value="adapt" data-i18n="dv3.modeAdapt">改編</option>
+                <option value="direct" data-i18n="dv3.modeDirect">直導</option>
+              </select>
+            </label>
+            <span class="dv3-save-state" id="dv3-turn-state" aria-live="polite"></span>
+            <button type="submit" class="primary small" id="dv3-send" data-i18n="dv3.send">送出</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="dv3-pane hidden" id="dv3-pane-script">
+        <div class="dv3-pane-bar">
+          <span class="dv3-save-state" id="dv3-script-state" aria-live="polite"></span>
+          <span class="dv3-rev" id="dv3-script-rev"></span>
+        </div>
+        <label class="dv3-field"><span data-i18n="dv3.scriptFormat">格式</span>
+          <input id="dv3-script-format" value="script_v1" readonly>
+        </label>
+        <textarea class="dv3-script-body" id="dv3-script-body" rows="20" spellcheck="false"
+                  placeholder="FADE IN…" data-i18n-ph="dv3.scriptPh"></textarea>
+      </div>
+
+      <div class="dv3-pane hidden" id="dv3-pane-shots">
+        <div class="dv3-pane-bar">
+          <button type="button" class="ghost small" id="dv3-shot-add" data-i18n="dv3.addShot">新增鏡頭</button>
+          <span class="dv3-save-state" id="dv3-shots-state" aria-live="polite"></span>
+        </div>
+        <div class="dv3-shots" id="dv3-shots"></div>
+      </div>
+
+      <div class="dv3-pane hidden" id="dv3-pane-cast">
+        <div class="dv3-pane-bar">
+          <button type="button" class="ghost small" id="dv3-char-add" data-i18n="dv3.addChar">新增角色</button>
+          <button type="button" class="ghost small" id="dv3-scene-add" data-i18n="dv3.addScene">新增場景</button>
+          <span class="dv3-save-state" id="dv3-cast-state" aria-live="polite"></span>
+        </div>
+        <div class="dv3-cast" id="dv3-cast"></div>
+      </div>
+
+      <div class="dv3-pane hidden" id="dv3-pane-preview">
+        <div class="dv3-preview" id="dv3-preview"></div>
+      </div>
+
+      <div class="dv3-pane hidden" id="dv3-pane-import">
+        <form class="dv3-import-form" id="dv3-import-form">
+          <label class="dv3-field"><span data-i18n="dv3.importFile">上傳 .zip（內含 package.json）</span>
+            <input type="file" id="dv3-import-zip" accept=".zip">
+          </label>
+          <label class="dv3-field"><span data-i18n="dv3.importJson">或貼上 package.json</span>
+            <textarea id="dv3-import-json" rows="6" spellcheck="false"></textarea>
+          </label>
+          <label class="dv3-check"><input type="checkbox" id="dv3-import-dry"> <span data-i18n="dv3.importDry">先模擬（dry run）</span></label>
+          <button type="submit" class="primary small" data-i18n="dv3.importRun">匯入</button>
+        </form>
+        <div class="dv3-receipts" id="dv3-receipts"></div>
+      </div>
+
+      <div class="dv3-pane hidden" id="dv3-pane-diff">
+        <div class="dv3-diff-form">
+          <label class="dv3-field"><span data-i18n="dv3.diffEntity">實體</span>
+            <select id="dv3-diff-entity" aria-label="實體"></select>
+          </label>
+          <label class="dv3-field"><span data-i18n="dv3.diffRevA">版本 A</span>
+            <input type="number" id="dv3-diff-a" min="0" value="0">
+          </label>
+          <label class="dv3-field"><span data-i18n="dv3.diffRevB">版本 B（空＝現值）</span>
+            <input type="number" id="dv3-diff-b" min="0" placeholder="—">
+          </label>
+          <button type="button" class="ghost small" id="dv3-diff-run" data-i18n="dv3.diffRun">比對</button>
+        </div>
+        <table class="dv3-diff-table" id="dv3-diff-table"></table>
+      </div>
+    </div>
+
+    <aside class="dv3-props" id="dv3-props">
+      <h3 data-i18n="dv3.props">屬性與工具</h3>
+      <div class="dv3-prop-block" id="dv3-target"></div>
+      <div class="dv3-prop-block">
+        <h4 data-i18n="dv3.templates">範本（workspace）</h4>
+        <button type="button" class="ghost small" id="dv3-tpl-save-char" data-i18n="dv3.tplSaveChar">存角色為範本</button>
+        <button type="button" class="ghost small" id="dv3-tpl-save-vb" data-i18n="dv3.tplSaveVb">存 Visual Bible 為範本</button>
+        <ul class="dv3-tpl-list" id="dv3-tpl-list"></ul>
+      </div>
+      <div class="dv3-prop-block">
+        <h4 data-i18n="dv3.facts">事實確認</h4>
+        <p class="dv3-hint" data-i18n="dv3.factsHint">在分鏡／角色卡上對 fact 來源按「已核實」。</p>
+      </div>
+    </aside>
+  </section>
+
+  <dialog class="dv3-dialog" id="dv3-dialog">
+    <form method="dialog" class="dv3-dialog-body" id="dv3-dialog-body"></form>
+  </dialog>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('director3.js') }}"></script>{% endblock %}

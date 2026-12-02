@@ -26,9 +26,23 @@ def load_schema(path: Path | None = None) -> dict:
 
 
 class Validator:
-    def __init__(self, schema: dict):
+    def __init__(self, schema: dict, base_dir: Path | None = None):
         self.root = schema
         self.defs = schema.get("$defs") or schema.get("definitions") or {}
+        self.base_dir = Path(base_dir) if base_dir else SCHEMA_PATH.parent
+        self._doc_cache: dict = {}
+
+    def errors_for(self, inst: Any, subschema: dict) -> list[str]:
+        """M3-r1 M3-02：對單一子 schema 驗證，回錯誤清單（不 raise）。"""
+        errors: list[str] = []
+        self._check(inst, subschema, "#", errors)
+        return errors
+
+    def _sibling(self, fname: str) -> dict:
+        if fname not in self._doc_cache:
+            self._doc_cache[fname] = json.loads(
+                (self.base_dir / fname).resolve().read_text(encoding="utf-8"))
+        return self._doc_cache[fname]
 
     def validate(self, instance: Any) -> None:
         errors: list[str] = []
@@ -47,6 +61,14 @@ class Validator:
         if ref.startswith("#/$defs/"):
             key = ref[len("#/$defs/"):].split("/")[0]
             return self.defs.get(key, {})
+        # M3-r1 M3-02：相對（跨檔）引用，如 "../production-package/1.json#/$defs/shot"
+        if "#" in ref:
+            fname, frag = ref.split("#", 1)
+            if fname:
+                doc = self._sibling(fname)
+                if frag.startswith("/$defs/"):
+                    key = frag[len("/$defs/"):].split("/")[0]
+                    return doc.get("$defs", {}).get(key, {})
         return {}
 
     def _check(self, inst: Any, schema: Any, path: str, errors: list[str]) -> None:

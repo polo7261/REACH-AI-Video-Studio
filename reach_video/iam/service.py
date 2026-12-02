@@ -56,7 +56,10 @@ def digest(token: str) -> str:
 
 def normalize_email(raw: str) -> str:
     email = (raw or "").strip().lower()
-    if not email.isascii() or not EMAIL_RE.fullmatch(email):
+    # M3-r2：多位址／顯示名稱字元（, ; < > 引號）→ 422（語義是「多個值」而非單純格式錯）
+    if not email.isascii() or any(c in email for c in ",;<>\"'"):
+        raise IamError("Email 格式不正確（不可含多位址或 , ; < > 引號）", 422)
+    if not EMAIL_RE.fullmatch(email):
         raise IamError("Email 格式不正確")
     return email
 
@@ -80,6 +83,14 @@ def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: s
         (actor_id, action, target, ip, json.dumps(detail or {}, ensure_ascii=False)),
     )
     return cur.fetchone()["id"]
+
+
+def active_admin_emails() -> list[str]:
+    """M3-r1 G：active 的 Owner/Admin emails（register 申請通知收件人）。"""
+    with db.tx() as cur:
+        cur.execute("SELECT email FROM users WHERE status = 'active' AND system_role IN ('owner', 'admin')"
+                    " ORDER BY id")
+        return [r["email"] for r in cur.fetchall()]
 
 
 def public_user(row: dict) -> dict:
