@@ -163,21 +163,32 @@ class M3ServicesTest(unittest.TestCase):
         self.assertEqual(shot.get("origin"), "user")
         self.assertIsNone(shot.get("provenance"))
 
-    def test_apply_proposal_conflict_goes_to_skipped(self):
+    def test_apply_proposal_stale_base_revision_not_overwrite(self):
+        """M3-r1 M3-01：proposal 產生時記錄各目標 base_revision；套用時逐一比對，
+        舊提案覆寫新人工修改 → 衝突（不得以最新 rev 自動覆寫）。"""
         dp = self._dp()
         conv = director.create_conversation(self.principal, dp["id"])
         director.upsert_entity(self.principal, dp["id"], "shots",
                                {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
         envelope = {"response_type": "proposal", "text": "",
-                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "衝突鏡",
-                                            "revision": 99}]}}
+                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "提案鏡"}]}}
         with mock.patch("reach_video.providers.chat",
                         return_value=json.dumps(envelope, ensure_ascii=False)):
             out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
             _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        # turn 內有記錄 base_revision（提案當下既有鏡 revision=0——建立時為 0）
+        turn = director.get_turn(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(turn.get("proposal_base"), {"shots": {"sh_0123456789ab": 0}})
+        # 提案後人工改了同一鏡（revision 1）
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "人工修改"},
+                               expected_revision=0)
         applied = director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertNotIn("shots", applied["applied"])
         self.assertEqual(applied["skipped"], [{"type": "shots", "shot_id": "sh_0123456789ab",
                                                "reason": "revision_conflict"}])
+        cur = director.get_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
+        self.assertEqual(cur["title"], "人工修改", "舊提案不得以最新 rev 自動覆寫")
 
     # ================= M3-2d（先測，2c 需 DB） =================
     def test_singleton_revision_increments(self):

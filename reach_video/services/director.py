@@ -552,6 +552,10 @@ def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str
                         "parse_warning"):
                 if envelope.get(key) is not None:
                     turn[key] = envelope[key]
+            # M3-r1 M3-01：proposal 產生當下記錄各目標 base_revision（singleton＝現值
+            # revision、既有實體＝鎖內現值 revision）；套用時逐一比對，不得以最新 rev 覆寫。
+            if isinstance(envelope.get("proposal"), dict) and envelope["proposal"]:
+                turn["proposal_base"] = _snapshot_proposal_base(dp, envelope["proposal"])
             now = _now()
             # 使用者訊息已在 start_turn 落盤；此處只補 assistant 回覆
             conv["messages"].append(
@@ -601,6 +605,83 @@ def parse_envelope(content: str) -> dict:
 
 
 _PROPOSAL_TYPES = ("script", "shots", "characters", "scenes", "visual_bible")
+_PROPOSAL_ID_FIELD = {"shots": "shot_id", "characters": "character_id", "scenes": "scene_id"}
+
+
+def _snapshot_proposal_base(dp: dict, proposal: dict) -> dict:
+    """M3-r1 M3-01：在（鎖內）現值上記錄 proposal 各目標的 base_revision。
+
+    - script／visual_bible：base＝現值 revision（None/缺 → 0）。
+    - 陣列實體：帶 id 且存在 → base＝該實體現值 revision；新實體（無 id 或不存在）不記錄
+     （套用時視為建立，無衝突可能）。"""
+    base: dict = {}
+    for skey in ("script", "visual_bible"):
+        if isinstance(proposal.get(skey), dict):
+            old = dp.get(skey)
+            base[skey] = int((old or {}).get("revision") or 0)
+    for btype, idf in _PROPOSAL_ID_FIELD.items():
+        items = proposal.get(btype)
+        if not isinstance(items, list):
+            continue
+        container = dp.get(btype) or []
+        cur_map = {e.get(idf): int(e.get("revision") or 0) for e in container if isinstance(e, dict)}
+        for item in items:
+            if isinstance(item, dict) and item.get(idf) and item[idf] in cur_map:
+                base.setdefault(btype, {})[item[idf]] = cur_map[item[idf]]
+    return base
+
+
+def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
+                        wanted: list) -> list[dict]:
+    """M3-r1 M3-01/M3-03：逐一比對提案目標的 base_revision；回衝突清單（空＝可套用）。
+
+    base 優先序：turn 記錄的 proposal_base ＞ 提案實體自帶 revision ＞（無 id）建立。"""
+    conflicts: list[dict] = []
+    pb = proposal_base or {}
+    for btype in wanted:
+        payload = proposal.get(btype)
+        if payload in (None, [], {}, ""):
+            continue
+        if btype in ("script", "visual_bible"):
+            if isinstance(payload, dict) and btype in pb:
+                old = dp.get(btype)
+                cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
+                if int(pb[btype]) != cur:
+                    conflicts.append({"type": btype, "base_revision": int(pb[btype]),
+                                      "current_revision": cur, "reason": "revision_conflict"})
+            continue
+        container = dp.get(btype) or []
+        cur_map = {e.get(idf): int(e.get("revision") or 0)
+                   for e in container if isinstance(e, dict)}
+        for item in (payload if isinstance(payload, list) else []):
+            if not isinstance(item, dict):
+                conflicts.append({"type": btype, "reason": "invalid_entity"})
+                continue
+            idf = _PROPOSAL_ID_FIELD.get(btype, "")
+            eid = item.get(idf)
+            if not eid:
+                continue  # 建立新實體
+            if btype in pb and isinstance(pb[btype], dict) and eid in pb[btype]:
+                base = int(pb[btype][eid])
+            elif item.get("revision") is not None:
+                base = int(item["revision"])
+            else:
+                base = cur_map.get(eid, 0)  # 提案未記錄（相容 M2 舊提案）：以現值為 base
+            if eid in cur_map and base != cur_map[eid]:
+                conflicts.append({"type": btype, idf: eid, "base_revision": base,
+                                  "current_revision": cur_map[eid], "reason": "revision_conflict"})
+    return conflicts
+
+
+def _base_exp(block_type: str, entity: dict, pbase: Optional[dict]) -> Optional[int]:
+    """M3-r1 M3-01：套用單一實體時的 expected_revision——turn 記錄的 base 優先，
+    其次提案實體自帶 revision；新實體（無 id）→ None（建立）。"""
+    idf = _PROPOSAL_ID_FIELD.get(block_type, "")
+    eid = entity.get(idf)
+    if eid and pbase and isinstance(pbase.get(block_type), dict) and eid in pbase[block_type]:
+        return int(pbase[block_type][eid])
+    exp = entity.get("revision")
+    return None if exp is None else int(exp)
 
 
 def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
@@ -616,6 +697,7 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
     proposal = turn.get("proposal") or {}
     if not isinstance(proposal, dict):
         raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
+    pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
     wanted = list(_PROPOSAL_TYPES) if types is None else [t for t in _PROPOSAL_TYPES if t in types]
     applied: list[str] = []
     skipped: list[dict] = []
@@ -627,6 +709,12 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
         try:
             if block_type in ("script", "visual_bible"):
                 dp = get_project(principal, dp_id)
+                # M3-01：singleton 以提案當下 base 比對現值——不符即衝突，不得自動覆寫
+                if pbase and block_type in pbase:
+                    old = dp.get(block_type)
+                    cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
+                    if int(pbase[block_type]) != cur:
+                        raise RevisionConflict(cur)
                 value = dict(payload or {})
                 prov = value.get("provenance") or {}
                 if not prov.get("origin"):
@@ -637,19 +725,17 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
                 applied.append(block_type)
             else:
                 items = list(payload)
+                idf = _PROPOSAL_ID_FIELD.get(block_type, "")
                 for entity in items:
                     entity = dict(entity)
                     prov = entity.get("provenance") or {}
                     if not prov.get("origin"):
                         prov["origin"] = "ai_chat"
                     entity["provenance"] = prov
-                    exp = entity.get("revision")
                     upsert_entity(principal, dp_id, block_type, entity,
-                                  expected_revision=None if exp is None else int(exp))
+                                  expected_revision=_base_exp(block_type, entity, pbase))
                 applied.append(block_type)
         except RevisionConflict:
-            id_fields = {"shots": "shot_id", "characters": "character_id", "scenes": "scene_id"}
-            idf = id_fields.get(block_type)
             for entity in (proposal.get(block_type) or []):
                 skipped.append({"type": block_type,
                                 **({idf: entity.get(idf)} if idf else {}),
