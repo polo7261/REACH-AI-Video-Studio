@@ -9,6 +9,7 @@ import base64
 import functools
 import json
 import os
+import sys
 import time
 from typing import Any
 
@@ -203,12 +204,14 @@ def _minimax_ok(provider: str, body: dict) -> dict:
 # ---------------------------------------------------------------- text
 def _mock_chat_reply(canned: str, messages: list[dict]) -> str:
     """REACH_MOCK_CHAT 的值：JSON envelope 字串，或 {使用者訊息: envelope} 分派表
-    （依最後一則 user 訊息選取，找不到 key 時用第一個值）。"""
+    （依最後一則 user 訊息選取）。含 response_type 的 dict 視為單一 envelope，原樣回傳。"""
     try:
         parsed = json.loads(canned)
     except ValueError:
         return canned
     if isinstance(parsed, dict):
+        if "response_type" in parsed:
+            return canned  # 單一 envelope（不是分派表）
         last_user = next((m.get("content") for m in reversed(messages)
                           if m.get("role") == "user"), "")
         if last_user in parsed:
@@ -217,12 +220,30 @@ def _mock_chat_reply(canned: str, messages: list[dict]) -> str:
     return canned
 
 
+_MOCK_WARNED = False
+
+
+def _mock_chat_allowed() -> bool:
+    """M3-r2：REACH_MOCK_CHAT 僅在 APP_ENV ∈ {development, test} 生效；其他環境忽略
+    並照常呼叫 Provider（記一次 warning）。"""
+    global _MOCK_WARNED
+    canned = os.environ.get("REACH_MOCK_CHAT")
+    if not canned:
+        return False
+    env = os.environ.get("APP_ENV", "").strip().lower()
+    if env in ("development", "test"):
+        return True
+    if not _MOCK_WARNED:
+        _MOCK_WARNED = True
+        print("providers: REACH_MOCK_CHAT 已忽略（APP_ENV 非 development/test）", file=sys.stderr)
+    return False
+
+
 @_mark_gen
 def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800, timeout: int = TIMEOUT) -> str:
     # 除錯／e2e 用：REACH_MOCK_CHAT 設了固定回覆時直接回傳（不打任何付費模型）。
-    canned = os.environ.get("REACH_MOCK_CHAT")
-    if canned:
-        return _mock_chat_reply(canned, messages)
+    if _mock_chat_allowed():
+        return _mock_chat_reply(os.environ["REACH_MOCK_CHAT"], messages)
     if provider == "minimax":
         body = _post(provider, "/text/chatcompletion_v2", {"model": model, "messages": messages, "max_tokens": max_tokens}, timeout=timeout)
         body = _minimax_ok(provider, body)
