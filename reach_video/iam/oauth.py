@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import http.client
 import ipaddress
 import json
 import secrets
@@ -181,57 +180,181 @@ def _resolve_public(host: str, deadline: float | None = None) -> str:
     raise OauthError("invalid_request", "client host 解析為保留位址", 400)
 
 
+class _DeadlineSocket:
+    """在**每次**阻塞 I/O 前重設 socket timeout；期限到 → TimeoutError（M2C-09 r4）。
+
+    connect、TLS handshake、status line／header、body 的每一次讀寫都必須經過它：
+    只在呼叫前檢查 deadline 不夠——`read()`／`recv()` 內部會多次讀，且 socket timeout
+    是「每次呼叫」的 idle 上限，slow-drip（每 20ms 吐 1 byte）可拖到期限之外。
+    """
+
+    def __init__(self, sock, deadline: float):
+        self._sock = sock
+        self._deadline = deadline
+
+    def remaining(self) -> float:
+        rem = self._deadline - time.monotonic()
+        if rem <= 0:
+            raise TimeoutError("deadline exceeded")
+        return rem
+
+    def _prep(self) -> None:
+        self._sock.settimeout(self.remaining())
+
+    def recv(self, n: int, *args):
+        self._prep()
+        return self._sock.recv(n, *args)
+
+    def recv_into(self, buf, *args):
+        self._prep()
+        return self._sock.recv_into(buf, *args)
+
+    def send(self, data, *args):
+        self._prep()
+        return self._sock.send(data, *args)
+
+    def sendall(self, data, *args):
+        self._prep()
+        return self._sock.sendall(data, *args)
+
+    def close(self) -> None:
+        self._sock.close()
+
+    def __getattr__(self, name):
+        return getattr(self._sock, name)
+
+
+def _remaining(deadline: float) -> float:
+    """距離 absolute deadline 的剩餘秒數；已過期 → TimeoutError。"""
+    rem = deadline - time.monotonic()
+    if rem <= 0:
+        raise TimeoutError("deadline exceeded")
+    return rem
+
+
+def _tls_flush(outgoing, sock: _DeadlineSocket) -> None:
+    data = outgoing.read()
+    if data:
+        sock.sendall(data)
+
+
+def _tls_handshake(tls, incoming, outgoing, sock: _DeadlineSocket) -> None:
+    """TLS handshake：讀寫都經過 deadline socket。
+
+    不用 `ctx.wrap_socket()`——它會 `detach()` 底層 socket，handshake 的讀取就繞過
+    Python 層的 socket 物件，無法套用總期限；改用 MemoryBIO 自己驅動。
+    """
+    while True:
+        try:
+            tls.do_handshake()
+            return
+        except ssl.SSLWantReadError:
+            _tls_flush(outgoing, sock)
+            data = sock.recv(4096)
+            if not data:
+                raise OSError("TLS handshake 中斷")
+            incoming.write(data)
+        except ssl.SSLWantWriteError:
+            _tls_flush(outgoing, sock)
+
+
+def _tls_write(tls, outgoing, sock: _DeadlineSocket, data: bytes) -> None:
+    tls.write(data)
+    _tls_flush(outgoing, sock)
+
+
+def _tls_read(tls, incoming, outgoing, sock: _DeadlineSocket, size: int) -> bytes:
+    while True:
+        try:
+            return tls.read(size)
+        except ssl.SSLWantReadError:
+            _tls_flush(outgoing, sock)
+            data = sock.recv(size)
+            if not data:
+                return b""
+            incoming.write(data)
+        except ssl.SSLWantWriteError:
+            _tls_flush(outgoing, sock)
+
+
+def _parse_head(head: bytes) -> tuple[int, dict]:
+    """解析 status line 與 headers（key 一律小寫）。"""
+    lines = head.decode("latin-1").split("\r\n")
+    parts = lines[0].split(" ", 2)
+    if len(parts) < 2 or not parts[1].isdigit():
+        raise OauthError("invalid_request", "client metadata 回應格式錯誤", 400)
+    status = int(parts[1])
+    headers: dict[str, str] = {}
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        name, _, value = line.partition(":")
+        headers[name.strip().lower()] = value.strip()
+    return status, headers
+
+
 def _pinned_https_get(ip: str, host: str, path: str, deadline: float | None = None):
     """以已驗證 IP 直連（SNI/Host 用原 host，防 DNS rebinding），回 (status, headers, body)。
 
-    只對 IP 建立連線，不使用 hostname 再解析。connect／TLS handshake／讀 header／讀 body
-    共用同一個 absolute deadline（與 DNS 同一總預算）；body 以 `read1` 分塊讀取，
-    **每塊前**重設 socket 期限並檢查剩餘時間（r3 M2C-09：`resp.read(n)` 會阻塞到
-    Content-Length 讀滿，slow-drip 每次 1 byte 就能繞過總期限）。
+    r4（M2C-09）：**所有**阻塞 I/O（connect、TLS handshake、status line／header、body）
+    都經過 `_DeadlineSocket`，每次呼叫前重設 timeout 並檢查同一個 absolute deadline；
+    只接受帶 `Content-Length`（≤64KB）的回應，`Transfer-Encoding: chunked` 一律拒絕
+    （metadata 很小，不需要 chunked → 直接消除 chunk-size／trailer 的路徑）；
+    成功返回前再檢查一次期限。
     """
     if deadline is None:
         deadline = time.monotonic() + _CID_DEADLINE_SECONDS
-
-    def _remaining() -> float:
-        r = deadline - time.monotonic()
-        if r <= 0:
-            raise OauthError("invalid_request", "client metadata 取得逾時", 400)
-        return r
-
     ctx = ssl.create_default_context()
+    raw = None
     try:
-        # connect 用剩餘預算；TLS handshake 沿用同一 socket 期限（wrap_socket 以
-        # socket 目前的 timeout 進行讀寫），故不必另設階段期限。
-        raw = socket.create_connection((ip, 443), timeout=_remaining())
-        tls = ctx.wrap_socket(raw, server_hostname=host)
-        conn = http.client.HTTPSConnection(host, timeout=_remaining(), context=ctx)
-        conn.sock = tls  # 注入已連線 socket（SNI=host），不觸發 connect()／二次 DNS
+        raw = socket.create_connection((ip, 443), timeout=_remaining(deadline))
+        sock = _DeadlineSocket(raw, deadline)
+        incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+        tls = ctx.wrap_bio(incoming, outgoing, server_hostname=host)
+        _tls_handshake(tls, incoming, outgoing, sock)
+        _tls_write(tls, outgoing, sock, (
+            f"GET {path} HTTP/1.1\r\nHost: {host}\r\n"
+            "Accept: application/json\r\nUser-Agent: REACH-OAuth-AS/1.0\r\n"
+            "Connection: close\r\n\r\n").encode())
+        buf = bytearray()
+        while b"\r\n\r\n" not in buf:
+            chunk = _tls_read(tls, incoming, outgoing, sock, 4096)
+            if not chunk:
+                raise OSError("client metadata 回應標頭未收齊")
+            buf += chunk
+            if len(buf) > 16 * 1024:
+                raise OauthError("invalid_request", "client metadata 標頭過大", 400)
+        head, _, rest = bytes(buf).partition(b"\r\n\r\n")
+        status, headers = _parse_head(head)
+        if headers.get("transfer-encoding"):
+            raise OauthError("invalid_request", "client metadata 回應不支援 Transfer-Encoding", 400)
+        raw_len = headers.get("content-length")
+        if raw_len is None:
+            raise OauthError("invalid_request", "client metadata 回應缺 Content-Length", 400)
         try:
-            conn.putrequest("GET", path)
-            conn.putheader("Accept", "application/json")
-            conn.putheader("User-Agent", "REACH-OAuth-AS/1.0")
-            conn.putheader("Connection", "close")
-            conn.endheaders()
-            tls.settimeout(_remaining())  # 讀 header 前更新剩餘期限
-            resp = conn.getresponse()
-            status = resp.status
-            headers = {k.lower(): v for k, v in resp.getheaders()}
-            limit = MAX_CID_RESPONSE + 1  # 讀超過 1 byte 即由呼叫端判定過大
-            chunks: list[bytes] = []
-            total = 0
-            while total < limit:
-                tls.settimeout(_remaining())  # 每塊重新計算是重點：期限到就斷
-                chunk = resp.read1(8192)
-                if not chunk:
-                    break
-                chunks.append(chunk)
-                total += len(chunk)
-            return status, headers, b"".join(chunks)
-        finally:
-            conn.close()
+            length = int(raw_len)
+        except ValueError:
+            raise OauthError("invalid_request", "client metadata 回應格式錯誤", 400) from None
+        if length < 0 or length > MAX_CID_RESPONSE:
+            raise OauthError("invalid_request", "client metadata 回應過大", 400)
+        body = bytearray(rest)
+        while len(body) < length:
+            chunk = _tls_read(tls, incoming, outgoing, sock, min(8192, length - len(body)))
+            if not chunk:
+                raise OSError("client metadata 回應內容未收齊")
+            body += chunk
+        if deadline - time.monotonic() <= 0:
+            raise TimeoutError("deadline exceeded")
+        return status, headers, bytes(body[:length])
     except (socket.timeout, TimeoutError, OSError):
         # fail-closed：任何傳輸層失敗（含期限到導致的 socket timeout）都不得外洩例外文字
         raise OauthError("invalid_request", "client metadata 取得逾時或失敗", 400) from None
+    finally:
+        if raw is not None:
+            try:
+                raw.close()
+            except OSError:
+                pass
 
 
 def _fetch_cid_metadata(client_id: str) -> dict:

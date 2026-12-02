@@ -10,10 +10,11 @@ OAuth access token 打 /mcp（ASGI root 整合）。
 import base64
 import contextlib
 import hashlib
-import io
 import json
 import os
 import secrets
+import socket
+import ssl
 import threading
 import time
 import unittest
@@ -50,6 +51,76 @@ def _pkce():
 
 def _qs(url: str) -> dict:
     return {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+
+
+class _FakeTLSSock:
+    """假 TLS 層（ssl.MemoryBIO 介面）：明文直通，不做加密。
+
+    產品碼用 `ctx.wrap_bio()` 自行驅動 handshake／讀寫（wrap_socket 會 detach fd，
+    無法套用總期限），故測試假 TLS 只需實作 do_handshake／write／read。
+    """
+
+    def __init__(self, incoming, outgoing, server_hostname=None, handshake_delay=0.0):
+        self._incoming = incoming
+        self._outgoing = outgoing
+        self.server_hostname = server_hostname
+        self.handshake_delay = handshake_delay
+        self.request = b""
+
+    def do_handshake(self):
+        if self.handshake_delay:
+            time.sleep(self.handshake_delay)
+
+    def write(self, data):
+        self.request += bytes(data)
+        return len(data)
+
+    def read(self, size):
+        data = self._incoming.read(size)
+        if not data:
+            raise ssl.SSLWantReadError()
+        return data
+
+
+class _FakeScriptedSock:
+    """假 socket：依腳本供給伺服器位元組（每次 recv 只吐 1 byte＝slow-drip），
+    並尊重 settimeout（等待超過 timeout 就 raise socket.timeout）。"""
+
+    def __init__(self, script, connect_delay=0.0):
+        self.script = list(script)  # [(每次位元組間隔秒數, bytes), ...]
+        self.timeout = None
+        self.sent = b""
+        self.connect_delay = connect_delay
+        self.recv_calls = 0
+
+    def settimeout(self, t):
+        self.timeout = t
+
+    def gettimeout(self):
+        return self.timeout
+
+    def recv(self, n, *args):
+        self.recv_calls += 1
+        if not self.script:
+            return b""
+        delay, data = self.script[0]
+        if delay:
+            if self.timeout is not None and delay > self.timeout:
+                time.sleep(max(self.timeout, 0.0))
+                raise socket.timeout("timed out")
+            time.sleep(delay)
+        out, rest = data[:1], data[1:]
+        if rest:
+            self.script[0] = (delay, rest)
+        else:
+            self.script.pop(0)
+        return out
+
+    def sendall(self, data):
+        self.sent += bytes(data)
+
+    def close(self):
+        pass
 
 
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
@@ -1248,61 +1319,94 @@ class OauthM2cTest(unittest.TestCase):
             elapsed = time.monotonic() - started
         self.assertLess(elapsed, 0.1, f"DNS budget 到期後未立即返回：{elapsed:.3f}s")
 
-    def test_cimd_slow_drip_body_fails_within_budget(self):
-        """r3 M2C-09：body 須分塊讀取、每塊前檢查剩餘時間。
-
-        slow-drip（每 30ms 吐 1 byte，共 4 byte）在 budget 50ms 下必須失敗，
-        且 wall-clock < 100ms（不得以 resp.read(n) 一路阻塞到對方吐完）。
-        """
+    def _run_pinned(self, sock, handshake_delay=0.0, budget=0.05, connect_delay=0.0):
+        """以假 socket／假 TLS 跑 _pinned_https_get；回耗時秒數（預期拋 OauthError）。"""
         oauth = self.oauth
-        header = (b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n"
-                  b"Content-Type: application/json\r\n\r\n")
-
-        class Drip(io.RawIOBase):
-            def __init__(self):
-                self.n = 0
-
-            def readable(self):
-                return True
-
-            def readinto(self, b):
-                if self.n == 0:  # 第一次給完整 header，之後 1 byte 一次、每次 30ms
-                    self.n = 1
-                    data = header
-                else:
-                    time.sleep(0.03)
-                    data = b"{}"[:1] if self.n % 2 else b"}"[:1]
-                    self.n += 1
-                b[:len(data)] = data
-                return len(data)
-
-        class FakeSock:
-            def __init__(self):
-                self.timeouts: list[float] = []
-
-            def makefile(self, *a, **kw):
-                return io.BufferedReader(Drip())
-
-            def settimeout(self, t):
-                self.timeouts.append(t)
-
-            def sendall(self, data):
-                pass
-
-            def close(self):
-                pass
-
-        sock = FakeSock()
         ctx = mock.Mock()
-        ctx.wrap_socket.return_value = sock
+        ctx.wrap_bio.side_effect = lambda incoming, outgoing, server_hostname=None: _FakeTLSSock(
+            incoming, outgoing, server_hostname, handshake_delay)
+
+        def fake_connect(addr, timeout=None):
+            if connect_delay:
+                time.sleep(connect_delay)
+            sock.settimeout(timeout)
+            return sock
+
         with mock.patch.object(oauth.ssl, "create_default_context", return_value=ctx), \
-                mock.patch.object(oauth.socket, "create_connection", return_value=sock):
+                mock.patch.object(oauth.socket, "create_connection", side_effect=fake_connect):
             started = time.monotonic()
             with self.assertRaises(oauth.OauthError):
                 oauth._pinned_https_get("93.184.216.34", "x.test", "/",
-                                        deadline=time.monotonic() + 0.05)
-            elapsed = time.monotonic() - started
+                                        deadline=time.monotonic() + budget)
+            return time.monotonic() - started
+
+    def test_cimd_slow_drip_body_fails_within_budget(self):
+        """r3/r4 M2C-09：body 須分塊讀取、每次讀取都受總期限約束。
+
+        slow-drip（每 30ms 吐 1 byte）在 budget 50ms 下必須失敗，且 wall-clock < 100ms。
+        """
+        header = (b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n"
+                  b"Content-Type: application/json\r\n\r\n")
+        sock = _FakeScriptedSock([(0.0, header), (0.03, b"{}")])
+        elapsed = self._run_pinned(sock)
         self.assertLess(elapsed, 0.1, f"slow-drip 未在 budget 內中止：{elapsed:.3f}s")
+
+    def test_cimd_slow_drip_header_fails_within_budget(self):
+        """r4 M2C-09：header slow-drip 也不得突破總期限。
+
+        修正前 status line／header 由 http.client 內部多次讀取，只在呼叫前檢查
+        deadline → 每 20ms 吐 1 byte 可拖到 240ms 才回錯。
+        """
+        header = (b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n"
+                  b"Content-Type: application/json\r\n\r\n{}")
+        sock = _FakeScriptedSock([(0.02, header)])
+        elapsed = self._run_pinned(sock)
+        self.assertLess(elapsed, 0.1, f"header slow-drip 未在 budget 內中止：{elapsed:.3f}s")
+
+    def test_cimd_chunked_response_rejected_immediately(self):
+        """r4 M2C-09：只接受 Content-Length；Transfer-Encoding: chunked 一律拒絕。
+
+        metadata 很小，不需要 chunked → 直接在標頭階段拒絕，chunk-size／trailer
+        的讀取路徑完全不存在。
+        """
+        sock = _FakeScriptedSock([
+            (0.0, b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+                   b"Content-Type: application/json\r\n\r\n"),
+            (0.02, b"2\r\n{}\r\n0\r\n\r\n"),
+        ])
+        elapsed = self._run_pinned(sock)
+        self.assertLess(elapsed, 0.1, f"chunked 未即時拒絕：{elapsed:.3f}s")
+        self.assertEqual(len(sock.script), 1, "chunked body／trailer 不應被讀取")
+
+    def test_cimd_terminal_trailer_slow_drip_rejected_immediately(self):
+        """r4 M2C-09：terminal trailer slow-drip 不得拖住呼叫端。
+
+        修正前 chunked 的 trailer 在 read1 內讀完後回空 bytes，外層直接 return
+        （甚至逾時也回 200）。修正後 chunked 在標頭階段就被拒 → 不等 trailer。
+        """
+        sock = _FakeScriptedSock([
+            (0.0, b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+                   b"Content-Type: application/json\r\n\r\n"),
+            (0.02, b"0\r\nX-Trailer: v\r\n\r\n"),
+        ])
+        elapsed = self._run_pinned(sock)
+        self.assertLess(elapsed, 0.1, f"trailer slow-drip 未即時中止：{elapsed:.3f}s")
+        self.assertEqual(len(sock.script), 1, "trailer 不應被讀取")
+
+    def test_cimd_connect_and_tls_budget_consumed_then_fails(self):
+        """r4 M2C-09：connect／TLS handshake 消耗掉預算後，即使 body 正常也必須失敗。
+
+        修正前 wrap_socket 沿用 connect 前的 timeout、且只在呼叫前檢查 deadline →
+        各階段的時間沒有真正共用同一個 absolute deadline。
+        """
+        header = (b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n"
+                  b"Content-Type: application/json\r\n\r\n{}")
+        for label, kwargs in (("connect", {"connect_delay": 0.06}),
+                              ("tls handshake", {"handshake_delay": 0.06})):
+            with self.subTest(stage=label):
+                sock = _FakeScriptedSock([(0.0, header)])
+                elapsed = self._run_pinned(sock, **kwargs)
+                self.assertLess(elapsed, 0.1, f"{label} 消耗預算後未及時失敗：{elapsed:.3f}s")
 
     def test_cimd_ssrf_multicast_reserved_link_local_blocked(self):
         """r3 M2C-09 過濾回歸：Python 的 is_global 對 multicast（224/239、ffXX）為 True，
