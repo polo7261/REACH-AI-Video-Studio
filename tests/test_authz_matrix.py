@@ -402,6 +402,10 @@ class AuthzMatrixTest(unittest.TestCase):
         # preview 不 mutate（r1 確認）：read(來源) 即可——viewer（C）也放行
         ("/api/projects/<pid>/workbench/<sid>/to-project/preview", "POST"):
             {"D": "404", "C": "ok", "B": "ok", "A": "ok"},
+        # M3-r2 M3-01：apply 需 base 相符——B 先套成功（revision 推進）後，
+        # A 重套同一 turn 為 revision_conflict 409（重複套用歸 M3-09 追蹤）
+        ("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>/apply", "POST"):
+            {"D": "404", "C": "403", "B": "ok", "A": "409"},
     }
 
     def _fx_pid(self):
@@ -544,10 +548,18 @@ class AuthzMatrixTest(unittest.TestCase):
             conv = dp["conversations"][conv_id]
             tid = _d.new_id("turn")
             now = "2026-01-01T00:00:00+00:00"
+            # M3-r2：目標實體必須存在且 base 相符，apply 才能 2xx
+            if not any(s.get("shot_id") == "sh_fab0aaaaaaaa" for s in (dp.get("shots") or [])):
+                dp.setdefault("shots", []).append(
+                    {"shot_id": "sh_fab0aaaaaaaa", "title": "Fx 鏡",
+                     "duration_estimate": "5/1", "revision": 0,
+                     "provenance": {"origin": "user"}})
             conv.setdefault("turns", {})[tid] = {
                 "id": tid, "status": "done", "response_type": "proposal",
                 "proposal": {"shots": [{"shot_id": "sh_fab0aaaaaaaa", "title": "Fx 鏡",
                                         "duration_estimate": "5/1"}]},
+                "proposal_base": {"script": 0, "visual_bible": 0,
+                                  "shots": {"sh_fab0aaaaaaaa": 0}},  # M3-r2：base 必記
                 "request": {"text": "fx", "mode": "original", "provider": None,
                             "model": None, "attachment_name": ""},
                 "started_at": now, "finished_at": now}
@@ -785,6 +797,8 @@ class AuthzMatrixTest(unittest.TestCase):
                         self.assertEqual(status, 404, f"{who} {method} {rule.rule}（{policy}）應 404，得 {status}")
                     elif want == "403":
                         self.assertEqual(status, 403, f"{who} {method} {rule.rule}（{policy}）應 403，得 {status}")
+                    elif want == "409":
+                        self.assertEqual(status, 409, f"{who} {method} {rule.rule}（{policy}）應 409，得 {status}")
                     elif method == "GET":
                         # D48 P2-①：GET 成功分支嚴格 2xx（Provider/ComfyUI 已 mock）
                         self.assertTrue(200 <= status < 300,

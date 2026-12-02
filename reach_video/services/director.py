@@ -514,6 +514,9 @@ def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: st
         conv["turns"][turn_id]["context_snapshot"] = [
             {"role": m.get("role"), "content": m.get("content")}
             for m in (conv.get("messages") or [])[-20:]]
+        # M3-r2 M3-01：base_revision 於建立 turn 當下擷取（與 context_snapshot 同一時點）；
+        # worker 完成後只沿用此快照挑選 proposal 目標，不得在模型回覆後重讀現值。
+        conv["turns"][turn_id]["base_revision_map"] = _snapshot_base_map(dp)
         conv["updated_at"] = now
         dp["active_conversation_id"] = conv_id
         dp["updated_at"] = now
@@ -555,10 +558,12 @@ def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str
                         "parse_warning"):
                 if envelope.get(key) is not None:
                     turn[key] = envelope[key]
-            # M3-r1 M3-01：proposal 產生當下記錄各目標 base_revision（singleton＝現值
-            # revision、既有實體＝鎖內現值 revision）；套用時逐一比對，不得以最新 rev 覆寫。
+            # M3-r2 M3-01：base 沿用建立 turn 當下的快照（start_turn 的 base_revision_map）；
+            # 模型回覆後不得重讀現值。舊 turn（無快照）→ 不記 base → 套用時 409 stale_proposal。
             if isinstance(envelope.get("proposal"), dict) and envelope["proposal"]:
-                turn["proposal_base"] = _snapshot_proposal_base(dp, envelope["proposal"])
+                bmap = turn.get("base_revision_map")
+                turn["proposal_base"] = _pick_proposal_base(bmap, envelope["proposal"]) \
+                    if isinstance(bmap, dict) else None
             now = _now()
             # 使用者訊息已在 start_turn 落盤；此處只補 assistant 回覆
             conv["messages"].append(
@@ -611,34 +616,52 @@ _PROPOSAL_TYPES = ("script", "shots", "characters", "scenes", "visual_bible")
 _PROPOSAL_ID_FIELD = {"shots": "shot_id", "characters": "character_id", "scenes": "scene_id"}
 
 
-def _snapshot_proposal_base(dp: dict, proposal: dict) -> dict:
-    """M3-r1 M3-01：在（鎖內）現值上記錄 proposal 各目標的 base_revision。
+def _snapshot_base_map(dp: dict) -> dict:
+    """M3-r2 M3-01：建立 turn 當下的全量 base_revision 快照。
 
-    - script／visual_bible：base＝現值 revision（None/缺 → 0）。
-    - 陣列實體：帶 id 且存在 → base＝該實體現值 revision；新實體（無 id 或不存在）不記錄
-     （套用時視為建立，無衝突可能）。"""
+    - singleton（script／visual_bible）：一律記現值 revision（無值 → 0）。
+    - 陣列實體：所有現存實體的 {id: revision}。"""
     base: dict = {}
     for skey in ("script", "visual_bible"):
+        old = dp.get(skey)
+        base[skey] = int((old or {}).get("revision") or 0)
+    for btype, idf in _PROPOSAL_ID_FIELD.items():
+        items = {e.get(idf): int(e.get("revision") or 0)
+                 for e in (dp.get(btype) or []) if isinstance(e, dict)}
+        if items:
+            base[btype] = items
+    return base
+
+
+def _pick_proposal_base(base_map: dict, proposal: dict) -> dict:
+    """M3-r2 M3-01：從建立 turn 當下的快照挑出 proposal 目標的 base。
+
+    目標 id 不在快照中（模型幻造 id／模型等待期間新建）→ 記 None（套用時 stale）。"""
+    pb: dict = {}
+    for skey in ("script", "visual_bible"):
         if isinstance(proposal.get(skey), dict):
-            old = dp.get(skey)
-            base[skey] = int((old or {}).get("revision") or 0)
+            pb[skey] = int(base_map.get(skey) or 0)
     for btype, idf in _PROPOSAL_ID_FIELD.items():
         items = proposal.get(btype)
         if not isinstance(items, list):
             continue
-        container = dp.get(btype) or []
-        cur_map = {e.get(idf): int(e.get("revision") or 0) for e in container if isinstance(e, dict)}
+        known = base_map.get(btype) or {}
         for item in items:
-            if isinstance(item, dict) and item.get(idf) and item[idf] in cur_map:
-                base.setdefault(btype, {})[item[idf]] = cur_map[item[idf]]
-    return base
+            if isinstance(item, dict) and item.get(idf):
+                eid = item[idf]
+                pb.setdefault(btype, {})[eid] = (
+                    int(known[eid]) if eid in known else None)
+    return pb
 
 
 def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
                         wanted: list) -> list[dict]:
-    """M3-r1 M3-01/M3-03：逐一比對提案目標的 base_revision；回衝突清單（空＝可套用）。
+    """M3-r1/M3-r2 M3-01：逐一比對提案目標的 base_revision；回衝突清單（空＝可套用）。
 
-    base 優先序：turn 記錄的 proposal_base ＞ 提案實體自帶 revision ＞（無 id）建立。"""
+    M3-r2：base 只信 turn 建立時的快照（無 item revision／現值 fallback）——
+    - 目標 id 不在 base 快照 → reason stale_proposal（base 未知，不得套用）；
+    - 目標已被刪除 → reason target_deleted（不得復活）；
+    - base 與現值不符 → reason revision_conflict。"""
     conflicts: list[dict] = []
     pb = proposal_base or {}
     for btype in wanted:
@@ -646,32 +669,34 @@ def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
         if payload in (None, [], {}, ""):
             continue
         if btype in ("script", "visual_bible"):
-            if isinstance(payload, dict) and btype in pb:
-                old = dp.get(btype)
-                cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
-                if int(pb[btype]) != cur:
-                    conflicts.append({"type": btype, "base_revision": int(pb[btype]),
-                                      "current_revision": cur, "reason": "revision_conflict"})
+            if isinstance(payload, dict) and btype not in pb:
+                conflicts.append({"type": btype, "reason": "stale_proposal"})
+                continue
+            old = dp.get(btype)
+            cur = int((old or {}).get("revision") or 0) if isinstance(old, dict) else 0
+            if int(pb[btype]) != cur:
+                conflicts.append({"type": btype, "base_revision": int(pb[btype]),
+                                  "current_revision": cur, "reason": "revision_conflict"})
             continue
         container = dp.get(btype) or []
         idf = _PROPOSAL_ID_FIELD.get(btype, "")
         cur_map = {e.get(idf): int(e.get("revision") or 0)
                    for e in container if isinstance(e, dict)}
+        pb_items = pb.get(btype) if isinstance(pb.get(btype), dict) else {}
         for item in (payload if isinstance(payload, list) else []):
             if not isinstance(item, dict):
                 conflicts.append({"type": btype, "reason": "invalid_entity"})
                 continue
             eid = item.get(idf)
             if not eid:
-                continue  # 建立新實體
-            if btype in pb and isinstance(pb[btype], dict) and eid in pb[btype]:
-                base = int(pb[btype][eid])
-            elif item.get("revision") is not None:
-                base = int(item["revision"])
-            else:
-                base = cur_map.get(eid, 0)  # 提案未記錄（相容 M2 舊提案）：以現值為 base
-            if eid in cur_map and base != cur_map[eid]:
-                conflicts.append({"type": btype, idf: eid, "base_revision": base,
+                continue  # 建立新實體（無 id → 無 base 概念）
+            if eid not in pb_items or pb_items[eid] is None:
+                conflicts.append({"type": btype, idf: eid, "reason": "stale_proposal"})
+            elif eid not in cur_map:
+                conflicts.append({"type": btype, idf: eid, "base_revision": int(pb_items[eid]),
+                                  "reason": "target_deleted"})
+            elif int(pb_items[eid]) != cur_map[eid]:
+                conflicts.append({"type": btype, idf: eid, "base_revision": int(pb_items[eid]),
                                   "current_revision": cur_map[eid], "reason": "revision_conflict"})
     return conflicts
 
@@ -727,7 +752,12 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
         proposal = turn.get("proposal")
         if not isinstance(proposal, dict) or not proposal:
             raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
-        pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
+        # M3-r2 M3-01：建立 turn 當下的 base 快照（worker 一定寫入本 key——
+        # 純建立提案可能為空 dict，但 key 必存在；舊資料（無 key／None）→ stale_proposal）
+        if "proposal_base" not in turn or turn.get("proposal_base") is None:
+            raise DirectorError(409, "stale_proposal",
+                                "此提案缺少 base_revision 快照（舊資料），請重新產生")
+        pbase = turn["proposal_base"]
         _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
         conflicts = _proposal_conflicts(dp, proposal, pbase, wanted)  # M3-01
         if conflicts:

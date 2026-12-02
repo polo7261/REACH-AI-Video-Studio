@@ -131,9 +131,8 @@ class M3ServicesTest(unittest.TestCase):
         conv = director.create_conversation(self.principal, dp["id"])
         envelope = {"response_type": "proposal", "text": "已擬分鏡",
                     "proposal": {"script": {"format": "script_v1", "body": "FADE IN…"},
-                                 "shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
-                                            "duration_estimate": "5/1"}],
-                                 "characters": [{"character_id": "chr_0123456789ab", "name": "小方",
+                                 "shots": [{"title": "開場", "duration_estimate": "5/1"}],
+                                 "characters": [{"name": "小方",
                                                  "provenance": {"kind": "fact"}}]}}
         with mock.patch("reach_video.providers.chat",
                         return_value=json.dumps(envelope, ensure_ascii=False)):
@@ -200,8 +199,7 @@ class M3ServicesTest(unittest.TestCase):
         dp = self._dp()
         conv = director.create_conversation(self.principal, dp["id"])
         envelope = {"response_type": "proposal", "text": "",
-                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
-                                            "duration_estimate": "5/1"}]}}
+                    "proposal": {"shots": [{"title": "開場", "duration_estimate": "5/1"}]}}
         with mock.patch("reach_video.providers.chat",
                         return_value=json.dumps(envelope, ensure_ascii=False)):
             out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
@@ -215,8 +213,7 @@ class M3ServicesTest(unittest.TestCase):
         self.assertIn("rev", receipts[0])
         # 部分套用再記一筆（types 只含本次）
         envelope2 = {"response_type": "proposal", "text": "",
-                     "proposal": {"characters": [{"character_id": "chr_0123456789ab",
-                                                  "name": "小方"}]}}
+                     "proposal": {"characters": [{"name": "小方"}]}}
         with mock.patch("reach_video.providers.chat",
                         return_value=json.dumps(envelope2, ensure_ascii=False)):
             out2 = director.start_turn(self.principal, dp["id"], conv["id"], text="y", mode="adapt")
@@ -258,35 +255,37 @@ class M3ServicesTest(unittest.TestCase):
 
     def test_apply_proposal_atomic_batch_409(self):
         """M3-r1 M3-03：整批套用原子——第二項衝突 → 409（conflicts 逐項）、
-        applied=[] 且第一項（新實體）確實未落盤。"""
+        applied=[] 且第一項（base 相符的更新）確實未落盤。"""
         dp = self._dp()
         conv = director.create_conversation(self.principal, dp["id"])
         director.upsert_entity(self.principal, dp["id"], "shots",
                                {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_aaaaaaaaaaaa", "title": "將被衝突"})
         envelope = {"response_type": "proposal", "text": "",
                     "proposal": {"shots": [
-                        {"shot_id": "sh_aaaaaaaaaaaa", "title": "新鏡"},
-                        {"shot_id": "sh_0123456789ab", "title": "提案鏡"}]}}
+                        {"shot_id": "sh_0123456789ab", "title": "提案改"},
+                        {"shot_id": "sh_aaaaaaaaaaaa", "title": "提案改二"}]}}
         with mock.patch("reach_video.providers.chat",
                         return_value=json.dumps(envelope, ensure_ascii=False)):
             out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
             _wait_turn(dp["id"], conv["id"], out["turn_id"])
-        # 提案後人工改既有鏡 → 第二項 base 衝突
+        # 提案後人工改第二項 → base 衝突
         director.upsert_entity(self.principal, dp["id"], "shots",
-                               {"shot_id": "sh_0123456789ab", "title": "人工修改"},
+                               {"shot_id": "sh_aaaaaaaaaaaa", "title": "人工修改"},
                                expected_revision=0)
         rev0 = director.get_project(self.principal, dp["id"])["rev"]
         with self.assertRaises(DirectorError) as ctx:
             director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
         self.assertEqual(ctx.exception.status, 409)
         conflicts = getattr(ctx.exception, "payload", {}).get("conflicts")
-        self.assertEqual([(c.get("type"), c.get("shot_id")) for c in conflicts],
-                         [("shots", "sh_0123456789ab")])
+        self.assertEqual([(c.get("type"), c.get("shot_id"), c.get("reason")) for c in conflicts],
+                         [("shots", "sh_aaaaaaaaaaaa", "revision_conflict")])
         dp2 = director.get_project(self.principal, dp["id"])
         self.assertEqual(dp2["rev"], rev0, "衝突批次必須零寫入")
-        self.assertNotIn("sh_aaaaaaaaaaaa", [s["shot_id"] for s in dp2["shots"]],
-                         "衝突時第一項不得落盤")
         self.assertEqual([s["title"] for s in dp2["shots"] if s["shot_id"] == "sh_0123456789ab"],
+                         ["既有鏡"], "衝突時第一項不得落盤")
+        self.assertEqual([s["title"] for s in dp2["shots"] if s["shot_id"] == "sh_aaaaaaaaaaaa"],
                          ["人工修改"])
 
     def test_turn_context_snapshot_model_input(self):
@@ -329,6 +328,86 @@ class M3ServicesTest(unittest.TestCase):
         turn1 = director.get_turn(self.principal, dp["id"], conv["id"], out1["turn_id"])
         self.assertTrue(turn1.get("context_snapshot"))
         self.assertEqual(turn1["context_snapshot"][-1]["content"], "FIRST")
+
+    def test_proposal_base_captured_at_turn_creation(self):
+        """M3-r2 M3-01：base 在建立 turn 當下擷取——模型等待期間的人工修改，
+        套用時必須 409（修正前：worker 完成時才取 base → 人工修改反被當成 base）。"""
+        import threading as _th
+        release = _th.Event()
+
+        def fake_chat(provider, model, messages, **kw):
+            release.wait(timeout=5)  # 模擬模型等待
+            return json.dumps({"response_type": "proposal", "text": "",
+                               "proposal": {"shots": [{"shot_id": "sh_0123456789ab",
+                                                       "title": "提案鏡"}]}},
+                              ensure_ascii=False)
+
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
+        with mock.patch("reach_video.providers.chat", side_effect=fake_chat):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            # 模型等待期間：人工把既有鏡改到 revision 1
+            director.upsert_entity(self.principal, dp["id"], "shots",
+                                   {"shot_id": "sh_0123456789ab", "title": "人工修改"},
+                                   expected_revision=0)
+            release.set()
+            _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(ctx.exception.status, 409)
+        conflicts = ctx.exception.payload.get("conflicts") or []
+        self.assertEqual(conflicts[0].get("base_revision"), 0, "base 必須是建立 turn 當下的 0")
+        self.assertEqual(conflicts[0].get("current_revision"), 1)
+        cur = director.get_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
+        self.assertEqual(cur["title"], "人工修改")
+
+    def test_apply_proposal_missing_base_stale_409(self):
+        """M3-r2 M3-01：proposal 缺 base（舊資料）→ 409 stale_proposal，不得套用。"""
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        with store.document_lock(director.NS, dp["id"]):
+            d = director._load(dp["id"])
+            c = d["conversations"][conv["id"]]
+            tid = director.new_id("turn")
+            now = director._now()
+            c.setdefault("turns", {})[tid] = {
+                "id": tid, "status": "done", "response_type": "proposal",
+                "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "舊提案"}]},
+                "request": {"text": "x", "mode": "original", "provider": None, "model": None,
+                            "attachment_name": ""},
+                "started_at": now, "finished_at": now}
+            store.save_document(director.NS, dp["id"], d)
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], tid)
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertEqual(ctx.exception.code, "stale_proposal")
+        dp2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(dp2["shots"], [], "缺 base 的舊提案不得套用")
+
+    def test_apply_proposal_deleted_target_409_no_revive(self):
+        """M3-r2 M3-01：目標實體已刪除 → 409 target_deleted，不得復活。"""
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
+        envelope = {"response_type": "proposal", "text": "",
+                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "提案鏡"}]}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        director.delete_entity(self.principal, dp["id"], "shots", "sh_0123456789ab",
+                               expected_revision=0)
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(ctx.exception.status, 409)
+        conflicts = ctx.exception.payload.get("conflicts") or []
+        self.assertEqual(conflicts[0].get("reason"), "target_deleted")
+        dp2 = director.get_project(self.principal, dp["id"])
+        self.assertNotIn("sh_0123456789ab", [s["shot_id"] for s in dp2["shots"]],
+                         "已刪除的目標不得被提案復活")
 
     # ================= M3-2d（先測，2c 需 DB） =================
     def test_singleton_revision_increments(self):
