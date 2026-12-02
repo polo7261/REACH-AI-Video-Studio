@@ -162,7 +162,9 @@ class M3RestTest(unittest.TestCase):
         r = self.c.delete(f"/api/templates/{tpl_id}", headers=H)
         self.assertEqual(r.status_code, 200)
         # from-legacy
-        legacy = {"id": "c3a9c2d1e4", "name": "舊專案",
+        from reach_video import workspace as _ws
+        pw_a = _ws.personal_workspace(self.a["id"])
+        legacy = {"id": "c3a9c2d1e4", "name": "舊專案", "workspace_id": pw_a["id"],
                   "director": {"conversations": {
                       "conv_222222222222": {"id": "conv_222222222222", "title": "舊對話",
                                             "messages": [{"role": "user", "content": "hi"}]},
@@ -180,6 +182,28 @@ class M3RestTest(unittest.TestCase):
         r2 = self.c.post("/api/director/projects/from-legacy",
                          json={"pid": "c3a9c2d1e4", "conv_id": "conv_222222222222"}, headers=H)
         self.assertEqual(r2.get_json()["project"]["id"], dp_new["id"])
+
+    def test_from_legacy_source_not_member_404_no_dp(self):
+        """M2C-02 P1：來源 legacy 專案的 workspace 呼叫端不可 read → 404（不洩漏存在性），
+        且不得建立任何 dp。"""
+        from reach_video import store, workspace as _ws
+        inv = self.service.create_invitation(self.a, "b@example.com", "member", ip="")
+        b = self.service.redeem(inv["token"], PW, "B", ip="")
+        pb = _ws.personal_workspace(b["id"])
+        legacy = {"id": "c4a9c2d1e4", "name": "B 的舊專案", "workspace_id": pb["id"],
+                  "director": {"conversations": {
+                      "conv_333333333333": {"id": "conv_333333333333", "title": "B 的對話",
+                                            "messages": [{"role": "user", "content": "hi"}]},
+                  }, "active_conversation_id": "conv_333333333333",
+                      "settings": {"mode": "original"}}}
+        with store.project_lock("c4a9c2d1e4"):
+            store.save_project(legacy, create=True)
+        # A 未獲邀進 B 的個人工作區 → from-legacy 404
+        r = self.c.post("/api/director/projects/from-legacy",
+                        json={"pid": "c4a9c2d1e4", "conv_id": "conv_333333333333"}, headers=H)
+        self.assertEqual(r.status_code, 404, r.get_json())
+        # 未建立任何 dp（資料目錄內無任何 DirectorProject）
+        self.assertEqual([p.name for p in (self._data / "director").glob("*.json")], [])
 
 
 if __name__ == "__main__":

@@ -393,6 +393,10 @@ class AuthzMatrixTest(unittest.TestCase):
     # rule 級特例（policy 之上的建立者/發起者維度）：job cancel 僅發起者可取消（§4）——
     # fixture 的 job 由 A 建立 → B（editor 但非發起者）也 403
     RULE_EXPECT = {
+        # M2C-02 P1：from-legacy 讀來源前驗 read——D（非來源工作區成員）改預期 404
+        #（修正前「來源 404 卻升級成功」被矩陣誤列為 ok）
+        ("/api/director/projects/from-legacy", "POST"):
+            {"D": "404", "C": "ok", "B": "ok", "A": "ok"},
         ("/api/projects/<pid>/jobs/<jid>/cancel", "POST"):
             {"D": "404", "C": "403", "B": "403", "A": "ok"},
         # preview 不 mutate（r1 確認）：read(來源) 即可——viewer（C）也放行

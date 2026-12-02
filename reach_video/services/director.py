@@ -747,6 +747,7 @@ def upgrade_from_legacy(principal: authz.Principal, pid: str, conv_id: str,
             if mf.get("pid") == pid and mf.get("conv_id") == conv_id:
                 return full
     legacy = store.load_project(pid)  # FileNotFoundError → 404
+    _require(principal, "read", legacy)  # M2C-02 P1：來源專案須可 read——非成員 404（不洩漏存在性）
     director_data = legacy.get("director") or {}
     conv = (director_data.get("conversations") or {}).get(conv_id)
     if conv is None:
