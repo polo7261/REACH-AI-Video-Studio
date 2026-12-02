@@ -952,7 +952,10 @@ body.wb-immersive aside { display: none; }
 .dv3-list-bar h1{font-size:19px;margin:0}
 .dv3-list-actions{display:flex;gap:8px}
 .dv3-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.dv3-card{text-align:left;cursor:pointer}
+.dv3-card{text-align:left;cursor:pointer;
+  /* M3 UI hotfix：button 基底（accent 底＋on-accent 白字）蓋掉 .card——淺色模式標題看不見 */
+  background:var(--panel);border:1px solid var(--line);color:var(--fg)}
+.dv3-card h3{color:var(--fg)}
 .dv3-card:hover{border-color:var(--line-hover)}
 .dv3-card p{margin:2px 0;font-size:12px}
 .dv3-empty{color:var(--muted);font-size:13px}
