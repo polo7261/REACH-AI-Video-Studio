@@ -1,4 +1,15 @@
-"""IAM 核心：本地帳號、Session、邀請/重設、稽核。不含 HTTP，方便單元測試。"""
+"""IAM 核心：本地帳號、Session、邀請/重設、稽核。不含 HTTP，方便單元測試。
+
+**鎖順序（r4 M2C-05；全專案一致，違者可能死鎖）**
+
+    users → invitations → password_credentials → sessions
+          → oauth_codes → oauth_grants → tokens（access/refresh）
+
+規則：一個交易若會同時碰到多張表，必須**依序**取得鎖，且 `users` 該列的鎖
+（`db.lock_user`）必須是第一個鎖。不得先鎖下游表再回頭要 users 的鎖
+（例：redeem 先鎖 invitations、再鎖 users → 與 change_password 先鎖 users、
+再更新 invitations 形成循環）。
+"""
 from __future__ import annotations
 
 import hashlib
@@ -57,6 +68,7 @@ def check_password_policy(password: str) -> None:
         raise IamError(f"密碼不可超過 {MAX_PASSWORD} 個字元")
 
 
+@db.holds_user_lock("呼叫端已持 actor 的 users 鎖；actor_id 為 NULL 時不涉及 users 列")
 def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: str = "", detail: dict | None = None) -> int:
     """寫入稽核記錄（audit_logs，設計 §5 audit-first）並回傳記錄 id。
 
@@ -75,6 +87,7 @@ def public_user(row: dict) -> dict:
 
 
 # ------------------------------------------------------------------ workspaces（S2）
+@db.holds_user_lock("呼叫端已持該使用者的 users 鎖（建立中的新使用者則該列尚未存在）")
 def ensure_personal_workspace(cur, user: dict) -> dict:
     """交易式 get-or-create 個人工作區（設計 §2.1：冪等、併發安全）。
 
@@ -114,6 +127,7 @@ def ensure_personal_workspace(cur, user: dict) -> dict:
 
 
 # ------------------------------------------------------------------ users
+@db.holds_user_lock("新建使用者：該 users 列尚未存在，無既有列可鎖")
 def _create_user(cur, email: str, password: str, role: str, display_name: str) -> dict:
     """建立帳號（密碼需先通過檢核），並於**同一交易內**建立其個人工作區
     （S2 設計 §2.1/§2.2：註冊核准／邀請兌換／bootstrap 即建立，不得只靠登入 backstop）。"""
@@ -138,6 +152,7 @@ def registration_enabled() -> bool:
     return os.environ.get("REGISTRATION_ENABLED", "false").strip().lower() == "true"
 
 
+@db.holds_user_lock("自助註冊：新建 pending 使用者，該 users 列尚未存在")
 def register(email: str, password: str, display_name: str = "", ip: str = "") -> None:
     """自助註冊：建立 pending 的 member，須經 Owner/Admin 核准。Email 已存在時不洩漏，行為與成功一致。"""
     if not registration_enabled():
@@ -187,6 +202,7 @@ def list_users() -> list[dict]:
         return [public_user(r) for r in cur.fetchall()]
 
 
+@db.retriable_tx
 def update_user(actor: dict, user_id: int, status: str | None, role: str | None, display_name: str | None, ip: str = "") -> dict:
     """Admin 只能管理 member；Owner 才能指派 admin。最後一位 Owner 不可被停用或降級。
 
@@ -197,7 +213,11 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
     if status not in (None, "active", "disabled") or role not in (None, "admin", "member"):
         raise IamError("status 或 role 值不正確")
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        # r5（M2C-05）：users → sessions／invitations／tokens；actor（audit_logs.actor_id FK）
+        # 與 target 依 id 固定順序一起鎖，避免多使用者鎖互等。
+        for uid in sorted({int(actor["id"]), int(user_id)}):
+            db.lock_user(cur, uid)
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
         target = cur.fetchone()
         if not target:
             raise IamError("找不到使用者", 404)
@@ -222,13 +242,24 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
             cur.execute("DELETE FROM invitations WHERE user_id = %s AND purpose = 'reset' AND used_at IS NULL", (user_id,))
             from reach_video.iam import tokens as _tokens
             _tokens.revoke_all_for_user(user_id, ip=ip, cur=cur)
+            # M2C-05：停用／改權限 → 作廢未兌換的 authorization code 與進行中 pending（同一交易）
+            from reach_video.iam import oauth as _oauth
+            _oauth.revoke_codes_for_user(user_id, cur=cur)
+            _oauth.revoke_pending_for_user(user_id, cur=cur)
         audit(cur, "user_update", actor["id"], str(user_id), ip, {"status": status, "role": role})
         return public_user(updated)
 
 
 # ------------------------------------------------------------------ login / session
+@db.retriable_tx
 def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tuple[str, dict]:
-    """成功回傳 (session_token, user)。所有失敗一律同一訊息，避免洩漏帳號是否存在。"""
+    """成功回傳 (session_token, user)。所有失敗一律同一訊息，避免洩漏帳號是否存在。
+
+    r4（M2C-05）鎖順序：users → password_credentials → sessions。
+    先**無鎖探查** user → 鎖 users 該列 → 再鎖 password_credentials → 最後 INSERT session。
+    舊順序（先鎖 password_credentials，再由 session 的 FK 要 users 的 KEY SHARE）會與
+    change_password（先鎖 users FOR UPDATE、再等同一 credential）互相等待。
+    """
     generic = IamError("帳號或密碼錯誤，或帳號已被鎖定／停用", 401)
     try:
         email = normalize_email(email)
@@ -238,28 +269,31 @@ def login(email: str, password: str, ip: str = "", user_agent: str = "") -> tupl
         raise generic
     session_token, user, pending = "", None, False
     with db.tx() as cur:
-        cur.execute(
-            "SELECT u.*, c.password_hash, c.failed_count, c.locked_until FROM users u "
-            "JOIN password_credentials c ON c.user_id = u.id WHERE u.email = %s FOR UPDATE OF c",
-            (email,),
-        )
-        row = cur.fetchone()
-        if not row:
+        cur.execute("SELECT id FROM users WHERE email = %s", (email,))
+        probe = cur.fetchone()
+        if not probe:
             _verify(_DUMMY_HASH, password)
             audit(cur, "login_fail", None, "", ip, {"reason": "unknown"})  # 不記錄未知帳號輸入（常是誤填的密碼）
         else:
-            locked = bool(row["locked_until"] and row["locked_until"] > _now())
-            ok = _verify(row["password_hash"], password)
+            db.lock_user(cur, probe["id"])  # ① users（統一序列化起點）
+            cur.execute(
+                "SELECT password_hash, failed_count, locked_until FROM password_credentials "
+                "WHERE user_id = %s FOR UPDATE", (probe["id"],))  # ② password_credentials
+            cred = cur.fetchone()
+            cur.execute("SELECT * FROM users WHERE id = %s", (probe["id"],))
+            row = cur.fetchone()
+            locked = bool(cred and cred["locked_until"] and cred["locked_until"] > _now())
+            ok = bool(cred) and not locked and _verify(cred["password_hash"], password)
             if locked or row["status"] != "active" or not ok:
-                if not ok and not locked:
-                    _record_failure(cur, row)
+                if not ok and not locked and cred:
+                    _record_failure(cur, {**cred, "id": row["id"]})
                 pending = ok and not locked and row["status"] == "pending"  # 密碼正確才告知待核准
                 reason = "locked" if locked else row["status"] if row["status"] != "active" else "bad_password"
                 audit(cur, "login_fail", row["id"], email, ip, {"reason": reason})
             else:
                 cur.execute("UPDATE password_credentials SET failed_count = 0, locked_until = NULL WHERE user_id = %s", (row["id"],))
                 ensure_personal_workspace(cur, row)  # S2：登入即保證個人工作區存在（冪等）
-                session_token = _new_session(cur, row["id"], ip, user_agent)
+                session_token = _new_session(cur, row["id"], ip, user_agent)  # ③ sessions
                 audit(cur, "login_ok", row["id"], email, ip)
                 user = public_user(row)
                 if row.get("reset_notice"):  # D28 c：未 ack 前每次登入都帶提示
@@ -276,6 +310,7 @@ def _verify(hashed: str, password: str) -> bool:
         return False
 
 
+@db.holds_user_lock("呼叫端（login）已持該使用者的 users 鎖")
 def _record_failure(cur, row: dict) -> None:
     failed = row["failed_count"] + 1
     locked_until = _now() + timedelta(minutes=LOCK_MINUTES) if failed >= MAX_FAILED else None
@@ -285,6 +320,7 @@ def _record_failure(cur, row: dict) -> None:
     )
 
 
+@db.holds_user_lock("呼叫端（login／create_session）已持該使用者的 users 鎖")
 def _new_session(cur, user_id: int, ip: str, user_agent: str) -> str:
     token = secrets.token_urlsafe(32)
     cur.execute(
@@ -292,6 +328,17 @@ def _new_session(cur, user_id: int, ip: str, user_agent: str) -> str:
         (digest(token), user_id, _now() + timedelta(days=SESSION_DAYS), user_agent[:200], ip),
     )
     return token
+
+
+def create_session(user_id: int, ip: str = "", user_agent: str = "") -> str:
+    """建立 session token（Google OIDC 等 OAuth 登入銜接用；M2c）。回明文。
+
+    r4（M2C-05）：先鎖 users 該列再 INSERT session——sessions 的 FK 需要 users 的
+    KEY SHARE，與其他交易持 users FOR UPDATE 等待時依鎖順序排隊。
+    """
+    with db.tx() as cur:
+        db.lock_user(cur, user_id)  # ① users
+        return _new_session(cur, user_id, ip, user_agent)  # ② sessions
 
 
 def session_user(token: str) -> dict | None:
@@ -309,6 +356,12 @@ def session_user(token: str) -> dict | None:
 
 def logout(token: str, user: dict | None, ip: str = "") -> None:
     with db.tx() as cur:
+        # r5（M2C-05）：users → sessions（session 的 user_id FK、audit_logs.actor_id FK）
+        cur.execute("SELECT user_id FROM sessions WHERE token_hash = %s", (digest(token),))
+        probe = cur.fetchone()
+        uid = int(probe["user_id"]) if probe else (int(user["id"]) if user else None)
+        if uid is not None:
+            db.lock_user(cur, uid)
         cur.execute("DELETE FROM sessions WHERE token_hash = %s", (digest(token),))
         if user:
             audit(cur, "logout", user["id"], user["email"], ip)
@@ -322,13 +375,18 @@ def list_sessions(user_id: int) -> list[dict]:
 
 def revoke_session(user_id: int, session_id: int) -> bool:
     with db.tx() as cur:
+        db.lock_user(cur, user_id)  # r5（M2C-05）：users → sessions
         cur.execute("DELETE FROM sessions WHERE id = %s AND user_id = %s", (session_id, user_id))
         return cur.rowcount > 0
 
 
+@db.retriable_tx
 def change_password(user: dict, current: str, new: str, keep_session_id: int | None, ip: str = "") -> None:
     check_password_policy(new)
     with db.tx() as cur:
+        # r3（M2C-01/05）：第一步鎖 users——與 OAuth 憑證發放／撤銷同一序列化點，
+        # 避免「exchange 在 revoke_all 之後才提交新 token」的空窗（及 code→user 死鎖）。
+        db.lock_user(cur, user["id"])
         cur.execute("SELECT password_hash, failed_count, locked_until FROM password_credentials WHERE user_id = %s FOR UPDATE", (user["id"],))
         row = cur.fetchone()
         locked = bool(row and row["locked_until"] and row["locked_until"] > _now())
@@ -343,6 +401,7 @@ def change_password(user: dict, current: str, new: str, keep_session_id: int | N
         raise IamError("目前密碼不正確", 403)
 
 
+@db.holds_user_lock("呼叫端（change_password／redeem／unlock_account）已持該使用者的 users 鎖")
 def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> None:
     """設定密碼並撤銷其他 Session 與未使用的 reset token（設計 §6 D28 b）。
 
@@ -360,6 +419,10 @@ def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> N
     # M2-2：改密碼 → 撤銷該使用者全部 PAT（沿用 session 撤銷時機；同一交易）
     from reach_video.iam import tokens as _tokens
     _tokens.revoke_all_for_user(user_id, cur=cur)
+    # M2C-05：改密碼 → 作廢未兌換的 authorization code 與進行中 pending（同一交易）
+    from reach_video.iam import oauth as _oauth
+    _oauth.revoke_codes_for_user(user_id, cur=cur)
+    _oauth.revoke_pending_for_user(user_id, cur=cur)
 
 
 # ------------------------------------------------------------------ invitations / reset
@@ -370,6 +433,7 @@ def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
     if role == "admin" and actor["system_role"] != "owner":
         raise IamError("只有 Owner 可邀請 Admin", 403)
     with db.tx() as cur:
+        db.lock_user(cur, actor["id"])  # r4：鎖順序 users → invitations（invitations 的 FK 指向 users）
         cur.execute("SELECT 1 FROM users WHERE email = %s", (email,))
         if cur.fetchone():
             raise IamError("此 Email 已有帳號", 409)
@@ -382,6 +446,7 @@ def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
     return {"email": email, "token": token, "expires_in_days": INVITE_DAYS}
 
 
+@db.retriable_tx
 def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
     """Admin 重設密碼（D28 方案 A 加強）：a) 寫 password_reset 稽核；b) 撤銷目標全部
     Session；c) 寫 reset_notice 強制提示（未 ack 前每次登入重現）。
@@ -390,7 +455,10 @@ def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
     （audit_logs.id；設計 §6：notice id 為該次 reset 的唯一識別）。
     """
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        # r5（M2C-05）：users → sessions／invitations／tokens；actor 與 target 依 id 順序鎖
+        for uid in sorted({int(actor["id"]), int(user_id)}):
+            db.lock_user(cur, uid)
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
         target = cur.fetchone()
         if not target:
             raise IamError("找不到使用者", 404)
@@ -409,6 +477,10 @@ def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
         # r2 AUTH-04：發起重設即撤銷目標全部 PAT（與 session 撤銷同交易；沿用 M2-2 時機）
         from reach_video.iam import tokens as _tokens
         _tokens.revoke_all_for_user(user_id, ip=ip, cur=cur)
+        # M2C-05：重設密碼 → 作廢未兌換的 authorization code 與進行中 pending（同一交易）
+        from reach_video.iam import oauth as _oauth
+        _oauth.revoke_codes_for_user(user_id, cur=cur)
+        _oauth.revoke_pending_for_user(user_id, cur=cur)
         cur.execute(
             "UPDATE users SET reset_notice = %s WHERE id = %s",
             (json.dumps({"id": notice_id, "by": actor.get("display_name") or actor.get("email", ""), "at": reset_at}, ensure_ascii=False), user_id),
@@ -446,13 +518,32 @@ def clear_reset_notice(user: dict, notice_id: str) -> None:
             raise IamError("notice_superseded", 409)
 
 
+@db.retriable_tx
 def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> dict:
-    """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。"""
+    """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。
+
+    r4（M2C-05）鎖順序：users → invitations。
+    先**無鎖探查** invitation 的 user_id → 鎖 users 該列 → 再以 FOR UPDATE 重讀
+    invitation 並重新驗證（未使用、未過期）。舊順序（先鎖 invitations、再鎖 users）
+    會與 change_password（先鎖 users、再更新 invitations）形成循環死鎖。
+
+    r5（M2C-05）：invitation 引用兩個 users 列（user_id ＋ created_by），UPDATE 該列
+    時 FK 檢查會對**兩者**取 KEY SHARE → 必須事先依 id 遞增順序鎖齊，否則與
+    update_user（鎖 actor ＋ target）互等。
+    """
     bad = IamError("連結無效或已過期", 400)
     if not isinstance(token, str) or not token:
         raise bad
     with db.tx() as cur:
-        cur.execute("SELECT * FROM invitations WHERE token_hash = %s FOR UPDATE", (digest(token),))
+        cur.execute("SELECT id, purpose, user_id, created_by FROM invitations WHERE token_hash = %s",
+                    (digest(token),))
+        probe = cur.fetchone()
+        if not probe:
+            raise bad
+        # ① users：鎖齊 invitation 會碰到的所有 users 列（依 id 遞增，固定次序）
+        for uid in sorted({int(u) for u in (probe["user_id"], probe["created_by"]) if u}):
+            db.lock_user(cur, uid)
+        cur.execute("SELECT * FROM invitations WHERE token_hash = %s FOR UPDATE", (digest(token),))  # ② invitations
         inv = cur.fetchone()
         if not inv or inv["used_at"] or inv["expires_at"] <= _now():
             raise bad
@@ -461,8 +552,10 @@ def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> d
             # S2 §2.2：兌換即建立個人工作區——由 _create_user 內的 ensure_personal_workspace 涵蓋
         else:
             check_password_policy(password)
-            cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (inv["user_id"],))
+            cur.execute("SELECT * FROM users WHERE id = %s", (inv["user_id"],))
             user = cur.fetchone()
+            if not user:
+                raise bad
             _set_password(cur, user["id"], password, None)
         cur.execute("UPDATE invitations SET used_at = now() WHERE id = %s", (inv["id"],))
         audit(cur, f"{inv['purpose']}_redeem", user["id"], user["email"], ip)
@@ -479,12 +572,16 @@ def constant_eq(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode(), b.encode())
 
 
+@db.retriable_tx
 def unlock_account(email: str, new_password: str = "") -> dict:
     """Owner 救援（僅供 CLI／主機存取）：解除鎖定，可選擇同時重設密碼並撤銷所有 Session。"""
     email = normalize_email(email)
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
-        user = cur.fetchone()
+        cur.execute("SELECT id FROM users WHERE email = %s", (email,))  # r4：無鎖探查
+        probe = cur.fetchone()
+        if not probe:
+            raise IamError("找不到使用者", 404)
+        user = db.lock_user(cur, probe["id"])  # 可能改密碼→先鎖 user
         if not user:
             raise IamError("找不到使用者", 404)
         if new_password:

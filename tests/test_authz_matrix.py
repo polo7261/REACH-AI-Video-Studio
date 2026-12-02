@@ -34,6 +34,8 @@ ALLOW_400 = {
         "json body 無 current/new——參數語義 400；self 授權已通過（矩陣不改動任何角色密碼）",
     ("/api/auth/reset-notice-ack", "POST"):
         "json body 無有效 notice id——參數語義 400；self 授權已通過（ack 語義另測於 D28 案例）",
+    ("/api/auth/oauth/grants/revoke", "POST"):
+        "json body 無 client_id——參數語義 400；self 授權已通過（撤銷語義另測於 M2c 案例）",
     ("/api/config/local", "PUT"):
         "json body 非有效設定結構——參數語義 400；system:admin 授權已由 gate 擋非 admin",
     ("/api/config/test", "POST"):
@@ -70,6 +72,7 @@ class AuthzMatrixTest(unittest.TestCase):
         cls._env = mock.patch.dict(os.environ, {
             "DATABASE_URL": TEST_URL, "APP_ENV": "production",
             "REACH_DATA_DIR": str(cls._data), "PAT_ENABLED": "true",  # M2a：token_id fixture 需 PAT
+            "OAUTH_ENABLED": "true",  # M2C-10：矩陣含 /api/admin/oauth/clients（OAuth 開關預設 false）
         })
         cls._env.start()
         from reach_video.iam import db
@@ -350,7 +353,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 111, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條）")
+        self.assertEqual(len(rules), 122, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 6 條＋consent 2＋admin/grants 3）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -584,6 +587,9 @@ class AuthzMatrixTest(unittest.TestCase):
             return {"text": "fx"}
         if r == "/api/admin/invitations":
             return {"email": "fx@example.com", "role": "member"}
+        if r == "/api/admin/oauth/clients":
+            return {"client_id": f"matrix-agent-{os.urandom(4).hex()}", "name": "Matrix",
+                    "redirect_uris": ["http://127.0.0.1:1/cb"]}
         if r == "/api/projects/<pid>/characters":
             return {"name": "Fx Character", "description": "matrix fixture character"}
         if r == "/api/projects/<pid>/director/<conv_id>/chat":

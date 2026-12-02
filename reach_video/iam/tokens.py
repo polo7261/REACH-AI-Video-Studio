@@ -13,7 +13,6 @@ import secrets
 from datetime import timedelta
 
 from reach_video.iam import db
-from reach_video.iam.db import tx
 from reach_video.iam.service import IamError, _now, audit, digest
 
 MAX_TTL_DAYS = 90
@@ -21,7 +20,7 @@ DEFAULT_TTL_DAYS = 30
 AUDIENCES = ("reach:api", "reach:mcp")  # r1 P2：僅允許這兩個值（/mcp 給 M2b 用）
 API_AUDIENCE = "reach:api"
 MCP_AUDIENCE = "reach:mcp"
-_KINDS = ("pat",)
+_KINDS = ("pat", "oauth")  # M2c：access_tokens 同表雙用（遠端 MCP 發放走 'oauth'）
 
 
 def enabled() -> bool:
@@ -54,7 +53,7 @@ def create_pat(user_id: int, name: str, scopes: list[str], workspace_ids: list[s
         raise IamError(f"未知 scope：{'、'.join(unknown)}", 422)
     ws_ids = [str(w) for w in (workspace_ids or []) if str(w).strip()] or None
     if ws_ids:
-        with tx() as cur:  # r1 P3：須為使用者「目前」的成員工作區
+        with db.tx() as cur:  # r1 P3：須為使用者「目前」的成員工作區
             cur.execute(
                 "SELECT req.id FROM unnest(%s::text[]) AS req(id) "
                 "LEFT JOIN workspace_members m ON m.workspace_id = req.id AND m.user_id = %s "
@@ -64,7 +63,8 @@ def create_pat(user_id: int, name: str, scopes: list[str], workspace_ids: list[s
             raise IamError(f"workspace_ids 含非成員工作區：{'、'.join(missing)}", 422)
     plaintext = secrets.token_urlsafe(32)  # 256-bit
     expires = _now() + timedelta(days=ttl_days)
-    with tx() as cur:
+    with db.tx() as cur:
+        db.lock_user(cur, user_id)  # r5（M2C-05）：users → tokens（access_tokens.user_id FK）
         cur.execute(
             "INSERT INTO access_tokens (token_hash, kind, user_id, name, audience, scopes, workspace_ids, expires_at) "
             "VALUES (%s, 'pat', %s, %s, %s, %s, %s, %s) RETURNING *",
@@ -84,11 +84,12 @@ def resolve(plaintext: str, audience: str) -> "dict | None":
     """
     if not plaintext:
         return None
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "SELECT t.*, u.id AS u_id, u.email AS u_email, u.display_name AS u_display, "
             "u.system_role AS u_role, u.status AS u_status FROM access_tokens t "
-            "JOIN users u ON u.id = t.user_id WHERE t.token_hash = %s",
+            "JOIN users u ON u.id = t.user_id WHERE t.token_hash = %s "
+            "FOR KEY SHARE OF u",  # r5（M2C-05）：users（KEY SHARE）→ tokens，且不序列化同使用者並行請求
             (digest(str(plaintext)),),
         )
         row = cur.fetchone()
@@ -108,14 +109,27 @@ def resolve(plaintext: str, audience: str) -> "dict | None":
     return {"token": row, "user": user}
 
 
+@db.retriable_tx
 def revoke(token_id: int, actor: dict, ip: str = "", own_only: bool = False) -> bool:
     """撤銷單一 token。回傳是否撤銷到東西。
 
     own_only=True（self 政策端點）：嚴格限本人——他人 token 一律 404（不洩漏存在性）。
     own_only=False（管理撤銷）：僅 admin/owner，且不可撤同級或更高角色使用者的 token
     （角色階層，r2 AUTH-06）。
+
+    r5（M2C-05）鎖順序：users → tokens。舊順序（先鎖 access_tokens FOR UPDATE，
+    再寫 audit_logs → actor FK 要 users 的 KEY SHARE）會與 change_password
+    （持 users FOR UPDATE、再經 revoke_all_for_user 等 token）形成循環。
+    新順序：先無鎖探查 token 擁有者 → 依 id 順序鎖 users（token 擁有者＋actor，
+    audit_logs.actor_id 也是 users FK）→ 才鎖 token 列並重讀驗權。
     """
-    with tx() as cur:
+    with db.tx() as cur:
+        cur.execute("SELECT user_id FROM access_tokens WHERE id = %s", (token_id,))
+        probe = cur.fetchone()
+        if not probe:
+            raise IamError("找不到 token", 404)
+        for uid in sorted({int(probe["user_id"]), int(actor["id"])}):
+            db.lock_user(cur, uid)  # ① users（固定 id 順序，避免多使用者鎖互等）
         cur.execute("SELECT * FROM access_tokens WHERE id = %s FOR UPDATE", (token_id,))
         row = cur.fetchone()
         if not row:
@@ -132,22 +146,29 @@ def revoke(token_id: int, actor: dict, ip: str = "", own_only: bool = False) -> 
                 raise IamError("權限不足：不可撤銷同級或更高角色的 token", 403)
         if row["revoked_at"] is not None:
             return False
-        cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE id = %s", (token_id,))
+        cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE id = %s", (token_id,))  # ② tokens
         audit(cur, "token.revoke", actor["id"], str(token_id), ip, {"name": row["name"], "kind": row["kind"]})
     return True
 
 
+@db.holds_user_lock("呼叫端（service._set_password／update_user）已持該使用者的 users 鎖")
 def revoke_all_for_user(user_id: int, ip: str = "", cur=None) -> int:
     """撤銷該使用者全部 token（停用／改密碼／改權限的同步撤銷）。回傳筆數。
 
-    cur 傳入時沿用呼叫者的交易（iam.service 掛鉤，audit 由掛鉤側處理）；未傳入自開交易。
+    cur 傳入時沿用呼叫者的交易（iam.service 掛鉤，audit 由掛鉤側處理）；未傳入自開交易
+    （此時自行先鎖 users，維持 users → tokens 順序）。
     """
     if cur is not None:
         cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
-        return cur.rowcount
-    with tx() as cur2:
+        n = cur.rowcount
+        cur.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
+        return n + cur.rowcount
+    with db.tx() as cur2:
+        db.lock_user(cur2, user_id)  # ① users
         cur2.execute("UPDATE access_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
         n = cur2.rowcount
+        cur2.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL", (user_id,))
+        n += cur2.rowcount
         if n:
             audit(cur2, "token.revoke_all", user_id, str(user_id), ip, {"count": n})
         return n
@@ -155,7 +176,7 @@ def revoke_all_for_user(user_id: int, ip: str = "", cur=None) -> int:
 
 def list_for_user(user_id: int) -> list[dict]:
     """列出本人的 token（含已撤銷；不含任何明文與 hash 全值）。"""
-    with tx() as cur:
+    with db.tx() as cur:
         cur.execute(
             "SELECT id, kind, name, audience, scopes, workspace_ids, expires_at, revoked_at, created_at, last_used_at "
             "FROM access_tokens WHERE user_id = %s ORDER BY id",

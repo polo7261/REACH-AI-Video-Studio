@@ -30,6 +30,7 @@ def _protected_resource_metadata(request: Request) -> JSONResponse:
                           f"http://127.0.0.1:{os.environ.get('REACH_PORT', '35350')}").rstrip("/")
     return JSONResponse({
         "resource": f"{base}/mcp",
+        "authorization_servers": [base],  # M2C-11：指向本服務 issuer（AS）
         "protocol_version": PROTOCOL_VERSION,
         "scopes_supported": sorted(KNOWN_SCOPES),
         "bearer_methods_supported": ["header"],

@@ -8,6 +8,7 @@ import time
 from collections import defaultdict, deque
 from urllib.parse import quote, urlsplit
 
+import psycopg
 from flask import Blueprint, Flask, g, jsonify, redirect, render_template, request
 
 from . import db, service, tokens as iam_tokens
@@ -28,7 +29,7 @@ PUBLIC_PATHS = {
     "/api/skills",
     "/api/docs",
 }
-PUBLIC_PREFIXES = ("/static/", "/api/skills/", "/api/docs/")
+PUBLIC_PREFIXES = ("/static/", "/api/skills/", "/api/docs/", "/oauth/", "/.well-known/")
 # 僅 admin 以上：供應商金鑰與路由設定
 ADMIN_ONLY = ("/api/providers", "/api/routing", "/api/config/local", "/api/config/test")
 ADMIN_ONLY_METHODS = {"/api/routing": {"PUT"}}
@@ -223,6 +224,17 @@ def harden(resp):
 @bp.errorhandler(IamError)
 def _iam_error(exc: IamError):
     return jsonify({"error": exc.message}), exc.status
+
+
+@bp.errorhandler(psycopg.Error)
+def _db_error(exc: psycopg.Error):
+    """DB 層例外（死鎖／序列化衝突重試耗盡等）→ 503＋中性描述。
+
+    r4（M2C-05）：IAM blueprint 全部端點統一映射；不得把例外字串（含 DETAIL／SQL／
+    relation 名）回傳給前端。
+    """
+    return jsonify({"error": "temporarily_unavailable",
+                    "error_description": "服務暫時無法處理，請稍後重試"}), 503
 
 
 def _body() -> dict:
@@ -423,6 +435,9 @@ def admin_audit():
 
 def init_app(app: Flask) -> None:
     app.register_blueprint(bp)
+    from reach_video.iam import oauth_http  # M2c：OAuth 2.1 AS 端點
+
+    oauth_http.init_app(app)
     app.before_request(gate)
     app.after_request(redact)
     app.after_request(harden)
