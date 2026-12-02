@@ -306,6 +306,7 @@ def google_login():
         disc = asvc.google_discovery()
         nonce = asvc.google_nonce_of(pr)
         state = f"{pr}:{secrets.token_urlsafe(16)}"
+        asvc.record_google_state(pr, state, nonce)  # M2C-06：state 供 callback 一次性消耗
         q = urllib.parse.urlencode({
             "client_id": os.environ["GOOGLE_CLIENT_ID"],
             "redirect_uri": f"{asvc.issuer()}/oauth/callback/google",
@@ -365,6 +366,9 @@ def google_callback():
         # M2C-06：nonce 一律驗證（不因 pr 有無而跳過）
         if claims.get("nonce") != nonce:
             return _iam_error(OauthError("invalid_request", "nonce 驗證失敗", 400))
+        # M2C-06：成功 callback 立即原子消耗 state（同 state/nonce 重放 → 拒）
+        if not asvc.consume_google_state(pr, state, nonce):
+            return _iam_error(OauthError("invalid_request", "state 已使用或過期", 400))
         # M2C-04：只接受 email_verified=true
         if claims.get("email_verified") is not True:
             return jsonify({"error": "access_denied",
