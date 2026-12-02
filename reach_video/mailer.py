@@ -17,10 +17,13 @@ import smtplib
 import ssl
 import sys
 from email.message import EmailMessage
+from email.utils import getaddresses
 
 from .config import env
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# M3-r2：逗號／分號／角括號／引號／冒號等位址分隔或顯示名稱字元一律拒絕
+_RECIPIENT_BAD = re.compile(r"[,;<>\"':]|\s")
 
 
 def enabled() -> bool:
@@ -29,6 +32,19 @@ def enabled() -> bool:
 
 def base_url() -> str:
     return env("PUBLIC_BASE_URL").strip().rstrip("/")
+
+
+def _single_recipient(to: str) -> str | None:
+    """M3-r2：收件人必須恰好一個位址且與原字串一致——
+    拒絕逗號／分號／角括號／引號／任何空白（含 CR/LF）；
+    getaddresses 解析後需恰 1 個位址、且等於原字串（防 display-name 夾帶）。"""
+    s = str(to or "").strip()
+    if not s or _RECIPIENT_BAD.search(s):
+        return None
+    addrs = [a for _, a in getaddresses([s]) if a]
+    if len(addrs) != 1 or addrs[0] != s or not _EMAIL_RE.fullmatch(s):
+        return None
+    return s
 
 
 def _smtp_conf() -> dict | None:
@@ -41,7 +57,12 @@ def _smtp_conf() -> dict | None:
         port = int(env("SMTP_PORT", "587") or 587)
     except ValueError:
         return None
-    return {"host": host, "port": port, "user": user, "password": password}
+    # M3-r2：MAIL_FROM 有設但不合法（多位址／換行）→ 視為設定不完整 → disabled
+    mail_from = env("MAIL_FROM").strip()
+    if mail_from and _single_recipient(mail_from) is None:
+        return None
+    return {"host": host, "port": port, "user": user, "password": password,
+            "from": mail_from or user}
 
 
 def _audit(result: str, to: str, purpose: str, note: str = "", err_cls: str = "") -> None:
@@ -60,24 +81,30 @@ def _audit(result: str, to: str, purpose: str, note: str = "", err_cls: str = ""
 
 
 def send(to: str, subject: str, text: str, purpose: str = "", note: str = "") -> str:
-    to = str(to or "").strip()
-    if not _EMAIL_RE.fullmatch(to):
-        _audit("failed", to, purpose, note, "invalid_recipient")
+    raw = str(to or "").strip()
+    to = _single_recipient(raw)
+    if to is None:
+        _audit("failed", raw, purpose, note, "invalid_recipient")
         return "failed"
     subject = " ".join(str(subject or "").split())  # 去 CR/LF（標頭注入）
     conf = _smtp_conf() if enabled() else None
     if conf is None:
         return "disabled"
-    msg = EmailMessage()
-    msg["From"] = env("MAIL_FROM") or conf["user"]
-    msg["To"] = to
-    msg["Subject"] = subject
-    msg.set_content(str(text or ""), charset="utf-8")
+    # M3-r2：組裝整段納入 try——任何例外（如標頭值含不合法字元）→ failed，不得 raise
+    try:
+        msg = EmailMessage()
+        msg["From"] = conf["from"]
+        msg["To"] = to
+        msg["Subject"] = subject
+        msg.set_content(str(text or ""), charset="utf-8")
+    except Exception as exc:
+        _audit("failed", to, purpose, note, type(exc).__name__)
+        return "failed"
     try:
         with smtplib.SMTP(conf["host"], conf["port"], timeout=10) as s:
             s.starttls(context=ssl.create_default_context())
             s.login(conf["user"], conf["password"])
-            s.send_message(msg)
+            s.send_message(msg, to_addrs=[to])  # M3-r2：明確單一地址名單
     except Exception as exc:
         _audit("failed", to, purpose, note, type(exc).__name__)
         return "failed"

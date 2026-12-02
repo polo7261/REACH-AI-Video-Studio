@@ -18,11 +18,15 @@ ENV_ON = {"MAIL_ENABLED": "true", "SMTP_HOST": "smtp.example.test", "SMTP_PORT":
           "SMTP_USER": "sender@example.test", "SMTP_PASSWORD": "  secret-pw  ",
           "PUBLIC_BASE_URL": "http://127.0.0.1:35357"}
 
+TO_ADDRS_LOG: list = []  # FakeSMTP.send_message 收到的 to_addrs（_patch_smtp 每次清空）
+
 
 def _patch_smtp():
-    """patch reach_video.mailer 的 smtplib.SMTP；回 (mock class, sent_messages)。"""
+    """patch reach_video.mailer 的 smtplib.SMTP；回 (mock class, sent_messages)。
+    send_message 的 to_addrs 另記到 TO_ADDRS_LOG（斷言 send 恰以單一地址名單呼叫）。"""
     import reach_video.mailer as m
     sent = []
+    TO_ADDRS_LOG.clear()
 
     class FakeSMTP:
         def __init__(self, host, port, timeout=None):
@@ -41,8 +45,9 @@ def _patch_smtp():
         def login(self, user, password):
             self.calls.append(("login", user, password))
 
-        def send_message(self, msg):
+        def send_message(self, msg, to_addrs=None):
             sent.append(msg)
+            TO_ADDRS_LOG.append(list(to_addrs or []))
             self.calls.append(("send", msg["To"], msg["Subject"]))
 
     return mock.patch.object(m.smtplib, "SMTP", FakeSMTP), sent
@@ -141,6 +146,54 @@ class MailerTest(unittest.TestCase):
         blob = repr(sent) + repr(self.audits)
         self.assertNotIn("secret-pw", blob)
 
+    def test_send_message_single_addr_list(self):
+        """M3-r2：send_message 必須明確帶單一地址名單（不靠 msg['To'] 解析）。"""
+        smtp, sent = _patch_smtp()
+        with mock.patch.dict(os.environ, ENV_ON, clear=False):
+            with smtp:
+                self.m.send("to@example.test", "s", "b")
+        self.assertEqual(TO_ADDRS_LOG, [["to@example.test"]])
+
+    def test_multi_recipient_rejected_no_send(self):
+        """M3-r2：多地址／引號樣本 → failed、不寄、audit invalid_recipient。"""
+        samples = ["legit@example.com,root", "a@x.com;b@y.com",
+                   '"A" <a@x.com>, b@y.com', "a@x.com\nb@y.com"]
+        for to in samples:
+            with self.subTest(to=to):
+                smtp, sent = _patch_smtp()
+                with mock.patch.dict(os.environ, ENV_ON, clear=False):
+                    with smtp:
+                        r = self.m.send(to, "s", "b", purpose="invite")
+                self.assertEqual(r, "failed")
+                self.assertEqual(sent, [])
+                args = self.audits[-1][0]
+                self.assertEqual(args[0], "failed")
+                self.assertEqual(args[4], "invalid_recipient")
+
+    def test_assembly_exception_failed_not_raise(self):
+        """M3-r2：EmailMessage 組裝任何例外 → failed＋audit，不得 raise。"""
+        import reach_video.mailer as m
+        smtp, sent = _patch_smtp()
+        with mock.patch.dict(os.environ, ENV_ON, clear=False):
+            with smtp:
+                with mock.patch.object(m, "EmailMessage", side_effect=RuntimeError("boom")):
+                    r = self.m.send("to@example.test", "s", "b", purpose="invite")
+        self.assertEqual(r, "failed")
+        self.assertEqual(sent, [])
+        args = self.audits[-1][0]
+        self.assertEqual(args[0], "failed")
+        self.assertEqual(args[4], "RuntimeError")
+
+    def test_invalid_mail_from_disabled(self):
+        """M3-r2：MAIL_FROM 有設但不合法（含換行等）→ disabled（不寄）。"""
+        env = dict(ENV_ON)
+        env["MAIL_FROM"] = '"A" <a@x.com>\nb@x.com'
+        with mock.patch.dict(os.environ, env, clear=False):
+            smtp, sent = _patch_smtp()
+            with smtp:
+                self.assertEqual(self.m.send("to@example.test", "s", "b"), "disabled")
+        self.assertEqual(sent, [])
+
 
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
 class MailRestTest(unittest.TestCase):
@@ -226,6 +279,29 @@ class MailRestTest(unittest.TestCase):
         rows = self._audits()
         self.assertEqual(rows[-1]["action"], "mail.failed")
         self.assertEqual(rows[-1]["detail"].get("error"), "OSError")
+
+    def test_invite_multi_recipient_email_422(self):
+        """M3-r2：多位址 email → 邀請建立 422（不寄信、不建立）。"""
+        for email in ("legit@example.com,root", "a@x.com;b@y.com", '"A" <a@x.com>, b@y.com'):
+            with self.subTest(email=email):
+                r = self.c.post("/api/admin/invitations",
+                                json={"email": email, "role": "member"}, headers=H)
+                self.assertEqual(r.status_code, 422, r.get_json())
+
+    def test_invite_bad_mail_from_still_201(self):
+        """M3-r2：MAIL_FROM 不合法 → 邀請仍 201、回應含 token、mail=disabled。"""
+        env = dict(ENV_ON)
+        env["MAIL_FROM"] = '"A" <a@x.com>\nb@x.com'
+        smtp, sent = _patch_smtp()
+        with mock.patch.dict(os.environ, env, clear=False):
+            with smtp:
+                r = self.c.post("/api/admin/invitations",
+                                json={"email": "new5@example.com", "role": "member"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.get_json())
+        body = r.get_json()
+        self.assertIn("token", body)
+        self.assertEqual(body["mail"], "disabled")
+        self.assertEqual(sent, [])
 
     def test_invite_no_base_url_note_and_admin_hint(self):
         env = {k: v for k, v in ENV_ON.items() if k != "PUBLIC_BASE_URL"}

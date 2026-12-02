@@ -56,7 +56,10 @@ def digest(token: str) -> str:
 
 def normalize_email(raw: str) -> str:
     email = (raw or "").strip().lower()
-    if not email.isascii() or not EMAIL_RE.fullmatch(email):
+    # M3-r2：多位址／顯示名稱字元（, ; < > 引號）→ 422（語義是「多個值」而非單純格式錯）
+    if not email.isascii() or any(c in email for c in ",;<>\"'"):
+        raise IamError("Email 格式不正確（不可含多位址或 , ; < > 引號）", 422)
+    if not EMAIL_RE.fullmatch(email):
         raise IamError("Email 格式不正確")
     return email
 
