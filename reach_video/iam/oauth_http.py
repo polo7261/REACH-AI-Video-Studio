@@ -115,14 +115,19 @@ def authorize():
         # M2C-01：先驗參數（壞參數先於同意頁被拒），再判定是否需同意
         v = asvc._validate_authorize(params)
         client_id = v["client"]["client_id"]
+        # r4（M2C-01 P3）：pending 擁有者檢查——已綁 user 的 consent pending 只能由
+        # 擁有者本人消耗；匿名 Google pending（user_id IS NULL）不受此限。
+        pr_owner = asvc.pending_owner(pr) if pr else None
+        if pr and pr_owner is not None and pr_owner != user["id"]:
+            return _oauth_error(OauthError("invalid_request", "授權請求已過期或無效", 404))
         if not asvc.grant_covers(user["id"], client_id, v["scope"]):
             if pr:
-                asvc.pop_pending(pr)  # 拋棄 Google 登入的暫存，改存同意請求
+                asvc.pop_pending(pr, user_id=pr_owner)  # 拋棄 Google 登入的暫存，改存同意請求
             new_pr = asvc.stash_pending(params, user_id=user["id"])
             return redirect(f"/oauth/consent?pr={new_pr}")
         redirect_to = asvc.begin_authorize(user["id"], params)
         if pr:
-            asvc.pop_pending(pr)
+            asvc.pop_pending(pr, user_id=pr_owner)
         return redirect(redirect_to)
     except OauthError as exc:
         return _oauth_error(exc)

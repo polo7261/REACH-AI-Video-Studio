@@ -918,16 +918,19 @@ def load_pending(pr_id: str) -> dict | None:
 
 
 def pop_pending(pr_id: str, user_id: int | None = None) -> dict | None:
-    """消耗 pending。`user_id` 有值時僅擁有者本人可消耗（consent flow；r3 P3）。
+    """消耗 pending。擁有者條件寫在 DELETE 裡（r4 M2C-01 P3）。
 
-    不傳 user_id ＝不限制擁有者（Google 登入銜接的匿名 pending，user_id IS NULL）。
+    - `user_id` 有值 → 只有**擁有者本人**的 pending 可被消耗（consent flow）。
+    - `user_id` 為 None → 只消耗**匿名** pending（`user_id IS NULL`，Google 登入銜接）。
+
+    兩者都不允許「不指定條件」的跨使用者消耗。
     """
     if not _valid_pr(pr_id):
         return None
     with db.tx() as cur:
         if user_id is None:
-            cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload, google_nonce",
-                        (pr_id,))
+            cur.execute("DELETE FROM oauth_pending WHERE id = %s AND user_id IS NULL "
+                        "RETURNING payload, google_nonce", (pr_id,))
         else:
             cur.execute(
                 "DELETE FROM oauth_pending "

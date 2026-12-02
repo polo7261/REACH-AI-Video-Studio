@@ -1083,6 +1083,38 @@ class OauthM2cTest(unittest.TestCase):
             self.assertNotIn(leak, body.lower(), body[:400])
         self.assertEqual(r.get_json()["error"], "temporarily_unavailable")
 
+    # ---- r4 C：authorize?pr= 的 pending 擁有者 ----
+    def test_authorize_pr_cannot_consume_other_users_pending(self):
+        """r4（M2C-01 P3）：A 的 consent pending 不得被 B 以 /oauth/authorize?pr= 消耗。
+
+        修正前 authorize 不驗 owner，`pop_pending(pr)` 也不限 owner → B 可以刪掉 A 的
+        pending（並另建自己的）。修正後：非擁有者 → 404；A 的 pending 仍在；
+        B 不得取得任何 grant／code。
+        """
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        # A（已登入的 owner）發起授權請求 → 產生 A 的 consent pending
+        r = self._authorize(cid, redirect, ch, scopes="director:read")
+        self.assertEqual(r.status_code, 302, r.get_json())
+        self.assertTrue(r.headers["Location"].startswith("/oauth/consent"), r.headers["Location"])
+        pr = _qs(r.headers["Location"])["pr"]
+        self.assertEqual(self.oauth.pending_owner(pr), self.a["id"], "pending 應屬 A")
+        # B（另一個使用者）登入後帶 A 的 pr 打 authorize
+        b = self._member("b@example.com")
+        b_client = self.appmod.app.test_client()
+        br = b_client.post("/api/auth/login", json={"email": "b@example.com", "password": PW},
+                            headers=H)
+        self.assertEqual(br.status_code, 200, br.get_json())
+        r2 = b_client.get(f"/oauth/authorize?pr={pr}")
+        self.assertEqual(r2.status_code, 404, r2.get_data(as_text=True)[:200])
+        # A 的 pending 不得被 B 消耗；B 也不得取得 grant／code
+        self.assertEqual(self.oauth.pending_owner(pr), self.a["id"], "A 的 pending 不得被 B 消耗")
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM oauth_grants WHERE user_id = %s", (b["id"],))
+            self.assertEqual(cur.fetchone()["n"], 0, "B 不得取得 grant")
+            cur.execute("SELECT count(*) AS n FROM oauth_codes WHERE user_id = %s", (b["id"],))
+            self.assertEqual(cur.fetchone()["n"], 0, "B 不得取得 code")
+
     # ---- r4 A：503 全面化 ＋ 鎖順序（users → invitations → credentials）----
     @contextlib.contextmanager
     def _tx_raising_on(self, pattern: str):
