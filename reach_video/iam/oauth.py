@@ -307,23 +307,47 @@ def _validate_authorize(params: dict) -> dict:
     return {"client": client, "redirect_uri": redirect_uri, "scope": scope, "audience": audience}
 
 
-def begin_authorize(user_id: int, params: dict) -> str:
-    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。"""
-    v = _validate_authorize(params)
+def _begin_authorize_cur(cur, user_id: int, params: dict, v: dict) -> str:
     code = secrets.token_urlsafe(32)
-    with tx() as cur:
-        cur.execute(
-            "INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, user_id, scopes, "
-            "resource, code_challenge, code_challenge_method, expires_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, 'S256', %s)",
-            (digest(code), v["client"]["client_id"], v["redirect_uri"], user_id, v["scope"],
-             v["audience"], str(params.get("code_challenge") or ""),
-             _now() + timedelta(seconds=CODE_TTL_SECONDS)))
-        audit(cur, "oauth.code_issue", user_id, v["client"]["client_id"], "",
-              {"scopes": v["scope"], "audience": v["audience"]})
+    cur.execute(
+        "INSERT INTO oauth_codes (code_hash, client_id, redirect_uri, user_id, scopes, "
+        "resource, code_challenge, code_challenge_method, expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, 'S256', %s)",
+        (digest(code), v["client"]["client_id"], v["redirect_uri"], user_id, v["scope"],
+         v["audience"], str(params.get("code_challenge") or ""),
+         _now() + timedelta(seconds=CODE_TTL_SECONDS)))
+    audit(cur, "oauth.code_issue", user_id, v["client"]["client_id"], "",
+          {"scopes": v["scope"], "audience": v["audience"]})
     sep = "&" if urllib.parse.urlparse(v["redirect_uri"]).query else "?"
     q = urllib.parse.urlencode({"code": code, "state": params.get("state") or "", "iss": issuer()})
     return f"{v['redirect_uri']}{sep}{q}"
+
+
+def begin_authorize(user_id: int, params: dict) -> str:
+    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。"""
+    v = _validate_authorize(params)
+    with tx() as cur:
+        return _begin_authorize_cur(cur, user_id, params, v)
+
+
+def approve_consent(user_id: int, pr_id: str, ip: str = "") -> str:
+    """原子完成同意：pop pending → 記 grant → 發 code（M2C-01：並行同意同一 pending 恰一次）。
+
+    同一交易內 DELETE pending（RETURNING）＋記 grant＋發 code；併發下僅一個請求取得到
+    pending（DELETE 鎖列，另一個等到 commit 後看到空 → 拒）。
+    """
+    if not _valid_pr(pr_id):
+        raise OauthError("invalid_request", "授權請求已過期或無效", 400)
+    payload = load_pending(pr_id)
+    if not payload or not payload.get("client_id"):
+        raise OauthError("invalid_request", "授權請求已過期或無效", 400)
+    v = _validate_authorize(payload)
+    with tx() as cur:
+        cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload", (pr_id,))
+        if cur.fetchone() is None:
+            raise OauthError("invalid_request", "授權請求已過期或無效", 400)
+        _record_grant_cur(cur, user_id, v["client"]["client_id"], v["scope"], ip)
+        return _begin_authorize_cur(cur, user_id, payload, v)
 
 
 # ------------------------------------------------------------------ grants（M2C-01 同意畫面）
@@ -341,23 +365,34 @@ def granted_scopes(user_id: int, client_id: str) -> set:
 
 
 def grant_covers(user_id: int, client_id: str, scopes: list[str]) -> bool:
-    """授權請求 scope 是否為已同意集合的子集（子集才可靜默授權，M2C-01 §1-2）。"""
-    return set(scopes or []) <= granted_scopes(user_id, client_id)
+    """授權請求 scope 是否為已同意集合的子集（子集才可靜默授權，M2C-01 §1-2）。
+
+    無任何 active grant → False（首次同意契約：空 scope 也不得靜默授權）。
+    """
+    granted = granted_scopes(user_id, client_id)
+    if not granted:
+        return False
+    return set(scopes or []) <= granted
+
+
+def _record_grant_cur(cur, user_id: int, client_id: str, scopes: list[str], ip: str = "") -> dict:
+    cur.execute(
+        "INSERT INTO oauth_grants (user_id, client_id, scopes) VALUES (%s, %s, %s) RETURNING *",
+        (user_id, client_id, [str(s) for s in (scopes or [])]))
+    row = cur.fetchone()
+    audit(cur, "oauth.grant", user_id, client_id, ip, {"scopes": scopes})
+    return row
 
 
 def record_grant(user_id: int, client_id: str, scopes: list[str], ip: str = "") -> dict:
     """記錄一次同意（附稽核）。scope 擴大 → 新列（聯集覆蓋）。"""
     with tx() as cur:
-        cur.execute(
-            "INSERT INTO oauth_grants (user_id, client_id, scopes) VALUES (%s, %s, %s) RETURNING *",
-            (user_id, client_id, [str(s) for s in (scopes or [])]))
-        row = cur.fetchone()
-        audit(cur, "oauth.grant", user_id, client_id, ip, {"scopes": scopes})
-    return row
+        return _record_grant_cur(cur, user_id, client_id, scopes, ip)
 
 
 def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
-    """撤銷 (user, client) 的同意，並同步撤銷該 client 的 refresh/access token（M2C-01 §1-2）。"""
+    """撤銷 (user, client) 的同意，並同步撤銷該 client 的 refresh/access token 與
+    未兌換 authorization code（M2C-01：撤銷後 code 不得再兌換）。"""
     with tx() as cur:
         cur.execute(
             "UPDATE oauth_grants SET revoked_at = now() "
@@ -370,6 +405,10 @@ def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
         cur.execute(
             "UPDATE access_tokens SET revoked_at = now() "
             "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
+        n += cur.rowcount
+        cur.execute(
+            "DELETE FROM oauth_codes WHERE user_id = %s AND client_id = %s AND used_at IS NULL",
+            (user_id, client_id))
         n += cur.rowcount
         audit(cur, "oauth.grant_revoke", user_id, client_id, ip, {"count": n})
     return n

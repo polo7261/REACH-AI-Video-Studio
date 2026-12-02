@@ -187,17 +187,12 @@ def consent_submit():
         if not user:
             return _iam_error(OauthError("invalid_request", "請先登入", 401))
         pr = request.form.get("pr", "")
-        params = asvc.load_pending(pr) if pr else None
-        if not params or not params.get("client_id"):
+        if not pr:
             return _iam_error(OauthError("invalid_request", "授權請求已過期或無效", 400))
         if request.form.get("approve", "").strip() != "1":
             asvc.pop_pending(pr)
             return redirect("/")
-        client_id = str(params.get("client_id") or "")
-        scopes = str(params.get("scope") or "").split()
-        asvc.record_grant(user["id"], client_id, scopes, ip=_ip())
-        asvc.pop_pending(pr)
-        redirect_to = asvc.begin_authorize(user["id"], params)
+        redirect_to = asvc.approve_consent(user["id"], pr, ip=_ip())
         return redirect(redirect_to)
     except OauthError as exc:
         return _oauth_error(exc)
