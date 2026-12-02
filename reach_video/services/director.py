@@ -720,14 +720,14 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
     全部通過才在記憶體套用並一次 save_document；任一衝突 → 409（payload.conflicts 逐項、
     零寫入）。"""
     turn = get_turn(principal, dp_id, conv_id, turn_id)
-    proposal = turn.get("proposal")
-    if not isinstance(proposal, dict) or not proposal:
-        raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
-    pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
     wanted = list(_PROPOSAL_TYPES) if types is None else [t for t in _PROPOSAL_TYPES if t in types]
     with store.document_lock(NS, dp_id):
         dp = _load(dp_id)
-        _require(principal, "write", dp)  # 套用是寫入操作——proposal 為空也須過 write 授權
+        _require(principal, "write", dp)  # 授權先於驗證（I4）
+        proposal = turn.get("proposal")
+        if not isinstance(proposal, dict) or not proposal:
+            raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
+        pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
         _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
         conflicts = _proposal_conflicts(dp, proposal, pbase, wanted)  # M3-01
         if conflicts:

@@ -536,7 +536,8 @@ class AuthzMatrixTest(unittest.TestCase):
         return conv["id"]
 
     def _fx_dturn(self, dp_id, conv_id):
-        """M3：在 V3 conversation 直寫一個 done turn（proposal={} → apply 可 2xx）。"""
+        """M3：在 V3 conversation 直寫一個 done turn（proposal 帶可套用 shots → apply 可 2xx；
+        M3-r1 M3-02 起空 proposal 套用為 422）。"""
         from reach_video.services import director as _d
         with _d.store.document_lock(_d.NS, dp_id):
             dp = _d._load(dp_id)
@@ -544,7 +545,9 @@ class AuthzMatrixTest(unittest.TestCase):
             tid = _d.new_id("turn")
             now = "2026-01-01T00:00:00+00:00"
             conv.setdefault("turns", {})[tid] = {
-                "id": tid, "status": "done", "response_type": "text", "proposal": {},
+                "id": tid, "status": "done", "response_type": "proposal",
+                "proposal": {"shots": [{"shot_id": "sh_fab0aaaaaaaa", "title": "Fx 鏡",
+                                        "duration_estimate": "5/1"}]},
                 "request": {"text": "fx", "mode": "original", "provider": None,
                             "model": None, "attachment_name": ""},
                 "started_at": now, "finished_at": now}
