@@ -342,25 +342,30 @@ def begin_authorize(user_id: int, params: dict) -> str:
         lock_user(cur, user_id)
         return _begin_authorize_cur(cur, user_id, params, v)
 
-
+@retriable_tx
 def approve_consent(user_id: int, pr_id: str, ip: str = "") -> str:
-    """原子完成同意：pop pending → 記 grant → 發 code（M2C-01：並行同意同一 pending 恰一次）。
+    """原子完成同意：消耗 pending → 記 grant → 發 code（M2C-01）。
 
-    同一交易內 DELETE pending（RETURNING）＋記 grant＋發 code；併發下僅一個請求取得到
-    pending（DELETE 鎖列，另一個等到 commit 後看到空 → 拒）。
+    r3 P3：消耗條件寫在同一條 DELETE 裡——**僅擁有者本人、未過期**的 pending 才取得到，
+    並以 `RETURNING payload`（鎖定的那一列）作為授權參數來源，不使用交易外預先讀取的
+    payload（避免 read→write 其間的竄改／過期競態）。非擁有者→ 404（與過期同等，不洩漏存在性）。
+    順序 user → pending → grant → code（r3 統一序列化）。
     """
     if not _valid_pr(pr_id):
         raise OauthError("invalid_request", "授權請求已過期或無效", 400)
-    payload = load_pending(pr_id)
-    if not payload or not payload.get("client_id"):
-        raise OauthError("invalid_request", "授權請求已過期或無效", 400)
-    v = _validate_authorize(payload)
     with tx() as cur:
-        cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload", (pr_id,))
-        if cur.fetchone() is None:
-            raise OauthError("invalid_request", "授權請求已過期或無效", 400)
-        _record_grant_cur(cur, user_id, v["client"]["client_id"], v["scope"], ip)
-        return _begin_authorize_cur(cur, user_id, payload, v)
+        lock_user(cur, user_id)  # ① user 鎖（與發放／撤銷同一序列化點）
+        cur.execute(
+            "DELETE FROM oauth_pending "
+            "WHERE id = %s AND user_id = %s AND expires_at > now() RETURNING payload",
+            (pr_id, user_id))
+        row = cur.fetchone()  # ② pending 消耗
+        payload = dict(row["payload"] or {}) if row else {}
+        if not payload.get("client_id"):
+            raise OauthError("invalid_request", "授權請求已過期或無效", 404)
+        v = _validate_authorize(payload)
+        _record_grant_cur(cur, user_id, v["client"]["client_id"], v["scope"], ip)  # ③ grant
+        return _begin_authorize_cur(cur, user_id, payload, v)  # ④ code
 
 
 # ------------------------------------------------------------------ grants（M2C-01 同意畫面）
@@ -754,13 +759,33 @@ def load_pending(pr_id: str) -> dict | None:
     return dict(row["payload"] or {})
 
 
-def pop_pending(pr_id: str) -> dict | None:
+def pop_pending(pr_id: str, user_id: int | None = None) -> dict | None:
+    """消耗 pending。`user_id` 有值時僅擁有者本人可消耗（consent flow；r3 P3）。
+
+    不傳 user_id ＝不限制擁有者（Google 登入銜接的匿名 pending，user_id IS NULL）。
+    """
     if not _valid_pr(pr_id):
         return None
     with tx() as cur:
-        cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload, google_nonce", (pr_id,))
+        if user_id is None:
+            cur.execute("DELETE FROM oauth_pending WHERE id = %s RETURNING payload, google_nonce",
+                        (pr_id,))
+        else:
+            cur.execute(
+                "DELETE FROM oauth_pending "
+                "WHERE id = %s AND user_id = %s RETURNING payload, google_nonce", (pr_id, user_id))
         row = cur.fetchone()
     return dict(row["payload"] or {}) if row else None
+
+
+def pending_owner(pr_id: str) -> int | None:
+    """pending 的擁有者 user_id；pending 不存在或為匿名 pending → None。"""
+    if not _valid_pr(pr_id):
+        return None
+    with tx() as cur:
+        cur.execute("SELECT user_id FROM oauth_pending WHERE id = %s", (pr_id,))
+        row = cur.fetchone()
+    return row["user_id"] if row else None
 
 
 def google_nonce_of(pr_id: str) -> str:

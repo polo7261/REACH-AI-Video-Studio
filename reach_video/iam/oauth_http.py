@@ -170,6 +170,8 @@ def consent_page():
         if not user:
             target = _safe_next(request.full_path if request.query_string else request.path)
             return redirect("/login?next=" + urllib.parse.quote(target, safe="/"))
+        if asvc.pending_owner(pr) != user["id"]:  # r3 P3：僅擁有者本人可見此 pending
+            return _oauth_error(OauthError("invalid_request", "授權請求已過期或無效", 404))
         client = asvc.resolve_client(str(params.get("client_id") or ""))
         if not client:
             return _iam_error(OauthError("invalid_request", "未知 client_id", 400))
@@ -198,8 +200,11 @@ def consent_submit():
         pr = request.form.get("pr", "")
         if not pr:
             return _iam_error(OauthError("invalid_request", "授權請求已過期或無效", 400))
+        if asvc.pending_owner(pr) != user["id"]:
+            # r3 P3：同意與拒絕都只對擁有者本人有效（非擁有者不得看到、不得消耗）
+            return _oauth_error(OauthError("invalid_request", "授權請求已過期或無效", 404))
         if request.form.get("approve", "").strip() != "1":
-            asvc.pop_pending(pr)
+            asvc.pop_pending(pr, user_id=user["id"])
             return redirect("/")
         redirect_to = asvc.approve_consent(user["id"], pr, ip=_ip())
         return redirect(redirect_to)

@@ -569,6 +569,57 @@ class OauthM2cTest(unittest.TestCase):
         cid, _ = self._client()
         self.assertFalse(self.oauth.grant_covers(self.a["id"], cid, []))
 
+    def test_consent_pending_owner_isolation(self):
+        """M2C-01 P3：pending 屬建立者本人——其他使用者不得看到／同意／拒絕同一 pr。
+
+        B 存取 A 的 consent：GET 與 POST（approve／decline）一律拒絕，且不產生任何
+        grant／code；A（擁有者）之後仍可正常同意同一 pr。
+        """
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = self._authorize(cid, redirect, ch, scopes="director:read")
+        self.assertEqual(r.status_code, 302, r.get_data(as_text=True)[:300])
+        loc = r.headers["Location"]
+        self.assertTrue(loc.startswith("/oauth/consent"), loc)
+        pr = _qs(loc)["pr"]
+        self._member("b@example.com")
+        c2 = self.appmod.app.test_client()
+        login = c2.post("/api/auth/login", json={"email": "b@example.com", "password": PW}, headers=H)
+        self.assertEqual(login.status_code, 200, login.get_json())
+        page = c2.get(loc)
+        self.assertIn(page.status_code, (403, 404), page.get_data(as_text=True)[:300])
+        for data in ({"pr": pr, "approve": "1"}, {"pr": pr, "approve": "0"}):
+            res = c2.post("/oauth/consent", data=data, headers=H)
+            self.assertIn(res.status_code, (403, 404), res.get_json())
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM oauth_grants")
+            self.assertEqual(cur.fetchone()["n"], 0, "非擁有者不得產生 grant")
+            cur.execute("SELECT count(*) AS n FROM oauth_codes")
+            self.assertEqual(cur.fetchone()["n"], 0, "非擁有者不得取得 code")
+        # 擁有者仍可同意同一 pr（未被非擁有者消耗），且 code 歸屬擁有者
+        ra = self.c.post("/oauth/consent", data={"pr": pr, "approve": "1"}, headers=H)
+        self.assertEqual(ra.status_code, 302, ra.get_json())
+        with self.db.tx() as cur:
+            cur.execute("SELECT user_id FROM oauth_codes")
+            self.assertEqual(cur.fetchone()["user_id"], self.a["id"], "code 須發給擁有者")
+
+    def test_consent_expired_pending_not_approvable(self):
+        """M2C-01：過期 pending 不得同意／消耗（以交易內 expires_at 為準，非預先讀取）。"""
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = self._authorize(cid, redirect, ch, scopes="director:read")
+        pr = _qs(r.headers["Location"])["pr"]
+        with self.db.tx() as cur:
+            cur.execute("UPDATE oauth_pending SET expires_at = now() - interval '1 second' WHERE id = %s",
+                        (pr,))
+        res = self.c.post("/oauth/consent", data={"pr": pr, "approve": "1"}, headers=H)
+        self.assertIn(res.status_code, (400, 404), res.get_json())
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM oauth_codes")
+            self.assertEqual(cur.fetchone()["n"], 0)
+            cur.execute("SELECT count(*) AS n FROM oauth_grants")
+            self.assertEqual(cur.fetchone()["n"], 0)
+
     # ---- M2C-03：跨代 family 競態 ----
     def test_refresh_family_cross_generation_race(self):
         """M2C-03（真 PG 雙連線）：ancestor replay 與 current descendant rotation 交錯
