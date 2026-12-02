@@ -16,6 +16,7 @@ import secrets
 import urllib.parse
 
 import httpx
+import psycopg
 from flask import Blueprint, jsonify, redirect, render_template_string, request
 
 from reach_video.iam import db
@@ -44,6 +45,14 @@ def _oauth_error(exc: OauthError):
 
 
 def _iam_error(exc):
+    """非 OauthError 的通用錯誤映射。
+
+    r3（M2C-01/05）：DB 層例外（死鎖／序列化衝突重試後仍失敗等）→ 503＋中性描述。
+    一律不得把 DB 例外文字（含 DETAIL／SQL／relation 名）回傳給前端。
+    """
+    if isinstance(exc, psycopg.Error):
+        return jsonify({"error": "temporarily_unavailable",
+                        "error_description": "服務暫時無法處理，請稍後重試"}), 503
     msg = getattr(exc, "message", None) or str(exc)
     status = getattr(exc, "status", None) or 400
     return jsonify({"error": "invalid_request", "error_description": msg}), status

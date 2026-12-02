@@ -10,6 +10,7 @@ OAuth access token 打 /mcp（ASGI root 整合）。
 環境：隔離 PG（TEST_DATABASE_URL）＋隔離 REACH_DATA_DIR；不碰 35350。
 """
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -25,7 +26,9 @@ from unittest import mock
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
 H = {"X-Requested-With": "fetch"}
 PW = "correct-horse-battery"
+PW2 = "new-correct-horse-battery"
 ISSUER = "https://reach.test"
+_TL = threading.local()  # 執行緒內暫停點（r3：在指定步驟交錯，非開頭 Barrier）
 
 
 def _tmp_data():
@@ -111,23 +114,24 @@ class OauthM2cTest(unittest.TestCase):
         self.oauth.record_grant((user or self.a)["id"], client_id, scopes)
 
     def _authorize(self, client_id, redirect, challenge, scopes="director:read director:write",
-                   resource=f"{ISSUER}/mcp", extra=""):
+                   resource=f"{ISSUER}/mcp", extra="", client=None):
         url = (f"/oauth/authorize?response_type=code&client_id={client_id}"
                f"&redirect_uri={urllib.parse.quote(redirect, safe='')}"
                f"&scope={urllib.parse.quote(scopes)}&state=st123"
                f"&code_challenge={challenge}&code_challenge_method=S256"
                f"&resource={urllib.parse.quote(resource, safe='')}{extra}")
-        return self.c.get(url)
+        return (client or self.c).get(url)
 
     def _authorize_code(self, client_id, redirect, challenge, scopes="director:read director:write",
-                        resource=f"{ISSUER}/mcp", extra=""):
+                        resource=f"{ISSUER}/mcp", extra="", client=None):
         """授權並自動走同意頁（M2C-01）：回 code。"""
-        r = self._authorize(client_id, redirect, challenge, scopes, resource, extra)
+        cli = client or self.c
+        r = self._authorize(client_id, redirect, challenge, scopes, resource, extra, client=cli)
         if r.status_code == 302 and r.headers["Location"].startswith("/oauth/consent"):
             pr = _qs(r.headers["Location"])["pr"]
-            page = self.c.get(r.headers["Location"])
+            page = cli.get(r.headers["Location"])
             self.assertEqual(page.status_code, 200, page.get_data(as_text=True)[:300])
-            r = self.c.post("/oauth/consent", data={"pr": pr, "approve": "1"}, headers=H)
+            r = cli.post("/oauth/consent", data={"pr": pr, "approve": "1"}, headers=H)
         self.assertEqual(r.status_code, 302, r.get_json())
         return _qs(r.headers["Location"])["code"]
 
@@ -694,6 +698,227 @@ class OauthM2cTest(unittest.TestCase):
             cur.execute("SELECT count(*) AS n FROM refresh_tokens "
                         "WHERE user_id = %s AND revoked_at IS NULL", (self.a["id"],))
             self.assertEqual(cur.fetchone()["n"], 0, "交錯後不得留活 refresh")
+
+    # ---- r3 A：統一序列化（user → code → grant → token）----
+    def _live_tokens(self, user_id, client_id=None):
+        """該使用者（可限 client）未撤銷的 access＋refresh 筆數。"""
+        cond, args = "user_id = %s AND revoked_at IS NULL", [user_id]
+        if client_id:
+            cond += " AND client_id = %s"
+            args.append(client_id)
+        with self.db.tx() as cur:
+            cur.execute(f"SELECT count(*) AS n FROM refresh_tokens WHERE {cond}", args)
+            n = cur.fetchone()["n"]
+            cur.execute(f"SELECT count(*) AS n FROM access_tokens WHERE {cond}", args)
+            return n + cur.fetchone()["n"]
+
+    def _member(self, email):
+        """邀請＋兌換：建立可被 admin 管理的 member（owner 不可被降級／停用）。"""
+        inv = self.service.create_invitation(self.a, email, "member", ip="")
+        return self.service.redeem(inv["token"], PW, "Member", ip="")
+
+    def _await_lock_wait(self, timeout=8.0):
+        """輪詢直到另一連線真的卡在鎖上：確保命中交錯時機，不靠 sleep 猜。"""
+        limit = time.monotonic() + timeout
+        while time.monotonic() < limit:
+            with self.db.tx() as cur:
+                cur.execute(
+                    "SELECT count(*) AS n FROM pg_stat_activity "
+                    "WHERE wait_event_type = 'Lock' AND state = 'active' AND pid <> pg_backend_pid()")
+                if cur.fetchone()["n"]:
+                    return True
+            time.sleep(0.05)
+        return False
+
+    def _spawn(self, fn, *args, **kwargs):
+        """獨立執行緒跑 fn（tx() 各自新連線）；例外存 box 交回主測試，不吞。"""
+        box: dict = {}
+
+        def run():
+            try:
+                box["result"] = fn(*args, **kwargs)
+            except BaseException as exc:  # noqa: BLE001 — 一律交回主測試判定
+                box["error"] = exc
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return t, box
+
+    def _join(self, jobs, allow=(), timeout=30):
+        """等待各執行緒並回傳結果／被允許的例外。
+
+        deadlock_detected／serialization_failure 一律視為失敗；`allow` 以外的例外
+        直接丟回主測試（不得吞 exception）。
+        """
+        import psycopg
+
+        fatal = (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure)
+        out = []
+        for t, box in jobs:
+            t.join(timeout)
+            self.assertFalse(t.is_alive(), f"執行緒未在 {timeout}s 內結束（死鎖或未放行）")
+            err = box.get("error")
+            if err is not None:
+                self.assertNotIsInstance(err, fatal, f"交易不得以 {type(err).__name__} 收場")
+                if not isinstance(err, allow):
+                    raise err
+            out.append(box.get("result", err))
+        return out
+
+    @contextlib.contextmanager
+    def _paused_exchange(self):
+        """讓 exchange 執行緒在「已持 code 鎖、尚未發 token」的點暫停（命中交錯）。"""
+        at, go = threading.Event(), threading.Event()
+        real_now = self.oauth._now
+
+        def hook():
+            if getattr(_TL, "pause", False):
+                _TL.pause = False
+                at.set()
+                if not go.wait(timeout=20):
+                    raise AssertionError("exchange 未於期限內放行")
+            return real_now()
+
+        def worker(code, verifier, cid, redirect, resource=f"{ISSUER}/mcp"):
+            _TL.pause = True
+            return self.oauth.exchange_code(code, verifier, cid, redirect, resource)
+
+        with mock.patch.object(self.oauth, "_now", hook):
+            yield (at, go, worker)
+
+    @contextlib.contextmanager
+    def _paused_before_issue(self):
+        """讓 exchange 停在「已通過 grant／user 檢查、尚未發 token」的點。"""
+        at, go = threading.Event(), threading.Event()
+        real_issue = self.oauth.issue_token_pair
+
+        def slow_issue(*args, **kwargs):
+            at.set()
+            if not go.wait(timeout=20):
+                raise AssertionError("exchange 未於期限內放行")
+            return real_issue(*args, **kwargs)
+
+        with mock.patch.object(self.oauth, "issue_token_pair", side_effect=slow_issue):
+            yield (at, go)
+
+    def test_exchange_x_revoke_grant_leaves_no_live_token(self):
+        """M2C-01（真 PG 雙連線）：exchange 停在發 token 前、revoke_grant 同時進行
+        → 撤銷完成後不得留下該 grant 的 active access／refresh。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        code = self._authorize_code(cid, redirect, ch, scopes="director:read")
+        with self._paused_before_issue() as (at_issue, release):
+            j1 = self._spawn(self.oauth.exchange_code, code, v, cid, redirect, f"{ISSUER}/mcp")
+            self.assertTrue(at_issue.wait(timeout=20), "exchange 未停在發 token 前")
+            j2 = self._spawn(self.oauth.revoke_grant, self.a["id"], cid)
+            self.assertTrue(self._await_lock_wait(), "revoke_grant 未卡在 exchange 的鎖上")
+            release.set()
+            self._join([j1, j2], allow=self.oauth.OauthError)
+        self.assertEqual(self._live_tokens(self.a["id"], cid), 0, "撤銷後不得留下 active token")
+
+    def test_exchange_x_change_password_leaves_no_live_token(self):
+        """M2C-05（真 PG 雙連線）：exchange 停在發 token 前、一般 change_password 同時進行
+        → 改密碼後不得留下 active access／refresh。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        code = self._authorize_code(cid, redirect, ch, scopes="director:read")
+        with self._paused_before_issue() as (at_issue, release):
+            j1 = self._spawn(self.oauth.exchange_code, code, v, cid, redirect, f"{ISSUER}/mcp")
+            self.assertTrue(at_issue.wait(timeout=20), "exchange 未停在發 token 前")
+            j2 = self._spawn(self.service.change_password, self.a, PW, PW2, None, "")
+            self.assertTrue(self._await_lock_wait(), "change_password 未卡在 exchange 的鎖上")
+            release.set()
+            self._join([j1, j2], allow=self.oauth.OauthError)
+        self.assertEqual(self._live_tokens(self.a["id"]), 0, "改密碼後不得留下 active token")
+
+    def test_exchange_x_update_user_no_deadlock(self):
+        """M2C-05（真 PG）：exchange 持 code、update_user（改權限）同時進行
+        → 不得 deadlock／serialization abort，結果一致（無活 token）。"""
+        b = self._member("b@example.com")
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"], user=b)
+        v, ch = _pkce()
+        c2 = self.appmod.app.test_client()
+        login = c2.post("/api/auth/login", json={"email": "b@example.com", "password": PW}, headers=H)
+        self.assertEqual(login.status_code, 200, login.get_json())
+        code = self._authorize_code(cid, redirect, ch, scopes="director:read", client=c2)
+        with self._paused_exchange() as (at, go, worker):
+            j1 = self._spawn(worker, code, v, cid, redirect)
+            self.assertTrue(at.wait(timeout=20), "exchange 未停在 code 鎖後")
+            j2 = self._spawn(self.service.update_user, self.a, b["id"], None, "member", None, "")
+            self.assertTrue(self._await_lock_wait(), "update_user 未卡在 exchange 的鎖上")
+            go.set()
+            self._join([j1, j2], allow=self.oauth.OauthError)
+        self.assertEqual(self._live_tokens(b["id"]), 0, "改權限後不得留下 active token")
+
+    def test_exchange_x_create_reset_no_deadlock(self):
+        """M2C-05（真 PG）：exchange 持 code、create_reset 同時進行 → 不得 deadlock。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        code = self._authorize_code(cid, redirect, ch, scopes="director:read")
+        with self._paused_exchange() as (at, go, worker):
+            j1 = self._spawn(worker, code, v, cid, redirect)
+            self.assertTrue(at.wait(timeout=20), "exchange 未停在 code 鎖後")
+            j2 = self._spawn(self.service.create_reset, self.a, self.a["id"], "")
+            self.assertTrue(self._await_lock_wait(), "create_reset 未卡在 exchange 的鎖上")
+            go.set()
+            self._join([j1, j2], allow=self.oauth.OauthError)
+        self.assertEqual(self._live_tokens(self.a["id"]), 0, "重設後不得留下 active token")
+
+    def test_exchange_x_reset_redeem_no_deadlock(self):
+        """M2C-05（真 PG）：exchange 持 code、reset redeem 同時進行 → 不得 deadlock。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        # create_reset 會踢出 session 並作廢既有 code → 先拿 token，再登入取新 code
+        tok = self.service.create_reset(self.a, self.a["id"], ip="")["token"]
+        login = self.c.post("/api/auth/login", json={"email": "a@example.com", "password": PW}, headers=H)
+        self.assertEqual(login.status_code, 200, login.get_json())
+        code = self._authorize_code(cid, redirect, ch, scopes="director:read")
+        with self._paused_exchange() as (at, go, worker):
+            j1 = self._spawn(worker, code, v, cid, redirect)
+            self.assertTrue(at.wait(timeout=20), "exchange 未停在 code 鎖後")
+            j2 = self._spawn(self.service.redeem, tok, PW2, "", "")
+            self.assertTrue(self._await_lock_wait(), "reset redeem 未卡在 exchange 的鎖上")
+            go.set()
+            self._join([j1, j2], allow=self.oauth.OauthError)
+        self.assertEqual(self._live_tokens(self.a["id"]), 0, "reset redeem 後不得留下 active token")
+
+    def test_deadlock_retried_once_then_succeeds(self):
+        """deadlock_detected → 有界重試一次並成功（不得把 DB 競態直接丟給呼叫端）。"""
+        import psycopg
+
+        cid, _ = self._client()
+        real_tx = self.oauth.tx
+        state = {"n": 0}
+
+        def flaky_tx():
+            state["n"] += 1
+            if state["n"] == 1:
+                raise psycopg.errors.DeadlockDetected("deadlock detected")
+            return real_tx()
+
+        with mock.patch.object(self.oauth, "tx", flaky_tx):
+            self.oauth.revoke_grant(self.a["id"], cid)
+        self.assertEqual(state["n"], 2, "應重試一次後成功")
+
+    def test_db_error_maps_to_503_without_detail(self):
+        """oauth_http：DB 例外不得回傳例外字串 → 503＋中性錯誤（修 r3 映射）。"""
+        import psycopg
+
+        cid, redirect = self._client()
+        err = psycopg.errors.DeadlockDetected(
+            "deadlock detected\nDETAIL: Process 4242 waits for ShareLock on transaction 99")
+        with mock.patch.object(self.oauth, "exchange_code", side_effect=err):
+            r = self._exchange("code-x", "verifier-x", cid, redirect)
+        self.assertEqual(r.status_code, 503, r.get_json())
+        body = r.get_data(as_text=True)
+        for leak in ("deadlock", "detail", "process 4242", "sharelock", "oauth_codes"):
+            self.assertNotIn(leak, body.lower(), body[:400])
+        self.assertEqual(r.get_json()["error"], "temporarily_unavailable")
 
     # ---- M2C-06：state/nonce 一次性 ----
     def test_google_state_single_use(self):

@@ -187,6 +187,7 @@ def list_users() -> list[dict]:
         return [public_user(r) for r in cur.fetchall()]
 
 
+@db.retriable_tx
 def update_user(actor: dict, user_id: int, status: str | None, role: str | None, display_name: str | None, ip: str = "") -> dict:
     """Admin 只能管理 member；Owner 才能指派 admin。最後一位 Owner 不可被停用或降級。
 
@@ -336,9 +337,13 @@ def revoke_session(user_id: int, session_id: int) -> bool:
         return cur.rowcount > 0
 
 
+@db.retriable_tx
 def change_password(user: dict, current: str, new: str, keep_session_id: int | None, ip: str = "") -> None:
     check_password_policy(new)
     with db.tx() as cur:
+        # r3（M2C-01/05）：第一步鎖 users——與 OAuth 憑證發放／撤銷同一序列化點，
+        # 避免「exchange 在 revoke_all 之後才提交新 token」的空窗（及 code→user 死鎖）。
+        db.lock_user(cur, user["id"])
         cur.execute("SELECT password_hash, failed_count, locked_until FROM password_credentials WHERE user_id = %s FOR UPDATE", (user["id"],))
         row = cur.fetchone()
         locked = bool(row and row["locked_until"] and row["locked_until"] > _now())
@@ -396,6 +401,7 @@ def create_invitation(actor: dict, email: str, role: str, ip: str = "") -> dict:
     return {"email": email, "token": token, "expires_in_days": INVITE_DAYS}
 
 
+@db.retriable_tx
 def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
     """Admin 重設密碼（D28 方案 A 加強）：a) 寫 password_reset 稽核；b) 撤銷目標全部
     Session；c) 寫 reset_notice 強制提示（未 ack 前每次登入重現）。
@@ -464,6 +470,7 @@ def clear_reset_notice(user: dict, notice_id: str) -> None:
             raise IamError("notice_superseded", 409)
 
 
+@db.retriable_tx
 def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> dict:
     """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。"""
     bad = IamError("連結無效或已過期", 400)
@@ -497,11 +504,12 @@ def constant_eq(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode(), b.encode())
 
 
+@db.retriable_tx
 def unlock_account(email: str, new_password: str = "") -> dict:
     """Owner 救援（僅供 CLI／主機存取）：解除鎖定，可選擇同時重設密碼並撤銷所有 Session。"""
     email = normalize_email(email)
     with db.tx() as cur:
-        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        cur.execute("SELECT * FROM users WHERE email = %s FOR UPDATE", (email,))  # r3：可能改密碼→先鎖 user
         user = cur.fetchone()
         if not user:
             raise IamError("找不到使用者", 404)

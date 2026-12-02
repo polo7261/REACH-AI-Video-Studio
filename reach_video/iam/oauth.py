@@ -25,7 +25,7 @@ import httpx
 from psycopg.types.json import Jsonb
 
 from reach_video.iam import db
-from reach_video.iam.db import tx
+from reach_video.iam.db import lock_user, retriable_tx, tx
 from reach_video.iam.service import IamError, _now, audit, digest
 from reach_video.iam.tokens import MCP_AUDIENCE
 
@@ -307,6 +307,14 @@ def _validate_authorize(params: dict) -> dict:
     return {"client": client, "redirect_uri": redirect_uri, "scope": scope, "audience": audience}
 
 
+def _active_user_cur(cur, user_id: int) -> dict:
+    """鎖 user（統一序列化起點）並確認 active；不可用 → invalid_grant。"""
+    row = lock_user(cur, user_id)
+    if not row or row["status"] != "active":
+        raise OauthError("invalid_grant", "使用者不可用", 400)
+    return row
+
+
 def _begin_authorize_cur(cur, user_id: int, params: dict, v: dict) -> str:
     code = secrets.token_urlsafe(32)
     cur.execute(
@@ -323,10 +331,15 @@ def _begin_authorize_cur(cur, user_id: int, params: dict, v: dict) -> str:
     return f"{v['redirect_uri']}{sep}{q}"
 
 
+@retriable_tx
 def begin_authorize(user_id: int, params: dict) -> str:
-    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。"""
+    """驗證授權請求並簽發授權碼；回 redirect URL（code＋state＋iss，RFC 9207）。
+
+    發放憑證 → 第一步鎖 user（r3 統一序列化）。
+    """
     v = _validate_authorize(params)
     with tx() as cur:
+        lock_user(cur, user_id)
         return _begin_authorize_cur(cur, user_id, params, v)
 
 
@@ -384,20 +397,32 @@ def _record_grant_cur(cur, user_id: int, client_id: str, scopes: list[str], ip: 
     return row
 
 
+@retriable_tx
 def record_grant(user_id: int, client_id: str, scopes: list[str], ip: str = "") -> dict:
-    """記錄一次同意（附稽核）。scope 擴大 → 新列（聯集覆蓋）。"""
+    """記錄一次同意（附稽核）。scope 擴大 → 新列（聯集覆蓋）。第一步鎖 user（r3）。"""
     with tx() as cur:
+        lock_user(cur, user_id)
         return _record_grant_cur(cur, user_id, client_id, scopes, ip)
 
 
+@retriable_tx
 def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
-    """撤銷 (user, client) 的同意，並同步撤銷該 client 的 refresh/access token 與
-    未兌換 authorization code（M2C-01：撤銷後 code 不得再兌換）。"""
+    """撤銷 (user, client) 的同意，並同步作廢該 client 的未兌換 code 與 refresh/access token。
+
+    r3（M2C-01/05）：第一步先鎖 users 該列——與 exchange_code 同一序列化點，順序
+    user → code → grant → token。如此撤銷必定看到 exchange 已提交的全部憑證，
+    exchange 也不可能「在撤銷跑完之後」才 committing 出新 token（殘留活 token）。
+    """
     with tx() as cur:
+        lock_user(cur, user_id)  # ① user 鎖
+        cur.execute(
+            "DELETE FROM oauth_codes WHERE user_id = %s AND client_id = %s AND used_at IS NULL",
+            (user_id, client_id))  # ② code
+        n = cur.rowcount
         cur.execute(
             "UPDATE oauth_grants SET revoked_at = now() "
             "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
-        n = cur.rowcount
+        n += cur.rowcount  # ③ grant
         cur.execute(
             "UPDATE refresh_tokens SET revoked_at = now() "
             "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
@@ -405,11 +430,7 @@ def revoke_grant(user_id: int, client_id: str, ip: str = "") -> int:
         cur.execute(
             "UPDATE access_tokens SET revoked_at = now() "
             "WHERE user_id = %s AND client_id = %s AND revoked_at IS NULL", (user_id, client_id))
-        n += cur.rowcount
-        cur.execute(
-            "DELETE FROM oauth_codes WHERE user_id = %s AND client_id = %s AND used_at IS NULL",
-            (user_id, client_id))
-        n += cur.rowcount
+        n += cur.rowcount  # ④ token
         audit(cur, "oauth.grant_revoke", user_id, client_id, ip, {"count": n})
     return n
 
@@ -423,20 +444,28 @@ def list_grants(user_id: int) -> list[dict]:
         return cur.fetchall()
 
 
+@retriable_tx
 def exchange_code(code: str, verifier: str, client_id: str, redirect_uri: str,
                   resource: str) -> tuple[str, str, list[str]]:
-    """兌換授權碼並原子發放 token（M2C-05）：code 消耗、grant 檢查、帳號狀態檢查、
-    發 token 同一交易。
+    """兌換授權碼並原子發放 token（M2C-05）。
 
-    與 revoke_grant／revoke_codes_for_user 共用 code row 鎖（FOR UPDATE）：撤銷時 code
-    已刪除或失效 → 兌換必敗；發 token 前鎖 user，與改密碼／停用序列化，不留下空窗新 refresh。
+    r3 統一序列化（M2C-01/05）：先以 code_hash 無鎖查得歸屬 user → 鎖 users 該列 →
+    再以 `FOR UPDATE` 重讀 code 並**全部重新驗證** → 查 grant → 消耗 code ＋ 發 token。
+    鎖順序 user → code 與 revoke_grant／update_user／create_reset／change_password
+    一致（牠們第一步也鎖同一 user 列），因此不存在 code→user 反向等待（死鎖），
+    且「發 token」與「撤銷／停權／改密」完全串列化 → 不留空窗活 token。
     回 (access, refresh, scopes)。
     """
     if not code or not verifier:
         raise OauthError("invalid_grant", "code 與 code_verifier 必填", 400)
     with tx() as cur:
+        cur.execute("SELECT user_id FROM oauth_codes WHERE code_hash = %s", (digest(code),))
+        probe = cur.fetchone()
+        if not probe:
+            raise OauthError("invalid_grant", "授權碼無效", 400)
+        _active_user_cur(cur, probe["user_id"])  # ① user 鎖（序列化點）
         cur.execute("SELECT * FROM oauth_codes WHERE code_hash = %s FOR UPDATE", (digest(code),))
-        row = cur.fetchone()
+        row = cur.fetchone()  # ② code 鎖：等鎖期間可能被使用／作廢 → 重新驗證
         if not row:
             raise OauthError("invalid_grant", "授權碼無效", 400)
         if row["used_at"] is not None or row["expires_at"] <= _now():
@@ -455,11 +484,6 @@ def exchange_code(code: str, verifier: str, client_id: str, redirect_uri: str,
             "AND revoked_at IS NULL LIMIT 1", (row["user_id"], row["client_id"]))
         if not cur.fetchone():
             raise OauthError("invalid_grant", "授權已撤銷", 400)
-        # M2C-05：帳號狀態檢查與發 token 同交易（鎖 user，與改密碼／停用序列化）
-        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (row["user_id"],))
-        urow = cur.fetchone()
-        if not urow or urow["status"] != "active":
-            raise OauthError("invalid_grant", "使用者不可用", 400)
         cur.execute("UPDATE oauth_codes SET used_at = now() WHERE code_hash = %s", (row["code_hash"],))
         access, refresh, _family = issue_token_pair(
             row["user_id"], row["client_id"], row["scopes"] or [], audience, cur=cur)
@@ -481,6 +505,7 @@ def identity_user(iss: str, sub: str) -> dict | None:
     return row
 
 
+@retriable_tx
 def link_identity(email: str, iss: str, sub: str, ip: str = "") -> dict | None:
     """首次以 email 對映既有 active 帳號並綁定 (iss, sub)（M2C-04：同交易鎖 user 重讀身份）。
 
@@ -568,6 +593,7 @@ def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: 
     return access, refresh, family
 
 
+@retriable_tx
 def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, str, dict]:
     """refresh 輪替：舊 token 撤銷並換新 pair（同一 family，重用偵測以 family 為單位）。
 
@@ -580,11 +606,13 @@ def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, st
         raise OauthError("invalid_grant", "refresh_token 必填", 400)
     reused = False
     with tx() as cur:
-        cur.execute("SELECT family_id FROM refresh_tokens WHERE token_hash = %s",
+        cur.execute("SELECT family_id, user_id FROM refresh_tokens WHERE token_hash = %s",
                     (digest(refresh_plaintext),))
         fam = cur.fetchone()
         if not fam:
             raise OauthError("invalid_grant", "refresh_token 無效", 400)
+        # r3（M2C-01/05）：先鎖 user（與撤銷／停權同一序列化點），再取 family advisory lock。
+        lock_user(cur, fam["user_id"])
         # M2C-03：以 family_id 取 advisory lock，串列化同 family 的輪替與重用撤銷。
         # 跨代競態：ancestor replay 的 family UPDATE 需在 descendant rotation commit 後
         # 才取 snapshot，否則看不到新插入的 descendant 而留下活 token。
@@ -605,8 +633,7 @@ def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, st
             audit(cur, "oauth.refresh_reuse", row["user_id"], str(row["id"]), "",
                   {"family_id": row["family_id"]})
         else:
-            cur.execute("SELECT * FROM users WHERE id = %s", (row["user_id"],))
-            urow = cur.fetchone()
+            urow = lock_user(cur, row["user_id"])  # 已持鎖：重取並確認狀態
             if not urow or urow["status"] != "active":
                 raise OauthError("invalid_grant", "使用者不可用", 400)
             access, refresh, family = issue_token_pair(
@@ -625,8 +652,12 @@ def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, st
     return access, refresh, claims
 
 
+@retriable_tx
 def revoke_any(plaintext: str, client_id: str = "") -> bool:
-    """RFC 7009：撤銷 access 或 refresh token（client_id 有值時須相符）。"""
+    """RFC 7009：撤銷 access 或 refresh token（client_id 有值時須相符）。
+
+    r3：先鎖 user 再改 token 列（與發放／其他撤銷同一順序 user → token）。
+    """
     if not plaintext:
         return False
     with tx() as cur:
@@ -635,6 +666,7 @@ def revoke_any(plaintext: str, client_id: str = "") -> bool:
         if row:
             if client_id and row["client_id"] != client_id:
                 return False
+            lock_user(cur, row["user_id"])
             cur.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL",
                         (row["id"],))
             audit(cur, "oauth.revoke", row["user_id"], str(row["id"]), "", {"kind": "refresh"})
@@ -644,6 +676,7 @@ def revoke_any(plaintext: str, client_id: str = "") -> bool:
         if row:
             if client_id and (row["client_id"] or "") != client_id:
                 return False
+            lock_user(cur, row["user_id"])
             cur.execute("UPDATE access_tokens SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL",
                         (row["id"],))
             audit(cur, "token.revoke", row["user_id"], str(row["id"]), "", {"kind": "oauth"})

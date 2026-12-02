@@ -1,6 +1,7 @@
 """PostgreSQL 連線與 migration（每次呼叫短連線；單機規模足夠，無連線池相依）。"""
 from __future__ import annotations
 
+import functools
 import os
 from contextlib import contextmanager
 from pathlib import Path
@@ -26,12 +27,49 @@ def configured() -> bool:
     return bool(os.environ.get("DATABASE_URL", "").strip())
 
 
+def lock_user(cur, user_id: int) -> dict | None:
+    """鎖 users 該列並回傳（r3 M2C-01/05 統一序列化起點）。
+
+    凡「發放」或「撤銷」某使用者 OAuth 憑證的交易，第一步一律先取此鎖，再碰
+    code／pending／grant／token；鎖順序固定 **user → code → grant → token**，
+    使 exchange 與 revoke_grant／update_user／create_reset／change_password 全部
+    在同一序列化點排隊，不出現 code→user 反向等待（死鎖）。
+    """
+    cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (user_id,))
+    return cur.fetchone()
+
+
 @contextmanager
 def tx():
     """交易：正常結束 commit，例外 rollback。"""
     with psycopg.connect(url(), row_factory=dict_row) as conn:
         with conn.cursor() as cur:
             yield cur
+
+
+RETRYABLE_TX = (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure)
+TX_ATTEMPTS = 2  # 首次＋一次有界重試
+
+
+def retriable_tx(fn):
+    """自開交易的頂層入口：PG 死鎖／序列化失敗時重跑一次（M2C-01/05 r3）。
+
+    tx() 每次取新連線，重跑即為全新交易。只重試 serialization 類衝突；其餘例外原樣
+    上拋，由 HTTP 層回 503（不得把 DB 例外文字回給前端）。
+    僅可用於「自己開 tx()」的函式；接收 cur 沿用呼叫者交易者不得套用（否則會在
+    已 abort 的交易內重跑）。
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        for attempt in range(TX_ATTEMPTS):
+            try:
+                return fn(*args, **kwargs)
+            except RETRYABLE_TX:
+                if attempt + 1 >= TX_ATTEMPTS:
+                    raise
+
+    return wrapper
 
 
 def migrate() -> list[str]:
