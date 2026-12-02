@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Optional
 from reach_video import store, workspace
 
 from . import authz
+from . import schema
 
 NS = "director"
 
@@ -122,6 +124,48 @@ def _check_revision(current: int, expected: Optional[int]) -> None:
         raise RevisionConflict(int(current or 0))
 
 
+HISTORY_CAP = 20
+
+
+def _push_history(dp: dict, container_key: str, old_entity: dict) -> None:
+    """M3-2d：實體覆寫前把舊版快照存入 dp["history"][container_key][entity_id]（cap 20）。
+
+    存 list 類的舊版一律放 list 末尾（entity_history 反向讀取＝新→舊）。"""
+    if not isinstance(old_entity, dict):
+        return
+    entity_id = (old_entity.get("shot_id") or old_entity.get("character_id")
+                 or old_entity.get("scene_id") or old_entity.get("storyboard_id")
+                 or old_entity.get("narration_id") or old_entity.get("source_id")
+                 or old_entity.get("id") or "")
+    if not entity_id:
+        return
+    history = dp.setdefault("history", {}).setdefault(container_key, {})
+    snapshots = history.setdefault(entity_id, [])
+    snapshots.append({
+        "revision": int(old_entity.get("revision") or 0),
+        "at": old_entity.get("updated_at") or _now(),
+        "by": old_entity.get("updated_by"),
+        "snapshot": json.loads(json.dumps(old_entity, ensure_ascii=False)),  # 深拷貝
+    })
+    del snapshots[:-HISTORY_CAP]
+
+
+def _push_singleton_history(dp: dict, key: str) -> None:
+    """M3-2d：singleton（script／visual_bible）覆寫前快照；entity_id 固定為鍵名。"""
+    old = dp.get(key)
+    if not isinstance(old, dict) or not old:
+        return
+    history = dp.setdefault("history", {}).setdefault(key, {})
+    snapshots = history.setdefault(key, [])
+    snapshots.append({
+        "revision": int(old.get("revision") or 0),
+        "at": old.get("updated_at") or _now(),
+        "by": old.get("updated_by"),
+        "snapshot": json.loads(json.dumps(old, ensure_ascii=False)),
+    })
+    del snapshots[:-HISTORY_CAP]
+
+
 def _stamp(entity: dict, user_id: Optional[int], create: bool, origin: str = "user",
            base_revision: Optional[int] = None) -> None:
     now = _now()
@@ -159,6 +203,10 @@ def _empty_document(dp_id: str, title: str, workspace_id: Optional[str],
     doc["visual_bible"] = None
     doc["model_preferences"] = None
     doc["production_settings"] = {}
+    # M3：對話與版本歷史（AI_DIRECTOR_V3.md §3）
+    doc["conversations"] = {}
+    doc["active_conversation_id"] = None
+    doc["history"] = {}  # {container_key: {entity_id: [snapshot, …]}}；現值不重複存
     return doc
 
 
@@ -226,6 +274,12 @@ def update_project(principal: authz.Principal, dp_id: str, patch: dict,
         for key in ("title", "status", "target"):
             if key in patch:
                 dp[key] = patch[key]
+        for skey in ("script", "visual_bible"):  # M3-2d：singleton 覆寫前快照
+            if skey in patch and patch[skey] != dp.get(skey):
+                _push_singleton_history(dp, skey)
+        for skey in ("script", "visual_bible", "model_preferences", "production_settings"):
+            if skey in patch:
+                dp[skey] = patch[skey]
         dp["updated_at"] = _now()
         return store.save_document(NS, dp_id, dp)
 
@@ -288,6 +342,7 @@ def upsert_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
             entity = old
         else:
             _check_revision(container[idx].get("revision"), expected_revision)
+            _push_history(dp, key, container[idx])  # M3-2d：覆寫前留存舊版快照（cap 20）
             _stamp(entity, principal.user_id, create=False,
                    base_revision=int(container[idx].get("revision") or 0))  # F-03
             container[idx] = entity
@@ -314,3 +369,421 @@ def delete_entity(principal: authz.Principal, dp_id: str, entity_type: str, enti
         container.pop(idx)
         store.save_document(NS, dp_id, dp)
     return dp
+
+
+# ============================================================ M3：對話與非同步 turn
+DIRECTOR_V3_MODES: dict[str, str] = {
+    # 與 legacy DIRECTOR_MODES 同三模式；V3 額外約定 JSON envelope（_ENVELOPE_PROTOCOL）
+    "original": "你是編劇導演。依使用者素材原創劇本與分鏡。",
+    "adapt": "你是改編導演。把使用者提供的素材（小說／文章／逐字稿）改編為劇本與分鏡。",
+    "direct": "你是直導導演。直接依使用者指示產出分鏡 JSON。",
+}
+
+_ENVELOPE_PROTOCOL = (
+    "【回覆協定】每次回覆最後必須輸出一個 ```json 區塊，內容為單一 JSON 物件信封：\n"
+    '{"response_type":"text|question|proposal|patch|tool_result|error",'
+    '"text":"給使用者看的文字",'
+    '"question":{"options":["選項"]},'
+    '"proposal":{"script":{...},"shots":[...],"characters":[...],"scenes":[...],"visual_bible":{...}},'
+    '"error":{"code":"...","message":"..."}}\n'
+    "純回覆用 text；需要使用者決策用 question；要寫入專案（劇本/分鏡/角色/場景/視覺聖經）"
+    "一律用 proposal，且 id 欄位省略或沿用既有 id（更新既有鏡頭需帶其 revision）。"
+)
+
+
+def _system_prompt(mode: str) -> str:
+    desc = DIRECTOR_V3_MODES.get(mode or "original", DIRECTOR_V3_MODES["original"])
+    return f"{desc}\n{_ENVELOPE_PROTOCOL}"
+
+
+def _get_conv(dp: dict, conv_id: str) -> dict:
+    conv = (dp.get("conversations") or {}).get(conv_id)
+    if conv is None:
+        raise DirectorError(404, "not_found", f"對話 {conv_id} 不存在")
+    return conv
+
+
+def create_conversation(principal: authz.Principal, dp_id: str, title: str = "") -> dict:
+    with store.document_lock(NS, dp_id):
+        dp = _load(dp_id)
+        _require(principal, "write", dp)
+        now = _now()
+        conv = {"id": new_id("conv"), "title": (title or "").strip() or "新對話",
+                "messages": [], "turns": {}, "created_at": now, "updated_at": now}
+        dp.setdefault("conversations", {})[conv["id"]] = conv
+        dp["active_conversation_id"] = conv["id"]
+        dp["updated_at"] = now
+        store.save_document(NS, dp_id, dp)
+    return conv
+
+
+def list_conversations(principal: authz.Principal, dp_id: str) -> dict:
+    dp = get_project(principal, dp_id)
+    convs = dp.get("conversations") or {}
+    out = [{"id": c.get("id"), "title": c.get("title"),
+            "created_at": c.get("created_at"), "updated_at": c.get("updated_at"),
+            "message_count": len(c.get("messages") or [])}
+           for c in sorted(convs.values(), key=lambda c: c.get("updated_at") or "", reverse=True)]
+    return {"active_conversation_id": dp.get("active_conversation_id"), "conversations": out}
+
+
+def get_conversation(principal: authz.Principal, dp_id: str, conv_id: str) -> dict:
+    dp = get_project(principal, dp_id)
+    conv = _get_conv(dp, conv_id)
+    return conv
+
+
+def get_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str) -> dict:
+    conv = get_conversation(principal, dp_id, conv_id)
+    turn = (conv.get("turns") or {}).get(turn_id)
+    if turn is None:
+        raise DirectorError(404, "not_found", f"turn {turn_id} 不存在")
+    return turn
+
+
+def _strip_attachment(text: str, attachment: str, attachment_name: str) -> str:
+    """附件內容併進 prompt（檔名＋內容截斷 12000 字），與 legacy chat 同策略。"""
+    if not attachment:
+        return text
+    head = f"{attachment_name}：\n" if attachment_name else ""
+    return f"{text}\n\n---\n{head}{attachment[:12000]}"
+
+
+def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: str,
+               mode: str = "original", provider: Optional[str] = None,
+               model: Optional[str] = None, attachment: str = "",
+               attachment_name: str = "") -> dict:
+    """M3-2a：建立 turn（status=running）並立即回 turn_id；模型呼叫在 daemon thread。
+
+    失敗（含模型錯誤）→ turn.status=failed＋error；成功 → status=done＋envelope 欄位，
+    並把 user／assistant 訊息寫回對話（重新整理不遺失）。"""
+    text = str(text or "").strip()
+    if not text and not attachment:
+        raise DirectorError(422, "invalid_turn", "訊息不得為空")
+    with store.document_lock(NS, dp_id):
+        dp = _load(dp_id)
+        _require(principal, "write", dp)
+        conv = _get_conv(dp, conv_id)
+        turn_id = new_id("turn")
+        now = _now()
+        conv.setdefault("turns", {})[turn_id] = {
+            "id": turn_id, "status": "running",
+            "request": {"text": text, "mode": mode, "provider": provider, "model": model,
+                        "attachment_name": attachment_name or ""},
+            "started_at": now,
+        }
+        # 使用者訊息先行落盤（turn 失敗也不遺失；M3-2a）
+        conv.setdefault("messages", []).append(
+            {"role": "user", "content": _strip_attachment(text, attachment, attachment_name),
+             "turn_id": turn_id, "at": now})
+        conv["updated_at"] = now
+        dp["active_conversation_id"] = conv_id
+        dp["updated_at"] = now
+        store.save_document(NS, dp_id, dp)
+    thread = threading.Thread(target=_run_turn,
+                              args=(principal, dp_id, conv_id, turn_id), daemon=True)
+    thread.start()
+    return {"turn_id": turn_id}
+
+
+def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str) -> None:
+    import reach_video.providers as providers
+    from reach_video.config import resolve
+
+    try:
+        with store.document_lock(NS, dp_id):
+            dp = _load(dp_id)
+            conv = _get_conv(dp, conv_id)
+            req = conv["turns"][turn_id]["request"]
+            history = [{"role": m.get("role"), "content": m.get("content")}
+                       for m in (conv.get("messages") or [])[-20:]]
+        user_content = _strip_attachment(req.get("text") or "", req.get("attachment") or "",
+                                        req.get("attachment_name") or "")
+        provider, model = req.get("provider"), req.get("model")
+        if not provider or not model:
+            r_provider, r_model = resolve("script", None)
+            provider, model = provider or r_provider, model or r_model
+        messages = ([{"role": "system", "content": _system_prompt(req.get("mode") or "original")}]
+                    + history
+                    + [{"role": "user", "content": user_content}])
+        reply = providers.chat(provider, model, messages, max_tokens=8000, timeout=300)
+        envelope = parse_envelope(reply)
+        with store.document_lock(NS, dp_id):
+            dp = _load(dp_id)
+            conv = _get_conv(dp, conv_id)
+            turn = conv["turns"][turn_id]
+            turn.update({
+                "status": "done", "finished_at": _now(),
+                "response_type": envelope.get("response_type") or "text",
+            })
+            for key in ("text", "question", "proposal", "patch", "tool_result", "error",
+                        "parse_warning"):
+                if envelope.get(key) is not None:
+                    turn[key] = envelope[key]
+            now = _now()
+            # 使用者訊息已在 start_turn 落盤；此處只補 assistant 回覆
+            conv["messages"].append(
+                {"role": "assistant", "content": envelope.get("text") or "", "turn_id": turn_id,
+                 "response_type": envelope.get("response_type") or "text", "at": now})
+            conv["updated_at"] = now
+            dp["updated_at"] = now
+            store.save_document(NS, dp_id, dp)
+    except Exception as exc:  # noqa: BLE001——背景執行緒必須把錯誤寫回 turn
+        with store.document_lock(NS, dp_id):
+            dp = _load(dp_id)
+            conv = _get_conv(dp, conv_id)
+            turn = conv["turns"][turn_id]
+            turn["status"] = "failed"
+            turn["error"] = str(exc)[:300]
+            turn["finished_at"] = _now()
+            dp["updated_at"] = _now()
+            store.save_document(NS, dp_id, dp)
+
+
+# ============================================================ M3-2b：envelope
+_TURN_SCHEMA_PATH = Path(schema.SCHEMA_PATH).parents[1] / "director-turn" / "1.json"
+
+
+def parse_envelope(content: str) -> dict:
+    """解析模型回覆的 JSON envelope；不合規 → fallback response_type=text（不靜默：parse_warning）。"""
+    raw = (content or "").strip()
+    # 先嘗試整段；再取最後一個 ```json 區塊（回覆協定允許正文＋信封）
+    candidates = [raw]
+    import re
+    for block in re.findall(r"```json[^\n]*\n(.*?)(?:```|\Z)", raw, re.S | re.I):
+        candidates.append(block.strip())
+    for cand in reversed(candidates):
+        try:
+            obj = json.loads(cand)
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and obj.get("response_type"):
+            try:
+                schema.Validator(schema.load_schema(_TURN_SCHEMA_PATH)).validate(obj)
+            except (schema.ValidationError, OSError) as exc:
+                return {"response_type": "text", "text": raw[:20000],
+                        "parse_warning": f"envelope 驗證失敗：{exc}"}
+            return obj
+    return {"response_type": "text", "text": raw[:20000],
+            "parse_warning": "回覆不是有效 envelope，已降級為純文字"}
+
+
+_PROPOSAL_TYPES = ("script", "shots", "characters", "scenes", "visual_bible")
+
+
+def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
+                   types: Optional[tuple] = None) -> dict:
+    """把 turn 的 proposal 部分套用到專案（AI_DIRECTOR_V3.md：部分套用、產生新 revision）。
+
+    - types：只套指定區塊（None＝全部）。套用順序 script→shots→characters→scenes→visual_bible。
+    - 新實體（無 id）自動簽 id；更新既有實體需帶 revision，衝突 → 記入 skipped（不中斷）。
+    - provenance：無 provenance 的提案實體標 origin=ai_chat。"""
+    turn = get_turn(principal, dp_id, conv_id, turn_id)
+    dp = _load(dp_id)
+    _require(principal, "write", dp)  # 套用是寫入操作——proposal 為空也須過 write 授權
+    proposal = turn.get("proposal") or {}
+    if not isinstance(proposal, dict):
+        raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
+    wanted = list(_PROPOSAL_TYPES) if types is None else [t for t in _PROPOSAL_TYPES if t in types]
+    applied: list[str] = []
+    skipped: list[dict] = []
+    new_rev = None
+    for block_type in wanted:
+        payload = proposal.get(block_type)
+        if payload in (None, [], {}, ""):
+            continue
+        try:
+            if block_type in ("script", "visual_bible"):
+                dp = get_project(principal, dp_id)
+                value = dict(payload or {})
+                prov = value.get("provenance") or {}
+                if not prov.get("origin"):
+                    prov["origin"] = "ai_chat"
+                value["provenance"] = prov
+                dp2 = update_project(principal, dp_id, {block_type: value}, dp["rev"])
+                new_rev = dp2["rev"]
+                applied.append(block_type)
+            else:
+                items = list(payload)
+                for entity in items:
+                    entity = dict(entity)
+                    prov = entity.get("provenance") or {}
+                    if not prov.get("origin"):
+                        prov["origin"] = "ai_chat"
+                    entity["provenance"] = prov
+                    exp = entity.get("revision")
+                    upsert_entity(principal, dp_id, block_type, entity,
+                                  expected_revision=None if exp is None else int(exp))
+                applied.append(block_type)
+        except RevisionConflict:
+            id_fields = {"shots": "shot_id", "characters": "character_id", "scenes": "scene_id"}
+            idf = id_fields.get(block_type)
+            for entity in (proposal.get(block_type) or []):
+                skipped.append({"type": block_type,
+                                **({idf: entity.get(idf)} if idf else {}),
+                                "reason": "revision_conflict"})
+    return {"applied": applied, "skipped": skipped, "rev": new_rev}
+
+
+# ============================================================ M3-2d：歷史與 diff
+def entity_history(principal: authz.Principal, dp_id: str, entity_type: str,
+                   entity_id: str) -> list[dict]:
+    """實體（或 singleton script／visual_bible）歷史快照，新→舊（不含現值）。"""
+    if entity_type in ("script", "visual_bible"):
+        key = entity_type
+    else:
+        key, _, _ = _entity_spec(entity_type)
+    dp = get_project(principal, dp_id)
+    snapshots = (dp.get("history") or {}).get(key, {}).get(entity_id) or []
+    return list(reversed(snapshots))
+
+
+def entity_diff(principal: authz.Principal, dp_id: str, entity_type: str, entity_id: str,
+                rev_a: int, rev_b: Optional[int] = None) -> list[dict]:
+    """欄位級差異：rev_a 對 rev_b（None＝現值）。回 [{field, old, new}]（忽略 revision 簿記欄位）。
+
+    舊版來源 history 快照（cap 20）；rev_b=None 時 new 側取現值。找不到對應版本 → 404。"""
+    if entity_type == "script":
+        key, entity_key = "script", "script"
+    else:
+        key, id_field, _ = _entity_spec(entity_type)
+        entity_key = entity_id
+    dp = get_project(principal, dp_id)
+    snapshots = (dp.get("history") or {}).get(key, {}).get(entity_key) or []
+    old = next((s["snapshot"] for s in snapshots if int(s.get("revision") or 0) == int(rev_a)), None)
+    if old is None:
+        raise DirectorError(404, "not_found", f"歷史版本 rev={rev_a} 不存在")
+    if rev_b is None:
+        if entity_type == "script":
+            new = dp.get("script") or {}
+        else:
+            new = get_entity(principal, dp_id, entity_type, entity_id)
+    else:
+        new = next((s["snapshot"] for s in snapshots if int(s.get("revision") or 0) == int(rev_b)),
+                   None)
+        if new is None:
+            raise DirectorError(404, "not_found", f"歷史版本 rev={rev_b} 不存在")
+    ignore = {"revision", "updated_at", "updated_by"}
+    fields = sorted((set(old) | set(new)) - ignore)
+    out = []
+    for f in fields:
+        ov, nv = old.get(f), new.get(f)
+        if ov is None and (nv == "" or nv is None):
+            continue  # null ↔ 空值不算差異（降低 diff 噪音）
+        if json.dumps(ov, ensure_ascii=False, sort_keys=True, default=str) != \
+                json.dumps(nv, ensure_ascii=False, sort_keys=True, default=str):
+            out.append({"field": f, "old": ov, "new": nv})
+    return out
+
+
+# ============================================================ M3-2e：事實確認／Skill stale／升級
+def confirm_facts(principal: authz.Principal, dp_id: str, entity_type: str, entity_id: str,
+                  expected_revision: int) -> dict:
+    """事實確認：provenance.kind=fact 的實體由使用者按「已核實」→ provenance.fact_confirmed={at, by}。
+
+    kind≠fact → 422（創意內容無需確認）。"""
+    entity = get_entity(principal, dp_id, entity_type, entity_id)
+    kind = (entity.get("provenance") or {}).get("kind")
+    if kind != "fact":
+        raise DirectorError(422, "not_a_fact",
+                            f"provenance.kind={kind}（非 fact）無需事實確認")
+    entity = dict(entity)
+    prov = dict(entity.get("provenance") or {})
+    prov["fact_confirmed"] = {"at": _now(), "by": principal.user_id, "kind": "fact"}
+    entity["provenance"] = prov
+    return upsert_entity(principal, dp_id, entity_type, entity,
+                         expected_revision=expected_revision)
+
+
+def _skill_file_sha(skill_root: Path, slug: str) -> Optional[str]:
+    """掃 skill 目錄（<root>/<category>/<slug>/SKILL.md）取現值 sha256（與 reach_mcp 同構）。"""
+    import hashlib
+    root = Path(skill_root)
+    if not root.is_dir():
+        return None
+    for cat in sorted(root.iterdir()):
+        if not cat.is_dir():
+            continue
+        path = cat / slug / "SKILL.md"
+        if path.is_file():
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+    return None
+
+
+def skill_stale(principal: authz.Principal, dp_id: str,
+                skill_root: Optional[Path] = None) -> list[dict]:
+    """M3-2e：比對 skill_references[].sha256 與 skill 檔現值；不一致（或檔案消失）→ stale=true。"""
+    if skill_root is None:
+        skill_root = Path(__file__).resolve().parents[2] / "skill"
+    refs = get_entities(principal, dp_id, "skill_references")
+    out = []
+    for ref in refs:
+        current = _skill_file_sha(skill_root, ref.get("slug") or "")
+        out.append({
+            "id": ref.get("id"), "slug": ref.get("slug"), "version": ref.get("version"),
+            "sha256": ref.get("sha256"), "current_sha256": current,
+            "stale": current is None or (ref.get("sha256") or "") != current,
+        })
+    return out
+
+
+def upgrade_from_legacy(principal: authz.Principal, pid: str, conv_id: str,
+                        workspace_id: Optional[str] = None) -> dict:
+    """M3-2e：Legacy 對話 → DirectorProject（MIGRATION_PLAN §3 冪等升級）。
+
+    - 冪等：同 (pid, conv_id) 已升級過 → 直接回同一 dp（不重複匯入）。
+    - 草稿：assistant 訊息的 draft 欄位（legacy _director_parse 產物）→ script／shots 實體，
+      provenance origin=ai_chat。
+    - migrated_from = {"pid", "conv_id", "legacy_rev"}。"""
+    # 冪等：掃現有 dp
+    for item in list_projects(principal):
+        if item.get("id"):
+            full = _load(item["id"])
+            mf = full.get("migrated_from") or {}
+            try:
+                _require(principal, "read", full)
+            except DirectorError:
+                continue
+            if mf.get("pid") == pid and mf.get("conv_id") == conv_id:
+                return full
+    legacy = store.load_project(pid)  # FileNotFoundError → 404
+    director_data = legacy.get("director") or {}
+    conv = (director_data.get("conversations") or {}).get(conv_id)
+    if conv is None:
+        raise DirectorError(404, "not_found", f"Legacy 對話 {conv_id} 不存在")
+    dp = create_project(principal, title=conv.get("title") or legacy.get("name") or "升級專案",
+                        workspace_id=workspace_id)
+    now = _now()
+    conv_new = {"id": new_id("conv"), "title": conv.get("title") or "新對話",
+                "messages": [], "turns": {}, "created_at": now, "updated_at": now,
+                "migrated_from": {"pid": pid, "conv_id": conv_id}}
+    script = None
+    shots: list[dict] = []
+    for m in (conv.get("messages") or []):
+        conv_new["messages"].append({"role": m.get("role"), "content": m.get("content") or "",
+                                     "at": m.get("at") or now, "origin": "legacy"})
+        draft = m.get("draft")
+        if isinstance(draft, dict):
+            if isinstance(draft.get("script"), dict) and (draft["script"].get("content") or "").strip():
+                script = dict(draft["script"])
+                script["provenance"] = {"origin": "ai_chat", "kind": "creative"}
+            for s in (draft.get("shots") or []):
+                if isinstance(s, dict) and s.get("title"):
+                    s = dict(s)
+                    s.pop("revision", None)
+                    s["provenance"] = {"origin": "ai_chat", "kind": "creative"}
+                    shots.append(s)
+    with store.document_lock(NS, dp["id"]):
+        full = _load(dp["id"])
+        _require(principal, "write", full)
+        full["conversations"] = {conv_new["id"]: conv_new}
+        full["active_conversation_id"] = conv_new["id"]
+        full["migrated_from"] = {"pid": pid, "conv_id": conv_id,
+                                 "legacy_rev": legacy.get("revision")}
+        if script is not None:
+            full["script"] = script
+        if shots:
+            full["shots"] = shots
+        full["updated_at"] = now
+        out = store.save_document(NS, dp["id"], full)
+    return out

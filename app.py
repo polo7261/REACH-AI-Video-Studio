@@ -39,6 +39,7 @@ from reach_video.store import (
 from reach_video.services import authz as svc_authz
 from reach_video.services import director as svc_director
 from reach_video.services import package as svc_package
+from reach_video.services import wtemplates as svc_wtemplates
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
@@ -279,7 +280,32 @@ def page_workbench():
 
 @app.get("/director")
 def page_director():
-    return render_template("director.html")
+    from reach_video.services import flags
+
+    if flags.director_v3():
+        # M3：V3 列表；Legacy 深連結（?pid&conv）轉址到唯讀檢視（MIGRATION_PLAN §1/§7）
+        if request.args.get("pid"):
+            q = request.query_string.decode("utf-8", "replace")
+            return redirect(f"/director/legacy?{q}")
+        return render_template("director3.html")
+    return render_template("director_legacy.html")
+
+
+@app.get("/director/legacy")
+def page_director_legacy():
+    """Legacy 對話唯讀檢視（V3 啟用後的舊深連結落點；升級入口在頁內）。"""
+    from reach_video.services import flags
+
+    return render_template("director_legacy.html", dv3_on=flags.director_v3(),
+                           legacy_write=flags.legacy_write())
+
+
+@app.get("/director/<dp_id>")
+def page_director_workspace(dp_id: str):
+    """M3：V3 導演專案工作區（三欄）。id 格式不對 → 導回列表。"""
+    if not re.fullmatch(r"dp_[0-9a-f]{12}", dp_id or ""):
+        return redirect("/director")
+    return render_template("director3.html")
 
 
 @app.get("/plugins")
@@ -2830,9 +2856,21 @@ def api_director_get(pid: str):
                        title=plan.get("title"), settings=d.get("settings") or {})
 
 
+def _legacy_write_gate():
+    """M3（MIGRATION_PLAN §4）：DIRECTOR_LEGACY_WRITE=off → Legacy 對話唯讀（仍可升級）。"""
+    from reach_video.services import flags
+
+    if not flags.legacy_write():
+        return jsonify(error="Legacy 對話已唯讀（DIRECTOR_LEGACY_WRITE=off）；請升級為導演專案"), 403
+    return None
+
+
 @app.post("/api/projects/<pid>/director")
 @ws.requires("project:write")
 def api_director_create(pid: str):
+    denied = _legacy_write_gate()
+    if denied:
+        return denied
     body = request.get_json(silent=True) or {}
     with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
         try:
@@ -2867,6 +2905,9 @@ def api_director_conv_get(pid: str, conv_id: str):
 @ws.requires("project:write")
 def api_director_conv_patch(pid: str, conv_id: str):
     """重新命名對話／綁定（或解除）作品 session／切換模式。"""
+    denied = _legacy_write_gate()
+    if denied:
+        return denied
     body = request.get_json(silent=True) or {}
     with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
         try:
@@ -2891,6 +2932,9 @@ def api_director_conv_patch(pid: str, conv_id: str):
 @app.delete("/api/projects/<pid>/director/<conv_id>")
 @ws.requires("project:write")
 def api_director_conv_delete(pid: str, conv_id: str):
+    denied = _legacy_write_gate()
+    if denied:
+        return denied
     with project_lock(pid):  # §3.1：mutate 區段鎖內重讀後重驗（比照 api_canvas_put）
         try:
             plan = load_project(pid)
@@ -2911,6 +2955,9 @@ def api_director_conv_delete(pid: str, conv_id: str):
 @app.post("/api/projects/<pid>/director/<conv_id>/chat")
 @ws.requires("project:write")
 def api_director_chat(pid: str, conv_id: str):
+    denied = _legacy_write_gate()
+    if denied:
+        return denied
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()[:8000]
     mode = body.get("mode") if body.get("mode") in DIRECTOR_MODES else "original"
@@ -2986,6 +3033,9 @@ def api_director_chat(pid: str, conv_id: str):
 @app.post("/api/projects/<pid>/director/<conv_id>/to-workbench")
 @ws.requires("project:write")
 def api_director_to_workbench(pid: str, conv_id: str):
+    denied = _legacy_write_gate()
+    if denied:
+        return denied
     """把導演對話的最後一份草稿（script/shots）經共享文件服務寫入 Workbench 作品 session（草稿）。
 
     - 已綁定 work_id 且 session 存在 → 更新；否則新建 session 並綁定。
@@ -4144,7 +4194,8 @@ def api_director_entities(dp_id: str, entity_type: str):
 def api_director_entity_put(dp_id: str, entity_type: str, entity_id: str):
     body = request.get_json(silent=True) or {}
     _, id_field, _ = svc_director._entity_spec(entity_type)
-    body[id_field] = entity_id
+    if entity_id != "new":  # M3：entity_id="new" → 不指定 id，由服務層簽新 id
+        body[id_field] = entity_id
     expected = body.pop("expected_revision", None)
     entity = svc_director.upsert_entity(_director_principal(), dp_id, entity_type, body, expected)
     return jsonify(entity=entity)
@@ -4162,6 +4213,144 @@ def api_director_entity_delete(dp_id: str, entity_type: str, entity_id: str):
     svc_director.delete_entity(_director_principal(), dp_id, entity_type, entity_id,
                                expected_revision=expected)
     return jsonify(ok=True)
+
+
+# ------------------------------------------------------------------ M3：對話／turn／proposal
+@app.post("/api/director/projects/<dp_id>/conversations")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_conv_create(dp_id: str):
+    body = request.get_json(silent=True) or {}
+    conv = svc_director.create_conversation(_director_principal(), dp_id,
+                                            title=str(body.get("title") or ""))
+    return jsonify(conversation=conv)
+
+
+@app.get("/api/director/projects/<dp_id>/conversations")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_director_convs_list(dp_id: str):
+    return jsonify(svc_director.list_conversations(_director_principal(), dp_id))
+
+
+@app.get("/api/director/projects/<dp_id>/conversations/<conv_id>")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_director_conv_get_v3(dp_id: str, conv_id: str):
+    return jsonify(conversation=svc_director.get_conversation(_director_principal(), dp_id, conv_id))
+
+
+@app.post("/api/director/projects/<dp_id>/conversations/<conv_id>/turns")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_turn_start(dp_id: str, conv_id: str):
+    """非同步 turn：立即回 202 {turn_id}；輪詢 GET .../turns/<turn_id> 取狀態（M3-2a）。"""
+    body = request.get_json(silent=True) or {}
+    out = svc_director.start_turn(
+        _director_principal(), dp_id, conv_id,
+        text=str(body.get("text") or ""),
+        mode=str(body.get("mode") or "original"),
+        provider=body.get("provider"), model=body.get("model"),
+        attachment=str(body.get("attachment") or ""),
+        attachment_name=str(body.get("attachment_name") or ""))
+    return jsonify(out), 202
+
+
+@app.get("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_director_turn_get(dp_id: str, conv_id: str, turn_id: str):
+    return jsonify(turn=svc_director.get_turn(_director_principal(), dp_id, conv_id, turn_id))
+
+
+@app.post("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>/apply")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_turn_apply(dp_id: str, conv_id: str, turn_id: str):
+    """M3-2b：套用 proposal（部分套用 types；衝突記入 skipped）。"""
+    body = request.get_json(silent=True) or {}
+    types = body.get("types")
+    out = svc_director.apply_proposal(_director_principal(), dp_id, conv_id, turn_id,
+                                      types=tuple(types) if isinstance(types, list) else None)
+    return jsonify(out)
+
+
+# ------------------------------------------------------------------ M3：歷史／diff／事實／Skill stale
+@app.get("/api/director/projects/<dp_id>/history/<entity_type>/<entity_id>")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_director_history(dp_id: str, entity_type: str, entity_id: str):
+    return jsonify(history=svc_director.entity_history(_director_principal(), dp_id,
+                                                       entity_type, entity_id))
+
+
+@app.get("/api/director/projects/<dp_id>/diff/<entity_type>/<entity_id>")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_director_diff(dp_id: str, entity_type: str, entity_id: str):
+    rev_a = request.args.get("rev_a", type=int)
+    if rev_a is None:
+        return jsonify(error="rev_a 必填"), 400
+    diff = svc_director.entity_diff(_director_principal(), dp_id, entity_type, entity_id,
+                                    rev_a=rev_a,
+                                    rev_b=request.args.get("rev_b", type=int))
+    return jsonify(diff=diff)
+
+
+@app.post("/api/director/projects/<dp_id>/facts/<entity_type>/<entity_id>/confirm")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_fact_confirm(dp_id: str, entity_type: str, entity_id: str):
+    body = request.get_json(silent=True) or {}
+    entity = svc_director.confirm_facts(_director_principal(), dp_id, entity_type, entity_id,
+                                        expected_revision=body.get("expected_revision"))
+    return jsonify(entity=entity)
+
+
+@app.get("/api/director/projects/<dp_id>/skills/stale")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_director_skill_stale(dp_id: str):
+    return jsonify(skill_refs=svc_director.skill_stale(_director_principal(), dp_id))
+
+
+# ------------------------------------------------------------------ M3-2c：workspace 範本
+@app.get("/api/workspaces/<wid>/templates")
+@ws.requires("director:read", token_scopes=("director:read",))
+def api_templates_list(wid: str):
+    kind = request.args.get("kind")
+    return jsonify(templates=svc_wtemplates.list(_director_principal(), wid, kind=kind))
+
+
+@app.post("/api/workspaces/<wid>/templates")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_templates_save(wid: str):
+    body = request.get_json(silent=True) or {}
+    row = svc_wtemplates.save(_director_principal(), wid, str(body.get("kind") or ""),
+                              str(body.get("name") or ""), body.get("payload") or {})
+    return jsonify(template=row)
+
+
+@app.post("/api/templates/<int:tpl_id>/apply")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_templates_apply(tpl_id: int):
+    body = request.get_json(silent=True) or {}
+    dp_id = str(body.get("dp_id") or "")
+    if not dp_id:
+        return jsonify(error="dp_id 必填"), 400
+    return jsonify(svc_wtemplates.apply(_director_principal(), dp_id, tpl_id))
+
+
+@app.delete("/api/templates/<int:tpl_id>")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_templates_delete(tpl_id: int):
+    svc_wtemplates.delete(_director_principal(), tpl_id)
+    return jsonify(ok=True)
+
+
+# ------------------------------------------------------------------ M3-2e：from-legacy
+@app.post("/api/director/projects/from-legacy")
+@ws.requires("director:create", token_scopes=("director:write",))
+def api_director_from_legacy():
+    """M3-2e：Legacy 對話 → DirectorProject（冪等；MIGRATION_PLAN §3）。"""
+    body = request.get_json(silent=True) or {}
+    pid = str(body.get("pid") or "")
+    conv_id = str(body.get("conv_id") or "")
+    if not pid or not conv_id:
+        return jsonify(error="pid 與 conv_id 必填"), 400
+    dp = svc_director.upgrade_from_legacy(_director_principal(), pid, conv_id,
+                                          workspace_id=body.get("workspace_id"))
+    return jsonify(project=dp)
 
 
 @app.get("/media/director/<dp_id>/<name>")
@@ -4194,6 +4383,7 @@ ws.EXACT_PUBLIC.update({
     "/", "/docs", "/docs/", "/skills", "/skills/", "/api/skills", "/api/docs",
     "/api/config", "/api/comfy/models", "/studio", "/assets", "/canvas", "/workbench",
     "/director", "/plugins", "/plugin", "/libtv", "/api-page",
+    "/director/legacy", "/director/<dp_id>",
     "/login", "/api/auth/login", "/api/auth/register", "/api/auth/redeem",
     # M2c：OAuth 2.1 AS（gate 的 /oauth/ 公開前綴；登入導向由端點自處）
     "/.well-known/oauth-authorization-server",

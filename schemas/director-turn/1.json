@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "director-turn/1",
+  "title": "AI Director V3 turn envelope",
+  "description": "M3-2b：導演對話每輪回覆的結構化信封。response_type 決定 UI 呈現；proposal 內容由 server 依 PRODUCTION_PACKAGE schema 逐實體驗證後才可套用。額外鍵允許（additionalProperties: true），server 只取約定欄位。",
+  "type": "object",
+  "required": ["response_type"],
+  "properties": {
+    "response_type": {"enum": ["text", "question", "proposal", "patch", "tool_result", "error"]},
+    "text": {"type": "string", "maxLength": 20000},
+    "question": {
+      "type": ["object", "null"],
+      "properties": {
+        "options": {"type": "array", "items": {"type": "string"}, "maxItems": 12}
+      }
+    },
+    "proposal": {
+      "type": ["object", "null"],
+      "properties": {
+        "script": {"type": ["object", "null"]},
+        "shots": {"type": "array", "maxItems": 200},
+        "characters": {"type": "array", "maxItems": 100},
+        "scenes": {"type": "array", "maxItems": 100},
+        "visual_bible": {"type": ["object", "null"]}
+      }
+    },
+    "patch": {"type": ["object", "null"]},
+    "tool_result": {"type": ["object", "null"]},
+    "error": {
+      "type": ["object", "null"],
+      "properties": {
+        "code": {"type": "string"},
+        "message": {"type": "string"}
+      }
+    }
+  },
+  "additionalProperties": true
+}

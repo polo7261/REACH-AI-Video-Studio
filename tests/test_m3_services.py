@@ -1,0 +1,376 @@
+"""M3 服務層驗收（AI_DIRECTOR_V3.md／MIGRATION_PLAN.md §2、§3）。
+
+- M3-2a 對話與非同步 turn：start_turn 立即回 turn_id、背景完成、輪詢可見、重新整理不遺失
+- M3-2b 結構化輸出：JSON envelope（response_type）＋schema 驗證＋apply_proposal 部分套用
+- M3-2c workspace 範本：save/list/apply/delete（PG migration 007；apply → upsert＋provenance origin=template）
+- M3-2d entity 版本歷史（cap 20）＋欄位級 diff
+- M3-2e 事實確認（provenance.fact_confirmed）＋Skill stale（sha256 比對）＋from-legacy 冪等升級
+"""
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from reach_video import store, workspace
+from reach_video.services import authz, director, schema, wtemplates
+
+PID = "b3a9c2d1e4"
+
+
+def _patch(tmp: Path):
+    for sub in ("director", "projects", "jobs", "media"):
+        (tmp / sub).mkdir(parents=True, exist_ok=True)
+    return mock.patch.multiple(store, DIRECTOR=tmp / "director", PROJECTS=tmp / "projects",
+                               JOBS=tmp / "jobs", MEDIA=tmp / "media")
+
+
+def _wait_turn(dp_id: str, conv_id: str, turn_id: str, timeout: float = 5.0) -> dict:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        t = director.get_turn(authz.Principal(user_id=None), dp_id, conv_id, turn_id)
+        if t["status"] in ("done", "failed"):
+            return t
+        time.sleep(0.05)
+    raise AssertionError(f"turn 未在 {timeout}s 內完成：{t}")
+
+
+class M3ServicesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m3svc_"))
+        self.p = _patch(self.tmp)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.principal = authz.Principal(user_id=None)
+
+    def _dp(self, title="M3 測試"):
+        return director.create_project(self.principal, title=title)
+
+    # ================= M3-2a =================
+    def test_conversation_create_list_get(self):
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"], title="第一集")
+        self.assertRegex(conv["id"], r"^conv_[a-f0-9]{12}$")
+        self.assertEqual(conv["title"], "第一集")
+        self.assertEqual(conv["messages"], [])
+        lst = director.list_conversations(self.principal, dp["id"])["conversations"]
+        self.assertEqual([c["id"] for c in lst], [conv["id"]])
+        got = director.get_conversation(self.principal, dp["id"], conv["id"])
+        self.assertEqual(got["id"], conv["id"])
+        # 不存在 → 404
+        with self.assertRaises(director.DirectorError) as cm:
+            director.get_conversation(self.principal, dp["id"], "conv_ffffffffffff")
+        self.assertEqual(cm.exception.status, 404)
+
+    def test_start_turn_async_and_persisted(self):
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"], title="對話")
+        with mock.patch("reach_video.providers.chat", return_value="{" 
+                        '"response_type":"text","text":"你好，這是回覆"}') as chat:
+            out = director.start_turn(self.principal, dp["id"], conv["id"],
+                                      text="幫我寫劇本", mode="original")
+            turn_id = out["turn_id"]
+            self.assertRegex(turn_id, r"^turn_[a-f0-9]{12}$")
+            t = _wait_turn(dp["id"], conv["id"], turn_id)
+            self.assertEqual(t["status"], "done")
+            self.assertEqual(t["response_type"], "text")
+            self.assertEqual(chat.call_count, 1)
+        conv_now = director.get_conversation(self.principal, dp["id"], conv["id"])
+        roles = [m["role"] for m in conv_now["messages"]]
+        self.assertEqual(roles, ["user", "assistant"])  # 重新整理後仍在（持久化）
+        self.assertEqual(conv_now["messages"][0]["turn_id"], turn_id)
+        self.assertEqual(conv_now["messages"][1]["content"], "你好，這是回覆")
+
+    def test_turn_model_failure_marks_failed(self):
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        from reach_video.providers import ProviderError
+        with mock.patch("reach_video.providers.chat", side_effect=ProviderError("minimax", "模型逾時")):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="original")
+            t = _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(t["status"], "failed")
+        self.assertIn("逾時", t["error"])
+        # 使用者訊息不因 turn 失敗而遺失（start_turn 先行落盤）
+        conv_now = director.get_conversation(self.principal, dp["id"], conv["id"])
+        self.assertEqual([m["role"] for m in conv_now["messages"]], ["user"])
+        self.assertEqual(conv_now["messages"][0]["content"], "x")
+
+    # ================= M3-2b =================
+    def test_envelope_schema_validation(self):
+        schema_path = Path(schema.SCHEMA_PATH).parents[1] / "director-turn" / "1.json"
+        v = schema.Validator(schema.load_schema(schema_path))
+        v.validate({"response_type": "text", "text": "hi"})
+        v.validate({"response_type": "question", "text": "要幾鏡？",
+                    "question": {"options": ["3 鏡", "5 鏡"]}})
+        v.validate({"response_type": "proposal", "text": "建議如下",
+                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "開場"}]}})
+        v.validate({"response_type": "error", "error": {"code": "x", "message": "y"}})
+        for rt in ("gossip", "raw"):
+            with self.assertRaises(schema.ValidationError):
+                v.validate({"response_type": rt})
+
+    def test_parse_envelope_fallback_to_text(self):
+        ok = director.parse_envelope('{"response_type":"text","text":"a"}')
+        self.assertEqual(ok["response_type"], "text")
+        fb = director.parse_envelope("這不是 JSON，模型沒遵守協定")
+        self.assertEqual(fb["response_type"], "text")
+        self.assertEqual(fb["text"], "這不是 JSON，模型沒遵守協定")
+        self.assertTrue(fb.get("parse_warning"))
+        # schema 不合（response_type 未知）→ 降級 text
+        bad = director.parse_envelope('{"response_type":"gossip"}')
+        self.assertEqual(bad["response_type"], "text")
+        self.assertTrue(bad.get("parse_warning"))
+
+    def test_apply_proposal_creates_entities_and_script(self):
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        envelope = {"response_type": "proposal", "text": "已擬分鏡",
+                    "proposal": {"script": {"format": "script_v1", "content": "FADE IN…"},
+                                 "shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
+                                            "seconds": 5}],
+                                 "characters": [{"character_id": "chr_0123456789ab", "name": "小方",
+                                                 "provenance": {"kind": "fact", "source_refs": ["MB"]}}]}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            turn = _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(turn["response_type"], "proposal")
+        self.assertIsNotNone(turn.get("proposal"))
+        # 套用（部分：只要 shots＋script，跳過 characters）
+        applied = director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"],
+                                          types=("script", "shots"))
+        self.assertIn("script", applied["applied"])
+        self.assertIn("shots", applied["applied"])
+        self.assertNotIn("characters", applied["applied"])
+        dp2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(dp2["script"]["content"], "FADE IN…")
+        self.assertEqual(dp2["shots"][0]["title"], "開場")
+        self.assertEqual(dp2["characters"], [])  # 未套用
+        # 部分套用不受 turn 狀態影響（已 done 的 turn 可再套其他 types）
+        applied2 = director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"],
+                                           types=("characters",))
+        self.assertEqual(applied2["applied"], ["characters"])
+        dp3 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(dp3["characters"][0]["name"], "小方")
+        self.assertEqual(dp3["characters"][0]["provenance"]["origin"], "ai_chat")
+        # 手動新增的實體維持 M1 慣例（top-level origin=user；無 provenance）不受提案影響
+        shot = director.upsert_entity(self.principal, dp["id"], "shots",
+                                      {"shot_id": "sh_ffffffffffff", "title": "補鏡"})
+        self.assertEqual(shot.get("origin"), "user")
+        self.assertIsNone(shot.get("provenance"))
+
+    def test_apply_proposal_conflict_goes_to_skipped(self):
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "既有鏡"})
+        envelope = {"response_type": "proposal", "text": "",
+                    "proposal": {"shots": [{"shot_id": "sh_0123456789ab", "title": "衝突鏡",
+                                            "revision": 99}]}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        applied = director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(applied["skipped"], [{"type": "shots", "shot_id": "sh_0123456789ab",
+                                               "reason": "revision_conflict"}])
+
+    # ================= M3-2d（先測，2c 需 DB） =================
+    def test_entity_history_and_diff(self):
+        dp = self._dp()
+        e1 = director.upsert_entity(self.principal, dp["id"], "shots",
+                                    {"shot_id": "sh_0123456789ab", "title": "v1", "seconds": 5})
+        director.upsert_entity(self.principal, dp["id"], "shots",
+                               {"shot_id": "sh_0123456789ab", "title": "v2", "seconds": 8,
+                                "revision": e1["revision"]}, expected_revision=e1["revision"])
+        hist = director.entity_history(self.principal, dp["id"], "shots", "sh_0123456789ab")
+        self.assertEqual(len(hist), 1)  # 舊版快照（現值不重複存）
+        self.assertEqual(hist[0]["snapshot"]["title"], "v1")
+        self.assertEqual(hist[0]["revision"], 0)
+        diff = director.entity_diff(self.principal, dp["id"], "shots", "sh_0123456789ab", rev_a=0)
+        fields = {d["field"]: d for d in diff}
+        self.assertEqual(fields["title"]["old"], "v1")
+        self.assertEqual(fields["title"]["new"], "v2")
+        self.assertEqual(fields["seconds"]["old"], 5)
+        self.assertEqual(fields["seconds"]["new"], 8)
+        # script singleton 也有歷史（dp rev 隨實體寫入遞增，先重讀）
+        rev_now = director.get_project(self.principal, dp["id"])["rev"]
+        director.update_project(self.principal, dp["id"],
+                                {"script": {"format": "script_v1", "content": "第一版"}}, rev_now)
+        rev_now = director.get_project(self.principal, dp["id"])["rev"]
+        director.update_project(self.principal, dp["id"],
+                                {"script": {"format": "script_v1", "content": "第二版"}}, rev_now)
+        shist = director.entity_history(self.principal, dp["id"], "script", "script")
+        self.assertEqual(len(shist), 1)
+        self.assertEqual(shist[0]["snapshot"]["content"], "第一版")
+
+    def test_history_cap_twenty(self):
+        dp = self._dp()
+        e = director.upsert_entity(self.principal, dp["id"], "shots",
+                                   {"shot_id": "sh_0123456789ab", "title": "v0"})
+        for i in range(25):
+            e = director.upsert_entity(self.principal, dp["id"], "shots",
+                                       {"shot_id": "sh_0123456789ab", "title": f"v{i + 1}",
+                                        "revision": e["revision"]}, expected_revision=e["revision"])
+        hist = director.entity_history(self.principal, dp["id"], "shots", "sh_0123456789ab")
+        self.assertEqual(len(hist), 20)
+        self.assertEqual(hist[0]["snapshot"]["title"], "v24")  # 最新在前
+        self.assertEqual(hist[-1]["snapshot"]["title"], "v5")  # cap 後最舊被丟棄
+
+    # ================= M3-2e（先測可離線部分） =================
+    def test_confirm_facts(self):
+        dp = self._dp()
+        e = director.upsert_entity(self.principal, dp["id"], "shots",
+                                   {"shot_id": "sh_0123456789ab", "title": "開場",
+                                    "provenance": {"kind": "fact", "source_refs": ["官方設定集 p1"]}})
+        e2 = director.confirm_facts(self.principal, dp["id"], "shots", "sh_0123456789ab",
+                                    expected_revision=e["revision"])
+        self.assertEqual(e2["provenance"]["fact_confirmed"]["kind"], "fact")
+        self.assertTrue(e2["provenance"]["fact_confirmed"]["at"])
+        # kind=creative → 422（非事實無需確認）
+        c = director.upsert_entity(self.principal, dp["id"], "shots",
+                                   {"shot_id": "sh_ffffffffffff", "title": "自由發揮",
+                                    "provenance": {"kind": "creative"}})
+        with self.assertRaises(director.DirectorError) as cm:
+            director.confirm_facts(self.principal, dp["id"], "shots", "sh_ffffffffffff",
+                                   expected_revision=c["revision"])
+        self.assertEqual(cm.exception.status, 422)
+
+    def test_skill_stale_detects_sha_change(self):
+        dp = self._dp()
+        skill_root = self.tmp / "skill" / "marketing" / "x-skill"
+        skill_root.mkdir(parents=True)
+        (skill_root / "SKILL.md").write_text("# v1 內容", encoding="utf-8")
+        import hashlib
+        sha = hashlib.sha256("# v1 內容".encode("utf-8")).hexdigest()
+        director.upsert_entity(self.principal, dp["id"], "skill_references",
+                               {"id": "skr_0123456789ab", "slug": "x-skill",
+                                "version": "1.0.0", "sha256": sha})
+        st = director.skill_stale(self.principal, dp["id"], skill_root=skill_root.parent.parent)
+        self.assertFalse(st[0]["stale"])
+        (skill_root / "SKILL.md").write_text("# v2 改版了", encoding="utf-8")
+        st2 = director.skill_stale(self.principal, dp["id"], skill_root=skill_root.parent.parent)
+        self.assertTrue(st2[0]["stale"])
+        self.assertNotEqual(st2[0]["current_sha256"], sha)
+
+    def test_upgrade_from_legacy_idempotent(self):
+        # 造 legacy plan（dev 模式直寫 store；升級服務自己驗 exist）
+        plan = {"id": PID, "name": "舊專案",
+                "director": {"conversations": {
+                    "conv_111111111111": {"id": "conv_111111111111", "title": "第一集草稿",
+                                          "mode": "original",
+                                          "messages": [
+                                              {"role": "user", "content": "寫個開場"},
+                                              {"role": "assistant", "content": "好的",
+                                               "draft": {"script": {"format": "script_v1", "content": "FADE IN…"},
+                                                         "shots": [{"shot_id": "sh_0123456789ab",
+                                                                    "title": "開場鏡", "seconds": 5}]}},
+                                          ]}},
+                    "active_conversation_id": "conv_111111111111", "settings": {"mode": "original"}}}
+        with store.project_lock(PID):
+            store.save_project(plan, create=True)
+        dp1 = director.upgrade_from_legacy(self.principal, PID, "conv_111111111111")
+        self.assertEqual(dp1["migrated_from"]["pid"], PID)
+        self.assertEqual(dp1["migrated_from"]["conv_id"], "conv_111111111111")
+        self.assertEqual(dp1["script"]["content"], "FADE IN…")
+        self.assertEqual(dp1["shots"][0]["title"], "開場鏡")
+        self.assertEqual(dp1["shots"][0]["provenance"]["origin"], "ai_chat")
+        self.assertEqual(len(dp1["conversations"]), 1)
+        self.assertEqual(dp1["conversations"][list(dp1["conversations"])[0]]["messages"][0]["content"],
+                         "寫個開場")
+        # 再升級一次 → 同一 dp（冪等）
+        dp2 = director.upgrade_from_legacy(self.principal, PID, "conv_111111111111")
+        self.assertEqual(dp2["id"], dp1["id"])
+        self.assertEqual(len(dp2["conversations"][list(dp2["conversations"])[0]]["messages"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+TEST_URL = __import__("os").environ.get("TEST_DATABASE_URL")
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class M3TemplatesTest(unittest.TestCase):
+    """M3-2c workspace 範本（PG）：save/list/apply/delete。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._env = mock.patch.dict("os.environ", {"DATABASE_URL": TEST_URL,
+                                                  "APP_ENV": "production"})
+        cls._env.start()
+        from reach_video.iam import db
+        from reach_video.services import authz as _authz
+        cls.db = db
+        db.migrate()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._env.stop()
+
+    def setUp(self):
+        with self.db.tx() as cur:
+            cur.execute("TRUNCATE users, invitations, audit_logs, access_tokens RESTART IDENTITY CASCADE")
+            cur.execute("TRUNCATE workspace_templates RESTART IDENTITY CASCADE")
+            cur.execute("DELETE FROM workspace_members")
+            cur.execute("DELETE FROM workspaces")
+        from reach_video.services import authz as _authz
+        self.authz = _authz
+        self.svc = __import__("reach_video.services.wtemplates", fromlist=["x"])
+
+    def _mkuser_ws(self):
+        from reach_video.iam import service
+        u = service.bootstrap_owner("tpl@example.com", "correct-horse-battery")
+        with self.db.tx() as cur:
+            cur.execute(
+                "INSERT INTO workspaces (id,type,name,created_by) VALUES (%s,'team','FX',%s)"
+                " ON CONFLICT (id) DO NOTHING",
+                ("w_tpl0000001", u["id"]),
+            )
+            cur.execute("INSERT INTO workspace_members (workspace_id,user_id,role)"
+                        " VALUES (%s,%s,'owner') ON CONFLICT DO NOTHING", ("w_tpl0000001", u["id"]))
+        return u
+
+    def test_template_save_list_apply_delete(self):
+        from reach_video.services import director as d
+        u = self._mkuser_ws()
+        pr = self.authz.Principal(user_id=u["id"])
+        row = self.svc.save(pr, "w_tpl0000001", "character",
+                            "主角模板", {"name": "小方", "persona": "偵探", "age": 30})
+        self.assertGreater(row["id"], 0)
+        rows = self.svc.list(pr, "w_tpl0000001")
+        self.assertEqual([r["name"] for r in rows], ["主角模板"])
+        # apply → upsert character，provenance origin=template
+        dp = d.create_project(pr, title="用範本的專案", workspace_id="w_tpl0000001")
+        out = self.svc.apply(pr, dp["id"], row["id"])
+        chrs = d.get_entities(pr, dp["id"], "characters")
+        self.assertEqual(chrs[0]["name"], "小方")
+        self.assertEqual(chrs[0]["provenance"]["origin"], "template")
+        self.assertEqual(chrs[0]["provenance"]["template_id"], row["id"])
+        self.assertEqual(out["character_id"], chrs[0]["character_id"])
+        # delete 後 list 空、apply 404
+        self.svc.delete(pr, row["id"])
+        self.assertEqual(self.svc.list(pr, "w_tpl0000001"), [])
+        with self.assertRaises(self.svc.TemplateError) as cm:
+            self.svc.apply(pr, dp["id"], row["id"])
+        self.assertEqual(cm.exception.status, 404)
+
+    def test_template_non_member_cannot_read(self):
+        from reach_video.services import authz as a
+        u = self._mkuser_ws()
+        inv = __import__("reach_video.iam.service", fromlist=["x"]).create_invitation(
+            u | {"system_role": "owner"}, "tpl2@example.com", "member")
+        other = __import__("reach_video.iam.service", fromlist=["x"]).redeem(inv["token"],
+                                                                             "correct-horse-battery")
+        pr = a.Principal(user_id=u["id"])
+        self.svc.save(pr, "w_tpl0000001", "visual_bible", "風格", {"palette": ["#fff"]})
+        po = a.Principal(user_id=other["id"])
+        with self.assertRaises(Exception):
+            self.svc.list(po, "w_tpl0000001")
+        with self.assertRaises(Exception):
+            self.svc.save(po, "w_tpl0000001", "character", "x", {"name": "y"})

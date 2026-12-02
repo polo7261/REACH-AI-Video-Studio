@@ -353,7 +353,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 122, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 6 條＋consent 2＋admin/grants 3）")
+        self.assertEqual(len(rules), 139, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 17 條）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -523,6 +523,61 @@ class AuthzMatrixTest(unittest.TestCase):
                 return e.get("revision")
         return None
 
+    # ------------------------------------------------- M3 fixture：對話／turn／事實／範本
+    def _fx_dconv(self, dp_id):
+        """M3：在 V3 DirectorProject 建 conversation（回 conv_id）。"""
+        from reach_video.services import authz as _a, director as _d
+        p = _a.Principal(user_id=self.uid["A"])
+        conv = _d.create_conversation(p, dp_id, title="fx")
+        return conv["id"]
+
+    def _fx_dturn(self, dp_id, conv_id):
+        """M3：在 V3 conversation 直寫一個 done turn（proposal={} → apply 可 2xx）。"""
+        from reach_video.services import director as _d
+        with _d.store.document_lock(_d.NS, dp_id):
+            dp = _d._load(dp_id)
+            conv = dp["conversations"][conv_id]
+            tid = _d.new_id("turn")
+            now = "2026-01-01T00:00:00+00:00"
+            conv.setdefault("turns", {})[tid] = {
+                "id": tid, "status": "done", "response_type": "text", "proposal": {},
+                "request": {"text": "fx", "mode": "original", "provider": None,
+                            "model": None, "attachment_name": ""},
+                "started_at": now, "finished_at": now}
+            _d.store.save_document(_d.NS, dp_id, dp)
+        return tid
+
+    def _fx_dp_fact(self, dp_id):
+        """M3-2e：provenance.kind=fact 的 shot fixture（事實確認用）。"""
+        from reach_video.services import authz as _a, director as _d
+        p = _a.Principal(user_id=self.uid["A"])
+        sid = "sh_facaaaaaaaaaa"
+        _d.upsert_entity(p, dp_id, "shots",
+                         {"shot_id": sid, "title": "Fx Fact",
+                          "provenance": {"kind": "fact", "origin": "user"}})
+        return sid
+
+    def _fx_dp_editshot(self, dp_id, shot_id):
+        """M3-2d：對 fx shot 補一次編輯 → history 至少一筆快照（diff fixture）。"""
+        from reach_video.services import authz as _a, director as _d
+        p = _a.Principal(user_id=self.uid["A"])
+        _d.upsert_entity(p, dp_id, "shots", {"shot_id": shot_id, "title": "Fx Shot v2"},
+                         expected_revision=self._dir_shot_rev(dp_id, shot_id))
+
+    def _fx_diff_reva(self, dp_id, shot_id):
+        """M3-2d：取 diff 用的歷史版本號（最舊快照的 revision）。"""
+        from reach_video.services import director as _d
+        snaps = (_d._load(dp_id).get("history") or {}).get("shots", {}).get(shot_id) or []
+        self.assertTrue(snaps, "diff fixture 缺歷史快照")
+        return int(snaps[0]["revision"])
+
+    def _fx_tpl(self):
+        """M3-2c：team workspace 建 character 範本，回範本 id（int）。"""
+        from reach_video.services import authz as _a, wtemplates as _wt
+        p = _a.Principal(user_id=self.uid["A"])
+        row = _wt.save(p, self.team, "character", "Fx Tpl", {"name": "Fx Character"})
+        return int(row["id"])
+
     def _fixture(self, arg, rule, method, who, fx=None):
         fx = fx or {}
         pid = fx.get("pid") or self._fx_pid()  # 同 rule 的參數共用同一份專案 fixture
@@ -533,7 +588,12 @@ class AuthzMatrixTest(unittest.TestCase):
         if arg == "entity_type":
             return "shots"
         if arg == "entity_id":
-            return self._fx_dp_shot(fx.get("dp_id"))
+            if "/facts/" in rule.rule:
+                return self._fx_dp_fact(fx.get("dp_id"))
+            sid = self._fx_dp_shot(fx.get("dp_id"))
+            if "/diff/" in rule.rule:
+                self._fx_dp_editshot(fx.get("dp_id"), sid)  # 補一次編輯 → 歷史快照
+            return sid
         if arg == "jid":
             return self._fx_jid(pid)
         if arg == "token_id":
@@ -545,7 +605,16 @@ class AuthzMatrixTest(unittest.TestCase):
         if arg == "cid":
             return self._fx_cast(pid)
         if arg == "conv_id":
+            # M3：V3 對話路由的 conv 建在 fx dp 內；legacy 對話維持舊 fixture
+            if "/api/director/projects/" in rule.rule:
+                return self._fx_dconv(fx.get("dp_id"))
             return self._fx_conv(pid)
+        if arg == "turn_id":
+            return self._fx_dturn(fx["dp_id"], fx["conv_id"])
+        if arg == "wid":
+            return self.team
+        if arg == "tpl_id":
+            return str(self._fx_tpl())  # <int:tpl_id> 路徑代換需字串（re.sub repl）
         if arg == "sid":
             if "workbench" in rule.rule:
                 return self._fx_wbsid(pid)
@@ -617,6 +686,18 @@ class AuthzMatrixTest(unittest.TestCase):
             if rev is not None:
                 body["expected_revision"] = rev
             return body
+        if r.endswith("/conversations/<conv_id>/turns"):
+            return {"text": "fx"}  # M3-2a：空訊息 422 → 給最小合法 body
+        if r.endswith("/facts/<entity_type>/<entity_id>/confirm"):
+            return {"expected_revision": self._dir_shot_rev(fx["dp_id"], fx["entity_id"])}
+        if r == "/api/workspaces/<wid>/templates":
+            # M3-2c：kind/name/payload 齊備（同名即更新，重複掃描不衝突）
+            return {"kind": "character", "name": "Fx Tpl", "payload": {"name": "Fx Character"}}
+        if r == "/api/templates/<int:tpl_id>/apply":
+            return {"dp_id": self._fx_dp()}  # 套用目標 dp（每角色各自新 dp）
+        if r == "/api/director/projects/from-legacy":
+            pid = self._fx_pid()
+            return {"pid": pid, "conv_id": self._fx_conv(pid)}
         return {}
 
     def _relogin(self, who):
@@ -640,12 +721,12 @@ class AuthzMatrixTest(unittest.TestCase):
             # → 不共用 cache，四個角色各自現建 fixture（角色順序 D→C→B→A 仍保留）。
             # M2a：fixture 一律以「該角色本人」建（self 政策：非本人的資源走 403/404 語義）
             fx = {}
-            for arg in sorted(rule.arguments, key=lambda a: (a != "pid", a)):
+            for arg in sorted(rule.arguments, key=lambda a: (a not in ("pid", "dp_id"), a)):
                 fx[arg] = self._fixture(arg, rule, method, who, fx)
         else:
             if key not in cache:
                 fx = {}
-                for arg in sorted(rule.arguments, key=lambda a: (a != "pid", a)):  # pid 先行
+                for arg in sorted(rule.arguments, key=lambda a: (a not in ("pid", "dp_id"), a)):  # pid 先行
                     fx[arg] = self._fixture(arg, rule, method, "A", fx)
                 cache[key] = fx
             fx = cache[key]
@@ -664,6 +745,10 @@ class AuthzMatrixTest(unittest.TestCase):
             r = c.open(path, method=method,
                        data={"files": (io.BytesIO(b"fx-upload-bytes"), "fx.png")},
                        content_type="multipart/form-data", headers=H)
+        elif rule.rule.endswith("/diff/<entity_type>/<entity_id>") and method == "GET":
+            # M3-2d：diff 需 query rev_a（歷史快照的 revision）——補在 query string
+            path = f"{path}?rev_a={self._fx_diff_reva(fx['dp_id'], fx['entity_id'])}"
+            r = c.open(path, method=method, json=body, headers=H)
         else:
             r = c.open(path, method=method, json=body, headers=H)
         # 破壞性 self 路由：logout／revoke current session → 打完立刻重登，矩陣才能續掃
