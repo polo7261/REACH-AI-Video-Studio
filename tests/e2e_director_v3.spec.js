@@ -103,8 +103,17 @@ test.describe.serial("director v3 turn restore（M3-05）", () => {
 
   test("proposal 完成 → 重新整理 → 仍可套用；切換對話再切回 → question 選項仍在", async ({ page, request }) => {
     const dp = await seedProject(request);
+    // 兩個對話：提案輪與問答輪
+    const r1 = await request.post(`/api/director/projects/${dp.id}/conversations`,
+      { data: { title: "restore-提案" } });
+    expect(r1.ok()).toBeTruthy();
+    const r2 = await request.post(`/api/director/projects/${dp.id}/conversations`,
+      { data: { title: "restore-問答" } });
+    expect(r2.ok()).toBeTruthy();
     await page.goto(`/director/${dp.id}`);
     await expect(page.locator("#dv3-msgs")).toBeVisible();
+    await page.locator(".dv3-conv", { hasText: "restore-提案" }).click();
+    await expect(page.locator(".dv3-conv.on", { hasText: "restore-提案" })).toBeVisible();
 
     // 1) proposal turn：完成後操作區出現（全部套用＋shots）
     await page.fill("#dv3-input", PROPOSAL_TXT);
@@ -126,18 +135,13 @@ test.describe.serial("director v3 turn restore（M3-05）", () => {
     await expect(page.locator(".dv3-actions .primary", { hasText: "套用" })).toHaveCount(0);
 
     // 4) question turn 在另一個對話：選項按鈕出現；切換對話再切回 → 選項仍在
-    const rr = await request.post(`/api/director/projects/${dp.id}/conversations`,
-      { data: { title: "restore-問答" } });
-    expect(rr.ok()).toBeTruthy();
-    const conv2 = (await rr.json()).conversation;
-    await page.reload({ waitUntil: "load" });
     await page.locator(".dv3-conv", { hasText: "restore-問答" }).click();
     await page.fill("#dv3-input", QUESTION_TXT);
     await page.click("#dv3-send");
     await expect(page.locator(".dv3-actions button").filter({ hasNotText: "套用" }).first())
       .toBeVisible({ timeout: 30000 });
     // 切回第一個對話再切回 question 對話 → 選項仍在
-    await page.locator(".dv3-conv").first().click();
+    await page.locator(".dv3-conv", { hasText: "restore-提案" }).click();
     await expect(page.locator("#dv3-msgs .dv3-msg").first()).toBeVisible();
     await page.locator(".dv3-conv", { hasText: "restore-問答" }).click();
     await expect(page.locator(".dv3-actions button").filter({ hasNotText: "套用" }).first())
