@@ -509,6 +509,11 @@ def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: st
         conv.setdefault("messages", []).append(
             {"role": "user", "content": _strip_attachment(text, attachment, attachment_name),
              "turn_id": turn_id, "at": now})
+        # M3-r1 M3-04：建立當下快照「歷史＋本次 user 訊息」——worker 只用快照，
+        # 不讀執行當下的完整對話、不重複附加 user 訊息。
+        conv["turns"][turn_id]["context_snapshot"] = [
+            {"role": m.get("role"), "content": m.get("content")}
+            for m in (conv.get("messages") or [])[-20:]]
         conv["updated_at"] = now
         dp["active_conversation_id"] = conv_id
         dp["updated_at"] = now
@@ -528,17 +533,14 @@ def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str
             dp = _load(dp_id)
             conv = _get_conv(dp, conv_id)
             req = conv["turns"][turn_id]["request"]
-            history = [{"role": m.get("role"), "content": m.get("content")}
-                       for m in (conv.get("messages") or [])[-20:]]
-        user_content = _strip_attachment(req.get("text") or "", req.get("attachment") or "",
-                                        req.get("attachment_name") or "")
+            # M3-r1 M3-04：只用建立當下的快照組模型輸入（含本次 user 訊息，不重複附加）
+            history = [dict(m) for m in (conv["turns"][turn_id].get("context_snapshot") or [])]
+        messages = ([{"role": "system", "content": _system_prompt(req.get("mode") or "original")}]
+                    + history)
         provider, model = req.get("provider"), req.get("model")
         if not provider or not model:
             r_provider, r_model = resolve("script", None)
             provider, model = provider or r_provider, model or r_model
-        messages = ([{"role": "system", "content": _system_prompt(req.get("mode") or "original")}]
-                    + history
-                    + [{"role": "user", "content": user_content}])
         reply = providers.chat(provider, model, messages, max_tokens=8000, timeout=300)
         envelope = parse_envelope(reply)
         with store.document_lock(NS, dp_id):

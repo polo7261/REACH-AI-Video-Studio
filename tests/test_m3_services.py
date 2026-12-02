@@ -258,6 +258,47 @@ class M3ServicesTest(unittest.TestCase):
         self.assertEqual([s["title"] for s in dp2["shots"] if s["shot_id"] == "sh_0123456789ab"],
                          ["人工修改"])
 
+    def test_turn_context_snapshot_model_input(self):
+        """M3-r1 M3-04：turn 建立時快照模型輸入——FIRST 的模型輸入只含 FIRST 及其
+        之前的訊息（延遲讀取也一樣），且 user 訊息不重複附加。"""
+        import threading
+        captured = []
+
+        def fake_chat(provider, model, messages, **kw):
+            captured.append(list(messages))
+            return '{"response_type":"text","text":"ok"}'
+
+        threads = []
+
+        class FakeThread(threading.Thread):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                threads.append(self)
+
+            def start(self):
+                pass  # 攔下：等兩輪都落盤後手動跑，重現「worker 延遲讀取」
+
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        with mock.patch("reach_video.services.director.threading.Thread", FakeThread):
+            out1 = director.start_turn(self.principal, dp["id"], conv["id"], text="FIRST",
+                                       mode="adapt")
+            out2 = director.start_turn(self.principal, dp["id"], conv["id"], text="SECOND",
+                                       mode="adapt")
+            with mock.patch("reach_video.providers.chat", side_effect=fake_chat):
+                for t in threads:  # worker1 此時才讀對話——SECOND 已落盤
+                    t._target(*t._args, **t._kwargs)
+        m1 = captured[0]
+        self.assertEqual(
+            sum(1 for m in m1 if m.get("role") == "user" and "FIRST" in (m.get("content") or "")),
+            1, "FIRST 的模型輸入中 FIRST 訊息不得重複附加")
+        self.assertNotIn("SECOND", json.dumps(m1, ensure_ascii=False),
+                         "FIRST 的模型輸入不得含 SECOND 之後落盤的訊息")
+        # 快照已持久化在 turn 上
+        turn1 = director.get_turn(self.principal, dp["id"], conv["id"], out1["turn_id"])
+        self.assertTrue(turn1.get("context_snapshot"))
+        self.assertEqual(turn1["context_snapshot"][-1]["content"], "FIRST")
+
     # ================= M3-2d（先測，2c 需 DB） =================
     def test_singleton_revision_increments(self):
         """M3-r1 M3-06：script／visual_bible 每次更新 revision＝鎖內既有值＋1（同清單實體）；
