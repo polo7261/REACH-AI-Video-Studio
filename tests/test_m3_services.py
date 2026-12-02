@@ -180,6 +180,29 @@ class M3ServicesTest(unittest.TestCase):
                                                "reason": "revision_conflict"}])
 
     # ================= M3-2d（先測，2c 需 DB） =================
+    def test_singleton_revision_increments(self):
+        """M3-r1 M3-06：script／visual_bible 每次更新 revision＝鎖內既有值＋1（同清單實體）；
+        history／diff 以 revision 唯一查找（三版劇本可取中間版本）。"""
+        dp = self._dp()
+        dp0 = director.get_project(self.principal, dp["id"])
+        r1 = director.update_project(self.principal, dp["id"], {"script": {"body": "v1"}}, dp0["rev"])
+        r2 = director.update_project(self.principal, dp["id"], {"script": {"body": "v2"}}, r1["rev"])
+        r3 = director.update_project(self.principal, dp["id"], {"script": {"body": "v3"}}, r2["rev"])
+        self.assertEqual(r1["script"]["revision"], 1)
+        self.assertEqual(r2["script"]["revision"], 2)
+        self.assertEqual(r3["script"]["revision"], 3)
+        # 歷史：覆寫前快照帶舊 revision（新→舊＝2、1；現值 3 不入歷史）
+        h = director.entity_history(self.principal, dp["id"], "script", "script")
+        self.assertEqual([s["revision"] for s in h], [2, 1])
+        # 以 revision 唯一查找：第一版（1）對中間版（2）的 diff
+        d = director.entity_diff(self.principal, dp["id"], "script", "script", 1, 2)
+        self.assertIn(("body", "v1", "v2"), [(x["field"], x["old"], x["new"]) for x in d])
+        d2 = director.entity_diff(self.principal, dp["id"], "script", "script", 2)
+        self.assertIn(("body", "v2", "v3"), [(x["field"], x["old"], x["new"]) for x in d2])
+        # visual_bible 同規則
+        v1 = director.update_project(self.principal, dp["id"], {"visual_bible": {"visual_style": "a"}}, r3["rev"])
+        self.assertEqual(v1["visual_bible"]["revision"], 1)
+
     def test_entity_history_and_diff(self):
         dp = self._dp()
         e1 = director.upsert_entity(self.principal, dp["id"], "shots",

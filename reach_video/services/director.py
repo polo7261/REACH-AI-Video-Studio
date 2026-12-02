@@ -305,7 +305,13 @@ def update_project(principal: authz.Principal, dp_id: str, patch: dict,
                 _push_singleton_history(dp, skey)
         for skey in ("script", "visual_bible", "model_preferences", "production_settings"):
             if skey in patch:
-                dp[skey] = patch[skey]
+                value = patch[skey]
+                if skey in ("script", "visual_bible") and isinstance(value, dict):
+                    # M3-r1 M3-06：singleton revision＝鎖內既有值＋1（與清單實體同規則 F-03）
+                    value = dict(value)
+                    old = dp.get(skey)
+                    value["revision"] = int((old or {}).get("revision") or 0) + 1
+                dp[skey] = value
         dp["updated_at"] = _now()
         return store.save_document(NS, dp_id, dp)
 
