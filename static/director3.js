@@ -392,7 +392,7 @@
           <span class="muted">rev ${s.revision ?? 0}${s.provenance && s.provenance.origin === "ai_chat" ? " · " + esc(T("dv3.fromAI")) : ""}</span></div>
         <label class="dv3-field"><span>${esc(T("dv3.fTitle"))}</span><input data-k="title" value="${esc(s.title || "")}"></label>
         <label class="dv3-field"><span>${esc(T("dv3.fSeconds"))}</span><input data-k="duration_estimate" value="${esc(s.duration_estimate || "")}" placeholder="5/1"></label>
-        <label class="dv3-field"><span>${esc(T("dv3.fCamera"))}</span><input data-k="camera" value="${esc(s.camera || "")}"></label>
+        <label class="dv3-field"><span>${esc(T("dv3.fCamera"))}</span><input data-k="camera" value="${esc(typeof s.camera === "object" && s.camera ? (s.camera.notes || "") : (s.camera || ""))}"></label>
         <label class="dv3-field"><span>${esc(T("dv3.fPrompt"))}</span><textarea data-k="prompt" rows="2">${esc(s.prompt || "")}</textarea></label>
         <label class="dv3-field"><span>${esc(T("dv3.fDesc"))}</span><textarea data-k="description" rows="2">${esc(s.description || "")}</textarea></label>
         ${s.provenance && s.provenance.kind === "fact" && !s.provenance.fact_confirmed
@@ -428,7 +428,11 @@
     const cur = (S.dp.shots || []).find((s) => s.shot_id === shotId);
     if (!cur) return;
     const patch = { ...cur };
-    card.querySelectorAll("[data-k]").forEach((inp) => { patch[inp.dataset.k] = inp.value; });
+    card.querySelectorAll("[data-k]").forEach((inp) => {
+      patch[inp.dataset.k] = inp.dataset.k === "camera"
+        ? (inp.value.trim() ? { notes: inp.value } : {})  // V3 camera 是物件（schema）
+        : inp.value;
+    });
     try {
       await api(`/api/director/projects/${S.dp.id}/entities/shots/${shotId}`,
         { method: "PUT", body: JSON.stringify({ ...patch, expected_revision: cur.revision ?? 0 }) });

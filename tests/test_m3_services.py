@@ -432,28 +432,63 @@ class M3ServicesTest(unittest.TestCase):
         self.assertNotEqual(st2[0]["current_sha256"], sha)
 
     def test_upgrade_from_legacy_idempotent(self):
-        # 造 legacy plan（dev 模式直寫 store；升級服務自己驗 exist）
+        """M3-r1 M3-07：草稿轉換以真實 _director_parse 輸出為準——script.body＝原劇本、
+        legacy 分鏡正規化為 V3 Shot（shot_id 沿用、duration_estimate 有理數字串、
+        camera 字串→物件、managed 欄位移除）、冪等。"""
+        import re as _re
+        from app import _director_parse
+        reply = (
+            "以下是劇本與分鏡草稿。\n\n```script\nFADE IN：\n\nINT. 出租屋 - 夜\n\n小方盯著螢幕。\n```\n\n"
+            "```json\n{\"shots\": [\n"
+            "  {\"title\": \"開場鏡\", \"desc\": \"雨夜街道，紙鶴飛過鏡頭前\", \"camera\": \"緩慢推進\", "
+            "\"prompt\": \"rainy night street, paper crane\", \"negative\": \"blurry\", "
+            "\"motion\": \"slow dolly in\", \"seconds\": 6},\n"
+            "  {\"title\": \"特寫\", \"desc\": \"紙鶴停在窗沿\", \"seconds\": 4}\n"
+            "]}\n```\n")
+        draft = _director_parse(reply, mode="original")
+        self.assertTrue(draft["script"].strip(), "測資應含 ```script 區塊")
+        self.assertEqual(len(draft["shots"]), 2)
+        # 造 legacy plan（dev 模式直寫 store；draft 用 _director_parse 的真實輸出）
         plan = {"id": PID, "name": "舊專案",
                 "director": {"conversations": {
                     "conv_111111111111": {"id": "conv_111111111111", "title": "第一集草稿",
                                           "mode": "original",
                                           "messages": [
                                               {"role": "user", "content": "寫個開場"},
-                                              {"role": "assistant", "content": "好的",
-                                               "draft": {"script": {"format": "script_v1", "content": "FADE IN…"},
-                                                         "shots": [{"shot_id": "sh_0123456789ab",
-                                                                    "title": "開場鏡", "seconds": 5}]}},
+                                              {"role": "assistant", "content": "好的", "draft": draft},
                                           ]}},
-                    "active_conversation_id": "conv_111111111111", "settings": {"mode": "original"}}}
+                    "active_conversation_id": "conv_111111111111",
+                    "settings": {"mode": "original"}}}
         with store.project_lock(PID):
             store.save_project(plan, create=True)
         dp1 = director.upgrade_from_legacy(self.principal, PID, "conv_111111111111")
         self.assertEqual(dp1["migrated_from"]["pid"], PID)
         self.assertEqual(dp1["migrated_from"]["conv_id"], "conv_111111111111")
-        self.assertEqual(dp1["script"]["content"], "FADE IN…")
-        self.assertEqual(dp1["shots"][0]["title"], "開場鏡")
-        self.assertEqual(dp1["shots"][0]["provenance"]["origin"], "ai_chat")
-        self.assertEqual(len(dp1["conversations"]), 1)
+        self.assertEqual(dp1["script"]["format"], "script_v1")
+        self.assertEqual(dp1["script"]["body"], draft["script"])
+        self.assertIn("FADE IN", dp1["script"]["body"])
+        self.assertEqual(dp1["script"]["provenance"], {"origin": "ai_chat", "kind": "creative"})
+        self.assertEqual(len(dp1["shots"]), 2)
+        s0 = dp1["shots"][0]
+        self.assertEqual(s0["title"], "開場鏡")
+        self.assertEqual(s0["description"], "雨夜街道，紙鶴飛過鏡頭前")
+        self.assertEqual(s0["duration_estimate"], "6/1")
+        self.assertEqual(s0["camera"], {"notes": "緩慢推進"})
+        self.assertEqual(s0["negative_prompt"], "blurry")
+        self.assertEqual(s0["prompt"], "rainy night street, paper crane")
+        self.assertEqual(s0["motion"], "slow dolly in")
+        self.assertEqual(s0["provenance"], {"origin": "ai_chat", "kind": "creative"})
+        self.assertTrue(_re.fullmatch(r"sh_[0-9a-f]{12}", s0["shot_id"]))
+        self.assertEqual(dp1["shots"][1]["duration_estimate"], "4/1")
+        for s in dp1["shots"]:
+            self.assertNotIn("image", s)
+            self.assertNotIn("status", s)
+            self.assertNotIn("seconds", s)
+        # 全部合 V3 shot schema
+        prod = schema.load_schema()
+        v = schema.Validator(prod)
+        for s in dp1["shots"]:
+            self.assertEqual(v.errors_for(s, prod["$defs"]["shot"]), [])
         self.assertEqual(dp1["conversations"][list(dp1["conversations"])[0]]["messages"][0]["content"],
                          "寫個開場")
         # 再升級一次 → 同一 dp（冪等）

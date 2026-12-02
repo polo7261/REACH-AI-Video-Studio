@@ -888,6 +888,33 @@ def skill_stale(principal: authz.Principal, dp_id: str,
     return out
 
 
+def _legacy_shot_to_v3(s: dict) -> dict:
+    """M3-r1 M3-07：legacy _wb_clean_shots 產物 → V3 Shot（production-package schema 合規）。
+
+    - shot_id 沿用既有（穩定）；缺 id 時新簽。
+    - desc→description、negative→negative_prompt、camera 字串→{"notes": 字串}、
+      seconds(int)→duration_estimate 有理數字串。
+    - 移除 schema 不允許的 key（image/video/audio/*_versions/active_*/status/desc/negative/seconds）。"""
+    cam = s.get("camera")
+    camera = cam if isinstance(cam, dict) else ({"notes": str(cam)[:300]} if str(cam or "").strip() else {})
+    try:
+        duration = f"{max(1, int(float(s.get('seconds') or 5)))}/1"
+    except (TypeError, ValueError):
+        duration = "5/1"
+    return {
+        "shot_id": str(s.get("shot_id")) if s.get("shot_id") else new_id("sh"),
+        "title": str(s.get("title") or "")[:300],
+        "duration_estimate": duration,
+        "description": str(s.get("desc") or "")[:100000],
+        "camera": camera,
+        "prompt": str(s.get("prompt") or "")[:200000],
+        "negative_prompt": str(s.get("negative") or "")[:200000],
+        "motion": str(s.get("motion") or "")[:200000],
+        "provenance": {"origin": "ai_chat", "kind": "creative"},
+        "revision": 0,
+    }
+
+
 def upgrade_from_legacy(principal: authz.Principal, pid: str, conv_id: str,
                         workspace_id: Optional[str] = None) -> dict:
     """M3-2e：Legacy 對話 → DirectorProject（MIGRATION_PLAN §3 冪等升級）。
@@ -931,15 +958,19 @@ def upgrade_from_legacy(principal: authz.Principal, pid: str, conv_id: str,
                                      "at": m.get("at") or now, "origin": "legacy"})
         draft = m.get("draft")
         if isinstance(draft, dict):
-            if isinstance(draft.get("script"), dict) and (draft["script"].get("content") or "").strip():
-                script = dict(draft["script"])
-                script["provenance"] = {"origin": "ai_chat", "kind": "creative"}
+            # M3-r1 M3-07：draft.script 為字串（真實 _director_parse 輸出）→ V3 script；
+            # 相容舊 dict 形狀（content）。
+            if isinstance(draft.get("script"), str) and draft["script"].strip():
+                script = {"format": "script_v1", "body": draft["script"],
+                          "provenance": {"origin": "ai_chat", "kind": "creative"},
+                          "revision": 0}
+            elif isinstance(draft.get("script"), dict) and (draft["script"].get("content") or "").strip():
+                script = {"format": "script_v1", "body": str(draft["script"]["content"]),
+                          "provenance": {"origin": "ai_chat", "kind": "creative"},
+                          "revision": 0}
             for s in (draft.get("shots") or []):
-                if isinstance(s, dict) and s.get("title"):
-                    s = dict(s)
-                    s.pop("revision", None)
-                    s["provenance"] = {"origin": "ai_chat", "kind": "creative"}
-                    shots.append(s)
+                if isinstance(s, dict) and (s.get("title") or s.get("desc") or s.get("prompt")):
+                    shots.append(_legacy_shot_to_v3(s))
     with store.document_lock(NS, dp["id"]):
         full = _load(dp["id"])
         _require(principal, "write", full)

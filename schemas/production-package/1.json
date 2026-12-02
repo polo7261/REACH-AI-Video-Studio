@@ -96,7 +96,14 @@
           }
         },
         "confidence": {},
-        "verified_by": {}
+        "verified_by": {},
+        "origin": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "fact_confirmed": {
+          "type": "object"
+        }
       }
     },
     "source_ref": {
