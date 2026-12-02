@@ -218,6 +218,77 @@ class M3RestTest(unittest.TestCase):
         # 未建立任何 dp（資料目錄內無任何 DirectorProject）
         self.assertEqual([p.name for p in (self._data / "director").glob("*.json")], [])
 
+    def _login_as(self, email):
+        c = self.appmod.app.test_client()
+        r = c.post("/api/auth/login", json={"email": email, "password": PW}, headers=H)
+        assert r.status_code == 200, r.get_json()
+        return c
+
+    def _legacy_fixture(self, pid, workspace_id, title="舊專案", conv_id="conv_444444444444"):
+        """可觸發惰性遷移的 legacy 專案檔（缺 rev → load_project 會落盤）。"""
+        import json as _json
+        from reach_video import store
+        legacy = {"id": pid, "name": title, "workspace_id": workspace_id,
+                  "director": {"conversations": {
+                      conv_id: {"id": conv_id, "title": "舊對話",
+                                "messages": [{"role": "user", "content": "hi"}]},
+                  }, "active_conversation_id": conv_id,
+                      "settings": {"mode": "original"}}}
+        with store.project_lock(pid):
+            (store.PROJECTS / f"{store._safe(pid)}.json").write_text(
+                _json.dumps(legacy, ensure_ascii=False), encoding="utf-8")
+        return conv_id
+
+    def _file_state(self, pid):
+        import hashlib
+        from reach_video import store
+        p = store.PROJECTS / f"{store._safe(pid)}.json"
+        b = p.read_bytes()
+        return p.stat().st_mtime_ns, hashlib.sha256(b).hexdigest()
+
+    def test_from_legacy_auth_precedes_side_effects(self):
+        """M3-r1 A：授權先於一切副作用——非成員 404 且來源檔零異動、未建立 dp；
+        冪等重送在來源授權撤銷後也是 404。"""
+        import json as _json
+        from reach_video import store
+        # team workspace T（A=owner）
+        with self.db.tx() as cur:
+            cur.execute("INSERT INTO workspaces (id,type,name,created_by) VALUES (%s,'team','T',%s)"
+                        " ON CONFLICT (id) DO NOTHING", ("w_m3r1auth01", self.a["id"]))
+            cur.execute("INSERT INTO workspace_members (workspace_id,user_id,role)"
+                        " VALUES (%s,%s,'owner') ON CONFLICT DO NOTHING",
+                        ("w_m3r1auth01", self.a["id"]))
+        # 帳號 b（尚無 T 成員資格）＝非成員
+        inv = self.service.create_invitation(self.a, "b@example.com", "member", ip="")
+        self.service.redeem(inv["token"], PW, "B", ip="")
+        # 可遷移 legacy 檔在 T
+        conv_id = self._legacy_fixture("c5a9c2d1e4", "w_m3r1auth01")
+        st0 = self._file_state("c5a9c2d1e4")
+        # 非成員 b → 404，且來源檔 mtime／內容完全不變、未建立 dp
+        cb = self._login_as("b@example.com")
+        r = cb.post("/api/director/projects/from-legacy",
+                    json={"pid": "c5a9c2d1e4", "conv_id": conv_id}, headers=H)
+        self.assertEqual(r.status_code, 404, r.get_json())
+        self.assertEqual(self._file_state("c5a9c2d1e4"), st0, "來源檔不得被惰性遷移落盤")
+        self.assertEqual([p.name for p in (self._data / "director").glob("*.json")], [])
+        # b 加入 T（editor）→ 升級成功（dp 建在 b 的個人工作區）
+        with self.db.tx() as cur:
+            cur.execute("INSERT INTO workspace_members (workspace_id,user_id,role)"
+                        " VALUES (%s,(SELECT id FROM users WHERE email='b@example.com'),'editor')"
+                        " ON CONFLICT DO NOTHING", ("w_m3r1auth01",))
+        r = cb.post("/api/director/projects/from-legacy",
+                    json={"pid": "c5a9c2d1e4", "conv_id": conv_id}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        dp_id = r.get_json()["project"]["id"]
+        # 撤銷 b 的 T 成員資格 → 冪等重送（同 pid+conv_id）也必 404
+        with self.db.tx() as cur:
+            cur.execute("DELETE FROM workspace_members WHERE workspace_id=%s"
+                        " AND user_id=(SELECT id FROM users WHERE email='b@example.com')",
+                        ("w_m3r1auth01",))
+        r = cb.post("/api/director/projects/from-legacy",
+                    json={"pid": "c5a9c2d1e4", "conv_id": conv_id}, headers=H)
+        self.assertEqual(r.status_code, 404, r.get_json())
+
 
 if __name__ == "__main__":
     unittest.main()

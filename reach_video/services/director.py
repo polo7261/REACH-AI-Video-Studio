@@ -84,12 +84,36 @@ def _visible_wids(principal: authz.Principal) -> Optional[set[str]]:
 
 def _require(principal: authz.Principal, action: str, dp: dict) -> None:
     """以 dp 現值做授權；dev 匿名略過（比照 app._ws_reverify）。"""
+    _require_wid(principal, action, dp.get("workspace_id"))
+
+
+def _require_wid(principal: authz.Principal, action: str, wid: Optional[str]) -> None:
+    """以 workspace_id 直接授權；dev 匿名略過、未標記 → 404（C1 fail-closed）。"""
     if _dev_anonymous():
         return
-    wid = dp.get("workspace_id")
     if wid is None:
         raise workspace.not_found()
     authz.authorize(principal, action, wid)
+
+
+def _read_legacy_readonly(pid: str) -> dict:
+    """唯讀取 legacy 專案（M3-r1 A：不得呼叫 store.load_project——其惰性遷移會落盤，
+    授權前不得有任何寫入副作用；比照 app._project_ws 直接讀檔＋鎖外記憶體內正規化）。"""
+    if not isinstance(pid, str):
+        raise DirectorError(404, "not_found", "專案不存在")
+    try:
+        safe = store._safe(pid)
+    except ValueError as exc:
+        raise DirectorError(404, "not_found", "專案不存在") from exc
+    path = Path(store.PROJECTS) / f"{safe}.json"
+    if not path.is_file():
+        raise DirectorError(404, "not_found", f"專案 {pid} 不存在")
+    try:
+        plan = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DirectorError(404, "not_found", "專案檔損毀") from exc
+    store._migrate_plan(plan)  # 記憶體內正規化，不落盤
+    return plan
 
 
 def _load(dp_id: str) -> dict:
@@ -210,26 +234,28 @@ def _empty_document(dp_id: str, title: str, workspace_id: Optional[str],
     return doc
 
 
-def create_project(principal: authz.Principal, *, title: str,
-                   workspace_id: Optional[str] = None, target: Optional[dict] = None) -> dict:
+def _target_wid_for(principal: authz.Principal, workspace_id: Optional[str]) -> Optional[str]:
+    """目標 workspace 解析（M3-r1 A：與 create_project 同語意；回 None＝dev 匿名）。"""
     created_by = principal.user_id
     if not _dev_anonymous() and created_by is None:
         raise workspace.not_found()
-    wid: Optional[str]
     if _dev_anonymous() or created_by is None:
-        wid = None
-    elif workspace_id:
-        authz.authorize(principal, "write", workspace_id)
-        wid = workspace_id
-    else:
-        me = workspace.personal_workspace(created_by)
-        if me is None:
-            raise DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
-        # F-06：personal 分支同樣過 authz 交集（allowlist ∩ 即時成員）
-        authz.authorize(principal, "write", me["id"])
-        wid = me["id"]
+        return None
+    if workspace_id:
+        return workspace_id
+    me = workspace.personal_workspace(created_by)
+    if me is None:
+        raise DirectorError(409, "personal_workspace_missing", "個人工作區尚未建立")
+    return me["id"]
+
+
+def create_project(principal: authz.Principal, *, title: str,
+                   workspace_id: Optional[str] = None, target: Optional[dict] = None) -> dict:
+    wid = _target_wid_for(principal, workspace_id)
+    if wid is not None:
+        authz.authorize(principal, "write", wid)
     dp_id = new_id("dp")
-    doc = _empty_document(dp_id, title, wid, created_by, target)
+    doc = _empty_document(dp_id, title, wid, principal.user_id, target)
     return store.save_document(NS, dp_id, doc, create=True)
 
 
@@ -735,7 +761,14 @@ def upgrade_from_legacy(principal: authz.Principal, pid: str, conv_id: str,
     - 草稿：assistant 訊息的 draft 欄位（legacy _director_parse 產物）→ script／shots 實體，
       provenance origin=ai_chat。
     - migrated_from = {"pid", "conv_id", "legacy_rev"}。"""
-    # 冪等：掃現有 dp
+    # M3-r1 A：來源唯讀讀取；取得 workspace_id 後先驗「來源 read」與「目標 write」，
+    # 兩端都通過才進冪等分支或任何寫入（撤銷後的冪等重送也因此 404）。
+    legacy = _read_legacy_readonly(pid)
+    _require_wid(principal, "read", legacy.get("workspace_id"))
+    target_wid = _target_wid_for(principal, workspace_id)
+    if target_wid is not None:  # dev 匿名（None）跳過預檢；create_project 內同樣略過
+        authz.authorize(principal, "write", target_wid)
+    # 冪等：掃現有 dp（授權已通過）
     for item in list_projects(principal):
         if item.get("id"):
             full = _load(item["id"])
@@ -746,14 +779,12 @@ def upgrade_from_legacy(principal: authz.Principal, pid: str, conv_id: str,
                 continue
             if mf.get("pid") == pid and mf.get("conv_id") == conv_id:
                 return full
-    legacy = store.load_project(pid)  # FileNotFoundError → 404
-    _require(principal, "read", legacy)  # M2C-02 P1：來源專案須可 read——非成員 404（不洩漏存在性）
     director_data = legacy.get("director") or {}
     conv = (director_data.get("conversations") or {}).get(conv_id)
     if conv is None:
         raise DirectorError(404, "not_found", f"Legacy 對話 {conv_id} 不存在")
     dp = create_project(principal, title=conv.get("title") or legacy.get("name") or "升級專案",
-                        workspace_id=workspace_id)
+                        workspace_id=target_wid or workspace_id)
     now = _now()
     conv_new = {"id": new_id("conv"), "title": conv.get("title") or "新對話",
                 "messages": [], "turns": {}, "created_at": now, "updated_at": now,
