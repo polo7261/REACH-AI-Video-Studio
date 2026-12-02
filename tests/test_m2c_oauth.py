@@ -623,11 +623,10 @@ class OauthM2cTest(unittest.TestCase):
 
     # ---- M2C-03：跨代 family 競態 ----
     def test_refresh_family_cross_generation_race(self):
-        """M2C-03（真 PG 雙連線）：ancestor replay 與 current descendant rotation 交錯
-        → 重放必撤銷整 family，不留活 token。"""
-        import psycopg
-        from psycopg.rows import dict_row
-
+        """M2C-03（真 PG 雙連線）：descendant 輪替（rotate_refresh(b)）停在 commit 前、
+        ancestor 重放（rotate_refresh(a)）同時打進來 → 重放必撤銷整 family，且回
+        invalid_grant。r3：兩邊都必須真跑 rotate_refresh，不得手寫 SQL 模擬、不得吞任意例外。
+        """
         cid, redirect = self._client()
         self._grant(cid, ["director:read"])
         v, ch = _pkce()
@@ -639,75 +638,115 @@ class OauthM2cTest(unittest.TestCase):
             cur.execute("SELECT family_id FROM refresh_tokens WHERE token_hash = %s",
                         (self.service.digest(a),))
             fam = cur.fetchone()["family_id"]
-            cur.execute("SELECT id FROM refresh_tokens WHERE token_hash = %s",
-                        (self.service.digest(b),))
-            b_id = cur.fetchone()["id"]
-        t1_ready = threading.Event()
-        t2_started = threading.Event()
+        at_pause = threading.Event()
+        go = threading.Event()
+        real_audit = self.oauth.audit
 
-        def do_t1():
-            conn = psycopg.connect(TEST_URL, row_factory=dict_row)
+        def audit_pausing(cur, action, user_id, target, ip, meta):
+            real_audit(cur, action, user_id, target, ip, meta)
+            if action == "oauth.refresh_rotate" and not at_pause.is_set():
+                at_pause.set()  # T1 停在輪替寫完、commit 前（真交易，非模擬）
+                go.wait(timeout=15)
+
+        with mock.patch.object(self.oauth, "audit", audit_pausing):
+            j1 = self._spawn(self.oauth.rotate_refresh, b, client_id=cid)  # T1：合法輪替 b
+            self.assertTrue(at_pause.wait(timeout=20), "rotation 未停在 commit 前")
             try:
-                conn.execute("BEGIN")
-                conn.execute("SELECT pg_advisory_xact_lock(%s)", (fam,))
-                conn.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s FOR UPDATE",
-                             (self.service.digest(b),))
-                conn.execute(
-                    "INSERT INTO refresh_tokens (token_hash, family_id, user_id, client_id, "
-                    "audience, scopes, expires_at) VALUES (%s, %s, %s, %s, %s, %s, now() + interval '30 days')",
-                    (self.service.digest("c-refresh-secret"), fam, self.a["id"], cid,
-                     "reach:mcp", ["director:read"]))
-                conn.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE id = %s", (b_id,))
-                t1_ready.set()
-                t2_started.wait(timeout=10)
-                time.sleep(0.3)  # 讓 replay 於 advisory lock 上等待，再 commit 新 descendant
-                conn.execute("COMMIT")
+                j2 = self._spawn(self.oauth.rotate_refresh, a, client_id=cid)  # T2：ancestor 重放
+                self.assertTrue(self._await_lock_wait(), "重放未卡在 rotation 的鎖上")
+                go.set()
+                j1[0].join(30)
+                j2[0].join(30)
+                self.assertFalse(j1[0].is_alive() or j2[0].is_alive(), "輪替／重放未結束")
+                self.assertIsNone(j1[1].get("error"), f"合法輪替不該失敗：{j1[1].get('error')!r}")
+                err = j2[1].get("error")
+                self.assertIsInstance(err, self.oauth.OauthError, f"重放未回 OauthError：{err!r}")
+                self.assertEqual(err.error, "invalid_grant", err.error_description)
             finally:
-                conn.close()
-
-        def do_t2():
-            t1_ready.wait(timeout=10)
-            t2_started.set()
-            try:
-                self.oauth.rotate_refresh(a, client_id=cid)
-            except Exception:  # noqa: BLE001 — 重用偵測回 invalid_grant
-                pass
-
-        t1 = threading.Thread(target=do_t1)
-        t2 = threading.Thread(target=do_t2)
-        t1.start()
-        t2.start()
-        t1.join()
-        t2.join()
+                go.set()
         with self.db.tx() as cur:
             cur.execute("SELECT count(*) AS n FROM refresh_tokens "
                         "WHERE family_id = %s AND revoked_at IS NULL", (fam,))
             self.assertEqual(cur.fetchone()["n"], 0, "跨代重放後 family 應全部撤銷")
 
     # ---- M2C-04：首次 linking 競態 ----
-    def test_first_linking_concurrent_single_winner(self):
-        """M2C-04（真 PG 雙連線）：並行首次綁定兩個不同 sub → 恰 1 成功、1 筆綁定。"""
-        barrier = threading.Barrier(2)
-        results: list[tuple[str, object]] = []
+    @contextlib.contextmanager
+    def _fake_google_idp(self, sub_by_code: dict[str, tuple[str, str]], iss: str = "https://idp.test"):
+        """httpx.post → 依 code 回不同 sub 的 RS256 id_token（不連外；sub_by_code[code]=(sub,nonce)）。"""
+        import jwt as pyjwt
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 
-        def link(sub):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        now = int(time.time())
+
+        def make_id_token(sub, nonce):
+            claims = {"iss": iss, "aud": "google-app", "sub": sub, "email": "a@example.com",
+                      "email_verified": True, "nonce": nonce, "iat": now, "exp": now + 300}
+            return pyjwt.encode(
+                claims, key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
+                algorithm="RS256", headers={"kid": "stub-1"})
+
+        jwks = mock.Mock()
+        jwks.get_signing_key_from_jwt.return_value = mock.Mock(key=key.public_key())
+
+        def fake_post(url, data=None, **kw):
+            sub, nonce = sub_by_code[(data or {}).get("code", "")]
+            resp = mock.Mock()
+            resp.json.return_value = {"id_token": make_id_token(sub, nonce)}
+            resp.raise_for_status = lambda: None
+            return resp
+
+        with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": iss}), \
+                mock.patch.object(self.oauth, "google_discovery", return_value={
+                    "token_endpoint": f"{iss}/token", "jwks_uri": f"{iss}/jwks"}), \
+                mock.patch("jwt.PyJWKClient", return_value=jwks), \
+                mock.patch.object(self.oauth_http.httpx, "post", side_effect=fake_post):
+            yield
+
+    def _google_state_pair(self, nonce: str, tag: str) -> tuple[str, str]:
+        """Google 登入銜接用的 pending＋state（回 (pr, state) 並登記 state hash）。"""
+        pr = self.oauth.stash_pending({"client_id": "app-client"}, google_nonce=nonce)
+        state = f"{pr}:tok-{tag}"
+        self.oauth.record_google_state(pr, state, nonce)
+        return pr, state
+
+    def _callback_get(self, state: str, nonce: str, code: str, barrier=None) -> int:
+        """獨立 test_client（自帶 state cookie）打 /oauth/callback/google；回 status code。"""
+        anon = self.appmod.app.test_client()
+        anon.set_cookie(self.oauth_http.OAUTH_STATE_COOKIE,
+                        self.oauth_http._state_hash(state, nonce), path="/oauth")
+        if barrier is not None:
             barrier.wait()
-            try:
-                user = self.oauth.link_identity("a@example.com", "https://accounts.test", sub, ip="")
-                results.append(("ok", sub if user else None))
-            except Exception as exc:  # noqa: BLE001
-                results.append(("err", type(exc).__name__))
+        return anon.get("/oauth/callback/google",
+                        query_string={"code": code, "state": state}).status_code
 
-        threads = [threading.Thread(target=link, args=(f"sub-{i}",)) for i in range(2)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        oks = [r for r in results if r[0] == "ok" and r[1] is not None]
-        self.assertEqual(len(oks), 1, results)
+    def test_first_linking_concurrent_single_winner(self):
+        """M2C-04（真 PG 雙連線）：兩個不同 sub 的**完整** Google callback 並行首次綁定同一
+        user → 恰一個成功（302＋新 session）、另一個 4xx；identity 僅 1 筆、session 僅新增 1 個。
+
+        r3：不得只測 link_identity——那驗證不到 end-to-end 只建立一個 session。
+        """
+        with self._fake_google_idp({"code-A": ("sub-A", "nonce-A"), "code-B": ("sub-B", "nonce-B")}):
+            barrier = threading.Barrier(2)
+            jobs = []
+            for tag, (nonce, code) in (("A", ("nonce-A", "code-A")), ("B", ("nonce-B", "code-B"))):
+                _pr, state = self._google_state_pair(nonce, tag)
+                jobs.append(self._spawn(self._callback_get, state, nonce, code, barrier))
+            for j, _ in jobs:
+                j.join(30)
+            self.assertFalse(any(j.is_alive() for j, _ in jobs), "callback 未結束")
+            for _, box in jobs:
+                self.assertIsNone(box.get("error"), f"callback 例外外洩：{box.get('error')!r}")
+            statuses = sorted(box["result"] for _, box in jobs)
+        self.assertEqual(statuses, [302, 403], "恰一個 callback 成功，另一個必須被拒")
         with self.db.tx() as cur:
             cur.execute("SELECT count(*) AS n FROM user_identities")
-            self.assertEqual(cur.fetchone()["n"], 1, "應只綁定 1 筆 identity")
+            self.assertEqual(cur.fetchone()["n"], 1, "並行首次綁定只能成 1 筆 identity")
+            cur.execute("SELECT count(*) AS n FROM sessions")
+            self.assertEqual(cur.fetchone()["n"], 2, "setUp login 1 ＋ 贏家 1，不得多建 session")
 
     # ---- M2C-05：create_reset 掛鉤；consume 與改密碼交錯 ----
     def test_create_reset_invalidates_unexchanged_code(self):
@@ -974,58 +1013,50 @@ class OauthM2cTest(unittest.TestCase):
 
     # ---- M2C-06：state/nonce 一次性 ----
     def test_google_state_single_use(self):
-        """M2C-06（真 PG）：同 state/nonce 配兩個不同 Google code → 第二次 callback 必拒。"""
-        import jwt as pyjwt
-        from cryptography.hazmat.primitives.asymmetric import rsa
-        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+        """M2C-06（真 PG）：同 state/nonce 配兩個不同 Google code → 第二次 callback 必拒。
 
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        iss = "https://idp.test"
-        nonce = "nonce1"
-        pr = self.oauth.stash_pending({"client_id": "app-client"}, google_nonce=nonce)
+        r3：重放前**把 state cookie 放回**，讓 cookie 檢查過得去——擋下重放的只能是
+        server 端的一次性消耗（`consume_google_state`），不是「cookie 已被清掉」。
+        """
+        pr = self.oauth.stash_pending({"client_id": "app-client"}, google_nonce="nonce1")
         state = f"{pr}:randomtok"
-        self.oauth.record_google_state(pr, state, nonce)
-        now = int(time.time())
-
-        def make_id_token(sub):
-            claims = {"iss": iss, "aud": "google-app", "sub": sub, "email": "a@example.com",
-                      "email_verified": True, "nonce": nonce, "iat": now, "exp": now + 300}
-            return pyjwt.encode(
-                claims,
-                key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
-                algorithm="RS256", headers={"kid": "stub-1"})
-
-        jwks = mock.Mock()
-        jwks.get_signing_key_from_jwt.return_value = mock.Mock(key=key.public_key())
-
-        def fake_post(url, data=None, **kw):
-            code = (data or {}).get("code", "")
-            sub = "sub-A" if code == "code-A" else "sub-B"
-            resp = mock.Mock()
-            resp.json.return_value = {"id_token": make_id_token(sub)}
-            resp.raise_for_status = lambda: None
-            return resp
-
-        with mock.patch.dict(os.environ, {
-                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
-                "REACH_GOOGLE_ISSUER": iss,
-            }), \
-                mock.patch.object(self.oauth, "google_discovery", return_value={
-                    "token_endpoint": f"{iss}/token", "jwks_uri": f"{iss}/jwks"}), \
-                mock.patch("jwt.PyJWKClient", return_value=jwks), \
-                mock.patch.object(self.oauth_http.httpx, "post", side_effect=fake_post):
+        self.oauth.record_google_state(pr, state, "nonce1")
+        cookie = self.oauth_http._state_hash(state, "nonce1")
+        with self._fake_google_idp({"code-A": ("sub-A", "nonce1"), "code-B": ("sub-B", "nonce1")}):
             anon = self.appmod.app.test_client()
-            anon.set_cookie(self.oauth_http.OAUTH_STATE_COOKIE,
-                            self.oauth_http._state_hash(state, nonce), path="/oauth")
+            anon.set_cookie(self.oauth_http.OAUTH_STATE_COOKIE, cookie, path="/oauth")
             cb1 = anon.get("/oauth/callback/google", query_string={"code": "code-A", "state": state})
-            cb2 = anon.get("/oauth/callback/google", query_string={"code": "code-B", "state": state})
             self.assertEqual(cb1.status_code, 302, cb1.get_json())
+            anon.set_cookie(self.oauth_http.OAUTH_STATE_COOKIE, cookie, path="/oauth")  # 重放前補回
+            cb2 = anon.get("/oauth/callback/google", query_string={"code": "code-B", "state": state})
             self.assertEqual(cb2.status_code, 400, cb2.get_json())
+            self.assertEqual(cb2.get_json()["error"], "invalid_request")
         with self.db.tx() as cur:
             cur.execute("SELECT count(*) AS n FROM user_identities")
             self.assertEqual(cur.fetchone()["n"], 1, "應只綁定 1 筆 identity")
             cur.execute("SELECT count(*) AS n FROM sessions")
             self.assertEqual(cur.fetchone()["n"], 2, "setUp login 1 + 成功 callback 1")
+
+    def test_google_state_concurrent_single_use(self):
+        """M2C-06（真 PG 雙連線）：同一 state/nonce 的兩個 callback 並行 → 恰一個 302、
+        另一個 400（一次性消耗不得被競態繞過）。"""
+        pr = self.oauth.stash_pending({"client_id": "app-client"}, google_nonce="nonce1")
+        state = f"{pr}:randomtok"
+        self.oauth.record_google_state(pr, state, "nonce1")
+        barrier = threading.Barrier(2)
+        with self._fake_google_idp({"code-A": ("sub-A", "nonce1"), "code-B": ("sub-B", "nonce1")}):
+            jobs = [self._spawn(self._callback_get, state, "nonce1", code, barrier)
+                    for code in ("code-A", "code-B")]
+            for j, _ in jobs:
+                j.join(30)
+            self.assertFalse(any(j.is_alive() for j, _ in jobs), "callback 未結束")
+            for _, box in jobs:
+                self.assertIsNone(box.get("error"), f"callback 例外外洩：{box.get('error')!r}")
+            statuses = sorted(box["result"] for _, box in jobs)
+        self.assertEqual(statuses, [302, 400], statuses)
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM sessions")
+            self.assertEqual(cur.fetchone()["n"], 2, "僅贏家新增 1 個 session")
 
     # ---- M2C-09：shared address 與整體 deadline ----
     def test_cimd_ssrf_shared_address_blocked(self):
