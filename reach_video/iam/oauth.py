@@ -556,6 +556,15 @@ def rotate_refresh(refresh_plaintext: str, client_id: str = "") -> tuple[str, st
         raise OauthError("invalid_grant", "refresh_token 必填", 400)
     reused = False
     with tx() as cur:
+        cur.execute("SELECT family_id FROM refresh_tokens WHERE token_hash = %s",
+                    (digest(refresh_plaintext),))
+        fam = cur.fetchone()
+        if not fam:
+            raise OauthError("invalid_grant", "refresh_token 無效", 400)
+        # M2C-03：以 family_id 取 advisory lock，串列化同 family 的輪替與重用撤銷。
+        # 跨代競態：ancestor replay 的 family UPDATE 需在 descendant rotation commit 後
+        # 才取 snapshot，否則看不到新插入的 descendant 而留下活 token。
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (fam["family_id"],))
         cur.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s FOR UPDATE",
                     (digest(refresh_plaintext),))
         row = cur.fetchone()
