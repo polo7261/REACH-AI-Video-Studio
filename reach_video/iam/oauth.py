@@ -423,9 +423,15 @@ def list_grants(user_id: int) -> list[dict]:
         return cur.fetchall()
 
 
-def consume_code(code: str, verifier: str, client_id: str, redirect_uri: str,
-                 resource: str) -> dict:
-    """兌換授權碼：驗單次使用／時效／client／redirect_uri／resource／PKCE S256。"""
+def exchange_code(code: str, verifier: str, client_id: str, redirect_uri: str,
+                  resource: str) -> tuple[str, str, list[str]]:
+    """兌換授權碼並原子發放 token（M2C-05）：code 消耗、grant 檢查、帳號狀態檢查、
+    發 token 同一交易。
+
+    與 revoke_grant／revoke_codes_for_user 共用 code row 鎖（FOR UPDATE）：撤銷時 code
+    已刪除或失效 → 兌換必敗；發 token 前鎖 user，與改密碼／停用序列化，不留下空窗新 refresh。
+    回 (access, refresh, scopes)。
+    """
     if not code or not verifier:
         raise OauthError("invalid_grant", "code 與 code_verifier 必填", 400)
     with tx() as cur:
@@ -443,21 +449,21 @@ def consume_code(code: str, verifier: str, client_id: str, redirect_uri: str,
         calc = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         if not secrets.compare_digest(calc, row["code_challenge"]):
             raise OauthError("invalid_grant", "PKCE 驗證失敗", 400)
+        # M2C-01：兌換前確認 grant 仍有效（revoke_grant 已刪未兌換 code，此處防呆）
+        cur.execute(
+            "SELECT 1 FROM oauth_grants WHERE user_id = %s AND client_id = %s "
+            "AND revoked_at IS NULL LIMIT 1", (row["user_id"], row["client_id"]))
+        if not cur.fetchone():
+            raise OauthError("invalid_grant", "授權已撤銷", 400)
+        # M2C-05：帳號狀態檢查與發 token 同交易（鎖 user，與改密碼／停用序列化）
+        cur.execute("SELECT * FROM users WHERE id = %s FOR UPDATE", (row["user_id"],))
+        urow = cur.fetchone()
+        if not urow or urow["status"] != "active":
+            raise OauthError("invalid_grant", "使用者不可用", 400)
         cur.execute("UPDATE oauth_codes SET used_at = now() WHERE code_hash = %s", (row["code_hash"],))
-    user = db_user_active(row["user_id"])
-    if not user:
-        raise OauthError("invalid_grant", "使用者不可用", 400)
-    return {"user_id": row["user_id"], "client_id": row["client_id"],
-            "scopes": row["scopes"] or [], "audience": audience, "user": user}
-
-
-def db_user_active(user_id: int) -> dict | None:
-    with tx() as cur:
-        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
-        row = cur.fetchone()
-    if not row or row["status"] != "active":
-        return None
-    return row
+        access, refresh, _family = issue_token_pair(
+            row["user_id"], row["client_id"], row["scopes"] or [], audience, cur=cur)
+    return access, refresh, row["scopes"] or []
 
 
 # ------------------------------------------------------------------ Google OIDC 身份綁定（M2C-04）
@@ -657,12 +663,51 @@ def _valid_pr(pr_id: str) -> bool:
         return False
 
 
-def stash_pending(payload: dict, google_nonce: str = "") -> str:
+def stash_pending(payload: dict, google_nonce: str = "", user_id: int | None = None) -> str:
     with tx() as cur:
         cur.execute(
-            "INSERT INTO oauth_pending (payload, google_nonce, expires_at) VALUES (%s, %s, %s) RETURNING id",
-            (Jsonb(payload), google_nonce, _now() + timedelta(seconds=PENDING_TTL_SECONDS)))
+            "INSERT INTO oauth_pending (payload, google_nonce, user_id, expires_at) "
+            "VALUES (%s, %s, %s, %s) RETURNING id",
+            (Jsonb(payload), google_nonce, user_id,
+             _now() + timedelta(seconds=PENDING_TTL_SECONDS)))
         return str(cur.fetchone()["id"])
+
+
+def revoke_pending_for_user(user_id: int, cur=None) -> int:
+    """作廢該使用者的進行中 consent pending（M2C-05：改密碼／reset 後 pending 失效）。
+
+    cur 傳入時沿用呼叫者的交易；未傳入自開交易。
+    """
+    def _do(c) -> int:
+        c.execute("DELETE FROM oauth_pending WHERE user_id = %s", (user_id,))
+        return c.rowcount
+
+    if cur is not None:
+        return _do(cur)
+    with tx() as c:
+        return _do(c)
+
+
+def record_google_state(pr_id: str, state: str, nonce: str) -> None:
+    """google_login 時存 state hash（M2C-06）：callback 驗證後據此原子消耗。"""
+    if not _valid_pr(pr_id):
+        raise OauthError("invalid_request", "授權請求已過期", 400)
+    h = hashlib.sha256(f"{state}|{nonce}".encode()).hexdigest()
+    with tx() as cur:
+        cur.execute("UPDATE oauth_pending SET google_state_hash = %s WHERE id = %s", (h, pr_id))
+
+
+def consume_google_state(pr_id: str, state: str, nonce: str) -> bool:
+    """callback 驗證後原子消耗 Google state（M2C-06）：重放 → False。"""
+    if not _valid_pr(pr_id):
+        return False
+    h = hashlib.sha256(f"{state}|{nonce}".encode()).hexdigest()
+    with tx() as cur:
+        cur.execute(
+            "UPDATE oauth_pending SET google_state_consumed_at = now() "
+            "WHERE id = %s AND google_state_consumed_at IS NULL AND google_state_hash = %s",
+            (pr_id, h))
+        return cur.rowcount > 0
 
 
 def load_pending(pr_id: str) -> dict | None:

@@ -99,7 +99,7 @@ def authorize():
         if not asvc.grant_covers(user["id"], client_id, v["scope"]):
             if pr:
                 asvc.pop_pending(pr)  # 拋棄 Google 登入的暫存，改存同意請求
-            new_pr = asvc.stash_pending(params)
+            new_pr = asvc.stash_pending(params, user_id=user["id"])
             return redirect(f"/oauth/consent?pr={new_pr}")
         redirect_to = asvc.begin_authorize(user["id"], params)
         if pr:
@@ -259,15 +259,13 @@ def token():
         grant = form.get("grant_type", "")
         client_id = form.get("client_id", "")
         if grant == "authorization_code":
-            claims = asvc.consume_code(
+            access, refresh, scopes = asvc.exchange_code(
                 form.get("code", ""), form.get("code_verifier", ""), client_id,
                 form.get("redirect_uri", ""), form.get("resource", ""))
-            access, refresh, _fam = asvc.issue_token_pair(
-                claims["user_id"], claims["client_id"], claims["scopes"], claims["audience"])
             return jsonify({
                 "access_token": access, "token_type": "Bearer",
                 "expires_in": ACCESS_TTL_SECONDS, "refresh_token": refresh,
-                "scope": " ".join(claims["scopes"]),
+                "scope": " ".join(scopes),
             })
         if grant == "refresh_token":
             access, refresh, claims = asvc.rotate_refresh(form.get("refresh_token", ""),
