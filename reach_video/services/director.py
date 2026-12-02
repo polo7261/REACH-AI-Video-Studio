@@ -673,6 +673,31 @@ def _proposal_conflicts(dp: dict, proposal: dict, proposal_base: Optional[dict],
     return conflicts
 
 
+def _validate_proposal_blocks(proposal: dict, wanted: list) -> None:
+    """M3-r1 M3-02：套用前完整驗證所有選取內容（production-package 實體 schema）。
+
+    任何一項不合法 → DirectorError 422；呼叫端保證此時零寫入。"""
+    prod = schema.load_schema()  # production-package/1.json
+    defs = prod.get("$defs") or {}
+    v = schema.Validator(prod)
+    singular = {"shots": "shot", "characters": "character", "scenes": "scene"}
+    errors: list[str] = []
+    for btype in wanted:
+        payload = proposal.get(btype)
+        if payload in (None, [], {}, ""):
+            continue
+        if btype in ("script", "visual_bible"):
+            if isinstance(payload, dict):
+                errors += [f"proposal.{btype}{e}" for e in v.errors_for(payload, defs[btype])]
+        else:
+            sub = defs[singular[btype]]
+            items = payload if isinstance(payload, list) else [payload]
+            for i, item in enumerate(items):
+                errors += [f"proposal.{btype}/{i}{e}" for e in v.errors_for(item, sub)]
+    if errors:
+        raise DirectorError(422, "invalid_proposal", "proposal 驗證失敗：" + "；".join(errors[:10]))
+
+
 def _base_exp(block_type: str, entity: dict, pbase: Optional[dict]) -> Optional[int]:
     """M3-r1 M3-01：套用單一實體時的 expected_revision——turn 記錄的 base 優先，
     其次提案實體自帶 revision；新實體（無 id）→ None（建立）。"""
@@ -694,11 +719,12 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
     turn = get_turn(principal, dp_id, conv_id, turn_id)
     dp = _load(dp_id)
     _require(principal, "write", dp)  # 套用是寫入操作——proposal 為空也須過 write 授權
-    proposal = turn.get("proposal") or {}
-    if not isinstance(proposal, dict):
+    proposal = turn.get("proposal")
+    if not isinstance(proposal, dict) or not proposal:
         raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
     pbase = turn.get("proposal_base")  # M3-r1 M3-01：提案當下的 base_revision 快照
     wanted = list(_PROPOSAL_TYPES) if types is None else [t for t in _PROPOSAL_TYPES if t in types]
+    _validate_proposal_blocks(proposal, wanted)  # M3-r1 M3-02：先驗全部，任何一項不合法 → 422
     applied: list[str] = []
     skipped: list[dict] = []
     new_rev = None

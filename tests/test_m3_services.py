@@ -15,6 +15,7 @@ from unittest import mock
 
 from reach_video import store, workspace
 from reach_video.services import authz, director, schema, wtemplates
+from reach_video.services.director import DirectorError
 
 PID = "b3a9c2d1e4"
 
@@ -129,11 +130,11 @@ class M3ServicesTest(unittest.TestCase):
         dp = self._dp()
         conv = director.create_conversation(self.principal, dp["id"])
         envelope = {"response_type": "proposal", "text": "已擬分鏡",
-                    "proposal": {"script": {"format": "script_v1", "content": "FADE IN…"},
+                    "proposal": {"script": {"format": "script_v1", "body": "FADE IN…"},
                                  "shots": [{"shot_id": "sh_0123456789ab", "title": "開場",
-                                            "seconds": 5}],
+                                            "duration_estimate": "5/1"}],
                                  "characters": [{"character_id": "chr_0123456789ab", "name": "小方",
-                                                 "provenance": {"kind": "fact", "source_refs": ["MB"]}}]}}
+                                                 "provenance": {"kind": "fact"}}]}}
         with mock.patch("reach_video.providers.chat",
                         return_value=json.dumps(envelope, ensure_ascii=False)):
             out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
@@ -147,7 +148,7 @@ class M3ServicesTest(unittest.TestCase):
         self.assertIn("shots", applied["applied"])
         self.assertNotIn("characters", applied["applied"])
         dp2 = director.get_project(self.principal, dp["id"])
-        self.assertEqual(dp2["script"]["content"], "FADE IN…")
+        self.assertEqual(dp2["script"]["body"], "FADE IN…")
         self.assertEqual(dp2["shots"][0]["title"], "開場")
         self.assertEqual(dp2["characters"], [])  # 未套用
         # 部分套用不受 turn 狀態影響（已 done 的 turn 可再套其他 types）
@@ -189,6 +190,37 @@ class M3ServicesTest(unittest.TestCase):
                                                "reason": "revision_conflict"}])
         cur = director.get_entity(self.principal, dp["id"], "shots", "sh_0123456789ab")
         self.assertEqual(cur["title"], "人工修改", "舊提案不得以最新 rev 自動覆寫")
+
+    def test_apply_proposal_schema_validation_422_zero_write(self):
+        """M3-r1 M3-02：套用前完整驗證所有選取內容——任何一項不合法 → 422 且零寫入。"""
+        dp = self._dp()
+        conv = director.create_conversation(self.principal, dp["id"])
+        envelope = {"response_type": "proposal", "text": "",
+                    "proposal": {"script": {"format": "script_v1", "body": "FADE IN…"},
+                                 "shots": [17]}}  # items 非物件 → 不合法
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, dp["id"], conv["id"], text="x", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out["turn_id"])
+        rev0 = director.get_project(self.principal, dp["id"])["rev"]
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], out["turn_id"])
+        self.assertEqual(ctx.exception.status, 422)
+        dp2 = director.get_project(self.principal, dp["id"])
+        self.assertEqual(dp2["rev"], rev0, "不合法提案必須零寫入")
+        self.assertIsNone(dp2["script"], "script 不得落盤")
+        self.assertEqual(dp2["shots"], [])
+        # singleton 未知欄位（additionalProperties=false）→ 422
+        envelope2 = {"response_type": "proposal", "text": "",
+                     "proposal": {"visual_bible": {"visual_style": "a", "notes": "x"}}}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope2, ensure_ascii=False)):
+            out2 = director.start_turn(self.principal, dp["id"], conv["id"], text="y", mode="adapt")
+            _wait_turn(dp["id"], conv["id"], out2["turn_id"])
+        with self.assertRaises(DirectorError) as ctx2:
+            director.apply_proposal(self.principal, dp["id"], conv["id"], out2["turn_id"],
+                                    types=("visual_bible",))
+        self.assertEqual(ctx2.exception.status, 422)
 
     # ================= M3-2d（先測，2c 需 DB） =================
     def test_singleton_revision_increments(self):
