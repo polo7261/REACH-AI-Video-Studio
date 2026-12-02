@@ -381,20 +381,15 @@ def google_callback():
         if not user:
             # 首次：以 email 對映既有 active 帳號（email 相符且該帳號尚未綁定其他 sub）
             email = service.normalize_email(claims.get("email", ""))
-            with db.tx() as cur:
-                cur.execute("SELECT * FROM users WHERE lower(email) = %s", (email,))
-                cand = cur.fetchone()
-            if (not cand or cand["status"] != "active"
-                    or (str(cand["email"] or "").lower() != email)
-                    or asvc.user_has_identity(cand["id"])):
+            user = asvc.link_identity(email, iss, sub, ip=_ip())
+            if not user:
                 return jsonify({"error": "access_denied",
                                 "error_description": "此 Google 帳號未註冊 REACH（邀請制）"}), 403
-            asvc.bind_identity(cand["id"], iss, sub, email, ip=_ip())
-            user = cand
         token = service.create_session(user["id"], _ip(), request.headers.get("User-Agent", ""))
         resp = redirect(f"/oauth/authorize?pr={pr}" if pr else "/")
         resp.set_cookie(COOKIE, token, max_age=service.SESSION_DAYS * 86400, httponly=True,
                         samesite="Lax", secure=_secure_cookie(), path="/")
+        resp.delete_cookie(OAUTH_STATE_COOKIE, path="/oauth")  # M2C-06：成功後清 state cookie
         return resp
     except OauthError as exc:
         return _oauth_error(exc)

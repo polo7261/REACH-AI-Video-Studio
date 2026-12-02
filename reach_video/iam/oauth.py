@@ -475,11 +475,29 @@ def identity_user(iss: str, sub: str) -> dict | None:
     return row
 
 
-def user_has_identity(user_id: int) -> bool:
-    """該使用者是否已有任何 (iss, sub) 綁定（同 email 不同 sub 不得再綁）。"""
+def link_identity(email: str, iss: str, sub: str, ip: str = "") -> dict | None:
+    """首次以 email 對映既有 active 帳號並綁定 (iss, sub)（M2C-04：同交易鎖 user 重讀身份）。
+
+    回對映到的 user；帳號不存在／停用／email 不符／已有綁定 → None（呼叫端回 403）。
+    併發下兩個不同 sub 綁同一 user：FOR UPDATE 鎖 user 串列化，第二個重讀身份後回 None。
+    """
+    if not email or not iss or not sub:
+        return None
     with tx() as cur:
-        cur.execute("SELECT 1 FROM user_identities WHERE user_id = %s LIMIT 1", (user_id,))
-        return cur.fetchone() is not None
+        cur.execute("SELECT * FROM users WHERE lower(email) = %s FOR UPDATE", (email,))
+        cand = cur.fetchone()
+        if not cand or cand["status"] != "active" or str(cand["email"] or "").lower() != email:
+            return None
+        cur.execute("SELECT 1 FROM user_identities WHERE user_id = %s LIMIT 1", (cand["id"],))
+        if cur.fetchone():
+            return None  # 單一綁定政策：此帳號已綁定其他 (iss, sub)
+        cur.execute(
+            "INSERT INTO user_identities (user_id, iss, sub) VALUES (%s, %s, %s) "
+            "ON CONFLICT DO NOTHING", (cand["id"], iss, sub))
+        if cur.rowcount == 0:
+            return None  # (iss, sub) 或 user_id 唯一衝突（防呆）
+        audit(cur, "oauth.identity_bind", cand["id"], f"{iss}|{sub}", ip, {"email": email})
+        return cand
 
 
 def bind_identity(user_id: int, iss: str, sub: str, email: str, ip: str = "") -> None:
