@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import hashlib
 import http.client
 import ipaddress
@@ -121,24 +122,39 @@ def create_client(client_id: str, name: str, redirect_uris: list[str],
 
 
 def _is_blocked_ip(ip: str) -> bool:
-    """CIMD 抓取防護（M2C-09）：private／loopback／link-local／multicast／reserved／unspecified
-    一律封鎖（含 IPv6、IPv4-mapped）。非 IP → 封鎖（fail-closed）。"""
+    """CIMD 抓取防護（M2C-09）：只允許 global unicast。
+
+    private／loopback／link-local／multicast／reserved／unspecified／shared
+    （100.64.0.0/10，Python is_private/is_global 均 False）與 IPv4-mapped 一律封鎖；
+    非 IP → 封鎖（fail-closed）。"""
     try:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return True
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         addr = addr.ipv4_mapped
-    return (addr.is_private or addr.is_loopback or addr.is_link_local
-            or addr.is_multicast or addr.is_reserved or addr.is_unspecified)
+    return not addr.is_global
 
 
-def _resolve_public(host: str) -> str:
-    """解析 host → 回第一個公有 IP；解析失敗或全被封鎖 → OauthError（fail-closed）。"""
+_CID_DEADLINE_SECONDS = 5.0  # DNS＋connect＋TLS＋HTTP＋body 共用期限（M2C-09）
+
+
+def _resolve_public(host: str, deadline: float | None = None) -> str:
+    """解析 host → 回第一個公有 IP；解析失敗／逾時／全被封鎖 → OauthError（fail-closed）。
+
+    deadline（monotonic 秒）與傳輸階段共用；DNS 解析於獨立執行緒執行，受剩餘期限限制。
+    """
+    if deadline is None:
+        deadline = time.monotonic() + _CID_DEADLINE_SECONDS
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise OauthError("invalid_request", "client metadata 取得逾時", 400)
     try:
-        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
-    except socket.gaierror:
-        raise OauthError("invalid_request", "無法解析 client host", 400) from None
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            infos = pool.submit(
+                socket.getaddrinfo, host, 443, type=socket.SOCK_STREAM).result(timeout=remaining)
+    except (socket.gaierror, TimeoutError):
+        raise OauthError("invalid_request", "client host 解析逾時或失敗", 400) from None
     for info in infos:
         ip = info[4][0]
         if not _is_blocked_ip(ip):
@@ -146,16 +162,26 @@ def _resolve_public(host: str) -> str:
     raise OauthError("invalid_request", "client host 解析為保留位址", 400)
 
 
-def _pinned_https_get(ip: str, host: str, path: str, timeout: float = 5.0):
+def _pinned_https_get(ip: str, host: str, path: str, deadline: float | None = None):
     """以已驗證 IP 直連（SNI/Host 用原 host，防 DNS rebinding），回 (status, headers, body)。
 
     只對 IP 建立連線，不使用 hostname 再解析；read 以 64KB+1 為上限（超限由呼叫端判定）。
+    connect／TLS／HTTP／body 共用 deadline 剩餘期限（與 DNS 同一個總預算）。
     """
+    if deadline is None:
+        deadline = time.monotonic() + _CID_DEADLINE_SECONDS
+
+    def _remaining() -> float:
+        r = deadline - time.monotonic()
+        if r <= 0:
+            raise OauthError("invalid_request", "client metadata 取得逾時", 400)
+        return r
+
     ctx = ssl.create_default_context()
-    raw = socket.create_connection((ip, 443), timeout=timeout)
+    raw = socket.create_connection((ip, 443), timeout=_remaining())
     tls = ctx.wrap_socket(raw, server_hostname=host)
-    tls.settimeout(timeout)
-    conn = http.client.HTTPSConnection(host, timeout=timeout, context=ctx)
+    tls.settimeout(_remaining())
+    conn = http.client.HTTPSConnection(host, timeout=_remaining(), context=ctx)
     conn.sock = tls  # 注入已連線 socket（SNI=host），不觸發 connect()／二次 DNS
     try:
         conn.putrequest("GET", path)
@@ -166,6 +192,7 @@ def _pinned_https_get(ip: str, host: str, path: str, timeout: float = 5.0):
         resp = conn.getresponse()
         status = resp.status
         headers = {k.lower(): v for k, v in resp.getheaders()}
+        tls.settimeout(_remaining())  # body 讀取再依剩餘期限更新
         body = resp.read(MAX_CID_RESPONSE + 1)
         return status, headers, body
     finally:
@@ -186,12 +213,13 @@ def _fetch_cid_metadata(client_id: str) -> dict:
     host = parsed.hostname
     if not host:
         raise OauthError("invalid_request", "未知 client_id", 400)
-    ip = _resolve_public(host)
+    deadline = time.monotonic() + _CID_DEADLINE_SECONDS
+    ip = _resolve_public(host, deadline=deadline)
     path = parsed.path or "/"
     if parsed.query:
         path += "?" + parsed.query
     try:
-        status, headers, body = _pinned_https_get(ip, host, path, timeout=5.0)
+        status, headers, body = _pinned_https_get(ip, host, path, deadline=deadline)
     except OauthError:
         raise
     except Exception:
