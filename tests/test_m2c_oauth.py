@@ -15,6 +15,7 @@ import json
 import os
 import secrets
 import threading
+import time
 import unittest
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -513,6 +514,258 @@ class OauthM2cTest(unittest.TestCase):
         dead = self.c.post("/oauth/token", data={
             "grant_type": "refresh_token", "refresh_token": rt, "client_id": cid})
         self.assertEqual(dead.status_code, 400)
+
+    # ---- M2C-01：撤銷 grant 作廢 code；同意／grant 契約 ----
+    def test_revoke_grant_invalidates_unexchanged_code(self):
+        """M2C-01（真 PG）：撤銷 grant 後，未兌換 code 不得再兌換（不留新 refresh）。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        self.oauth.revoke_grant(self.a["id"], cid, ip="")
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 400, tok.get_json())
+        self.assertEqual(tok.get_json()["error"], "invalid_grant")
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM refresh_tokens "
+                        "WHERE user_id = %s AND revoked_at IS NULL", (self.a["id"],))
+            self.assertEqual(cur.fetchone()["n"], 0)
+
+    def test_consent_concurrent_single_winner(self):
+        """M2C-01（真 PG 雙連線）：兩執行緒並行同意同一 pending → 恰 1 成功、1 code、1 grant。"""
+        cid, redirect = self._client()
+        v, ch = _pkce()
+        r = self._authorize(cid, redirect, ch, scopes="director:read")
+        pr = _qs(r.headers["Location"])["pr"]
+        barrier = threading.Barrier(2)
+        results: list[tuple[str, str]] = []
+
+        def approve():
+            barrier.wait()
+            try:
+                loc = self.oauth.approve_consent(self.a["id"], pr, ip="")
+                results.append(("ok", loc))
+            except Exception as exc:  # noqa: BLE001 — 期望 OauthError
+                results.append(("err", type(exc).__name__))
+
+        threads = [threading.Thread(target=approve) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len([r for r in results if r[0] == "ok"]), 1, results)
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM oauth_codes")
+            self.assertEqual(cur.fetchone()["n"], 1, "應只發 1 code")
+            cur.execute("SELECT count(*) AS n FROM oauth_grants")
+            self.assertEqual(cur.fetchone()["n"], 1, "應只記 1 grant")
+
+    def test_grant_covers_empty_scope_requires_consent(self):
+        """M2C-01：無任何 grant 時，空 scope 也不得靜默授權（首次同意契約）。"""
+        cid, _ = self._client()
+        self.assertFalse(self.oauth.grant_covers(self.a["id"], cid, []))
+
+    # ---- M2C-03：跨代 family 競態 ----
+    def test_refresh_family_cross_generation_race(self):
+        """M2C-03（真 PG 雙連線）：ancestor replay 與 current descendant rotation 交錯
+        → 重放必撤銷整 family，不留活 token。"""
+        import psycopg
+        from psycopg.rows import dict_row
+
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch, scopes="director:read").headers["Location"])["code"]
+        a = self._exchange(code, v, cid, redirect).get_json()["refresh_token"]
+        b = self.c.post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": a, "client_id": cid}).get_json()["refresh_token"]
+        with self.db.tx() as cur:
+            cur.execute("SELECT family_id FROM refresh_tokens WHERE token_hash = %s",
+                        (self.service.digest(a),))
+            fam = cur.fetchone()["family_id"]
+            cur.execute("SELECT id FROM refresh_tokens WHERE token_hash = %s",
+                        (self.service.digest(b),))
+            b_id = cur.fetchone()["id"]
+        t1_ready = threading.Event()
+        t2_started = threading.Event()
+
+        def do_t1():
+            conn = psycopg.connect(TEST_URL, row_factory=dict_row)
+            try:
+                conn.execute("BEGIN")
+                conn.execute("SELECT pg_advisory_xact_lock(%s)", (fam,))
+                conn.execute("SELECT * FROM refresh_tokens WHERE token_hash = %s FOR UPDATE",
+                             (self.service.digest(b),))
+                conn.execute(
+                    "INSERT INTO refresh_tokens (token_hash, family_id, user_id, client_id, "
+                    "audience, scopes, expires_at) VALUES (%s, %s, %s, %s, %s, %s, now() + interval '30 days')",
+                    (self.service.digest("c-refresh-secret"), fam, self.a["id"], cid,
+                     "reach:mcp", ["director:read"]))
+                conn.execute("UPDATE refresh_tokens SET revoked_at = now() WHERE id = %s", (b_id,))
+                t1_ready.set()
+                t2_started.wait(timeout=10)
+                time.sleep(0.3)  # 讓 replay 於 advisory lock 上等待，再 commit 新 descendant
+                conn.execute("COMMIT")
+            finally:
+                conn.close()
+
+        def do_t2():
+            t1_ready.wait(timeout=10)
+            t2_started.set()
+            try:
+                self.oauth.rotate_refresh(a, client_id=cid)
+            except Exception:  # noqa: BLE001 — 重用偵測回 invalid_grant
+                pass
+
+        t1 = threading.Thread(target=do_t1)
+        t2 = threading.Thread(target=do_t2)
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM refresh_tokens "
+                        "WHERE family_id = %s AND revoked_at IS NULL", (fam,))
+            self.assertEqual(cur.fetchone()["n"], 0, "跨代重放後 family 應全部撤銷")
+
+    # ---- M2C-04：首次 linking 競態 ----
+    def test_first_linking_concurrent_single_winner(self):
+        """M2C-04（真 PG 雙連線）：並行首次綁定兩個不同 sub → 恰 1 成功、1 筆綁定。"""
+        barrier = threading.Barrier(2)
+        results: list[tuple[str, object]] = []
+
+        def link(sub):
+            barrier.wait()
+            try:
+                user = self.oauth.link_identity("a@example.com", "https://accounts.test", sub, ip="")
+                results.append(("ok", sub if user else None))
+            except Exception as exc:  # noqa: BLE001
+                results.append(("err", type(exc).__name__))
+
+        threads = [threading.Thread(target=link, args=(f"sub-{i}",)) for i in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        oks = [r for r in results if r[0] == "ok" and r[1] is not None]
+        self.assertEqual(len(oks), 1, results)
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM user_identities")
+            self.assertEqual(cur.fetchone()["n"], 1, "應只綁定 1 筆 identity")
+
+    # ---- M2C-05：create_reset 掛鉤；consume 與改密碼交錯 ----
+    def test_create_reset_invalidates_unexchanged_code(self):
+        """M2C-05（真 PG）：create_reset 後舊 code 不得兌換。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read", "director:write"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch).headers["Location"])["code"]
+        self.service.create_reset(self.a, self.a["id"], ip="")
+        tok = self._exchange(code, v, cid, redirect)
+        self.assertEqual(tok.status_code, 400, tok.get_json())
+        self.assertEqual(tok.get_json()["error"], "invalid_grant")
+
+    def test_consume_reset_interleaving_no_live_refresh(self):
+        """M2C-05（真 PG 雙連線）：code 兌換與改密碼交錯 → 不得留下新 refresh。"""
+        cid, redirect = self._client()
+        self._grant(cid, ["director:read"])
+        v, ch = _pkce()
+        code = _qs(self._authorize(cid, redirect, ch, scopes="director:read").headers["Location"])["code"]
+        barrier = threading.Barrier(2)
+
+        def exchange():
+            barrier.wait()
+            try:
+                self.oauth.exchange_code(code, v, cid, redirect, f"{ISSUER}/mcp")
+            except Exception:  # noqa: BLE001 — code 可能已被改密碼刪除
+                pass
+
+        def reset():
+            barrier.wait()
+            self.service.change_password(self.a, PW, "new-correct-horse-battery", None, ip="")
+
+        t1 = threading.Thread(target=exchange)
+        t2 = threading.Thread(target=reset)
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM refresh_tokens "
+                        "WHERE user_id = %s AND revoked_at IS NULL", (self.a["id"],))
+            self.assertEqual(cur.fetchone()["n"], 0, "交錯後不得留活 refresh")
+
+    # ---- M2C-06：state/nonce 一次性 ----
+    def test_google_state_single_use(self):
+        """M2C-06（真 PG）：同 state/nonce 配兩個不同 Google code → 第二次 callback 必拒。"""
+        import jwt as pyjwt
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        iss = "https://idp.test"
+        nonce = "nonce1"
+        pr = self.oauth.stash_pending({"client_id": "app-client"}, google_nonce=nonce)
+        state = f"{pr}:randomtok"
+        self.oauth.record_google_state(pr, state, nonce)
+        now = int(time.time())
+
+        def make_id_token(sub):
+            claims = {"iss": iss, "aud": "google-app", "sub": sub, "email": "a@example.com",
+                      "email_verified": True, "nonce": nonce, "iat": now, "exp": now + 300}
+            return pyjwt.encode(
+                claims,
+                key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()),
+                algorithm="RS256", headers={"kid": "stub-1"})
+
+        jwks = mock.Mock()
+        jwks.get_signing_key_from_jwt.return_value = mock.Mock(key=key.public_key())
+
+        def fake_post(url, data=None, **kw):
+            code = (data or {}).get("code", "")
+            sub = "sub-A" if code == "code-A" else "sub-B"
+            resp = mock.Mock()
+            resp.json.return_value = {"id_token": make_id_token(sub)}
+            resp.raise_for_status = lambda: None
+            return resp
+
+        with mock.patch.dict(os.environ, {
+                "GOOGLE_CLIENT_ID": "google-app", "GOOGLE_CLIENT_SECRET": "google-secret",
+                "REACH_GOOGLE_ISSUER": iss,
+            }), \
+                mock.patch.object(self.oauth, "google_discovery", return_value={
+                    "token_endpoint": f"{iss}/token", "jwks_uri": f"{iss}/jwks"}), \
+                mock.patch("jwt.PyJWKClient", return_value=jwks), \
+                mock.patch.object(self.oauth_http.httpx, "post", side_effect=fake_post):
+            anon = self.appmod.app.test_client()
+            anon.set_cookie(self.oauth_http.OAUTH_STATE_COOKIE,
+                            self.oauth_http._state_hash(state, nonce), path="/oauth")
+            cb1 = anon.get("/oauth/callback/google", query_string={"code": "code-A", "state": state})
+            cb2 = anon.get("/oauth/callback/google", query_string={"code": "code-B", "state": state})
+            self.assertEqual(cb1.status_code, 302, cb1.get_json())
+            self.assertEqual(cb2.status_code, 400, cb2.get_json())
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM user_identities")
+            self.assertEqual(cur.fetchone()["n"], 1, "應只綁定 1 筆 identity")
+            cur.execute("SELECT count(*) AS n FROM sessions")
+            self.assertEqual(cur.fetchone()["n"], 2, "setUp login 1 + 成功 callback 1")
+
+    # ---- M2C-09：shared address 與整體 deadline ----
+    def test_cimd_ssrf_shared_address_blocked(self):
+        oauth = self.oauth
+        for ip in ("100.64.0.1", "100.127.255.254", "::ffff:100.64.0.1"):
+            self.assertTrue(oauth._is_blocked_ip(ip), ip)
+
+    def test_cimd_ssrf_dns_overall_deadline(self):
+        oauth = self.oauth
+
+        def slow_dns(host, port, type=None):
+            time.sleep(0.3)
+            return [(None, None, None, None, ("93.184.216.34", 443))]
+
+        with mock.patch.object(oauth.socket, "getaddrinfo", side_effect=slow_dns):
+            with self.assertRaises(oauth.OauthError):
+                oauth._resolve_public("x.test", deadline=time.monotonic() + 0.05)
 
     # ---- Google OIDC（stub IdP）----
     def _google_callback(self, anon, stub, cid, redirect, scopes="director:read director:write"):
