@@ -89,17 +89,33 @@ def delete(principal: authz.Principal, template_id: int) -> None:
         cur.execute("DELETE FROM workspace_templates WHERE id = %s", (template_id,))
 
 
-def apply(principal: authz.Principal, dp_id: str, template_id: int) -> dict:
+def apply(principal: authz.Principal, dp_id: str, template_id: int,
+          mode: Optional[str] = None, expected_revision: Optional[int] = None) -> dict:
     row = get(principal, template_id)
     payload = dict(row["payload"] or {})
     if row["kind"] == "character":
-        from reach_video.services.director import get_entities
+        # M3-r1 M3-08：更新路徑（mode=update）需 expected_revision，缺 → 422；
+        # 新增路徑（預設）移除來源 character_id／revision，產生新 id——
+        # 同範本連續套用兩次 → 各新增一個角色（不互相覆寫）。
+        if mode == "update":
+            if not payload.get("character_id"):
+                raise TemplateError(422, "invalid_template_payload", "此範本未含 character_id，無法更新既有角色")
+            if expected_revision is None:
+                raise TemplateError(422, "missing_expected_revision", "以範本更新既有角色需帶 expected_revision")
+            payload["provenance"] = {"origin": "template", "template_id": row["id"],
+                                     "kind": (payload.get("provenance") or {}).get("kind", "creative")}
+            entity = upsert_entity(principal, dp_id, "characters", payload,
+                                   expected_revision=int(expected_revision))
+            return {"character_id": entity["character_id"], "revision": entity["revision"],
+                    "mode": "update"}
+        payload = {k: v for k, v in payload.items() if k not in ("character_id", "revision")}
         payload.setdefault("provenance", {})
         payload["provenance"]["origin"] = "template"
         payload["provenance"]["template_id"] = row["id"]
         payload["provenance"].setdefault("kind", "creative")
         entity = upsert_entity(principal, dp_id, "characters", payload)
-        return {"character_id": entity["character_id"], "revision": entity["revision"]}
+        return {"character_id": entity["character_id"], "revision": entity["revision"],
+                "mode": "create"}
     # visual_bible：singleton 更新（update_project 需 expected_revision；先讀再寫）
     from reach_video.services.director import get_project
     dp = get_project(principal, dp_id)

@@ -149,6 +149,55 @@ class M3RestTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.get_json()["skill_refs"], [])
 
+    def test_template_apply_character_create_update(self):
+        """M3-r1 M3-08：範本套用角色——新增路徑移除來源 character_id/revision
+        產生新 id（同範本連續套兩次 → 各一個角色）；更新路徑需 expected_revision（缺 → 422）。"""
+        dp = self._dp()
+        with self.db.tx() as cur:
+            cur.execute("INSERT INTO workspaces (id,type,name,created_by) VALUES (%s,'team','FX2',%s)"
+                        " ON CONFLICT (id) DO NOTHING", ("w_m3rest0002", self.a["id"]))
+            cur.execute("INSERT INTO workspace_members (workspace_id,user_id,role)"
+                        " VALUES (%s,%s,'owner') ON CONFLICT DO NOTHING",
+                        ("w_m3rest0002", self.a["id"]))
+        # 既有角色存成範本（帶 character_id/revision——模擬「以範本更新既有角色」的儲存）
+        r = self.c.put(f"/api/director/projects/{dp['id']}/entities/characters/new",
+                       json={"name": "小方", "description": "25 歲編劇"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        src = r.get_json()["entity"]
+        r = self.c.post("/api/workspaces/w_m3rest0002/templates",
+                        json={"kind": "character", "name": "主角範本",
+                              "payload": {"name": "小方", "description": "25 歲編劇",
+                                          "character_id": src["character_id"],
+                                          "revision": src["revision"]}},
+                        headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        tpl_id = r.get_json()["template"]["id"]
+        # 新增路徑：同範本連續套用兩次 → 各新增一個角色（200、新 id）
+        r1 = self.c.post(f"/api/templates/{tpl_id}/apply", json={"dp_id": dp["id"]}, headers=H)
+        self.assertEqual(r1.status_code, 200, r1.get_json())
+        r2 = self.c.post(f"/api/templates/{tpl_id}/apply", json={"dp_id": dp["id"]}, headers=H)
+        self.assertEqual(r2.status_code, 200, r2.get_json())
+        id1, id2 = r1.get_json()["character_id"], r2.get_json()["character_id"]
+        self.assertNotEqual(id1, id2, "同範本重複套用必須各產生新角色")
+        self.assertNotIn(id1, (src["character_id"],))
+        self.assertNotIn(id2, (src["character_id"],))
+        r = self.c.get(f"/api/director/projects/{dp['id']}/entities/characters", headers=H)
+        ids = [e["character_id"] for e in r.get_json()["entities"]]
+        self.assertEqual(len(ids), 3, "原角色＋兩個新角色")
+        for e in r.get_json()["entities"]:
+            if e["character_id"] in (id1, id2):
+                self.assertEqual(e["provenance"]["origin"], "template")
+        # 更新路徑：mode=update＋expected_revision → 更新來源角色（200）
+        r3 = self.c.post(f"/api/templates/{tpl_id}/apply",
+                         json={"dp_id": dp["id"], "mode": "update", "expected_revision": 0},
+                         headers=H)
+        self.assertEqual(r3.status_code, 200, r3.get_json())
+        self.assertEqual(r3.get_json()["character_id"], src["character_id"])
+        # 更新路徑缺 expected_revision → 422
+        r4 = self.c.post(f"/api/templates/{tpl_id}/apply",
+                         json={"dp_id": dp["id"], "mode": "update"}, headers=H)
+        self.assertEqual(r4.status_code, 422, r4.get_json())
+
     def test_templates_routes_and_from_legacy(self):
         dp = self._dp()
         # workspace 憑證：先建 team workspace

@@ -4328,7 +4328,10 @@ def api_templates_apply(tpl_id: int):
     dp_id = str(body.get("dp_id") or "")
     if not dp_id:
         return jsonify(error="dp_id 必填"), 400
-    return jsonify(svc_wtemplates.apply(_director_principal(), dp_id, tpl_id))
+    exp = body.get("expected_revision")
+    return jsonify(svc_wtemplates.apply(_director_principal(), dp_id, tpl_id,
+                                        mode=body.get("mode") or None,
+                                        expected_revision=None if exp is None else int(exp)))
 
 
 @app.delete("/api/templates/<int:tpl_id>")
