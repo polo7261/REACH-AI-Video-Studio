@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import base64
-import concurrent.futures
 import hashlib
 import http.client
 import ipaddress
@@ -17,6 +16,7 @@ import json
 import secrets
 import socket
 import ssl
+import threading
 import time
 import urllib.parse
 from datetime import timedelta
@@ -124,16 +124,18 @@ def create_client(client_id: str, name: str, redirect_uris: list[str],
 def _is_blocked_ip(ip: str) -> bool:
     """CIMD 抓取防護（M2C-09）：只允許 global unicast。
 
-    private／loopback／link-local／multicast／reserved／unspecified／shared
-    （100.64.0.0/10，Python is_private/is_global 均 False）與 IPv4-mapped 一律封鎖；
-    非 IP → 封鎖（fail-closed）。"""
+    r3：`not is_global` 不夠——CPython 把 multicast 視為 global（224.0.0.0/4、
+    239.0.0.0/8、ffXX:: 的 is_global 皆 True）。須明確封鎖 multicast／reserved／
+    link-local／loopback／unspecified，加上非 global（private、shared 100.64/10 等）；
+    IPv4-mapped 先轉 IPv4 再判；非 IP → 封鎖（fail-closed）。"""
     try:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return True
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
         addr = addr.ipv4_mapped
-    return not addr.is_global
+    return (not addr.is_global or addr.is_multicast or addr.is_reserved
+            or addr.is_link_local or addr.is_loopback or addr.is_unspecified)
 
 
 _CID_DEADLINE_SECONDS = 5.0  # DNS＋connect＋TLS＋HTTP＋body 共用期限（M2C-09）
@@ -142,20 +144,29 @@ _CID_DEADLINE_SECONDS = 5.0  # DNS＋connect＋TLS＋HTTP＋body 共用期限（
 def _resolve_public(host: str, deadline: float | None = None) -> str:
     """解析 host → 回第一個公有 IP；解析失敗／逾時／全被封鎖 → OauthError（fail-closed）。
 
-    deadline（monotonic 秒）與傳輸階段共用；DNS 解析於獨立執行緒執行，受剩餘期限限制。
+    deadline（monotonic 秒）與傳輸階段共用。r3 M2C-09：DNS 跑在 **daemon 執行緒**，
+    budget 到就立即返回——`with ThreadPoolExecutor()` 的 `shutdown(wait=True)` 會把
+    呼叫端一直卡到 DNS 跑完（即使已判定逾時），等於期限形同虛設。
     """
     if deadline is None:
         deadline = time.monotonic() + _CID_DEADLINE_SECONDS
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise OauthError("invalid_request", "client metadata 取得逾時", 400)
-    try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            infos = pool.submit(
-                socket.getaddrinfo, host, 443, type=socket.SOCK_STREAM).result(timeout=remaining)
-    except (socket.gaierror, TimeoutError):
-        raise OauthError("invalid_request", "client host 解析逾時或失敗", 400) from None
-    for info in infos:
+    box: dict = {}
+
+    def work():
+        try:
+            box["infos"] = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        except BaseException as exc:  # noqa: BLE001 — 交回主執行緒映射為 OauthError
+            box["error"] = exc
+
+    t = threading.Thread(target=work, daemon=True, name="cimd-dns")
+    t.start()
+    t.join(remaining)
+    if t.is_alive() or not box.get("infos"):
+        raise OauthError("invalid_request", "client host 解析逾時或失敗", 400)
+    for info in box["infos"]:
         ip = info[4][0]
         if not _is_blocked_ip(ip):
             return ip
@@ -165,8 +176,10 @@ def _resolve_public(host: str, deadline: float | None = None) -> str:
 def _pinned_https_get(ip: str, host: str, path: str, deadline: float | None = None):
     """以已驗證 IP 直連（SNI/Host 用原 host，防 DNS rebinding），回 (status, headers, body)。
 
-    只對 IP 建立連線，不使用 hostname 再解析；read 以 64KB+1 為上限（超限由呼叫端判定）。
-    connect／TLS／HTTP／body 共用 deadline 剩餘期限（與 DNS 同一個總預算）。
+    只對 IP 建立連線，不使用 hostname 再解析。connect／TLS handshake／讀 header／讀 body
+    共用同一個 absolute deadline（與 DNS 同一總預算）；body 以 `read1` 分塊讀取，
+    **每塊前**重設 socket 期限並檢查剩餘時間（r3 M2C-09：`resp.read(n)` 會阻塞到
+    Content-Length 讀滿，slow-drip 每次 1 byte 就能繞過總期限）。
     """
     if deadline is None:
         deadline = time.monotonic() + _CID_DEADLINE_SECONDS
@@ -178,25 +191,39 @@ def _pinned_https_get(ip: str, host: str, path: str, deadline: float | None = No
         return r
 
     ctx = ssl.create_default_context()
-    raw = socket.create_connection((ip, 443), timeout=_remaining())
-    tls = ctx.wrap_socket(raw, server_hostname=host)
-    tls.settimeout(_remaining())
-    conn = http.client.HTTPSConnection(host, timeout=_remaining(), context=ctx)
-    conn.sock = tls  # 注入已連線 socket（SNI=host），不觸發 connect()／二次 DNS
     try:
-        conn.putrequest("GET", path)
-        conn.putheader("Accept", "application/json")
-        conn.putheader("User-Agent", "REACH-OAuth-AS/1.0")
-        conn.putheader("Connection", "close")
-        conn.endheaders()
-        resp = conn.getresponse()
-        status = resp.status
-        headers = {k.lower(): v for k, v in resp.getheaders()}
-        tls.settimeout(_remaining())  # body 讀取再依剩餘期限更新
-        body = resp.read(MAX_CID_RESPONSE + 1)
-        return status, headers, body
-    finally:
-        conn.close()
+        # connect 用剩餘預算；TLS handshake 沿用同一 socket 期限（wrap_socket 以
+        # socket 目前的 timeout 進行讀寫），故不必另設階段期限。
+        raw = socket.create_connection((ip, 443), timeout=_remaining())
+        tls = ctx.wrap_socket(raw, server_hostname=host)
+        conn = http.client.HTTPSConnection(host, timeout=_remaining(), context=ctx)
+        conn.sock = tls  # 注入已連線 socket（SNI=host），不觸發 connect()／二次 DNS
+        try:
+            conn.putrequest("GET", path)
+            conn.putheader("Accept", "application/json")
+            conn.putheader("User-Agent", "REACH-OAuth-AS/1.0")
+            conn.putheader("Connection", "close")
+            conn.endheaders()
+            tls.settimeout(_remaining())  # 讀 header 前更新剩餘期限
+            resp = conn.getresponse()
+            status = resp.status
+            headers = {k.lower(): v for k, v in resp.getheaders()}
+            limit = MAX_CID_RESPONSE + 1  # 讀超過 1 byte 即由呼叫端判定過大
+            chunks: list[bytes] = []
+            total = 0
+            while total < limit:
+                tls.settimeout(_remaining())  # 每塊重新計算是重點：期限到就斷
+                chunk = resp.read1(8192)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+            return status, headers, b"".join(chunks)
+        finally:
+            conn.close()
+    except (socket.timeout, TimeoutError, OSError):
+        # fail-closed：任何傳輸層失敗（含期限到導致的 socket timeout）都不得外洩例外文字
+        raise OauthError("invalid_request", "client metadata 取得逾時或失敗", 400) from None
 
 
 def _fetch_cid_metadata(client_id: str) -> dict:

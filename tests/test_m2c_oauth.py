@@ -1,5 +1,3 @@
-import httpx
-
 """M2c 驗收測試（MCP_SERVER.md §4：OAuth 2.1 AS＋Google OIDC）。
 
 涵蓋：migration 006（kind=oauth＋client_id、refresh_tokens、oauth_clients、oauth_codes、
@@ -12,6 +10,7 @@ OAuth access token 打 /mcp（ASGI root 整合）。
 import base64
 import contextlib
 import hashlib
+import io
 import json
 import os
 import secrets
@@ -22,6 +21,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
+
+import httpx
 
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
 H = {"X-Requested-With": "fetch"}
@@ -1042,6 +1043,92 @@ class OauthM2cTest(unittest.TestCase):
         with mock.patch.object(oauth.socket, "getaddrinfo", side_effect=slow_dns):
             with self.assertRaises(oauth.OauthError):
                 oauth._resolve_public("x.test", deadline=time.monotonic() + 0.05)
+
+    def test_cimd_dns_returns_within_budget(self):
+        """r3 M2C-09：DNS 逾時不得讓呼叫端等完整解析時間。
+
+        `with ThreadPoolExecutor(...)` 的 shutdown(wait=True) 會把 wall-clock 拖成
+        DNS 全程（300ms）而非 budget（50ms）→ 本測要求 < 100ms 返回。
+        """
+        oauth = self.oauth
+
+        def slow_dns(host, port, type=None):
+            time.sleep(0.3)
+            return [(None, None, None, None, ("93.184.216.34", 443))]
+
+        with mock.patch.object(oauth.socket, "getaddrinfo", side_effect=slow_dns):
+            started = time.monotonic()
+            with self.assertRaises(oauth.OauthError):
+                oauth._resolve_public("x.test", deadline=time.monotonic() + 0.05)
+            elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 0.1, f"DNS budget 到期後未立即返回：{elapsed:.3f}s")
+
+    def test_cimd_slow_drip_body_fails_within_budget(self):
+        """r3 M2C-09：body 須分塊讀取、每塊前檢查剩餘時間。
+
+        slow-drip（每 30ms 吐 1 byte，共 4 byte）在 budget 50ms 下必須失敗，
+        且 wall-clock < 100ms（不得以 resp.read(n) 一路阻塞到對方吐完）。
+        """
+        oauth = self.oauth
+        header = (b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n"
+                  b"Content-Type: application/json\r\n\r\n")
+
+        class Drip(io.RawIOBase):
+            def __init__(self):
+                self.n = 0
+
+            def readable(self):
+                return True
+
+            def readinto(self, b):
+                if self.n == 0:  # 第一次給完整 header，之後 1 byte 一次、每次 30ms
+                    self.n = 1
+                    data = header
+                else:
+                    time.sleep(0.03)
+                    data = b"{}"[:1] if self.n % 2 else b"}"[:1]
+                    self.n += 1
+                b[:len(data)] = data
+                return len(data)
+
+        class FakeSock:
+            def __init__(self):
+                self.timeouts: list[float] = []
+
+            def makefile(self, *a, **kw):
+                return io.BufferedReader(Drip())
+
+            def settimeout(self, t):
+                self.timeouts.append(t)
+
+            def sendall(self, data):
+                pass
+
+            def close(self):
+                pass
+
+        sock = FakeSock()
+        ctx = mock.Mock()
+        ctx.wrap_socket.return_value = sock
+        with mock.patch.object(oauth.ssl, "create_default_context", return_value=ctx), \
+                mock.patch.object(oauth.socket, "create_connection", return_value=sock):
+            started = time.monotonic()
+            with self.assertRaises(oauth.OauthError):
+                oauth._pinned_https_get("93.184.216.34", "x.test", "/",
+                                        deadline=time.monotonic() + 0.05)
+            elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 0.1, f"slow-drip 未在 budget 內中止：{elapsed:.3f}s")
+
+    def test_cimd_ssrf_multicast_reserved_link_local_blocked(self):
+        """r3 M2C-09 過濾回歸：Python 的 is_global 對 multicast（224/239、ffXX）為 True，
+        只靠 `not is_global` 會放過多播／保留／連結本地位址。"""
+        oauth = self.oauth
+        for ip in ("224.0.0.1", "239.1.2.3", "ff02::1", "ff0e::1", "100.64.0.1",
+                   "169.254.1.1", "0.0.0.0", "::", "240.0.0.1", "192.0.2.1",
+                   "fe80::1", "::ffff:239.1.2.3", "::ffff:100.64.0.1", "::ffff:169.254.1.1"):
+            self.assertTrue(oauth._is_blocked_ip(ip), ip)
+        for ok in ("93.184.216.34", "2001:4860:4860::8888", "::ffff:93.184.216.34"):
+            self.assertFalse(oauth._is_blocked_ip(ok), ok)
 
     # ---- Google OIDC（stub IdP）----
     def _google_callback(self, anon, stub, cid, redirect, scopes="director:read director:write"):
