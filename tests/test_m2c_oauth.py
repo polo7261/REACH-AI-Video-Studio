@@ -906,6 +906,21 @@ class OauthM2cTest(unittest.TestCase):
         return t, box
 
     @contextlib.contextmanager
+    def _patch_tx(self, traced):
+        """把各 iam 模組的交易入口換成代理（db.tx ＋ 仍直接 import tx 的模組）。"""
+        from reach_video.iam import db as dbmod
+        from reach_video.iam import oauth as oauthmod
+        from reach_video.iam import service as servicemod
+        from reach_video.iam import tokens as tokensmod
+
+        patches = [mock.patch.object(mod, "tx", traced)
+                   for mod in (dbmod, oauthmod, servicemod, tokensmod) if hasattr(mod, "tx")]
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            yield
+
+    @contextlib.contextmanager
     def _tx_pids(self):
         """記錄各執行緒的交易連線 backend pid（供 pg_blocking_pids 驗證鎖關係）。
 
@@ -921,7 +936,7 @@ class OauthM2cTest(unittest.TestCase):
                 pids[threading.get_ident()] = cur.fetchone()["pid"]
                 yield cur
 
-        with mock.patch.object(self.db, "tx", traced):
+        with self._patch_tx(traced):
             yield pids
 
     def _pid_of(self, pids, thread, timeout=10.0):
@@ -1311,7 +1326,7 @@ class OauthM2cTest(unittest.TestCase):
                 pids[tid] = cur.fetchone()["pid"]
                 yield _Cur(cur)
 
-        with mock.patch.object(self.db, "tx", traced):
+        with self._patch_tx(traced):
             yield pids, at, go
 
     def _assert_one_blocked_by_other(self, pids, jobs, timeout=8.0):
@@ -1388,8 +1403,9 @@ class OauthM2cTest(unittest.TestCase):
             j1 = self._spawn(self.service.redeem, reset["token"], PW2, "", "")
             self.assertTrue(at.wait(timeout=20), "redeem 未停在 invitation 鎖")
             j2 = self._spawn(self.service.change_password, member, PW, PW2 + "-x", None, "")
-            time.sleep(0.4)
-            self.assertTrue(j2[0].is_alive(), "change_password 應卡在 users 鎖上（T1 持鎖）")
+            # r5（D）：以 pg_blocking_pids 精確證明重疊（不再用 sleep＋is_alive 猜）
+            blocked, holder = self._assert_one_blocked_by_other(_pids, [j1, j2])
+            self.assertIsNotNone(blocked, "change_password 未被 redeem 的連線阻擋（交易未重疊）")
             go.set()
             # redeem 先提交（密碼已換成 PW2）→ change_password 以「密碼不正確」收場（預期）
             self._join([j1, j2], allow_errors=((self.service.IamError, 403),))
@@ -1412,8 +1428,9 @@ class OauthM2cTest(unittest.TestCase):
             j1 = self._spawn(self.service.change_password, member, PW, PW2, None, "")
             self.assertTrue(at.wait(timeout=20), "change_password 未停在 users 鎖")
             j2 = self._spawn(self.service.login, "m@example.com", PW, "", "")
-            time.sleep(0.4)
-            self.assertTrue(j2[0].is_alive(), "login 應卡在 users 鎖上（T1 持鎖）")
+            # r5（D）：以 pg_blocking_pids 精確證明重疊（不再用 sleep＋is_alive 猜）
+            blocked, holder = self._assert_one_blocked_by_other(_pids, [j1, j2])
+            self.assertIsNotNone(blocked, "login 未被 change_password 的連線阻擋（交易未重疊）")
             go.set()
             # change_password 先提交（密碼已換成 PW2）→ login 以「帳號或密碼錯誤」收場（預期）
             self._join([j1, j2], allow_errors=((self.service.IamError, 401),))

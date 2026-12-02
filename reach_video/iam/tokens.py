@@ -13,7 +13,6 @@ import secrets
 from datetime import timedelta
 
 from reach_video.iam import db
-from reach_video.iam.db import tx
 from reach_video.iam.service import IamError, _now, audit, digest
 
 MAX_TTL_DAYS = 90

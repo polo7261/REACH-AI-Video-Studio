@@ -473,6 +473,7 @@ def _active_user_cur(cur, user_id: int) -> dict:
     return row
 
 
+@db.holds_user_lock("呼叫端（begin_authorize／approve_consent）已持該使用者的 users 鎖")
 def _begin_authorize_cur(cur, user_id: int, params: dict, v: dict) -> str:
     code = secrets.token_urlsafe(32)
     cur.execute(
@@ -551,6 +552,7 @@ def grant_covers(user_id: int, client_id: str, scopes: list[str]) -> bool:
     return set(scopes or []) <= granted
 
 
+@db.holds_user_lock("呼叫端（record_grant／approve_consent）已持該使用者的 users 鎖")
 def _record_grant_cur(cur, user_id: int, client_id: str, scopes: list[str], ip: str = "") -> dict:
     cur.execute(
         "INSERT INTO oauth_grants (user_id, client_id, scopes) VALUES (%s, %s, %s) RETURNING *",
@@ -697,28 +699,30 @@ def link_identity(email: str, iss: str, sub: str, ip: str = "") -> dict | None:
 def bind_identity(user_id: int, iss: str, sub: str, email: str, ip: str = "") -> None:
     """綁定 (iss, sub) → user（首次以 email 對映既有帳號時呼叫；寫稽核）。"""
     with db.tx() as cur:
+        lock_user(cur, user_id)  # r5（M2C-05）：users → user_identities（user_id FK）
         cur.execute(
             "INSERT INTO user_identities (user_id, iss, sub) VALUES (%s, %s, %s) "
             "ON CONFLICT (iss, sub) DO NOTHING", (user_id, iss, sub))
         audit(cur, "oauth.identity_bind", user_id, f"{iss}|{sub}", ip, {"email": email})
 
 
+@db.holds_user_lock("呼叫端（service 掛鉤）已持該使用者的 users 鎖")
 def revoke_codes_for_user(user_id: int, cur=None) -> int:
     """作廢該使用者未兌換的 authorization code（M2C-05：改密碼／停用／改權限同步掛鉤）。
 
     cur 傳入時沿用呼叫者的交易（呼叫者已持 users 鎖）；未傳入自開交易時先鎖 users。
     """
-    sql = "DELETE FROM oauth_codes WHERE user_id = %s AND used_at IS NULL"
     if cur is not None:
-        cur.execute(sql, (user_id,))
+        cur.execute("DELETE FROM oauth_codes WHERE user_id = %s AND used_at IS NULL", (user_id,))
         return cur.rowcount
     with db.tx() as c:
         lock_user(c, user_id)  # r4：自開交易時也要先鎖 users（鎖順序）
-        c.execute(sql, (user_id,))
+        c.execute("DELETE FROM oauth_codes WHERE user_id = %s AND used_at IS NULL", (user_id,))
         return c.rowcount
 
 
 # ------------------------------------------------------------------ token 發放
+@db.holds_user_lock("呼叫端（exchange_code／rotate_refresh）已持該使用者的 users 鎖")
 def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: str,
                      family_id: int | None = None, cur=None) -> tuple[str, str, int]:
     """發放 access（kind='oauth'、1h）＋ refresh（30 天）。
@@ -752,6 +756,7 @@ def issue_token_pair(user_id: int, client_id: str, scopes: list[str], audience: 
         family = _do(cur)
     else:
         with db.tx() as c:
+            lock_user(c, user_id)  # r5（M2C-05）：自開交易時也要先鎖 users（鎖順序）
             family = _do(c)
     return access, refresh, family
 
@@ -861,6 +866,8 @@ def _valid_pr(pr_id: str) -> bool:
 
 def stash_pending(payload: dict, google_nonce: str = "", user_id: int | None = None) -> str:
     with db.tx() as cur:
+        if user_id is not None:
+            lock_user(cur, user_id)  # r5（M2C-05）：users → oauth_pending（user_id FK）
         cur.execute(
             "INSERT INTO oauth_pending (payload, google_nonce, user_id, expires_at) "
             "VALUES (%s, %s, %s, %s) RETURNING id",
@@ -869,6 +876,7 @@ def stash_pending(payload: dict, google_nonce: str = "", user_id: int | None = N
         return str(cur.fetchone()["id"])
 
 
+@db.holds_user_lock("呼叫端（service 掛鉤）已持該使用者的 users 鎖")
 def revoke_pending_for_user(user_id: int, cur=None) -> int:
     """作廢該使用者的進行中 consent pending（M2C-05：改密碼／reset 後 pending 失效）。
 
@@ -884,6 +892,7 @@ def revoke_pending_for_user(user_id: int, cur=None) -> int:
         return _do(c)
 
 
+@db.holds_user_lock("Google pending 為匿名（user_id IS NULL），不涉及既有 users 列")
 def record_google_state(pr_id: str, state: str, nonce: str) -> None:
     """google_login 時存 state hash（M2C-06）：callback 驗證後據此原子消耗。"""
     if not _valid_pr(pr_id):
@@ -893,6 +902,7 @@ def record_google_state(pr_id: str, state: str, nonce: str) -> None:
         cur.execute("UPDATE oauth_pending SET google_state_hash = %s WHERE id = %s", (h, pr_id))
 
 
+@db.holds_user_lock("Google pending 為匿名（user_id IS NULL），不涉及既有 users 列")
 def consume_google_state(pr_id: str, state: str, nonce: str) -> bool:
     """callback 驗證後原子消耗 Google state（M2C-06）：重放 → False。"""
     if not _valid_pr(pr_id):
@@ -917,6 +927,7 @@ def load_pending(pr_id: str) -> dict | None:
     return dict(row["payload"] or {})
 
 
+@db.holds_user_lock("pending 可能為匿名（user_id IS NULL）或屬呼叫端已持鎖的使用者")
 def pop_pending(pr_id: str, user_id: int | None = None) -> dict | None:
     """消耗 pending。擁有者條件寫在 DELETE 裡（r4 M2C-01 P3）。
 

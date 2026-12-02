@@ -68,6 +68,7 @@ def check_password_policy(password: str) -> None:
         raise IamError(f"密碼不可超過 {MAX_PASSWORD} 個字元")
 
 
+@db.holds_user_lock("呼叫端已持 actor 的 users 鎖；actor_id 為 NULL 時不涉及 users 列")
 def audit(cur, action: str, actor_id: int | None = None, target: str = "", ip: str = "", detail: dict | None = None) -> int:
     """寫入稽核記錄（audit_logs，設計 §5 audit-first）並回傳記錄 id。
 
@@ -86,6 +87,7 @@ def public_user(row: dict) -> dict:
 
 
 # ------------------------------------------------------------------ workspaces（S2）
+@db.holds_user_lock("呼叫端已持該使用者的 users 鎖（建立中的新使用者則該列尚未存在）")
 def ensure_personal_workspace(cur, user: dict) -> dict:
     """交易式 get-or-create 個人工作區（設計 §2.1：冪等、併發安全）。
 
@@ -125,6 +127,7 @@ def ensure_personal_workspace(cur, user: dict) -> dict:
 
 
 # ------------------------------------------------------------------ users
+@db.holds_user_lock("新建使用者：該 users 列尚未存在，無既有列可鎖")
 def _create_user(cur, email: str, password: str, role: str, display_name: str) -> dict:
     """建立帳號（密碼需先通過檢核），並於**同一交易內**建立其個人工作區
     （S2 設計 §2.1/§2.2：註冊核准／邀請兌換／bootstrap 即建立，不得只靠登入 backstop）。"""
@@ -149,6 +152,7 @@ def registration_enabled() -> bool:
     return os.environ.get("REGISTRATION_ENABLED", "false").strip().lower() == "true"
 
 
+@db.holds_user_lock("自助註冊：新建 pending 使用者，該 users 列尚未存在")
 def register(email: str, password: str, display_name: str = "", ip: str = "") -> None:
     """自助註冊：建立 pending 的 member，須經 Owner/Admin 核准。Email 已存在時不洩漏，行為與成功一致。"""
     if not registration_enabled():
@@ -209,7 +213,12 @@ def update_user(actor: dict, user_id: int, status: str | None, role: str | None,
     if status not in (None, "active", "disabled") or role not in (None, "admin", "member"):
         raise IamError("status 或 role 值不正確")
     with db.tx() as cur:
-        target = db.lock_user(cur, user_id)  # r4：統一以 db.lock_user 取 users 鎖
+        # r5（M2C-05）：users → sessions／invitations／tokens；actor（audit_logs.actor_id FK）
+        # 與 target 依 id 固定順序一起鎖，避免多使用者鎖互等。
+        for uid in sorted({int(actor["id"]), int(user_id)}):
+            db.lock_user(cur, uid)
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        target = cur.fetchone()
         if not target:
             raise IamError("找不到使用者", 404)
         if target["system_role"] == "owner" and (status == "disabled" or role):
@@ -301,6 +310,7 @@ def _verify(hashed: str, password: str) -> bool:
         return False
 
 
+@db.holds_user_lock("呼叫端（login）已持該使用者的 users 鎖")
 def _record_failure(cur, row: dict) -> None:
     failed = row["failed_count"] + 1
     locked_until = _now() + timedelta(minutes=LOCK_MINUTES) if failed >= MAX_FAILED else None
@@ -310,6 +320,7 @@ def _record_failure(cur, row: dict) -> None:
     )
 
 
+@db.holds_user_lock("呼叫端（login／create_session）已持該使用者的 users 鎖")
 def _new_session(cur, user_id: int, ip: str, user_agent: str) -> str:
     token = secrets.token_urlsafe(32)
     cur.execute(
@@ -345,6 +356,12 @@ def session_user(token: str) -> dict | None:
 
 def logout(token: str, user: dict | None, ip: str = "") -> None:
     with db.tx() as cur:
+        # r5（M2C-05）：users → sessions（session 的 user_id FK、audit_logs.actor_id FK）
+        cur.execute("SELECT user_id FROM sessions WHERE token_hash = %s", (digest(token),))
+        probe = cur.fetchone()
+        uid = int(probe["user_id"]) if probe else (int(user["id"]) if user else None)
+        if uid is not None:
+            db.lock_user(cur, uid)
         cur.execute("DELETE FROM sessions WHERE token_hash = %s", (digest(token),))
         if user:
             audit(cur, "logout", user["id"], user["email"], ip)
@@ -358,6 +375,7 @@ def list_sessions(user_id: int) -> list[dict]:
 
 def revoke_session(user_id: int, session_id: int) -> bool:
     with db.tx() as cur:
+        db.lock_user(cur, user_id)  # r5（M2C-05）：users → sessions
         cur.execute("DELETE FROM sessions WHERE id = %s AND user_id = %s", (session_id, user_id))
         return cur.rowcount > 0
 
@@ -383,6 +401,7 @@ def change_password(user: dict, current: str, new: str, keep_session_id: int | N
         raise IamError("目前密碼不正確", 403)
 
 
+@db.holds_user_lock("呼叫端（change_password／redeem／unlock_account）已持該使用者的 users 鎖")
 def _set_password(cur, user_id: int, new: str, keep_session_id: int | None) -> None:
     """設定密碼並撤銷其他 Session 與未使用的 reset token（設計 §6 D28 b）。
 
@@ -436,7 +455,11 @@ def create_reset(actor: dict, user_id: int, ip: str = "") -> dict:
     （audit_logs.id；設計 §6：notice id 為該次 reset 的唯一識別）。
     """
     with db.tx() as cur:
-        target = db.lock_user(cur, user_id)  # r4：統一以 db.lock_user 取 users 鎖
+        # r5（M2C-05）：users → sessions／invitations／tokens；actor 與 target 依 id 順序鎖
+        for uid in sorted({int(actor["id"]), int(user_id)}):
+            db.lock_user(cur, uid)
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        target = cur.fetchone()
         if not target:
             raise IamError("找不到使用者", 404)
         if ROLE_RANK[target["system_role"]] >= ROLE_RANK[actor["system_role"]] and target["id"] != actor["id"]:
