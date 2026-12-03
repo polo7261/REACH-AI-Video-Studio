@@ -118,6 +118,12 @@ class ParseTest(unittest.TestCase):
         with self.assertRaises(storyboard_import.StoryboardParseError):
             storyboard_import.parse_storyboard("這裡沒有任何分鏡結構的文字。")
 
+    def test_no_prop_entities_structurally(self):
+        # 工單 SKL-01：不建立 @道具——proposal 只有 shots／characters／scenes 三類
+        #（來源 skill 規則：資產標籤只登記人物與場景；道具留在畫面/連續性文字）
+        p = storyboard_import.parse_storyboard(BLOCK)
+        self.assertEqual(set(p), {"shots", "characters", "scenes"})
+
     def test_proposal_validates_against_package_schema(self):
         p = storyboard_import.parse_storyboard(BLOCK)
         prod = schema.load_schema()

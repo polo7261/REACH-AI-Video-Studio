@@ -7,6 +7,8 @@ metadata:
 ---
 
 > **本環境接線**：源文本統計與時長估算由後端模組 `reach_video/services/chaoge_tools.py`（`analyze`／`estimate`，純計算）提供；S3「AI導演接力版」逐鏡塊／分鏡表可貼入導演專案的「匯入 S3 分鏡」（`POST /api/director/projects/<dp_id>/storyboard-import`），自動轉為 proposal 並走既有 apply 流程（衝突 409、可自歷史還原）。原地 scripts/ 與 agents/openai.yaml 已依 REACH Skill 格式收斂（meta.json）。
+>
+> **授權狀態**：原作者「超級AI客」之二次散布／修改授權尚未確認——**僅供內部使用，Skill 庫標為私有**（工單 SKL-01 派工註記 2026-12-03）。
 
 # chaoge 分鏡劇本
 

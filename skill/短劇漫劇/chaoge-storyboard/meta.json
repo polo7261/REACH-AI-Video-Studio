@@ -12,5 +12,6 @@
  "default_prompt": "使用 chaoge-storyboard 先檢測我提供原文的體量和適合制式，再按推薦改編成分鏡。",
  "allow_implicit_invocation": true,
  "source": "外部 skill 匯入（SKL-01）：【Libtv系统教程】剧本到成片全流程/相关Skill/chaoge-storyboard v1.1.0",
- "extraction": "agent copy"
+ "extraction": "agent copy",
+ "license": "未確認——原作者 超级AI客 之二次散布/修改授權待確認；依工單 SKL-01 派工註記：僅供內部使用，Skill 庫標為私有"
 }
