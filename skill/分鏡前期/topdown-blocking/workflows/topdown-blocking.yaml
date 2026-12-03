@@ -1,5 +1,5 @@
 version: 2
-skill_version: 0.2.1
+skill_version: 0.2.2
 kind: declarative-spec
 stages:
   - id: T1

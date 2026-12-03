@@ -1,17 +1,17 @@
 ---
 name: topdown-blocking
-namespace: industry
-title: "俯視圖調度導演"
 description: "一張俯視圖鎖定場景、走位與機位——複雜多人調度（打鬥／追逐／一鏡到底）的分鏡前期工具。流程:九宮格場景資產(第9格抽俯視圖)→人物站位(編號＋固定色)→彩色軌跡與編號路點→AI依軌跡反推機位→組影片提示詞。走位一律轉成攝影機視角的時間敘事(畫面左右/遠近/面向/抵達地標)，不給模型座標數字或色碼;依模型能力分A多參考圖/B首幀驅動兩條路線，B模式標註圖不送入影片模型。附本地CLI:驗證調度JSON、出站位/軌跡/機位PNG與SVG(含A–H×1–8座標格)、產生A/B提示詞與路點時間表。單鏡≤8秒、單一攝影機;不改劇情事實，LOCK機位不得覆寫。可接 chaoge 分鏡劇本輸出，交接 AI 導演。"
-version: "0.2.1"
 metadata:
+  title: "俯視圖調度導演"
+  version: "0.2.2"
+  namespace: industry
   author: "REACH AI Video Studio"
   category: "分鏡前期"
 ---
 
 # 俯視圖調度法
 
-> 本環境適配：GPT Image / Image 2 → `generate_image_v3`（九宮格、俯視圖抽取、B 模式乾淨首幀）；Happy Horse（FirstFrameToVideo）→ `generate_video_v3`＝**B 首幀驅動**；Seedance 2.0（MultiModalToVideo）→ `generate_video_v3`＝**A 多參考圖**；調度計畫驗證與出圖 → 本地 `scripts/blocking.py`（不呼叫模型 API）。未經使用者確認不得提交付費生成任務。
+> 本環境適配：GPT Image / Image 2 → `generate_image_v3`（九宮格、俯視圖抽取、B 模式乾淨首幀）；Happy Horse（FirstFrameToVideo）→ `generate_video_v3`＝**B 首幀驅動**；Seedance 2.0（MultiModalToVideo）→ `generate_video_v3`＝**A 多參考圖**；調度計畫驗證與出圖 → 本地 `"$SKILL_DIR/scripts/blocking.py"`（不呼叫模型 API）。未經使用者確認不得提交付費生成任務。
 
 用一張俯視圖把「場景長什麼樣、人站哪裡、怎麼走、攝影機在哪」全部講清楚，再交給影片模型。適用於多人走位、打鬥、追逐、一鏡到底等複雜調度鏡頭。
 
@@ -74,15 +74,18 @@ metadata:
 
 預設使用結構化調度：先確定俯視底圖與座標，再產生 JSON，不讓生成模型重畫標註。保留 T1–T5 提示詞作為無工具時的降級方案。
 
-1. T1：先核准九宮格及第九格，執行 `python scripts/blocking.py crop grid.png topdown.png`（需 Pillow；僅適用等分無間隔九宮格）。若結構不一致，重新生成或人工校正，不得假定裁切即正確。
-2. T2–T4：依 `schemas/plan.schema.json` 及 `examples/plan.json` 建立計畫。座標為底圖歸一化 x/y，左上原點；角度 0 向右、90 向下。障礙為人工確認矩形；攝影機由 AI 規劃，人工 LOCK 不可覆寫。建議填 `landmarks`（出口、門、桌子等有名字的位置）與路點 `action`（抵達時的動作），提示詞會用這些詞描述走位。
-3. 執行 `python scripts/blocking.py validate plan.json`；失敗停止，修正後重驗。
-4. 執行 `python scripts/blocking.py render plan.json topdown.png output/`，產出：
+`$SKILL_DIR`＝本 SKILL.md 所在目錄的絕對路徑；所有指令一律用絕對路徑呼叫，工作目錄可在任何位置。首次使用先安裝相依：`python3 -m pip install -r "$SKILL_DIR/requirements.txt"`（Pillow、jsonschema），並可用 `python3 -m unittest discover -s "$SKILL_DIR/tests"` 自檢。範例座標為虛構示範，不能直接套到任意底圖。
+
+1. T1：先核准九宮格及第九格，執行 `python3 "$SKILL_DIR/scripts/blocking.py" crop grid.png topdown.png`（需 Pillow；僅適用等分無間隔九宮格）。若結構不一致，重新生成或人工校正，不得假定裁切即正確。
+2. T2–T4：依 `$SKILL_DIR/schemas/plan.schema.json` 及 `$SKILL_DIR/examples/plan.json` 建立計畫。座標為底圖歸一化 x/y，左上原點；角度 0 向右、90 向下。障礙為人工確認矩形；攝影機由 AI 規劃，人工 LOCK 不可覆寫。建議填 `landmarks`（出口、門、桌子等有名字的位置）與路點 `action`（抵達時的動作），提示詞會用這些詞描述走位。
+3. 執行 `python3 "$SKILL_DIR/scripts/blocking.py" validate plan.json`；失敗停止，修正後重驗。
+4. 執行 `python3 "$SKILL_DIR/scripts/blocking.py" render plan.json topdown.png output/`，產出：
    - `clean.png`：乾淨底圖（與輸入完全相同）
    - `positions／trajectory／camera` 的 PNG 與 SVG：含 A–H × 1–8 座標格、路點編號、圖例只放色塊與人名
    - `video-prompt-A.txt`／`video-prompt-B.txt`：兩種模式的影片提示詞（以攝影機視角的時間敘事）
    - `waypoints.md`：路點時間表（對象｜路點｜秒數｜格子｜動作）
-   - 只想看敘事時可執行 `python scripts/blocking.py describe plan.json`
+   - 只想看敘事時可執行 `python3 "$SKILL_DIR/scripts/blocking.py" describe plan.json`
 5. T5：人工審核軸線、遮擋、人物接觸、跨鏡連續性及模型參考圖能力；確認後才交給影片模型。
+6. T6：經使用者確認後先生成 4–6 秒預覽，人工比對身分、場景、走位、遮擋、軸線與標註污染；未通過不得標示完成，通過後才可採用至 Canvas（與 `workflows/topdown-blocking.yaml` 的 T6 關卡一致）。
 
 本工具不自動提交生成請求、不寫入 Video Studio 專案、不保證實際模型服從。跨鏡版本、MCP、Canvas 採用規範見 integration.md。
