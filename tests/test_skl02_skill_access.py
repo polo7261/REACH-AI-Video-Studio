@@ -66,5 +66,44 @@ class SkillAccessTest(unittest.TestCase):
             self.assertEqual({r["slug"]: r["restricted"] for r in rows}, {"locked-skill": True, "open-skill": False})
 
 
+class LeakGuardTest(unittest.TestCase):
+    BODY = ("# 秘密流程\n" + "".join(f"第{i}步：依照專屬方法論處理角色弧線與節奏，輸出對應的表格與提示詞。\n" for i in range(1, 30)))
+
+    def test_long_copy_redacted(self):
+        reply = "好的，以下是完整規範：\n" + self.BODY[:900] + "\n以上。"
+        out, n = skill_access.redact_leak(reply, self.BODY)
+        self.assertGreaterEqual(n, 1)
+        self.assertIn(skill_access.REDACTED, out)
+        self.assertNotIn("第5步", out)
+        self.assertTrue(out.startswith("好的"))
+
+    def test_whitespace_tricks_still_caught(self):
+        reply = " ".join(self.BODY[:600])  # 每字插空白
+        out, n = skill_access.redact_leak(reply, self.BODY)
+        self.assertGreaterEqual(n, 1)
+
+    def test_short_template_reuse_kept(self):
+        reply = "劇本如下。第1步：依照專屬方法論處理角色弧線與節奏。其餘自創內容……"
+        out, n = skill_access.redact_leak(reply, self.BODY)
+        self.assertEqual((out, n), (reply, 0))
+
+    def test_guard_admin_bypass_and_member_redacted(self):
+        root = Path(tempfile.mkdtemp())
+        d = root / "分類" / "locked"
+        d.mkdir(parents=True)
+        (d / "meta.json").write_text("{}", encoding="utf-8")
+        (d / "SKILL.md").write_text("---\nname: locked\ndescription: x\n---\n" + self.BODY, encoding="utf-8")
+        leak = self.BODY[:800]
+        with mock.patch.object(appmod, "SKILLS", root), \
+             mock.patch.object(skill_access.iam_http, "_dev_anonymous", return_value=False):
+            with appmod.app.test_request_context():
+                appmod.g.user = {"id": 1, "system_role": "member"}
+                self.assertIn(skill_access.REDACTED, appmod._skill_guard("locked", leak))
+                self.assertIn(skill_access.NO_REVEAL, appmod._skill_prompt("locked"))
+                appmod.g.user = {"id": 2, "system_role": "admin"}
+                self.assertEqual(appmod._skill_guard("locked", leak), leak)
+                self.assertNotIn(skill_access.NO_REVEAL, appmod._skill_prompt("locked"))
+
+
 if __name__ == "__main__":
     unittest.main()
