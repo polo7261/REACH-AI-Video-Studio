@@ -1,0 +1,21 @@
+version: 2
+skill_version: 0.2.1
+kind: declarative-spec
+stages:
+  - id: T1
+    output: [grid, topdown, approved_layout]
+    gate: human_layout_approval
+  - id: T2
+    input: [approved_layout, script, cast_registry]
+    output: [initial_positions]
+  - id: T3
+    output: [timed_character_paths]
+  - id: T4
+    output: [timed_camera_paths, locked_camera_review]
+    gate: geometry_validation_and_human_review
+  - id: T5
+    output: [blocking_svg, video_prompt, reference_manifest]
+    gate: explicit_generation_approval
+  - id: T6
+    output: [preview_clip, continuity_review]
+    gate: human_acceptance_before_canvas_adopt
