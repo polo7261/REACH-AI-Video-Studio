@@ -8,6 +8,8 @@
 
 輸出 proposal：{"shots":[...], "characters":[...], "scenes":[...]}
 - id 預簽（sh_/chr_/scn_ + 12hex，符合 production-package pattern）；跨鏡同名資產共用同 id
+- @資產標記只解析已登記實體：@場景 來自【場景】欄；@人物 來自人物清單（【人物：…】）
+  或臺詞說話人；不在登記中的標記（道具殘骸等）記入回傳 ``warnings``、不建實體（r1 P1）
 - duration_estimate → 有理數字串（"7/2"）
 - 內容簡→繁（OpenCC s2twp；未安裝時原樣保留，不視為錯誤）
 - provenance.origin="chaoge_storyboard"、kind="derived"
@@ -112,7 +114,8 @@ def _register_char(characters: dict, name: str) -> str:
 
 
 def _finish_shot(num: str, dur: str | None, size: str | None, cam: str | None,
-                 fields: dict, locked: bool, scenes: dict, characters: dict) -> dict:
+                 fields: dict, locked: bool, scenes: dict, characters: dict,
+                 roster: set[str], warnings: list[str]) -> dict:
     scene_id = None
     if fields.get("scene"):
         scene_name, tod = _split_scene(fields["scene"])
@@ -125,8 +128,10 @@ def _finish_shot(num: str, dur: str | None, size: str | None, cam: str | None,
     for tag in _split_asset_tags(fields.get("assets") or ""):
         if tag in scene_names:
             scene_ids.append(scenes[tag]["scene_id"])
-        else:
+        elif tag in roster or tag in characters:
             char_ids.append(_register_char(characters, tag))
+        else:  # r1 P1：不在人物／場景登記中（如道具殘骸）→ 告警，不建立實體
+            warnings.append(f"鏡頭 {num}：資產標記 @{tag} 不在人物／場景登記中，未建立實體")
 
     angle, movement = _camera_parts(cam)
     camera: dict = {}
@@ -172,9 +177,26 @@ def _finish_shot(num: str, dur: str | None, size: str | None, cam: str | None,
     return shot
 
 
+# ---------------------------------------------------------------- 人物登記
+_ROSTER_RE = re.compile(r"【\s*人物\s*[:：]\s*([^】]+)】")          # workflow 逐鏡塊的人物清單行
+_SPEAKER_RE = re.compile(r"([^（(：:，,。；@\s]{1,24})[（(][^）)]*[）)]\s*[:：]")  # 臺詞說話人
+
+
+def _collect_roster(text: str, dialogue_values) -> set[str]:
+    """人物登記（r1 P1）：S3 人物清單（【人物：…】行，簡繁同收）＋臺詞說話人
+    （「名字（情緒/VO）：」模式）。全文先掃、後解析資產，鏡序無關。"""
+    roster: set[str] = set()
+    for m in _ROSTER_RE.finditer(text or ""):
+        roster.update(p.strip() for p in re.split(r"[，,、;；]", m.group(1)) if p.strip())
+    for d in dialogue_values:
+        for m in _SPEAKER_RE.finditer(d or ""):
+            roster.add(m.group(1))
+    return roster
+
+
 # ---------------------------------------------------------------- 逐鏡塊
-def _parse_blocks(text: str) -> tuple[list[dict], dict, dict] | None:
-    shots: list[dict] = []
+def _parse_blocks(text: str, warnings: list[str]) -> tuple[list[dict], dict, dict] | None:
+    pending: list[dict] = []
     scenes: dict[str, dict] = {}
     characters: dict[str, dict] = {}
     meta: dict | None = None
@@ -183,9 +205,7 @@ def _parse_blocks(text: str) -> tuple[list[dict], dict, dict] | None:
 
     def flush():
         if meta is not None:
-            shots.append(_finish_shot(meta["num"], meta["dur"], meta["size"],
-                                      meta["cam"], cur_fields, cur_locked,
-                                      scenes, characters))
+            pending.append({"meta": meta, "fields": cur_fields, "locked": cur_locked})
 
     for line in (text or "").splitlines():
         m = _HEADER_RE.match(line)
@@ -207,7 +227,16 @@ def _parse_blocks(text: str) -> tuple[list[dict], dict, dict] | None:
             if key:
                 cur_fields[key] = val
     flush()
-    return (shots, scenes, characters) if shots else None
+    if not pending:
+        return None
+    roster = _collect_roster(text, (p["fields"].get("dialogue") for p in pending))
+    shots = [
+        _finish_shot(p["meta"]["num"], p["meta"]["dur"], p["meta"]["size"],
+                     p["meta"]["cam"], p["fields"], p["locked"],
+                     scenes, characters, roster, warnings)
+        for p in pending
+    ]
+    return shots, scenes, characters
 
 
 _HEADER_RE = re.compile(
@@ -236,7 +265,7 @@ _TABLE_KEYS = {
 _SEP_CELL_RE = re.compile(r":?-{3,}:?")
 
 
-def _parse_table(text: str) -> tuple[list[dict], dict, dict] | None:
+def _parse_table(text: str, warnings: list[str]) -> tuple[list[dict], dict, dict] | None:
     lines = [ln for ln in (text or "").splitlines() if ln.strip().startswith("|")]
     if len(lines) < 2:
         return None
@@ -254,7 +283,7 @@ def _parse_table(text: str) -> tuple[list[dict], dict, dict] | None:
     if len(rows) > 1 and all(not _norm(c) or _SEP_CELL_RE.fullmatch(_norm(c))
                              for c in rows[1]):
         rows.pop(1)  # 分隔列 |---|---:|
-    shots: list[dict] = []
+    pending: list[dict] = []
     scenes: dict[str, dict] = {}
     characters: dict[str, dict] = {}
     for row in rows[1:]:
@@ -268,17 +297,29 @@ def _parse_table(text: str) -> tuple[list[dict], dict, dict] | None:
         locked = bool(re.search(r"LOCK|🔒", num_cell, re.I))
         fields = {k: get(k) for k in ("scene", "visual", "acting", "dialogue",
                                       "sound", "transition", "assets")}
-        shots.append(_finish_shot(num, _duration_estimate(get("dur")),
-                                  get("size") or None, get("cam") or None,
-                                  fields, locked, scenes, characters))
-    return (shots, scenes, characters) if shots else None
+        pending.append({"num": num, "dur": _duration_estimate(get("dur")),
+                        "size": get("size") or None, "cam": get("cam") or None,
+                        "fields": fields, "locked": locked})
+    if not pending:
+        return None
+    roster = _collect_roster(text, (p["fields"].get("dialogue") for p in pending))
+    shots = [
+        _finish_shot(p["num"], p["dur"], p["size"], p["cam"], p["fields"],
+                     p["locked"], scenes, characters, roster, warnings)
+        for p in pending
+    ]
+    return shots, scenes, characters
 
 
 def parse_storyboard(text: str) -> dict:
-    """S3 分鏡文字 → M3 proposal；無可解析結構 → StoryboardParseError。"""
+    """S3 分鏡文字 → M3 proposal；無可解析結構 → StoryboardParseError。
+
+    回傳多了 ``warnings``：不在人物／場景登記中的 @ 標記（道具殘骸等）記告警、
+    不建立實體（r1 P1）。"""
     if not text or not text.strip():
         raise StoryboardParseError("輸入為空")
-    parsed = _parse_blocks(text) or _parse_table(text)
+    warnings: list[str] = []
+    parsed = _parse_blocks(text, warnings) or _parse_table(text, warnings)
     if not parsed:
         raise StoryboardParseError("找不到逐鏡塊（【鏡頭 …】）或分鏡表（markdown 表）結構")
     shots, scenes, characters = parsed
@@ -299,4 +340,5 @@ def parse_storyboard(text: str) -> dict:
         "shots": shots,
         "characters": list(characters.values()),
         "scenes": list(scenes.values()),
+        "warnings": warnings,
     }

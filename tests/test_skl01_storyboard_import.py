@@ -119,10 +119,37 @@ class ParseTest(unittest.TestCase):
             storyboard_import.parse_storyboard("這裡沒有任何分鏡結構的文字。")
 
     def test_no_prop_entities_structurally(self):
-        # 工單 SKL-01：不建立 @道具——proposal 只有 shots／characters／scenes 三類
-        #（來源 skill 規則：資產標籤只登記人物與場景；道具留在畫面/連續性文字）
+        # 工單 SKL-01：不建立 @道具——proposal 實體只有 shots／characters／scenes
+        # 三類＋warnings（r1 P1：未登記的 @ 標記記告警，不建實體）
         p = storyboard_import.parse_storyboard(BLOCK)
-        self.assertEqual(set(p), {"shots", "characters", "scenes"})
+        self.assertEqual(set(p), {"shots", "characters", "scenes", "warnings"})
+        self.assertEqual(p["warnings"], [])
+
+    def test_unknown_asset_tag_warns_not_created(self):
+        # r1 P1：@手機 不在人物／場景登記中 → 告警、不建實體（舊行為會建成角色）
+        text = BLOCK.replace("【資產】@沈戟 @廢棄碼頭",
+                             "【資產】@沈戟 @廢棄碼頭 @手機")
+        p = storyboard_import.parse_storyboard(text)
+        self.assertNotIn("手機", {c["name"] for c in p["characters"]})
+        self.assertEqual(len(p["warnings"]), 1)
+        self.assertIn("@手機", p["warnings"][0])
+
+    def test_roster_line_registers_characters(self):
+        # S3 人物清單行（【人物：…】，workflow 逐鏡塊規格）＝人物登記來源
+        text = BLOCK.replace("【資產】@沈戟 @廢棄碼頭",
+                             "【資產】@沈戟 @老鄭 @廢棄碼頭")
+        text = text.replace("【場景】廢棄碼頭 - 深夜暴雨",
+                            "【人物：沈戟，老鄭】\n【場景】廢棄碼頭 - 深夜暴雨", 1)
+        p = storyboard_import.parse_storyboard(text)
+        self.assertEqual({c["name"] for c in p["characters"]}, {"沈戟", "老鄭"})
+        self.assertEqual(p["warnings"], [])
+
+    def test_table_unknown_tag_warns(self):
+        text = TABLE.replace("@沈戟 @废弃码头", "@沈戟 @废弃码头 @手机")
+        p = storyboard_import.parse_storyboard(text)
+        self.assertNotIn("手机", {c["name"] for c in p["characters"]})
+        self.assertEqual(len(p["warnings"]), 1)
+        self.assertIn("@手机", p["warnings"][0])
 
     def test_proposal_validates_against_package_schema(self):
         p = storyboard_import.parse_storyboard(BLOCK)
