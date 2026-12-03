@@ -386,13 +386,16 @@ def _skill_dirs() -> dict[str, dict]:
 
 
 def t_skill_list(ctx: ToolCtx) -> CallToolResult:
+    from reach_video.services import skill_access  # SKL-02
+
     try:
         ctx.require_scope("skill:read")
         rows = []
         for slug, info in _skill_dirs().items():
             m = info["meta"] or {}
             rows.append({"slug": slug, "category": info["category"],
-                         "name": m.get("name", slug), "summary": m.get("summary", "")})
+                         "name": m.get("name", slug), "summary": m.get("summary", ""),
+                         "restricted": not skill_access.can_view(ctx.user, m)})  # SKL-02
         return _result({"skills": rows})
     except Exception as exc:
         return _err(exc)
@@ -406,6 +409,10 @@ def t_skill_read(ctx: ToolCtx, slug: str, lang: str = "tc") -> CallToolResult:
         info = _skill_dirs().get(slug)
         if not re.fullmatch(r"[a-z0-9\-]+", slug or "") or info is None:
             raise McpError("not_found", f"未知 skill：{slug}", status=404)
+        from reach_video.services import skill_access  # SKL-02
+
+        if not skill_access.can_view(ctx.user, info["meta"]):
+            raise McpError("forbidden", skill_access.RESTRICTED_MESSAGE, status=403)
         path = info["dir"] / _SKILL_LANG_FILES.get(lang, "SKILL.md")
         if not path.is_file():
             path = info["dir"] / "SKILL.md"

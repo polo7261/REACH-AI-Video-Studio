@@ -7,5 +7,6 @@
  "version": "0.2.2",
  "author": "REACH AI Video Studio",
  "license": "REACH 自有 Skill（無授權疑慮；工單 SKL-01 追加 2026-12-03）",
- "source": "skills-inbox/topdown-blocking-v0.2.1.zip"
+ "source": "skills-inbox/topdown-blocking-v0.2.1.zip",
+ "content_access": "all"
 }
