@@ -40,6 +40,7 @@ from reach_video.store import (
     save_project,
 )
 from reach_video.services import authz as svc_authz
+from reach_video.services import skill_access  # SKL-02
 from reach_video.services import director as svc_director
 from reach_video.services import package as svc_package
 from reach_video.services import wtemplates as svc_wtemplates
@@ -463,6 +464,7 @@ def api_skills_list():
                 "cn": meta.get("cn_tc") or meta.get("cn") or slug,
                 "cn_sc": meta.get("cn_sc") or "",
                 "version": meta.get("version") or fm.get("version"),
+                "restricted": not skill_access.can_view(g.get("user"), meta),  # SKL-02
                 "description": {
                     "tc": meta.get("desc_tc") or (fm.get("description") or ""),
                     "sc": meta.get("desc_sc") or meta.get("description") or "",
@@ -494,6 +496,8 @@ def api_skill_detail(slug: str):
     info = _skill_dirs().get(slug)
     if not re.fullmatch(r"[a-z0-9\-]+", slug) or info is None:
         return jsonify(error="invalid slug"), 404
+    if not skill_access.can_view(g.get("user"), info["meta"]):  # SKL-02：授權未確認 → 僅管理員
+        return jsonify(error=skill_access.RESTRICTED_MESSAGE, restricted=True), 403
     path = info["dir"] / _SKILL_LANG_FILES[lang]
     if not path.is_file():  # 缺翻譯時退回繁中
         path = info["dir"] / "SKILL.md"
@@ -520,6 +524,8 @@ def api_skill_extra(slug: str, name: str):
         return jsonify(error="invalid slug"), 404
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", name) or name.startswith("SKILL"):
         return jsonify(error="invalid file"), 404
+    if not skill_access.can_view(g.get("user"), info["meta"]):  # SKL-02
+        return jsonify(error=skill_access.RESTRICTED_MESSAGE, restricted=True), 403
     path = info["dir"] / name
     if lang == "sc":
         alt = path.with_name(path.stem + ".zh-Hans.md")

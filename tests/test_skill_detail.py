@@ -35,7 +35,7 @@ class SkillDetailFrontmatterTest(unittest.TestCase):
         d = self.cat / slug
         d.mkdir(parents=True, exist_ok=True)
         (d / "meta.json").write_text(
-            json.dumps({"cn_tc": slug, "version": "1"}, ensure_ascii=False), encoding="utf-8")
+            json.dumps({"cn_tc": slug, "version": "1", "content_access": "all"}, ensure_ascii=False), encoding="utf-8")
         if raw is None:
             lines = []
             for k, v in (fm or {}).items():

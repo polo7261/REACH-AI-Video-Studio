@@ -234,6 +234,14 @@ async function open(i){
   $('drawer').classList.add('open');$('mask').classList.add('open');$('drawer').setAttribute('aria-hidden','false');
   b.innerHTML='<div class="skd-desc">'+esc(T('loading'))+'</div>';b.scrollTop=0;
   const d=await (await fetch('/api/skills/'+s.slug+'?lang='+LANG)).json();
+  if(d.restricted){  // SKL-02：授權未確認 → 只顯示名稱、說明、封面
+    let r='<h1>'+esc(title(s))+' <small style="color:var(--muted);font-size:12px">'+esc(catName(s.category))+' · v'+esc(s.version||'?')+'</small></h1>';
+    r+='<div class="skd-desc">'+esc(desc(s))+'</div>';
+    if(s.cover)r+='<img src="'+cover(s)+'" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:16px" onerror="this.style.display=\'none\'">';
+    r+='<div class="skd-warn">🔒 '+esc(d.error||'內容僅管理員可檢視')+'</div>';
+    if(CUR===i)b.innerHTML=r;
+    return;
+  }
   let h='<h1>'+esc(title(s))+' <small style="color:var(--muted);font-size:12px">'+esc(catName(s.category))+' · '+esc(d.name||s.slug)+' · v'+esc(s.version||'?')+'</small></h1>';
   h+='<div class="skd-desc">'+esc(desc(s))+'</div>';
   if(s.cover)h+='<img src="'+cover(s)+'" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:16px" onerror="this.style.display=\'none\'">';
