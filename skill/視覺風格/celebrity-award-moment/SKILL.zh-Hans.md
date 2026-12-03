@@ -2,12 +2,6 @@
 name: celebrity-award-moment
 description: "15 秒电影级颁奖名场面,聚光灯锁定人群里的TA"
 ---
-## name: award-ceremony-video
-
-namespace: industry
-title: "颁奖典礼视频"
-description: "生成 15 秒电影感颁奖典礼视频——主持人上台宣布获奖者、聚光灯在人群中找到 TA、走向领奖台、领奖、LED 屏揭示名字与奖项。获奖者/主持人双人身份锁定、多机位广播质感。用于 generate_image_v3 + generate_video_v3。"
-version: 1
 
 # award-ceremony-video
 

@@ -2,12 +2,6 @@
 name: premium-marketing-poster
 description: "Premium marketing posters: high-end marketing ad poster generation for a wide range of campaign scenarios"
 ---
-## name: premium-ad-posters
-
-namespace: industry
-title: "Premium Ad Posters"
-description: "Generate premium promotional posters, retail/tech ad creatives, social media ad images, and marketing images with text overlays—prioritizes typography fidelity, hardware/product precision, layout discipline, and brand consistency. A 6-item technical realism checklist avoids common AI flaws (hardware mechanical symmetry / screen UI layer depth / normal anatomy / background artifact protection / high-contrast typography / reference mapping vs target format), includes a Prompt structure template (subject/style/instructions/text/constraints). Image-only; use generate_image_v3 (high quality, 2k or 4k resolution). For full brand visual systems use brand-visual-kit, for logo design use logo-design, for product hero/scene images use product-photoshoot, for Amazon compliance image sets use amazon-product-listing."
-version: 1
 
 # premium-ad-posters
 

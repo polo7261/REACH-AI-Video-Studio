@@ -2,12 +2,6 @@
 name: aesthetic-tone-consistency
 description: "sref 一碼鎖定全片影調,美學不跑偏,逐鏡成片調性如一"
 ---
-## name: aesthetic-film
-
-namespace: industry
-title: "美學定調短片"
-description: "以 Midjourney 美學風格（sref 定調）為核心的藝術短片：先用 MJ 鎖定全片視覺調性，再由 Seedance 逐鏡成片。適用於「用一套統一的電影級美學基調把一個短故事/氛圍片做成成片」。兩種模式——A：每鏡 MJ 直出關鍵幀 → Seedance；B：MJ 出元素基準畫板 → Nano Banana 輕改合成 key_frame → Seedance。純圖片美學（不成片）→ image-generation；通用多鏡敘事（非 MJ 美學定調）→ cinematic-flow。"
-version: 3
 
 # aesthetic-film
 

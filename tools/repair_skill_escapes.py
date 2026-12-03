@@ -16,6 +16,8 @@
 - 降級 frontmatter：fm 閉欄後的孤立 `` --- `` 開欄行移除
 - 被併行的 fm 鍵：description 值內 `` \\"\\ version: 3\\" `` 類殘骸拆回獨立行；
   折疊純量殘骸 `` "&gt;\\ `` 前綴移除
+- 降級舊鍵殘骸（r1 P2）：fm 閉欄後的 `` ## name: …``／`` namespace: …`` 等
+  舊 frontmatter 鍵行移除
 
 用法：
   python3 tools/repair_skill_escapes.py                  # dry-run：列出將修改的檔
@@ -46,6 +48,8 @@ MASK = "\x00"
 MERGED_KEY_RE = re.compile(r'^(description: ".*?")\s*\\\s*([A-Za-z][\w-]*): (.*)"$', re.M)
 # 折疊純量殘骸：`"&gt;\ 創作…` → `"創作…`
 FOLDED_DESC_RE = re.compile(r'^description: "&gt;[\\\s]+', re.M)
+# fm 後的降級舊鍵殘骸：`## name: …`／`namespace: …` 等獨立行（r1 P2）
+DEBRIS_KEY_RE = re.compile(r"^(?:#{1,6}\s+)?(?:name|namespace|title|description|version):\s")
 
 
 def unescape_line(line: str) -> str:
@@ -119,8 +123,37 @@ def fix_merged_frontmatter(text: str) -> str:
     return fm + text[m.end():]
 
 
+def drop_demoted_old_keys(text: str) -> str:
+    """fm 閉欄後的降級舊 frontmatter 鍵行（``## name: …``／``namespace: …`` 等）
+    移除；鍵行間的空行收合為 fm 與正文之間恰一空行。
+
+    僅處理 fm 閉欄後的連續殘骸區；正文深處的同名鍵行（表格欄、說明文字）
+    不受影響。無殘骸時原樣保留。"""
+    m = FM_RE.match(text)
+    if not m:
+        return text
+    lines = text[m.end():].split("\n")
+    removed = False
+    i = 0
+    while i < len(lines):
+        if DEBRIS_KEY_RE.match(lines[i]):
+            removed = True
+            i += 1
+            continue
+        if not lines[i].strip() and removed:
+            i += 1  # 殘骸區內的空行一併吞掉
+            continue
+        break  # 首個非殘骸內容行（或未移除任何鍵時的首行）——停
+    if not removed:
+        return text
+    body = "\n".join(lines[i:])
+    return text[:m.end()] + ("\n" + body if body else "")
+
+
 def repair_text(text: str) -> str:
-    return drop_demoted_frontmatter(fix_merged_frontmatter(transform(text)))
+    # 順序：先移除降級舊鍵行（會讓其後的孤立 `` --- `` 開欄露出），再移除該開欄
+    return drop_demoted_frontmatter(
+        drop_demoted_old_keys(fix_merged_frontmatter(transform(text))))
 
 
 def default_targets() -> list[str]:

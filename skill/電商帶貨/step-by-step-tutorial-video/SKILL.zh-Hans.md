@@ -2,12 +2,6 @@
 name: step-by-step-tutorial-video
 description: "博主分步演示产品用法,适用自媒体种草短视频"
 ---
-## name: ugc-tutorial-flow
-
-namespace: industry
-title: "UGC 教程视频"
-description: "UGC 风格教程视频——达人分步演示某产品的用法，画面带『Step N — Heading』步骤字幕。分镜板为 21:9 横条含 4 个竖 9:16 槽、每槽一个使用步骤、步骤全局连续编号，CTA 只在末板末格。覆盖用法分析→人设锚点→独白→串行出板→逐镜生成→合成。"
-version: 3
 
 # ugc-tutorial-flow
 

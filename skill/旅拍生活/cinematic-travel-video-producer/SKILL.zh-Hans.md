@@ -2,12 +2,6 @@
 name: cinematic-travel-video-producer
 description: "模糊灵感直出电影级旅拍,海报文案成片一次性配齐"
 ---
-## name: travel-vlog
-
-namespace: industry
-title: "唯美旅拍视频"
-description: "把模糊的旅拍主题/文案/散文/创意转译为电影级唯美旅拍视频——11 段暂停门管线：参数确认→角色三视图→创意+博主级旁白→纯音乐→写Spec+四段式prompt→动态时间轴分镜→自动切镜生成+QA评级→配音→海报企划→海报矩阵→宣发文案→合成质检。自足：视觉基因解构5条(6:3:1/旁白视觉化/真实场景锚点)、四段式视频prompt全文模板、纯音乐结构公式、三视图锁定词、海报prompt、四条质检红线。真实人物实拍风、竖/横屏、多15秒自动切镜单元。"
-version: 2
 
 # travel-vlog
 

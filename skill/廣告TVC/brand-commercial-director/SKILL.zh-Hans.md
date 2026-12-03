@@ -2,12 +2,6 @@
 name: brand-commercial-director
 description: "用代言人与场景参考生成高端广告片"
 ---
-## name: brand-tvc-director
-
-namespace: industry
-title: "品牌大片导演"
-description: "高奢/时尚/运动/汽车/3C 大牌调性情绪 TVC 全球广告宣传片导演——视觉基因解构(平面 vs 立体两套反推方案+术语库+JSON Schema)→品牌调性分析+品牌理念分析→8 类 TVC 叙事创意方向→前期故事脚本→全局 15s 表格分镜(3s 视觉重点/7s 高潮/四重商业目标/无缝转场六型)→只注册代言人/产品三视图+场景资产→万能公式 10 段提示词。必须有代言人图+场景调性图。用于 generate_image_v3 + generate_video_v3。"
-version: 2
 
 # brand-tvc-director
 

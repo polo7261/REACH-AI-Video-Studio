@@ -2,12 +2,6 @@
 name: step-by-step-tutorial-video
 description: "Step-by-step tutorial short video: a blogger demonstrates product usage step by step; ideal for influencer recommendation shorts."
 ---
-## name: ugc-tutorial-flow
-
-namespace: industry
-title: "UGC Tutorial Video"
-description: "UGC-style tutorial video—an influencer demonstrates how to use a product step by step, with 'Step N — Heading' step captions on screen. Storyboard panels are 21:9 horizontal strips containing 4 vertical 9:16 slots, one usage step per slot, step numbering globally continuous, CTA only in the last cell of the last panel. Covers usage analysis→persona anchor→monologue→serial panel generation→per-shot generation→compositing."
-version: 3
 
 # ugc-tutorial-flow
 

@@ -2,12 +2,6 @@
 name: tilt-shift-miniature-animator
 description: "以微縮模型場景為舞臺的溫柔情感短片,移軸美學,適合節日祝福等"
 ---
-## name: miniature-world
-
-namespace: industry
-title: "微縮世界移軸情感短片"
-description: "以微縮模型場景為舞臺、講有人物弧光的溫柔情感短片(節日祝福/生活故事)——移軸攝影美學、5 段 checkpoint 管線、4–6 環節敘事弧、微縮人偶美學、單鏡 4–8s·10–18 鏡剋制運鏡、尺寸一致性鐵律(大道具眾人合力/禁比例失調/禁發光懸浮)、影象四層 prompt 結構 + 影片四區塊時間線格式、鋼琴絃樂輕 BGM。預設 9:16、60–90s。"
-version: 2
 
 # miniature-world
 

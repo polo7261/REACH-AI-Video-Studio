@@ -2,12 +2,6 @@
 name: anthropomorphic-animal-vlogger
 description: "拟人动物博主出镜口播搞笑短视频,真实竖屏风格"
 ---
-## name: animal-vlogger
-
-namespace: industry
-title: "拟人动物 Vlog"
-description: "做超写实、搞笑的拟人化动物像人类 Vlogger 一样出镜的短视频——指定动物类型/所在地/穿着/对白（内嵌台词对口型），真实世界竖屏场景。图生视频流程，用 generate_image_v3 出形象图 + generate_video_v3 成片。"
-version: 2
 
 # animal-vlogger
 
