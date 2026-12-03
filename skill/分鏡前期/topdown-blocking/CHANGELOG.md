@@ -1,5 +1,15 @@
 # 變更紀錄
 
+## 0.2.2（2026-12-04）
+
+目標：符合官方 Skill 規格，Claude 可直接上傳安裝。
+
+- **frontmatter**：`namespace`、`title`、`version` 移入 `metadata`；頂層只留 `name`、`description`、`metadata`，通過官方 `quick_validate`。
+- **腳本路徑**：所有指令改用 `"$SKILL_DIR/scripts/blocking.py"` 絕對路徑，不再依賴工作目錄；補首次安裝相依與自檢指令。
+- **流程對齊**：SKILL.md 補 T6（4–6 秒預覽、人工驗收後才可採用至 Canvas），與 `workflows/topdown-blocking.yaml` 一致。
+- **移除 README.md**：安裝與自檢說明併入 SKILL.md。
+- 計畫檔格式（`plan.schema.json`）不變，0.2.1 計畫檔可直接沿用。
+
 ## 0.2.1（2026-12-03）
 
 目標：讓影片模型讀得懂調度內容。

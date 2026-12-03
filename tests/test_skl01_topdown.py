@@ -1,7 +1,7 @@
 """SKL-01 追加：topdown-blocking「俯視圖調度導演」上架驗收（讀真實 repo 檔）。
 
 - skill/分鏡前期/topdown-blocking/ 可被 _skill_dirs() 掃到；category=分鏡前期
-- 顯示名稱 俯視圖調度導演、slug topdown-blocking、v0.2.1、author REACH AI Video Studio（自有，無授權疑慮）
+- 顯示名稱 俯視圖調度導演、slug topdown-blocking、v0.2.2、author REACH AI Video Studio（自有，無授權疑慮）
 - cover.png 存在且 /api/skills/topdown-blocking/cover 可載入
 - scripts/blocking.py 為本地 CLI：Skill 掃描／列表／詳情不得執行任何腳本
 - 附帶測試：skill 目錄內 python -m unittest discover -s tests 全綠（子程序）
@@ -30,7 +30,7 @@ class TopdownBlockingTest(unittest.TestCase):
         m = json.loads((SKILL_DIR / "meta.json").read_text(encoding="utf-8"))
         self.assertEqual(m["cn_tc"], "俯視圖調度導演")
         self.assertEqual(m["cn_sc"], "俯视图调度导演")
-        self.assertEqual(m["version"], "0.2.1")
+        self.assertEqual(m["version"], "0.2.2")
         self.assertEqual(m["author"], "REACH AI Video Studio")
         for key in ("desc_tc", "desc_sc", "desc_en"):
             self.assertTrue(m.get(key), f"meta.json 缺 {key}")
@@ -39,8 +39,11 @@ class TopdownBlockingTest(unittest.TestCase):
         from app import _parse_frontmatter
         fm, _body = _parse_frontmatter((SKILL_DIR / "SKILL.md").read_text(encoding="utf-8"))
         self.assertEqual(fm["name"], "topdown-blocking")
-        self.assertEqual(fm["version"], "0.2.1")
-        self.assertEqual(fm["title"], "俯視圖調度導演")
+        # 0.2.2：官方 Skill 規格只允許頂層 name/description/metadata 等鍵
+        self.assertEqual(fm["metadata"]["version"], "0.2.2")
+        self.assertEqual(fm["metadata"]["title"], "俯視圖調度導演")
+        for key in ("version", "title", "namespace"):
+            self.assertNotIn(key, fm, f"{key} 須放在 metadata 下")
         self.assertEqual(fm["metadata"]["category"], "分鏡前期")
         self.assertEqual(fm["metadata"]["author"], "REACH AI Video Studio")
 
@@ -53,7 +56,7 @@ class TopdownBlockingTest(unittest.TestCase):
         self.assertEqual(row["cn"], "俯視圖調度導演")
         self.assertEqual(row["category"], "分鏡前期")
         self.assertEqual(row["cover"], "cover.png")
-        self.assertEqual(row["version"], "0.2.1")
+        self.assertEqual(row["version"], "0.2.2")
         with c.get("/api/skills/topdown-blocking/cover") as r:
             self.assertEqual(r.status_code, 200)
             self.assertEqual(r.mimetype, "image/png")
