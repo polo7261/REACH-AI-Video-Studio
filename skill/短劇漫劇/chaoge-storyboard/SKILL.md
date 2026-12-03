@@ -26,11 +26,11 @@ metadata:
 
 ## 工作方式
 
-收到源文字時，先閱讀 [references/workflow.md](references/workflow.md)，完成源文字體檢，並建立內部故事聖經、角色稱呼對映、情節節點賬本與連續性狀態。不要僅憑開頭概括長文字，也不要把原文分批、劇情拆集和逐鏡拆分混為一件事。
+收到源文字時，先閱讀 [workflow.md](./workflow.md)，完成源文字體檢，並建立內部故事聖經、角色稱呼對映、情節節點賬本與連續性狀態。不要僅憑開頭概括長文字，也不要把原文分批、劇情拆集和逐鏡拆分混為一件事。
 
-進入 S3 或使用者要求“分鏡、鏡頭表、可拍攝版本、交給AI導演”時，讀取 [references/storyboard-schema.md](references/storyboard-schema.md)。預設交付易複製的逐鏡塊；使用者說“表格”時改用分鏡表。
+進入 S3 或使用者要求“分鏡、鏡頭表、可拍攝版本、交給AI導演”時，讀取 [storyboard-schema.md](./storyboard-schema.md)。預設交付易複製的逐鏡塊；使用者說“表格”時改用分鏡表。
 
-交付任何完整批次前，讀取 [references/quality-control.md](references/quality-control.md) 並完成核驗。核驗預設只輸出簡潔摘要；使用者要求“詳細核驗/對照報告”時才展示逐節點證據。
+交付任何完整批次前，讀取 [quality-control.md](./quality-control.md) 並完成核驗。核驗預設只輸出簡潔摘要；使用者要求“詳細核驗/對照報告”時才展示逐節點證據。
 
 需要正式製作時長時，優先用後端估算工具（模組 `reach_video/services/chaoge_tools.py`，原 `scripts/estimate_timeline.py`）計算。臺詞與畫面通常同步發生，單鏡時長取二者較大值再加必要停頓，不得把全部臺詞時長與全部畫面時長機械相加。
 
