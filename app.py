@@ -2970,7 +2970,28 @@ def _skill_prompt(slug: str) -> str:
     m = re.match(r"^---\n(.*?)\n---\n\n", text, re.S)
     body = text[m.end():] if m else text
     name = info["meta"].get("cn_tc") or info["meta"].get("cn") or slug
-    return f"【本次指定 Skill：{name}（/{slug}）】以下是此 Skill 的完整工作規範，請嚴格遵循其流程、格式與風格要求：\n\n{body[:24000]}"
+    out = f"【本次指定 Skill：{name}（/{slug}）】以下是此 Skill 的完整工作規範，請嚴格遵循其流程、格式與風格要求：\n\n{body[:24000]}"
+    if not skill_access.can_view(g.get("user"), info["meta"]):  # SKL-02b：受限 Skill 加保密規則
+        out += "\n\n" + skill_access.NO_REVEAL
+    return out
+
+
+def _skill_guard(slug: str, reply: str) -> str:
+    """SKL-02b：受限 Skill 的回覆若大段照抄 Skill 全文 → 遮蔽該段（管理員不受限）。"""
+    info = _skill_dirs().get(slug) if slug else None
+    if not info or skill_access.can_view(g.get("user"), info["meta"]):
+        return reply
+    path = info["dir"] / "SKILL.md"
+    if not path.is_file():
+        return reply
+    texts = [path.read_text(encoding="utf-8")]
+    texts += [p.read_text(encoding="utf-8") for p in info["dir"].glob("*.md") if p.name != "SKILL.md"]
+    for body in texts:
+        reply, n = skill_access.redact_leak(reply, body)
+        if n:
+            app.logger.warning("SKL-02b redacted %d skill span(s) slug=%s user=%s", n, slug,
+                               (g.get("user") or {}).get("id"))
+    return reply
 
 
 def _canvas_brief(plan: dict) -> str:
@@ -3149,6 +3170,7 @@ def api_director_chat(pid: str, conv_id: str):
         reply = providers.chat(provider, model, messages, max_tokens=8000, timeout=300).strip()
     except ProviderError as exc:
         return jsonify(error=str(exc)[:300]), 502
+    reply = _skill_guard(settings["skill"], reply)  # SKL-02b
 
     with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
         try:
@@ -4099,6 +4121,7 @@ def api_wb_chat(pid: str, sid: str):
         reply = providers.chat(provider, model, messages, max_tokens=8000, timeout=300).strip()
     except ProviderError as exc:
         return jsonify(error=str(exc)[:300]), 502
+    reply = _skill_guard(ss.get("skill") or "", reply)  # SKL-02b
 
     parts = _wb_blocks(reply)
     ask = _wb_json(parts["ask"]) if parts.get("ask") else None
