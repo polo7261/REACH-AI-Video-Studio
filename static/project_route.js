@@ -13,7 +13,10 @@
     return p && p.creation_source === "studio" ? "projects" : "free";
   }
 
-  function projectHref(p) {
+  function projectHref(p, anon) {
+    // PUB-01：匿名（未登入）一律導專案頁唯讀檢視——工作區頁（canvas/workbench/director）
+    // 是登入後的工作區，匿名點 public 專案卡不該被彈去 /login。
+    if (anon) return `/studio?pid=${encodeURIComponent(p.id)}`;
     const pid = encodeURIComponent(p.id);
     if (p.workspace === "canvas") return `/canvas?pid=${pid}`;
     if (p.workspace === "workbench") {

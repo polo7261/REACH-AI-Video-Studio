@@ -40,6 +40,11 @@
         </div>
       </div>
       <div class="ws-actions">
+        <!-- PUB-01：公開瀏覽開關（僅 can_write 者顯示；狀態由 renderDetail 同步） -->
+        <label class="ghost small pub-toggle" id="pub-toggle" hidden>
+          <input type="checkbox" id="pub-switch" role="switch" aria-label="公開瀏覽">
+          <span id="pub-switch-label" data-i18n="pub.label">公開瀏覽</span>
+        </label>
         <button class="ghost small" id="btn-ai-script">AI 重寫分鏡</button>
       </div>
     </header>

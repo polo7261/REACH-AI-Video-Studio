@@ -77,6 +77,10 @@
       "home.recent": "最近專案", "home.empty": "還沒有專案，從上方輸入一句話開始。",
       "home.zoneProjects": "專案", "home.zoneFree": "自由創作",
       "home.zoneEmpty": "此區目前沒有專案。", "home.tagUnstarted": "未開始",
+      "home.tagReadonly": "唯讀",  // PUB-01：非成員的 public 專案
+      "pub.label": "公開瀏覽", "pub.on": "公開", "pub.off": "私密",
+      "pub.hint": "開啟後，未登入訪客可在此頁唯讀瀏覽本專案的影片與製作過程。",
+      "pub.changed": "已更新瀏覽權限",
       "wb.nextStep": "下一步：無限畫布 →", "wb.continueCanvas": "繼續在畫布製作",
       "home.chooseWs": "無法判定工作區，進入 Studio 後可選擇工作區",
       "src.workbench": "工作台", "src.canvas": "畫布", "src.director": "導演",
@@ -204,6 +208,10 @@
       "home.recent": "最近项目", "home.empty": "还没有项目，从上方输入一句话开始。",
       "home.zoneProjects": "项目", "home.zoneFree": "自由创作",
       "home.zoneEmpty": "此区目前没有项目。", "home.tagUnstarted": "未开始",
+      "home.tagReadonly": "只读",
+      "pub.label": "公开浏览", "pub.on": "公开", "pub.off": "私密",
+      "pub.hint": "开启后，未登录访客可在此页只读浏览本项目的影片与制作过程。",
+      "pub.changed": "已更新浏览权限",
       "wb.nextStep": "下一步：无限画布 →", "wb.continueCanvas": "继续在画布制作",
       "home.chooseWs": "无法判定工作区，进入 Studio 后可选择工作区",
       "src.workbench": "工作台", "src.canvas": "画布", "src.director": "导演",
@@ -332,6 +340,10 @@
       "home.recent": "Recent projects", "home.empty": "No projects yet — type an idea above to start.",
       "home.zoneProjects": "Projects", "home.zoneFree": "Freeform",
       "home.zoneEmpty": "No projects in this section yet.", "home.tagUnstarted": "Not started",
+      "home.tagReadonly": "Read-only",
+      "pub.label": "Public viewing", "pub.on": "Public", "pub.off": "Private",
+      "pub.hint": "When on, signed-out visitors can view this project's films and production process on this page, read-only.",
+      "pub.changed": "Viewing permission updated",
       "wb.nextStep": "Next: Canvas →", "wb.continueCanvas": "Continue on Canvas",
       "home.chooseWs": "Workspace unclear — open Studio to choose one",
       "src.workbench": "Workbench", "src.canvas": "Canvas", "src.director": "Director",
@@ -613,6 +625,7 @@
   // 用 globalThis 而非 window：project_route.js 的 UMD 掛在 globalThis；vm 假環境兩者不同。
   const route = globalThis.REACH_PROJECT_ROUTE;
   window.REACH = { t, get lang() { return lang; }, onLang(fn) { listeners.push(fn); }, showAuth,
+    user: (typeof window.REACH_USER === "number" ? window.REACH_USER : null),  // PUB-01：匿名判定
     projectHref: route.projectHref, projectZone: route.projectZone, sourceLabel: (p) => route.sourceLabel(p, t) };
   applyLang();
   // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。

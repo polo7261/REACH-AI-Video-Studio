@@ -99,6 +99,7 @@
   </div>
 </div>
 <script src="{{ asset('project_route.js') }}"></script>
+<script>window.REACH_USER = {{ (g.user.id if g.user else None) | tojson }};</script>
 <script src="{{ asset('shell.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>

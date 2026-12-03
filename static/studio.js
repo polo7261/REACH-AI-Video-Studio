@@ -95,11 +95,13 @@
     // workspace=unknown（§2 rule 7）加「選擇工作區」提示（title）
     const unknown = p.workspace === "unknown" ? ` title="${esc(t("home.chooseWs"))}"` : "";
     const tag = p.creation_source === "studio" ? "" : ` <span class="chip warn proj-zone-tag">${esc(window.REACH.sourceLabel(p))}</span>`;
+    // PUB-01：非本人工作區的 public 專案（role=None，含匿名）→ 唯讀標示
+    const ro = p.visibility === "public" && !p.role ? ` <span class="chip proj-zone-tag">${esc(t("home.tagReadonly"))}</span>` : "";
     return `<article class="proj-card" role="button" tabindex="0" data-pid="${esc(p.id)}" aria-label="開啟專案 ${esc(p.title)}"${unknown}>
       <span class="proj-cover">${coverHtml(p)}</span>
       <span class="proj-body">
         <b class="proj-title">${esc(p.title || "未命名專案")}</b>
-        <span class="proj-meta muted">${esc(p.style || "—")} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡${tag}</span>
+        <span class="proj-meta muted">${esc(p.style || "—")} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡${tag}${ro}</span>
         <progress class="proj-progress" value="${done}" max="${total}" aria-label="完成 ${done}/${total} 鏡"></progress>
         <span class="proj-foot">
           <span class="muted">${p.images} 圖 · ${p.videos} 片 · 完成 ${done}/${total}</span>
@@ -155,6 +157,8 @@
     grid.querySelectorAll(".proj-card").forEach((el) => {
       const open = () => {
         const p = list.find((x) => x.id === el.dataset.pid);
+        // PUB-01：匿名一律導專案頁唯讀檢視（工作區頁需登入）
+        if (!window.REACH.user) { location.href = window.REACH.projectHref(p, true); return; }
         // studio 專案留在本頁細節；其他來源依決策表導向對應工作區
         if (p && p.workspace && p.workspace !== "studio") location.href = window.REACH.projectHref(p);
         else openProject(el.dataset.pid);
@@ -216,7 +220,7 @@
       const data = await api(`/api/projects/${pid}`);
       state.pid = pid;
       state.plan = data.plan;
-      renderDetail(data.plan, data.timeline);
+      renderDetail(data.plan, data.timeline, !!data.can_write);
       renderFlow(data.plan);
       renderModelBar(data.plan);
       $("#narration-text").value = data.plan.narration || "";
@@ -316,12 +320,20 @@
     finally { btn.disabled = false; btn.textContent = "② 生成劇本與分鏡"; }
   }
 
-  function renderDetail(plan, timeline) {
+  function renderDetail(plan, timeline, canWrite = true) {
     $("#d-title").textContent = plan.title;
     $("#d-meta").textContent = `${plan.style} · ${plan.ratio} · ${plan.duration_seconds}s · ${plan.shots.length} 鏡`;
     const ready = plan.shots.filter((s) => s.status === "video_ready").length;
     $("#d-status").textContent = `完成 ${ready}/${plan.shots.length} 鏡`;
     $("#timeline").innerHTML = timeline.map((t) => `<div class="${esc(t.status)}" title="${esc(t.shot_id)} · ${esc(t.camera)}"></div>`).join("");
+    // PUB-01：公開瀏覽開關——僅對有 write 權限者顯示；狀態每次 render 依 plan 同步
+    const pt = $("#pub-toggle");
+    if (pt) {
+      pt.hidden = !canWrite;
+      pt.title = t("pub.hint");
+      $("#pub-switch").checked = plan.visibility === "public";
+      $("#pub-switch-label").textContent = t("pub.label");
+    }
 
     const cams = ["locked", "pan", "tilt", "dolly_in", "dolly_out", "tracking", "crane", "orbit_180", "orbit_360", "bullet_time", "dolly_zoom", "whip_pan", "pov", "handheld", "drone"];
     $("#shots").innerHTML = plan.shots.map((s) => `
@@ -492,6 +504,21 @@
   $("#btn-script").addEventListener("click", expandScript);
   $("#btn-tts").addEventListener("click", tts);
   $("#btn-ai-script").addEventListener("click", aiScript);
+
+  // PUB-01：公開瀏覽開關——監聽只在模組載入掛一次（renderDetail 會重複執行，只同步狀態）。
+  // 失敗（含登入牆取消）→ 回復開關原狀，plan 不落在不一致狀態。
+  $("#pub-switch").addEventListener("change", async (e) => {
+    const on = e.target.checked;
+    try {
+      await api(`/api/projects/${state.pid}/visibility`,
+                { method: "PUT", body: JSON.stringify({ visibility: on ? "public" : "private" }) });
+      if (state.plan) state.plan.visibility = on ? "public" : "private";
+      toast(t("pub.changed"));
+    } catch (err) {
+      e.target.checked = !on;
+      toast(err.message, true);
+    }
+  });
 
   window.addEventListener("popstate", () => {
     const pid = new URLSearchParams(location.search).get("pid");

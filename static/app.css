@@ -201,6 +201,9 @@ h2.sec { color: var(--fg); font-size: 15px; letter-spacing: 0; margin: 26px 0 12
 .rmeta b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* F1-a：首頁兩區的來源小標籤（工作台／畫布／導演／未開始） */
 .rzone-tag { align-self: flex-start; font-size: 10px; }
+/* PUB-01：專案頁「公開瀏覽」開關（ghost 按鈕外觀的 label＋checkbox） */
+.pub-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.pub-toggle input { margin: 0; accent-color: var(--accent); cursor: pointer; }
 /* 素材庫 */
 .asset-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .asset { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }

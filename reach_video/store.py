@@ -275,12 +275,17 @@ def save_project(plan: dict, ownership: bool = False, create: bool = False) -> d
     return plan
 
 
-def load_project(pid: str) -> dict:
+def load_project(pid: str, persist_migration: bool = True) -> dict:
+    """r1 P2：``persist_migration=False`` 為唯讀載入路徑——記憶體內補齊遷移欄位
+    （呼叫端拿到的 plan 形狀與落盤版一致），但不寫回專案檔（匿名／非成員唯讀、
+    其他無寫入意圖的讀取路徑用）。"""
     path = PROJECTS / f"{_safe(pid)}.json"
     if not path.is_file():
         raise FileNotFoundError(pid)
     plan = json.loads(path.read_text(encoding="utf-8"))
     if _migrate_plan(plan):
+        if not persist_migration:
+            return plan
         # 需要遷移：在寫入鎖內重新讀取再遷移，避免並發遷移互相覆寫、shot_id 漂移。
         with project_lock(plan.get("id") or pid):
             fresh = json.loads(path.read_text(encoding="utf-8"))
@@ -291,6 +296,15 @@ def load_project(pid: str) -> dict:
 
 
 CREATION_SOURCES = ("studio", "workbench", "director", "canvas")
+
+# PUB-01：專案可見性。缺欄位／非法值一律視為 private（向下相容，不搬家、不惰性遷移）。
+VISIBILITIES = ("private", "public")
+
+
+def project_visibility(plan: dict) -> str:
+    """專案可見性（唯讀推斷，不寫回專案檔）：明確 visibility 優先，缺欄位＝private。"""
+    v = (plan or {}).get("visibility")
+    return v if v in VISIBILITIES else "private"
 
 
 def canvas_has_content(plan: dict) -> bool:
@@ -526,6 +540,7 @@ def list_projects() -> list[dict]:
                 "created_at": plan.get("created_at"),
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
                 "creation_source": project_creation_source(plan),
+                "visibility": project_visibility(plan),  # PUB-01：唯讀標示／匿名過濾用
                 "canvas_has_content": canvas_has_content(plan),
                 "shots": unified_shots,
                 "wb": len(_wb_sessions(plan)),  # 正規化後計數（r2 finding：原始 sessions 可能非 dict）

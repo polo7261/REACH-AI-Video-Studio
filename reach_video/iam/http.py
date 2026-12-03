@@ -90,6 +90,10 @@ PRIVATE_PAGES = ("/studio", "/assets", "/canvas", "/workbench", "/director")
 LOGIN_PREFIXES = ("/media/",)
 LOGIN_WINDOW, LOGIN_MAX = 60.0, 20  # 每 IP 每分鐘最多 20 次登入／兌換嘗試
 REGISTER_MAX = 5  # 每 IP 每分鐘最多 5 次註冊
+# PUB-01：匿名唯讀速率限制（public 專案的列表／詳情／媒體檔／專案頁）。
+# 每 IP 每分鐘上限；環境變數可調（測試直接 patch 模組屬性）。
+PUB_READ_WINDOW = 60.0
+PUB_READ_MAX = int(os.environ.get("PUB_READ_MAX", "120"))
 
 bp = Blueprint("iam", __name__)
 _attempts: dict[str, deque] = defaultdict(deque)
@@ -115,13 +119,13 @@ def _admin_only(path: str, method: str) -> bool:
     return False
 
 
-def _rate_limited(key: str, limit: int = LOGIN_MAX) -> bool:
+def _rate_limited(key: str, limit: int = LOGIN_MAX, window: float = LOGIN_WINDOW) -> bool:
     now = time.monotonic()
     if len(_attempts) > 10000:  # 避免大量來源位址緩慢吃記憶體
-        for k in [k for k, v in _attempts.items() if not v or now - v[-1] > LOGIN_WINDOW]:
+        for k in [k for k, v in _attempts.items() if not v or now - v[-1] > window]:
             del _attempts[k]
     q = _attempts[key]
-    while q and now - q[0] > LOGIN_WINDOW:
+    while q and now - q[0] > window:
         q.popleft()
     if len(q) >= limit:
         return True
@@ -176,6 +180,36 @@ def _secure_cookie() -> bool:
 
 def _private_page(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in PRIVATE_PAGES)
+
+
+# PUB-01：匿名唯讀（public 專案）的 API 路徑——列表／詳情／專案媒體檔（GET/HEAD）。
+# /media/director/<dp_id>/…（dp_id 非 10 碼 hex）不匹配 → 對匿名維持登入牆；
+# 可見性不在本層判定：放行後由 app._ws_enforce 以專案現值驗（非 public 一律 404 不洩漏）。
+_ANON_API_RES = (
+    re.compile(r"^/api/projects$"),
+    re.compile(r"^/api/projects/[^/]+$"),
+    re.compile(r"^/media/[a-f0-9]{10}/[^/]+$"),
+)
+
+# app.py 於模組載入後注入 `_pid_is_public(pid)`（唯讀檔查；避免 http→app 循環匯入）。
+PUBLIC_PROJECT_CHECK = None
+
+
+def _anon_public_page(path: str, method: str) -> bool:
+    """/studio?pid=<public> 專案頁：匿名可唯讀瀏覽 public 專案（其餘頁面照舊登入牆）。"""
+    if path != "/studio" or method not in SAFE_METHODS or PUBLIC_PROJECT_CHECK is None:
+        return False
+    pid = request.args.get("pid")
+    if not pid:
+        return False
+    try:
+        return bool(PUBLIC_PROJECT_CHECK(pid))
+    except Exception:
+        return False
+
+
+def _anon_read_allowed(path: str, method: str) -> bool:
+    return any(rx.fullmatch(path) for rx in _ANON_API_RES) or _anon_public_page(path, method)
 
 
 def gate():
@@ -234,9 +268,20 @@ def gate():
             return _deny(403, "權限不足：需要管理員")
         return None
     if not user:
+        # PUB-01：匿名唯讀——public 專案的列表／詳情／媒體檔 GET＋/studio?pid 專案頁；
+        # 每 IP 每分鐘 PUB_READ_MAX 次速率限制（超量 429）。可見性由 _ws_enforce／handler
+        # 以專案現值驗（非 public 一律 404，不洩漏存在）。
+        if request.method in SAFE_METHODS and _anon_read_allowed(path, request.method):
+            if _rate_limited(f"pubread:{_ip()}", PUB_READ_MAX, PUB_READ_WINDOW):
+                return _deny(429, "嘗試次數過多，請稍後再試")
+            return None
         if path.startswith("/api/"):
             return _deny(401, "請先登入")
         if path.startswith(LOGIN_PREFIXES) or _private_page(path):
+            # PUB-01：匿名打 /media/ 但不符合 public 檔案形（路徑穿越、director 媒體）
+            # → 404（與 handler 404 語義一致，不導 /login 教育攻擊者）；頁面照舊 302 /login。
+            if path.startswith("/media/"):
+                return _deny(404, "not_found")
             return _deny(401, "請先登入")
     return None
 
@@ -268,6 +313,12 @@ def harden(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     if request.path == "/login" or request.path.startswith("/api/auth/"):
         resp.headers["Cache-Control"] = "no-store"
+    # r1 P2：專案列表／詳情／媒體檔——回應隨請求者（成員角色／allowlist／可見性）不同，
+    # 不得被瀏覽器或中間層共享快取。
+    if request.path == "/api/projects" or request.path.startswith("/api/projects/") \
+            or request.path.startswith("/media/"):
+        resp.headers["Cache-Control"] = "private, no-store"
+        resp.headers["Vary"] = "Cookie, Authorization"
     return resp
 
 
