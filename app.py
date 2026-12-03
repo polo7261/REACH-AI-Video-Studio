@@ -396,6 +396,48 @@ def page_skills():
     return render_template("skills.html")
 
 
+_FM_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_\-]*):(.*)$")
+
+
+def _fm_scalar(raw: str):
+    """frontmatter 純量：剝外層雙引號＋最少轉義（\"→\"、\\\\→\\）；其餘原樣。"""
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+        body = s[1:-1]
+        return body.replace('\\"', '"').replace("\\\\", "\\")
+    if len(s) >= 2 and s[0] == "'" and s[-1] == "'":
+        return s[1:-1].replace("''", "'")
+    return s
+
+
+def _parse_frontmatter(text: str) -> tuple[dict, str]:
+    """SKL-01 追加 BUG-1：解析 YAML frontmatter——LF／CRLF／BOM 都吃；回
+    (鍵值 dict, frontmatter 結束後的內文)。支援一層巢狀（metadata.category 等）；
+    無 frontmatter 或解析失敗 → ({}, 原文)（不猜、不擋瀏覽）。"""
+    t = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    m = re.match(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", t, re.S)
+    if not m:
+        return {}, text
+    fm: dict = {}
+    cur = None  # 目前巢狀容器
+    for line in m.group(1).split("\n"):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indented = line.startswith(("  ", "\t"))
+        km = _FM_KEY_RE.match(line.lstrip())
+        if not km:
+            continue  # 不認得的行（多行純量殘留等）略過，不炸瀏覽
+        key, val = km.group(1), km.group(2).strip()
+        if indented and cur is not None:
+            cur[key] = _fm_scalar(val)
+        elif val == "":
+            cur = fm.setdefault(key, {})
+        else:
+            cur = None
+            fm[key] = _fm_scalar(val)
+    return fm, t[m.end():].lstrip("\n")
+
+
 def _skill_dirs() -> dict[str, dict]:
     """slug -> {meta, dir, category}，結構 skill/<分類>/<slug>/。"""
     out: dict[str, dict] = {}
@@ -425,8 +467,8 @@ def api_skills_list():
         if not sk.is_file():
             continue
         text = sk.read_text(encoding="utf-8")
-        m = re.match(r"^---\n(.*?)\n---\n\n", text, re.S)
-        dm = re.search(r'description: "(.*)"', fm := (m.group(1) if m else ""))
+        fm, _body = _parse_frontmatter(text)  # BUG-1：YAML 解析（LF／CRLF／BOM）
+        meta_cat = fm.get("metadata").get("category") if isinstance(fm.get("metadata"), dict) else ""
         cover = next(
             (
                 f"cover{ext}"
@@ -438,12 +480,14 @@ def api_skills_list():
         items.append(
             {
                 "slug": slug,
-                "category": info["category"],
+                "name": fm.get("name") or slug,  # BUG-2：單一事實來源＝frontmatter name
+                "name_mismatch": bool(fm.get("name") and fm.get("name") != slug),
+                "category": meta_cat or info["category"],  # 類別：frontmatter metadata.category 優先
                 "cn": meta.get("cn_tc") or meta.get("cn") or slug,
                 "cn_sc": meta.get("cn_sc") or "",
-                "version": meta.get("version"),
+                "version": meta.get("version") or fm.get("version"),
                 "description": {
-                    "tc": meta.get("desc_tc") or (dm.group(1) if dm else ""),
+                    "tc": meta.get("desc_tc") or (fm.get("description") or ""),
                     "sc": meta.get("desc_sc") or meta.get("description") or "",
                     "en": meta.get("desc_en") or "",
                 },
@@ -477,12 +521,14 @@ def api_skill_detail(slug: str):
     if not path.is_file():  # 缺翻譯時退回繁中
         path = info["dir"] / "SKILL.md"
     text = path.read_text(encoding="utf-8")
-    m = re.match(r"^---\n(.*?)\n---\n\n", text, re.S)
+    fm, body = _parse_frontmatter(text)  # BUG-1：YAML 解析（LF／CRLF／BOM），鍵值回傳
     return jsonify(
         slug=slug,
         lang=lang,
-        frontmatter=m.group(1) if m else "",
-        markdown=text[m.end():] if m else text,
+        name=fm.get("name") or slug,  # BUG-2：單一事實來源＝frontmatter name
+        name_mismatch=bool(fm.get("name") and fm.get("name") != slug),
+        frontmatter=fm,
+        markdown=body,
     )
 
 

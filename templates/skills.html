@@ -70,6 +70,8 @@
 .skd-extra h2 { color: var(--warn); }
 .skd-fmt { margin: 12px 0; padding: 8px 12px; background: var(--panel-2); border-radius: var(--radius); font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); white-space: pre-wrap; display: none; }
 .skd-fmt.open { display: block; }
+.skd-fmt table { white-space: normal; }
+.skd-warn { margin: 8px 0; padding: 6px 10px; border: 1px solid var(--warning, #c90); border-radius: var(--radius); font-size: 12px; color: var(--warning, #c90); }
 .skp-box { position: relative; }
 .skp-tools { display: flex; align-items: center; gap: 2px; }
 .skp-tb { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: .12s; }
@@ -164,9 +166,9 @@
 (()=>{
 const LMAP={'zh-Hant':'tc','zh-Hans':'sc','en':'en'};
 const I18N={
-  tc:{hero:'一個 Skill，一部作品',ph:'輸入你的創作靈感，或從下方挑選一個 Skill 開始',hint:'⌘ + Enter 開啟 Skill 工作台',all:'全部',fav:'收藏',search:'搜尋 Skill',use:'使用此 Skill',empty:'沒有符合的 Skill',fm:'顯示／隱藏 frontmatter',extra:'附屬檔',loading:'載入中…',skill:'Skill',mdl:'選擇模型',img:'圖片',vid:'影片',st:{ok:'可用',untested:'未實測',license:'授權'},mode:'生成模式',man:'手動生成',manD:'AI 會在每次生成前詢問',aut:'自動生成',autD:'AI 直接呼叫模型生成',gen:'通用',mine:'我的',mineE:'尚未建立自己的 Skill',allBtn:'全部',none:'沒有可用的模型'},
-  sc:{hero:'一个 Skill，一部作品',ph:'输入你的创作灵感，或从下方挑选一个 Skill 开始',hint:'⌘ + Enter 打开 Skill 工作台',all:'全部',fav:'收藏',search:'搜索 Skill',use:'使用此 Skill',empty:'没有符合的 Skill',fm:'显示／隐藏 frontmatter',extra:'附属文件',loading:'加载中…',skill:'Skill',mdl:'选择模型',img:'图片',vid:'视频',st:{ok:'可用',untested:'未实测',license:'授权'},mode:'生成模式',man:'手动生成',manD:'AI 会在每次生成前询问',aut:'自动生成',autD:'AI 直接调用模型生成',gen:'通用',mine:'我的',mineE:'尚未创建自己的 Skill',allBtn:'全部',none:'没有可用的模型'},
-  en:{hero:'One Skill, One Film',ph:'Describe your idea, or pick a Skill below to start',hint:'⌘ + Enter to open Skill Workbench',all:'All',fav:'Saved',search:'Search Skills',use:'Use this Skill',empty:'No matching Skills',fm:'Show / hide frontmatter',extra:'Attachment',loading:'Loading…',skill:'Skill',mdl:'Select model',img:'Image',vid:'Video',st:{ok:'Ready',untested:'Untested',license:'License'},mode:'Generation',man:'Manual',manD:'AI asks before each generation',aut:'Auto',autD:'AI generates directly',gen:'General',mine:'Mine',mineE:'No custom Skills yet',allBtn:'All',none:'No models available'}
+  tc:{hero:'一個 Skill，一部作品',ph:'輸入你的創作靈感，或從下方挑選一個 Skill 開始',hint:'⌘ + Enter 開啟 Skill 工作台',all:'全部',fav:'收藏',search:'搜尋 Skill',use:'使用此 Skill',empty:'沒有符合的 Skill',fm:'顯示／隱藏 frontmatter',fmMismatch:'名稱不一致（匯入來源與目錄 slug 不同）',extra:'附屬檔',loading:'載入中…',skill:'Skill',mdl:'選擇模型',img:'圖片',vid:'影片',st:{ok:'可用',untested:'未實測',license:'授權'},mode:'生成模式',man:'手動生成',manD:'AI 會在每次生成前詢問',aut:'自動生成',autD:'AI 直接呼叫模型生成',gen:'通用',mine:'我的',mineE:'尚未建立自己的 Skill',allBtn:'全部',none:'沒有可用的模型'},
+  sc:{hero:'一个 Skill，一部作品',ph:'输入你的创作灵感，或从下方挑选一个 Skill 开始',hint:'⌘ + Enter 打开 Skill 工作台',all:'全部',fav:'收藏',search:'搜索 Skill',use:'使用此 Skill',empty:'没有符合的 Skill',fm:'显示／隐藏 frontmatter',fmMismatch:'名称不一致（导入来源与目录 slug 不同）',extra:'附属文件',loading:'加载中…',skill:'Skill',mdl:'选择模型',img:'图片',vid:'视频',st:{ok:'可用',untested:'未实测',license:'授权'},mode:'生成模式',man:'手动生成',manD:'AI 会在每次生成前询问',aut:'自动生成',autD:'AI 直接调用模型生成',gen:'通用',mine:'我的',mineE:'尚未创建自己的 Skill',allBtn:'全部',none:'没有可用的模型'},
+  en:{hero:'One Skill, One Film',ph:'Describe your idea, or pick a Skill below to start',hint:'⌘ + Enter to open Skill Workbench',all:'All',fav:'Saved',search:'Search Skills',use:'Use this Skill',empty:'No matching Skills',fm:'Show / hide frontmatter',fmMismatch:'Name mismatch (source name ≠ directory slug)',extra:'Attachment',loading:'Loading…',skill:'Skill',mdl:'Select model',img:'Image',vid:'Video',st:{ok:'Ready',untested:'Untested',license:'License'},mode:'Generation',man:'Manual',manD:'AI asks before each generation',aut:'Auto',autD:'AI generates directly',gen:'General',mine:'Mine',mineE:'No custom Skills yet',allBtn:'All',none:'No models available'}
 };
 const CAT={'MV音樂':['MV音乐','Music Video'],'分鏡前期':['分镜前期','Storyboard'],'劇本喜劇':['剧本喜剧','Script & Comedy'],'動畫動漫':['动画动漫','Animation'],'廣告TVC':['广告TVC','Commercial'],'旅拍生活':['旅拍生活','Travel & Life'],'短劇漫劇':['短剧漫剧','Short Drama'],'自媒體口播':['自媒体口播','Creator Talk'],'視覺風格':['视觉风格','Visual Style'],'遊戲運動':['游戏运动','Game & Sport'],'電商帶貨':['电商带货','E-commerce'],'電影美學':['电影美学','Film Aesthetics']};
 const $=id=>document.getElementById(id);
@@ -232,10 +234,16 @@ async function open(i){
   $('drawer').classList.add('open');$('mask').classList.add('open');$('drawer').setAttribute('aria-hidden','false');
   b.innerHTML='<div class="skd-desc">'+esc(T('loading'))+'</div>';b.scrollTop=0;
   const d=await (await fetch('/api/skills/'+s.slug+'?lang='+LANG)).json();
-  let h='<h1>'+esc(title(s))+' <small style="color:var(--muted);font-size:12px">'+esc(catName(s.category))+' · '+esc(s.slug)+' · v'+esc(s.version||'?')+'</small></h1>';
+  let h='<h1>'+esc(title(s))+' <small style="color:var(--muted);font-size:12px">'+esc(catName(s.category))+' · '+esc(d.name||s.slug)+' · v'+esc(s.version||'?')+'</small></h1>';
   h+='<div class="skd-desc">'+esc(desc(s))+'</div>';
   if(s.cover)h+='<img src="'+cover(s)+'" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:16px" onerror="this.style.display=\'none\'">';
-  h+='<div class="skd-fmt" id="fm">'+esc(d.frontmatter)+'</div><div style="margin:8px 0"><a href="javascript:void(0)" onclick="document.getElementById(\'fm\').classList.toggle(\'open\')" style="color:var(--muted);font-size:12px">'+esc(T('fm'))+'</a></div>';
+  const fm=d.frontmatter||{};
+  const rows=Object.entries(fm).flatMap(([k,v])=>(v&&typeof v==='object')?Object.entries(v).map(([k2,v2])=>[k+'.'+k2,String(v2)]):[[k,String(v)]]);
+  h+='<div class="skd-fmt" id="fm"><table style="border-collapse:collapse;width:100%">'
+    +rows.map(([k,v])=>'<tr><th style="text-align:left;padding:2px 10px 2px 0;white-space:nowrap;vertical-align:top;color:var(--muted)">'+esc(k)+'</th><td style="padding:2px 0;word-break:break-all">'+esc(v)+'</td></tr>').join('')
+    +'</table></div>'
+    +(d.name_mismatch?'<div class="skd-warn">⚠ '+esc(T('fmMismatch'))+'：frontmatter name「'+esc(d.name)+'」≠ slug「'+esc(s.slug)+'」</div>':'')
+    +'<div style="margin:8px 0"><a href="javascript:void(0)" onclick="document.getElementById(\'fm\').classList.toggle(\'open\')" style="color:var(--muted);font-size:12px">'+esc(T('fm'))+'</a></div>';
   h+=md(d.markdown);
   for(const e of (s.extras||[])){
     const ed=await (await fetch('/api/skills/'+s.slug+'/'+e+'?lang='+LANG)).json();

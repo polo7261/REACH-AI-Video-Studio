@@ -1,0 +1,2390 @@
+diff --git a/app.py b/app.py
+index cf909da..6b310a4 100644
+--- a/app.py
++++ b/app.py
+@@ -4269,6 +4269,26 @@ def api_director_turn_apply(dp_id: str, conv_id: str, turn_id: str):
+     return jsonify(out)
+ 
+ 
++# ------------------------------------------------------------------ SKL-01：S3 分鏡匯入
++@app.post("/api/director/projects/<dp_id>/storyboard-import")
++@ws.requires("director:write", token_scopes=("director:write",))
++def api_director_storyboard_import(dp_id: str):
++    """chaoge-storyboard S3 逐鏡塊／分鏡表 → proposal → apply 流程匯入（SKL-01）。
++
++    body：{"proposal_text"|"proposal", "title"?, "expected_revision"?, "dry_run"?}；
++    dp_id="new" 建新導演專案（個人工作區）。解析失敗 422；revision/內容衝突 409（零寫入）。
++    """
++    body = request.get_json(silent=True) or {}
++    out = svc_director.import_storyboard(
++        _director_principal(), dp_id,
++        proposal_text=body.get("proposal_text"),
++        proposal=body.get("proposal") if isinstance(body.get("proposal"), dict) else None,
++        expected_revision=body.get("expected_revision"),
++        dry_run=bool(body.get("dry_run")),
++        title=str(body.get("title") or ""))
++    return jsonify(out)
++
++
+ # ------------------------------------------------------------------ M3：歷史／diff／事實／Skill stale
+ @app.get("/api/director/projects/<dp_id>/history/<entity_type>/<entity_id>")
+ @ws.requires("director:read", token_scopes=("director:read",))
+diff --git a/docs/audit/2026-12-03_skl01_done.md b/docs/audit/2026-12-03_skl01_done.md
+new file mode 100644
+index 0000000..bc1889d
+--- /dev/null
++++ b/docs/audit/2026-12-03_skl01_done.md
+@@ -0,0 +1,68 @@
++# SKL-01：外部 skill「chaoge-storyboard」納入 Skill 庫＋S3 分鏡匯入 M3 導演 — done.md
++
++2026-12-03。分支 `feat/skl-01-chaoge-storyboard`（自 main@9db8eed＝origin/main）。範圍：skill 庫檔案、scripts 模組化、S3→M3 proposal 轉換器與匯入（REST＋UI 入口）；不 push、不 merge。
++本檔依工單指定路徑 `docs/audit/2026-12-03_skl01_done.md`（初版在 repo 根 done.md，工單對齊時搬移）。
++
++## 授權狀態（工單派工前置條件）
++
++- 來源目錄（實際路徑 `~/Downloads/AI 制作/【Libtv系统教程】剧本到成片全流程/相关Skill/chaoge-storyboard`；工單寫 `~/Downloads/AI 制作/chaoge-storyboard`，該頂層路徑不存在）**無 LICENSE／版權／授權聲明**，僅 metadata `author: 超级AI客`。
++- → 依工單 fallback：meta.json 增 `license` 欄、SKILL.md 頭部註記「**僅供內部使用，Skill 庫標為私有**」；正式對外前需向原作者確認二次散布與修改授權。
++- `topdown-blocking.zip`（工單「可同場加入」）**未納入**：同樣未確認授權，且工單列為選配——待裁決。
++
++## 來源與去向（對照表）
++
++| 來源（`~/Downloads/AI 制作/…/相关Skill/chaoge-storyboard`） | 去向 |
++|---|---|
++| `SKILL.md`（frontmatter name/description/metadata author=超级AI客 v1.1.0） | `skill/短劇漫劇/chaoge-storyboard/SKILL.md`（繁中化＋「本環境接線」註記，沿 `ai-short-drama-flow` 的本環境適配慣例）＋ `SKILL.zh-Hans.md`（簡中，僅接線路徑修正，其餘保真） |
++| `references/workflow.md` | 頂層 `workflow.md`（tc）＋ `workflow.zh-Hans.md`（sc） |
++| `references/storyboard-schema.md` | 頂層 `storyboard-schema.md`（tc）＋ sc 版 |
++| `references/quality-control.md` | 頂層 `quality-control.md`（tc）＋ sc 版 |
++| `scripts/analyze_source.py` | `reach_video/services/chaoge_tools.py::analyze/classify`（邏輯原樣、純計算、無 I/O）＋單元測試 |
++| `scripts/estimate_timeline.py` | 同模組 `estimate/estimate_shot`；**加法**：>8s 拆鏡告警（`should_split`／`summary.long_shots`／`summary.warnings`；=8s 不告警）＋單元測試 |
++| `agents/openai.yaml` | `meta.json`（`cn_tc`＝超哥分鏡劇本、`desc_tc`、`default_prompt`、`author`、`version`="1.1.0"、`allow_implicit_invocation` 註記保留） |
++
++- REACH Skill 庫格式約束（`app.py:360-486`）：掃描必須 `meta.json`、slug `[a-z0-9\-]+`、extras＝頂層非 SKILL*.md（`lang=tc|sc|en` 退回）→ 參考資料放頂層 md，無 `references/` 子目錄先例。
++- 繁中化：OpenCC `s2twp`＋影視用語補刀（橫屏→橫式、豎屏→直式）；簡中版保留原文。
++- 分類掛 `短劇漫劇`（`分鏡前期` 為備選——待裁決）。
++
++## 匯入接線（S3 → M3 directorv3）
++
++- 轉換器 `reach_video/services/storyboard_import.py`（純函式）：
++  - 雙格式：S3 逐鏡塊（`【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】`＋`【場景】【畫面】【表演】【台詞/VO】【聲音】【銜接】【資產】`；簡繁欄位名同收）與分鏡表（markdown 表，表頭欄位模糊對位；`人物/场景资产` 欄先於 `场景` 判定）。
++  - id 預簽（`sh_/chr_/scn_`＋12hex，符合 production-package pattern）；跨鏡同名資產共用同 id → shot 的 `character_ids[]`／`scene_id` 落到同批建立的角色／場景實體（名稱去重、不重複建立）。
++  - `LOCK`（行尾／獨立欄／`🔒`）→ `camera.locked=true`＋描述前綴`【LOCK】`（接力版契約：技術欄位僅建議、LOCK 不被靜默改寫——導演側重構責任既有 M3 流程）。
++  - 時長 → 有理數字串（3.5s → `"7/2"`，`Fraction`，≤32 字元）；`【場景】地點 - 時段` → scene `location`/`time_of_day`；內容簡→繁（OpenCC；未安裝時原樣、不視為錯誤）。
++  - 無結構可解析 → `StoryboardParseError`（服務層轉 422 `invalid_storyboard`）。
++- 服務層 `director.import_storyboard()`（`director.py`）：
++  - dp_id="new" → 建新導演專案（個人工作區；dry_run 預覽**不**建專案）；既有專案需 `expected_revision`（缺 400、不符 409，同 package 匯入慣例）。
++  - 套用與 chat apply 共用原語：抽出 `_apply_proposal_entities()`（apply_proposal 重構呼叫，行為不變）；schema 驗證 422（`_validate_proposal_blocks`）、衝突 409 零寫入（`_import_entity_conflicts`：提案自帶 entity `revision`＝base，不符即 `revision_conflict`；無帶 revision 以鎖內現值為 base——無競態窗）、逐實體 `_push_history` 快照（可 restore：既有 entity_history/diff）、原子 save。
++  - 順序（I4）：既有專案**授權先於解析**——非成員 404，不得先 422（矩陣實測回歸抓到後修正）。
++  - 收據記 `dp["import_receipts"]`（package 匯入同欄位；`source: "chaoge_storyboard"`）。
++- REST：`POST /api/director/projects/<dp_id>/storyboard-import`，政策 `director:write`（`app.py`）；body `{"proposal_text"|"proposal", "title"?, "expected_revision"?, "dry_run"?}`。
++- UI（`templates/director3.html`＋`static/director3.js`）：列表頁與工作區側欄各一「匯入 S3 分鏡」→ 對話框貼文 →「解析預覽」（dry_run：計數＋衝突）→「套用匯入」→ 新專案跳轉／既有專案刷新；409 以 toast 顯示訊息。i18n 三語（`shell.js` dv3.importSb/dv3.sb*）。
++- MCP 入口（盤點）：既有 `director_import_package`／`director_import_markdown`（reach_mcp/server.py:143-169）走 package 路徑；本 proposal-apply 路徑僅 REST＋UI——MCP 工具未加（待裁決）。
++
++## 測試證據（紅燈先行；隔離 DB `reach_iam_test@127.0.0.1:55440`）
++
++- 新增：`tests/test_skl01_chaoge_tools.py`（13 案：五級門禁邊界 2999/3000/12001/20001/50001、章節門禁、有效字元統計、max 不相加、0.1s 進位、轉場加總、>8s 告警、參數驗證）、`tests/test_skl01_storyboard_import.py`（14 案：雙格式解析、LOCK、資產對應去重、id pattern、schema 驗證、新專案/既有專案/expected_revision 409 零寫入/實體衝突 409 零寫入/history restore/dry_run/422/非成員 404/REST 路由）、`tests/test_skl01_skill_entry.py`（7 案：_skill_dirs 掃描、meta.json 欄位、frontmatter、繁中化抽查無殘留簡體、sc 版與三支參考檔、extras 形狀）。
++- 矩陣：`test_authz_matrix.py` 補路由 body fixture（最小合法逐鏡塊；B/A 2xx 成功分支、C 403、D 404）與路由總數 pin 139→140（M3 17→18 條）。
++- 全量：`python -W error -m unittest discover -s tests`（隔離 DB）→ **Ran 588 tests, OK (skipped=2)**。
++- pytest 全量（同 DB）：`577 passed, 2 skipped, 16 subtests`；`-W error` 下 9 档 `PytestUnraisableExceptionWarning`（mcp_stdio×3、m2c_oauth×2、cli_optional×2、m1_rest dry_run×1、authz_matrix×1）——**HEAD 基線（main worktree、無本變更）同樣重現**，屬 anyio/檔案 finalizer GC 時序 flaky，非本變更引入。
++- UI 實測（worktree dev server :35351，DIRECTOR_V3=true）：/director 列表與工作區按鈕 → 貼入 S3 逐鏡塊 → 預覽「角色 × 1 · 場景 × 1 · 分鏡 × 2」→ 套用 → 分鏡頁顯示兩鏡（`7/2`、`4/1`、LOCK 前綴、提示詞=畫面＋表演）、rev 1→2。修復過程中抓到 UI bug：dialog 外層 onOk 停用按鈕後預覽換手不恢復 → 已修（`okBtn.disabled = false`）。
++
++## 交付
++
++- 三段 commit（工單要求的「skill 轉換／scripts 模組化＋轉換器＋測試／導演接線」合併為：skill 檔案 → 模組化＋轉換器＋單元測試 → 接線＋矩陣＋audit；工單四段拆法中「測試」已隨各段紅燈先行）：
++  1. `77d3d3a` skill/ 短劇漫劇/chaoge-storyboard（10 檔）
++  2. `ee52869` chaoge_tools＋storyboard_import＋tests/test_skl01_*（34 案）
++  3. `8acc991` director.py＋app.py＋UI＋矩陣＋本 audit
++  4. （本次）授權註記＋audit/diff 依工單路徑對齊＋無 @道具 結構測試
++- 審查 diff：`git diff origin/main..HEAD > docs/audit/skl01.diff`（未追蹤，交付時附行數）。
++
++## 待裁決
++
++1. 分類掛 `短劇漫劇`（現行）或 `分鏡前期`。
++2. `allow_implicit_invocation`（openai.yaml）REACH 無對應欄位——REACH skill 本就經設定隱式注入 director chat prompt；值保留於 meta.json 僅作來源註記。
++3. 匯入收據記 `dp["import_receipts"]`，不建合成對話 turn（避免污染對話列表）；restore 走同套 history 快照（entity_history/entity_diff＋PUT 覆寫）。若 UI 需要「匯入歷史」操作區，另案。
++4. MCP 未加 proposal 匯入工具（既有 `director_import_package` 為 package 路徑）；需要時得以 `import_storyboard` 直加。
++5. 繁中化取 OpenCC `s2twp` 直轉＋少量影視用語補刀（橫式/直式）；「中视频→中影片」等直轄結果未逐一潤飾。
+diff --git a/reach_video/services/chaoge_tools.py b/reach_video/services/chaoge_tools.py
+new file mode 100644
+index 0000000..615e0c2
+--- /dev/null
++++ b/reach_video/services/chaoge_tools.py
+@@ -0,0 +1,196 @@
++"""SKL-01：chaoge-storyboard 兩支 scripts 的後端模組化（邏輯原樣保留、純計算、無 I/O）。
++
++- ``analyze`` / ``classify`` ← scripts/analyze_source.py（五級門禁）
++- ``estimate`` / ``estimate_shot`` ← scripts/estimate_timeline.py
++  （單鏈時長 = max(對白,動作,下限) + 轉場，0.1s 進位；加法擴充：>8s 拆鏡告警）
++"""
++from __future__ import annotations
++
++import math
++import re
++from fractions import Fraction
++from typing import Any
++
++# ---------------------------------------------------------------- analyze_source
++EFFECTIVE_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fffA-Za-z0-9]")
++CHAPTER_RE = re.compile(
++    r"(?m)^\s*(?:第\s*[0-9一二三四五六七八九十百千万零〇两]+\s*[章节回集卷幕]|chapter\s+\d+)\b",
++    re.IGNORECASE,
++)
++
++
++def classify(effective_chars: int, chapters: int) -> dict[str, object]:
++    if effective_chars > 50_000 or chapters >= 50:
++        return {
++            "level": "project_map_required",
++            "message": "先建立项目总纲、人物关系、事件时间线和剧集地图，再分批详细改编",
++            "recommended_batch_chars": "8000-12000",
++            "recommended_chapters_per_batch": "2-5",
++        }
++    if effective_chars > 20_000:
++        return {
++            "level": "episode_map_first",
++            "message": "先做全局诊断、故事总纲和剧集地图，再分批详细改编",
++            "recommended_batch_chars": "8000-12000",
++            "recommended_chapters_per_batch": "2-5",
++        }
++    if effective_chars > 12_000:
++        return {
++            "level": "split_recommended",
++            "message": "可以处理，但应先确认制式和集长，并优先按戏剧节点拆分",
++            "recommended_batch_chars": "不超过20000",
++            "recommended_chapters_per_batch": "按完整戏剧节点",
++        }
++    if effective_chars >= 3_000:
++        return {
++            "level": "ideal_detail_range",
++            "message": "适合单批详细改编",
++            "recommended_batch_chars": "3000-12000",
++            "recommended_chapters_per_batch": "按完整戏剧节点",
++        }
++    return {
++        "level": "short_source",
++        "message": "可直接进入单集或单段详细改编",
++        "recommended_batch_chars": "当前全文",
++        "recommended_chapters_per_batch": "当前全文",
++    }
++
++
++def analyze(text: str) -> dict[str, object]:
++    effective_chars = len(EFFECTIVE_RE.findall(text or ""))
++    chapters = len(CHAPTER_RE.findall(text or ""))
++    result: dict[str, object] = {
++        "effective_characters": effective_chars,
++        "source_characters": len(text or ""),
++        "detected_chapters": chapters,
++    }
++    result.update(classify(effective_chars, chapters))
++    return result
++
++
++# -------------------------------------------------------------- estimate_timeline
++ACTION_DEFAULTS = {
++    "none": 0.0,
++    "simple": 2.5,
++    "medium": 4.0,
++    "complex": 6.5,
++    "establishing": 3.0,
++    "reaction": 3.0,
++}
++
++SHOT_MINIMUMS = {
++    "default": 2.0,
++    "dialogue": 2.0,
++    "action": 2.0,
++    "establishing": 2.0,
++    "reaction": 3.0,
++    "emotional_closeup": 4.0,
++}
++
++SPLIT_OVER_SECONDS = 8.0  # 分鏡規範：一般鏡頭超過 8 秒應檢查拆鏡（SKL-01 加法告警）
++
++
++def effective_character_count(text: str) -> int:
++    """Count CJK characters plus letters and digits; ignore punctuation/space."""
++    return len(re.findall(r"[\u3400-\u4dbf\u4e00-\u9fffA-Za-z0-9]", text or ""))
++
++
++def ceil_tenth(value: float) -> float:
++    return math.ceil(value * 10 - 1e-9) / 10
++
++
++def number(value: Any, *, default: float = 0.0, field: str = "value") -> float:
++    if value is None:
++        return default
++    try:
++        result = float(value)
++    except (TypeError, ValueError) as exc:
++        raise ValueError(f"{field} must be numeric") from exc
++    if result < 0:
++        raise ValueError(f"{field} cannot be negative")
++    return result
++
++
++def estimate_shot(shot: dict[str, Any], chars_per_second: float) -> dict[str, Any]:
++    shot_id = str(shot.get("id") or "").strip()
++    if not shot_id:
++        raise ValueError("every shot requires a non-empty 'id'")
++    dialogue = str(shot.get("dialogue") or "")
++    char_count = effective_character_count(dialogue)
++    dialogue_seconds = char_count / chars_per_second if char_count else 0.0
++    breath_default = 0.5 if char_count else 0.0
++    breath_seconds = number(
++        shot.get("breath_seconds"), default=breath_default, field="breath_seconds"
++    )
++    if dialogue_seconds:
++        dialogue_seconds += breath_seconds
++
++    action_class = str(shot.get("action_class") or "none")
++    if action_class not in ACTION_DEFAULTS:
++        allowed = ", ".join(ACTION_DEFAULTS)
++        raise ValueError(f"unknown action_class '{action_class}'; use one of: {allowed}")
++    action_seconds = number(
++        shot.get("action_seconds"),
++        default=ACTION_DEFAULTS[action_class],
++        field="action_seconds",
++    )
++
++    shot_type = str(shot.get("shot_type") or "default")
++    if shot_type not in SHOT_MINIMUMS:
++        allowed = ", ".join(SHOT_MINIMUMS)
++        raise ValueError(f"unknown shot_type '{shot_type}'; use one of: {allowed}")
++    minimum_seconds = number(
++        shot.get("minimum_seconds"),
++        default=SHOT_MINIMUMS[shot_type],
++        field="minimum_seconds",
++    )
++    transition_seconds = number(
++        shot.get("transition_seconds"), default=0.0, field="transition_seconds"
++    )
++
++    base_seconds = max(dialogue_seconds, action_seconds, minimum_seconds)
++    duration_seconds = ceil_tenth(base_seconds + transition_seconds)
++    return {
++        "id": shot_id,
++        "characters": char_count,
++        "dialogue_seconds": ceil_tenth(dialogue_seconds),
++        "action_seconds": ceil_tenth(action_seconds),
++        "minimum_seconds": ceil_tenth(minimum_seconds),
++        "transition_seconds": ceil_tenth(transition_seconds),
++        "duration_seconds": duration_seconds,
++        "should_split": duration_seconds > SPLIT_OVER_SECONDS,
++    }
++
++
++def estimate(payload: dict[str, Any] | list[Any], chars_per_second: float = 4.0,
++             target_episode_seconds: float = 90.0) -> dict[str, Any]:
++    """相容兩種輸入：原 scripts 的 ``{"shots": [...]}`` payload，或直接給 list。"""
++    shots = payload.get("shots") if isinstance(payload, dict) else payload
++    if not isinstance(shots, list) or not shots:
++        raise ValueError("input must contain a non-empty 'shots' array")
++    results = [estimate_shot(shot, chars_per_second) for shot in shots]
++    total = ceil_tenth(sum(item["duration_seconds"] for item in results))
++    long_shots = [item["id"] for item in results if item["should_split"]]
++    warnings: list[str] = []
++    if long_shots:
++        warnings.append(
++            "超過 8 秒的鏡頭請檢查是否應拆鏡：" + "、".join(long_shots))
++    return {
++        "shots": results,
++        "summary": {
++            "shot_count": len(results),
++            "total_seconds": total,
++            "total_minutes": round(total / 60, 2),
++            "target_episode_seconds": target_episode_seconds,
++            "recommended_episodes": max(1, math.ceil(total / target_episode_seconds)),
++            "chars_per_second": chars_per_second,
++            "long_shots": long_shots,
++            "warnings": warnings,
++        },
++    }
++
++
++def rational_duration(seconds: float) -> str:
++    """秒數 → 有理數字串（production-package duration_estimate 慣例，如 3.5 → "7/2"）。"""
++    frac = Fraction(seconds).limit_denominator(10)
++    return f"{frac.numerator}/{frac.denominator}"
+diff --git a/reach_video/services/director.py b/reach_video/services/director.py
+index 9e9a5af..0f5f4c8 100644
+--- a/reach_video/services/director.py
++++ b/reach_video/services/director.py
+@@ -737,6 +737,58 @@ def _base_exp(block_type: str, entity: dict, pbase: Optional[dict]) -> Optional[
+     return None if exp is None else int(exp)
+ 
+ 
++def _apply_proposal_entities(principal: authz.Principal, dp: dict, proposal: dict,
++                             wanted: list) -> list[str]:
++    """鎖內套用 proposal 區塊（chat apply 與 SKL-01 匯入共用）。
++
++    呼叫端須已持 document 鎖、已驗證 schema 與衝突；此函式只做套用：
++    逐實體 _stamp（create/＋1）、覆寫前 _push_history 快照（M3-2d，可 restore）、
++    單例 script／visual_bible 推進 revision。回 applied 型別清單。"""
++    applied: list[str] = []
++    for block_type in wanted:
++        payload = proposal.get(block_type)
++        if payload in (None, [], {}, ""):
++            continue
++        if block_type in ("script", "visual_bible"):
++            value = dict(payload or {})
++            prov = value.get("provenance") or {}
++            if not prov.get("origin"):
++                prov["origin"] = "ai_chat"
++            value["provenance"] = prov
++            _push_singleton_history(dp, block_type)  # 覆寫前快照（M3-2d）
++            old = dp.get(block_type)
++            value["revision"] = int((old or {}).get("revision") or 0) + 1  # M3-06
++            dp[block_type] = value
++            applied.append(block_type)
++        else:
++            idf = _PROPOSAL_ID_FIELD.get(block_type, "")
++            prefix = LIST_ENTITIES[block_type][2]
++            container = dp.setdefault(block_type, [])
++            for entity in (payload if isinstance(payload, list) else []):
++                entity = dict(entity)
++                prov = entity.get("provenance") or {}
++                if not prov.get("origin"):
++                    prov["origin"] = "ai_chat"
++                entity["provenance"] = prov
++                eid = entity.get(idf)
++                idx = next((i for i, e in enumerate(container)
++                            if e.get(idf) == eid), None) if eid else None
++                if idx is None:
++                    if not eid:
++                        eid = new_id(prefix)
++                        entity[idf] = eid
++                    _stamp(entity, principal.user_id, create=True)
++                    container.append(entity)
++                else:
++                    _push_history(dp, block_type, container[idx])  # 覆寫前快照（M3-2d）
++                    _stamp(entity, principal.user_id, create=False,
++                           base_revision=int(container[idx].get("revision") or 0))  # F-03
++                    container[idx] = entity
++            applied.append(block_type)
++    dp["updated_at"] = _now()
++    return applied
++
++
+ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
+                    types: Optional[tuple] = None) -> dict:
+     """把 turn 的 proposal 部分套用到專案（AI_DIRECTOR_V3.md：部分套用、產生新 revision）。
+@@ -763,48 +815,7 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
+         if conflicts:
+             raise DirectorError(409, "conflict", "proposal 與現值衝突",
+                                 payload={"conflicts": conflicts})
+-        applied: list[str] = []
+-        for block_type in wanted:
+-            payload = proposal.get(block_type)
+-            if payload in (None, [], {}, ""):
+-                continue
+-            if block_type in ("script", "visual_bible"):
+-                value = dict(payload or {})
+-                prov = value.get("provenance") or {}
+-                if not prov.get("origin"):
+-                    prov["origin"] = "ai_chat"
+-                value["provenance"] = prov
+-                _push_singleton_history(dp, block_type)  # 覆寫前快照（M3-2d）
+-                old = dp.get(block_type)
+-                value["revision"] = int((old or {}).get("revision") or 0) + 1  # M3-06
+-                dp[block_type] = value
+-                applied.append(block_type)
+-            else:
+-                idf = _PROPOSAL_ID_FIELD.get(block_type, "")
+-                prefix = LIST_ENTITIES[block_type][2]
+-                container = dp.setdefault(block_type, [])
+-                for entity in (payload if isinstance(payload, list) else []):
+-                    entity = dict(entity)
+-                    prov = entity.get("provenance") or {}
+-                    if not prov.get("origin"):
+-                        prov["origin"] = "ai_chat"
+-                    entity["provenance"] = prov
+-                    eid = entity.get(idf)
+-                    idx = next((i for i, e in enumerate(container)
+-                                if e.get(idf) == eid), None) if eid else None
+-                    if idx is None:
+-                        if not eid:
+-                            eid = new_id(prefix)
+-                            entity[idf] = eid
+-                        _stamp(entity, principal.user_id, create=True)
+-                        container.append(entity)
+-                    else:
+-                        _push_history(dp, block_type, container[idx])  # 覆寫前快照（M3-2d）
+-                        _stamp(entity, principal.user_id, create=False,
+-                               base_revision=int(container[idx].get("revision") or 0))  # F-03
+-                        container[idx] = entity
+-                applied.append(block_type)
+-        dp["updated_at"] = _now()
++        applied = _apply_proposal_entities(principal, dp, proposal, wanted)
+         out = store.save_document(NS, dp_id, dp)
+         # M3-r1 M3-05：套用收據記在 turn 上——UI 重新開啟對話依此還原操作區狀態
+         conv = _get_conv(out, conv_id)
+@@ -816,6 +827,124 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
+     return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": []}
+ 
+ 
++# ============================================================ SKL-01：S3 分鏡匯入
++def _import_entity_conflicts(dp: dict, proposal: dict, wanted: list) -> list[dict]:
++    """直接匯入的衝突檢查（無 turn／base 快照；鎖內原子的「以現值為 base」語意）。
++
++    - 提案實體自帶 ``revision``（同一批分鏡再匯入的舊快照）→ 與現值不符 → revision_conflict。
++    - id 不存在 → 新實體，直接建立。
++    - 專案層 expected_revision 由呼叫端 _check_revision 先行擋（409 同型）。
++    """
++    conflicts: list[dict] = []
++    for btype in wanted:
++        items = proposal.get(btype)
++        if items in (None, [], {}, "") or btype in ("script", "visual_bible"):
++            continue
++        idf = _PROPOSAL_ID_FIELD.get(btype, "")
++        cur_map = {e.get(idf): int(e.get("revision") or 0)
++                   for e in (dp.get(btype) or []) if isinstance(e, dict)}
++        for item in (items if isinstance(items, list) else []):
++            if not isinstance(item, dict):
++                conflicts.append({"type": btype, "reason": "invalid_entity"})
++                continue
++            eid = item.get(idf)
++            if not eid or eid not in cur_map:
++                continue
++            if item.get("revision") is None:
++                continue  # 無帶 base revision → 以現值為 base（鎖內原子，無競態窗）
++            if int(item["revision"]) != cur_map[eid]:
++                conflicts.append({"type": btype, idf: eid,
++                                  "base_revision": int(item["revision"]),
++                                  "current_revision": cur_map[eid],
++                                  "reason": "revision_conflict"})
++    return conflicts
++
++
++def _parse_or_422(proposal_text: str) -> dict:
++    from reach_video.services import storyboard_import as _sb
++    try:
++        return _sb.parse_storyboard(proposal_text or "")
++    except _sb.StoryboardParseError as exc:
++        raise DirectorError(422, "invalid_storyboard", f"S3 分鏡解析失敗：{exc}") from exc
++
++
++def _sb_counts(proposal: dict) -> dict:
++    return {t: len(proposal[t]) for t in ("shots", "characters", "scenes")
++            if proposal.get(t)}
++
++
++def import_storyboard(principal: authz.Principal, dp_id: str, *,
++                      proposal_text: Optional[str] = None,
++                      proposal: Optional[dict] = None,
++                      expected_revision: Optional[int] = None,
++                      dry_run: bool = False,
++                      title: str = "") -> dict:
++    """SKL-01：chaoge-storyboard S3 分鏡文字 → proposal → 既有 apply 流程匯入。
++
++    - ``proposal_text``：S3 逐鏡塊／分鏡表原文（解析失敗 → 422 invalid_storyboard）；
++      ``proposal``：已轉換的 proposal dict（shots／characters／scenes）。
++    - ``dp_id``="new"/""/None → 建新導演專案（title 或預設）；既有專案需 ``expected_revision``
++      （缺漏 400、不符 409，同 package 匯入慣例）。
++    - 套用走與 chat apply 相同原語：schema 驗證 422、衝突 409 零寫入、逐實體 history
++      快照（可 restore）、原子 save；收據記 dp["import_receipts"]（package 匯入同欄位）。
++    - dry_run=True：回解析結果＋衝突預覽，不落盤（含不建新專案）。
++    - 順序（I4）：既有專案授權先於解析——非成員 404，不得先 422。
++    """
++    create_new = dp_id in (None, "", "new", "null")
++    proposal = proposal if isinstance(proposal, dict) else None
++    if proposal is not None and not any(
++            proposal.get(t) for t in ("shots", "characters", "scenes")):
++        raise DirectorError(422, "invalid_storyboard", "proposal 沒有可匯入的分鏡內容")
++    if proposal is None and create_new:
++        # 建立路徑（授權目標是新建的個人工作區）：解析先行，失敗 422、不落任何檔
++        proposal = _parse_or_422(proposal_text)
++        if not any(proposal.get(t) for t in ("shots", "characters", "scenes")):
++            raise DirectorError(422, "invalid_storyboard", "proposal 沒有可匯入的分鏡內容")
++    if create_new and dry_run:  # 預覽不建專案
++        return {"dry_run": True, "project_id": "new", "conflicts": [],
++                "proposal": proposal, "counts": _sb_counts(proposal)}
++    if create_new:
++        dp_doc = create_project(principal, title=title or "S3 分鏡匯入")
++        dp_id = dp_doc["id"]
++    with store.document_lock(NS, dp_id):
++        dp = _load(dp_id)
++        _require(principal, "write", dp)  # 授權先於驗證（I4）——含解析（非成員 404，不得 422）
++        if proposal is None:
++            proposal = _parse_or_422(proposal_text)
++            if not any(proposal.get(t) for t in ("shots", "characters", "scenes")):
++                raise DirectorError(422, "invalid_storyboard", "proposal 沒有可匯入的分鏡內容")
++        if not create_new:
++            _check_revision(dp.get("rev"), expected_revision)  # 同 package 匯入慣例（缺漏 400）
++        wanted = [t for t in _PROPOSAL_TYPES
++                  if proposal.get(t) not in (None, [], {}, "")]
++        _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
++        conflicts = _import_entity_conflicts(dp, proposal, wanted)
++        counts = _sb_counts(proposal)
++        if dry_run:
++            return {"dry_run": True, "project_id": dp_id, "conflicts": conflicts,
++                    "proposal": proposal, "counts": counts}
++        if conflicts:
++            raise DirectorError(409, "conflict", "proposal 與現值衝突",
++                                payload={"conflicts": conflicts})
++        rev_before = int(dp.get("rev") or 0)
++        applied = _apply_proposal_entities(principal, dp, proposal, wanted)
++        import_id = new_id("imp")
++        dp.setdefault("import_receipts", {})[import_id] = {
++            "import_id": import_id,
++            "source": "chaoge_storyboard",
++            "created": counts,
++            "updated": {},
++            "revision_after": rev_before + 1,
++            "committed_at": _now(),
++        }
++        out = store.save_document(NS, dp_id, dp)
++        if out.get("rev") != rev_before + 1:
++            dp.setdefault("import_receipts", {})[import_id]["revision_after"] = out["rev"]
++            out = store.save_document(NS, dp_id, dp)
++    return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": [],
++            "project_id": dp_id, "counts": counts, "proposal": proposal}
++
++
+ # ============================================================ M3-2d：歷史與 diff
+ def entity_history(principal: authz.Principal, dp_id: str, entity_type: str,
+                    entity_id: str) -> list[dict]:
+diff --git a/reach_video/services/storyboard_import.py b/reach_video/services/storyboard_import.py
+new file mode 100644
+index 0000000..d4f0d75
+--- /dev/null
++++ b/reach_video/services/storyboard_import.py
+@@ -0,0 +1,302 @@
++"""SKL-01：chaoge-storyboard S3 分鏡 → M3 directorv3 proposal 轉換器（純函式、無 I/O）。
++
++輸入兩種格式（可混用，逐鏡塊優先）：
++- 逐鏡塊：【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】＋【場景】【畫面】【表演】【台詞/VO】
++  【聲音】【銜接】【資產】欄位行；簡體欄位名（镜头/场景/…）同樣接受。行尾或獨立
++  ``LOCK`` 標記 → camera.locked=True＋描述前綴【LOCK】。
++- 分鏡表：markdown 表（表頭含 镜号/鏡號＋时长/時長 等欄）。
++
++輸出 proposal：{"shots":[...], "characters":[...], "scenes":[...]}
++- id 預簽（sh_/chr_/scn_ + 12hex，符合 production-package pattern）；跨鏡同名資產共用同 id
++- duration_estimate → 有理數字串（"7/2"）
++- 內容簡→繁（OpenCC s2twp；未安裝時原樣保留，不視為錯誤）
++- provenance.origin="chaoge_storyboard"、kind="derived"
++- 場景「地點 - 時段」拆 location/time_of_day；無結構可解析 → StoryboardParseError
++"""
++from __future__ import annotations
++
++import re
++import uuid
++from fractions import Fraction
++
++_PROVENANCE = {"kind": "derived", "origin": "chaoge_storyboard"}
++
++# 欄位名 → 標準鍵（簡繁同收）
++_FIELD_ALIASES = {
++    "場景": "scene", "场景": "scene",
++    "畫面": "visual", "画面": "visual",
++    "表演": "acting",
++    "台詞/VO": "dialogue", "台词/VO": "dialogue", "台詞": "dialogue", "台词": "dialogue",
++    "聲音": "sound", "声音": "sound",
++    "銜接": "transition", "衔接": "transition",
++    "資產": "assets", "资产": "assets",
++}
++
++
++class StoryboardParseError(ValueError):
++    """輸入不含任何可解析的分鏡結構。"""
++
++
++_CC = None
++_CC_TRIED = False
++
++
++def _tc(s: str) -> str:
++    """簡→繁（台灣用語）；OpenCC 不可用時原樣返回。"""
++    global _CC, _CC_TRIED
++    if not _CC_TRIED:
++        _CC_TRIED = True
++        try:
++            from opencc import OpenCC
++            _CC = OpenCC("s2twp")
++        except Exception:  # noqa: BLE001——無 opencc 時降級為原樣
++            _CC = None
++    return _CC.convert(s) if _CC is not None else s
++
++
++def _new_id(prefix: str) -> str:
++    return f"{prefix}_{uuid.uuid4().hex[:12]}"
++
++
++def _norm(s: str) -> str:
++    return re.sub(r"\s+", "", s or "")
++
++
++def _duration_estimate(raw: str) -> str | None:
++    m = re.search(r"([0-9]+(?:\.[0-9]+)?)", _norm(raw))
++    if not m:
++        return None
++    frac = Fraction(float(m.group(1))).limit_denominator(10)
++    return f"{frac.numerator}/{frac.denominator}"
++
++
++def _split_asset_tags(raw: str) -> list[str]:
++    return [t for t in re.findall(r"@([^@\s，,。；;、【】]+)", raw or "") if t]
++
++
++def _split_scene(raw: str) -> tuple[str, str | None]:
++    """「地點 - 時段」→ (name=地點, time_of_day=時段)；無分隔 → (整串, None)。"""
++    parts = re.split(r"\s+[-－–—]\s*", (raw or "").strip())
++    if len(parts) >= 2 and parts[0]:
++        return parts[0].strip(), " - ".join(p.strip() for p in parts[1:])
++    return (raw or "").strip(), None
++
++
++def _camera_parts(raw: str) -> tuple[str | None, str | None]:
++    """「平視·緩慢推進」→ (angle, movement)；「固定」→ (None, "固定")。"""
++    bits = [b for b in re.split(r"[·・/]", raw or "") if b.strip()]
++    if len(bits) >= 2:
++        return bits[0].strip(), "·".join(b.strip() for b in bits[1:])
++    if bits and bits[0].strip() in ("固定", "static", "Static"):
++        return None, "固定"
++    return (None, bits[0].strip()) if bits else (None, None)
++
++
++def _register_scene(scenes: dict, name: str, tod: str | None) -> str:
++    ent = scenes.get(name)
++    if ent is None:
++        ent = scenes[name] = {"scene_id": _new_id("scn"), "name": name,
++                              "provenance": dict(_PROVENANCE)}
++        if tod:
++            ent["location"] = name
++            ent["time_of_day"] = tod
++    return ent["scene_id"]
++
++
++def _register_char(characters: dict, name: str) -> str:
++    ent = characters.get(name)
++    if ent is None:
++        ent = characters[name] = {"character_id": _new_id("chr"), "name": name,
++                                  "provenance": dict(_PROVENANCE)}
++    return ent["character_id"]
++
++
++def _finish_shot(num: str, dur: str | None, size: str | None, cam: str | None,
++                 fields: dict, locked: bool, scenes: dict, characters: dict) -> dict:
++    scene_id = None
++    if fields.get("scene"):
++        scene_name, tod = _split_scene(fields["scene"])
++        if scene_name:
++            scene_id = _register_scene(scenes, scene_name, tod)
++
++    char_ids: list[str] = []
++    scene_ids: list[str] = []
++    scene_names = set(scenes)
++    for tag in _split_asset_tags(fields.get("assets") or ""):
++        if tag in scene_names:
++            scene_ids.append(scenes[tag]["scene_id"])
++        else:
++            char_ids.append(_register_char(characters, tag))
++
++    angle, movement = _camera_parts(cam)
++    camera: dict = {}
++    if size:
++        camera["shot_size"] = size
++    if angle:
++        camera["angle"] = angle
++    if movement:
++        camera["movement"] = movement
++    if locked:
++        camera["locked"] = True
++
++    desc_lines: list[str] = []
++    if locked:
++        desc_lines.append("【LOCK】")
++    for label, key in (("場景", "scene"), ("畫面", "visual"), ("表演", "acting"),
++                       ("台詞/VO", "dialogue"), ("聲音", "sound"), ("銜接", "transition")):
++        if fields.get(key):
++            desc_lines.append(f"【{label}】{fields[key]}")
++    description = "\n".join(desc_lines)
++
++    prompt = "；".join(x for x in (fields.get("visual"), fields.get("acting")) if x)
++
++    shot: dict = {
++        "shot_id": _new_id("sh"),
++        "title": f"鏡頭 {num}",
++        "provenance": dict(_PROVENANCE),
++    }
++    if dur:
++        shot["duration_estimate"] = dur
++    if description:
++        shot["description"] = description
++    if prompt:
++        shot["prompt"] = prompt
++    if camera:
++        shot["camera"] = camera
++    if movement:
++        shot["motion"] = movement
++    if char_ids:
++        shot["character_ids"] = char_ids
++    if scene_id:
++        shot["scene_id"] = scene_id
++    return shot
++
++
++# ---------------------------------------------------------------- 逐鏡塊
++def _parse_blocks(text: str) -> tuple[list[dict], dict, dict] | None:
++    shots: list[dict] = []
++    scenes: dict[str, dict] = {}
++    characters: dict[str, dict] = {}
++    meta: dict | None = None
++    cur_fields: dict = {}
++    cur_locked = False
++
++    def flush():
++        if meta is not None:
++            shots.append(_finish_shot(meta["num"], meta["dur"], meta["size"],
++                                      meta["cam"], cur_fields, cur_locked,
++                                      scenes, characters))
++
++    for line in (text or "").splitlines():
++        m = _HEADER_RE.match(line)
++        if m:
++            flush()
++            meta = {"num": m.group(1), "dur": _duration_estimate(m.group(2)),
++                    "size": (m.group(3) or "").strip() or None,
++                    "cam": (m.group(4) or "").strip() or None}
++            cur_locked = bool(re.search(r"LOCK|🔒", m.group(5) or "", re.I))
++            cur_fields = {}
++            continue
++        fm = re.match(r"^\s*【\s*([^】]+?)\s*】\s*(.*)$", line or "")
++        if fm and meta is not None:
++            key_raw, val = fm.group(1).strip(), fm.group(2).strip()
++            if key_raw.upper() == "LOCK":
++                cur_locked = True
++                continue
++            key = _FIELD_ALIASES.get(key_raw) or _FIELD_ALIASES.get(_norm(key_raw))
++            if key:
++                cur_fields[key] = val
++    flush()
++    return (shots, scenes, characters) if shots else None
++
++
++_HEADER_RE = re.compile(
++    r"^\s*【\s*(?:鏡頭|镜头)\s*([0-9]+(?:-[0-9]+)?)\s*｜([^｜】]*)｜([^｜】]*)"
++    r"(?:｜([^｜】]*))?\s*】\s*(.*)$")
++
++
++# ---------------------------------------------------------------- 分鏡表
++_TABLE_FRAGS = ("资产", "資產",  # 先於「场景」判定（「人物/场景资产」欄含「场景」字樣）
++                "镜号", "镜號", "鏡號", "时长", "時長", "场景", "場景", "景别", "景別",
++                "机位", "機位", "运镜", "運鏡", "画面", "畫面", "表演", "台词", "台詞",
++                "声音", "聲音", "衔接", "銜接")
++_TABLE_KEYS = {
++    "镜号": "num", "镜號": "num", "鏡號": "num",
++    "时长": "dur", "時長": "dur",
++    "场景": "scene", "場景": "scene",
++    "景别": "size", "景別": "size",
++    "机位": "cam", "機位": "cam", "运镜": "cam", "運鏡": "cam",
++    "画面": "visual", "畫面": "visual",
++    "表演": "acting",
++    "台词": "dialogue", "台詞": "dialogue",
++    "声音": "sound", "聲音": "sound",
++    "衔接": "transition", "銜接": "transition",
++    "资产": "assets", "資產": "assets",
++}
++_SEP_CELL_RE = re.compile(r":?-{3,}:?")
++
++
++def _parse_table(text: str) -> tuple[list[dict], dict, dict] | None:
++    lines = [ln for ln in (text or "").splitlines() if ln.strip().startswith("|")]
++    if len(lines) < 2:
++        return None
++    rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in lines]
++    header = rows[0]
++    colmap: dict[int, str] = {}
++    for i, cell in enumerate(header):
++        n = _norm(cell)
++        for frag in _TABLE_FRAGS:
++            if frag in n:
++                colmap[i] = _TABLE_KEYS[frag]
++                break
++    if "num" not in colmap.values() or "dur" not in colmap.values():
++        return None
++    if len(rows) > 1 and all(not _norm(c) or _SEP_CELL_RE.fullmatch(_norm(c))
++                             for c in rows[1]):
++        rows.pop(1)  # 分隔列 |---|---:|
++    shots: list[dict] = []
++    scenes: dict[str, dict] = {}
++    characters: dict[str, dict] = {}
++    for row in rows[1:]:
++        def get(key, _row=row):
++            return next((_row[i] for i, k in colmap.items() if k == key
++                         and i < len(_row)), "")
++        num_cell = get("num")
++        num = re.sub(r"LOCK|🔒", "", num_cell, flags=re.I).strip()
++        if not num:
++            continue
++        locked = bool(re.search(r"LOCK|🔒", num_cell, re.I))
++        fields = {k: get(k) for k in ("scene", "visual", "acting", "dialogue",
++                                      "sound", "transition", "assets")}
++        shots.append(_finish_shot(num, _duration_estimate(get("dur")),
++                                  get("size") or None, get("cam") or None,
++                                  fields, locked, scenes, characters))
++    return (shots, scenes, characters) if shots else None
++
++
++def parse_storyboard(text: str) -> dict:
++    """S3 分鏡文字 → M3 proposal；無可解析結構 → StoryboardParseError。"""
++    if not text or not text.strip():
++        raise StoryboardParseError("輸入為空")
++    parsed = _parse_blocks(text) or _parse_table(text)
++    if not parsed:
++        raise StoryboardParseError("找不到逐鏡塊（【鏡頭 …】）或分鏡表（markdown 表）結構")
++    shots, scenes, characters = parsed
++    for s in shots:  # 內容簡→繁（欄位名/正文/資產名）
++        for key in ("title", "description", "prompt", "motion"):
++            if s.get(key):
++                s[key] = _tc(s[key])
++        cam = s.get("camera")
++        if cam:
++            for key in ("shot_size", "angle", "movement"):
++                if cam.get(key):
++                    cam[key] = _tc(cam[key])
++    for ent in (*scenes.values(), *characters.values()):
++        for key in ("name", "location", "time_of_day"):
++            if ent.get(key):
++                ent[key] = _tc(ent[key])
++    return {
++        "shots": shots,
++        "characters": list(characters.values()),
++        "scenes": list(scenes.values()),
++    }
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/SKILL.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/SKILL.md"
+new file mode 100644
+index 0000000..e3d2080
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/SKILL.md"
+@@ -0,0 +1,75 @@
++---
++name: chaoge-storyboard
++description: 將小說、網文片段或現有劇本改編成短劇、中影片、精品劇或中長劇劇本與技術分鏡；支援源文字體量診斷、按目標集長拆集、精準改編、原創重構、人物/場景資產識別、情節覆蓋校驗、分鏡時長估算，以及向 chaoge AI導演交接。使用者說“chaoge 分鏡劇本”“chaoge分鏡劇本”“小說轉劇本”“改成短劇”“改成長劇”“轉成分鏡”“保留原著改編”“重新原創一版”“出分鏡表”“交給AI導演”等表達時使用。
++metadata:
++  author: "超級AI客"
++  version: "1.1.0"
++---
++
++> **本環境接線**：源文本統計與時長估算由後端模組 `reach_video/services/chaoge_tools.py`（`analyze`／`estimate`，純計算）提供；S3「AI導演接力版」逐鏡塊／分鏡表可貼入導演專案的「匯入 S3 分鏡」（`POST /api/director/projects/<dp_id>/storyboard-import`），自動轉為 proposal 並走既有 apply 流程（衝突 409、可自歷史還原）。原地 scripts/ 與 agents/openai.yaml 已依 REACH Skill 格式收斂（meta.json）。
++>
++> **授權狀態**：原作者「超級AI客」之二次散布／修改授權尚未確認——**僅供內部使用，Skill 庫標為私有**（工單 SKL-01 派工註記 2026-12-03）。
++
++# chaoge 分鏡劇本
++
++把源文字轉成能拍、能剪、能繼續交給 AI 導演的劇本。短劇和中長劇共用同一入口，但採用不同集長、拆分和交付策略。
++
++## 入口
++
++接受編號或自然語言，不要求使用者記命令：
++
++- **S1 精準改編**：保留原著人物、設定、事件順序、標題與章節資訊，完成鏡頭化影視改編。
++- **S2 原創重構**：保留使用者指定的核心母題、爽點或權力關係，重新設計人物、動機、場景、事件因果與臺詞；不得只做同義詞替換或改名換皮，也不得聲稱已自動獲得版權安全或“洗成原創”。
++- **S3 技術分鏡**：把 S1、S2 或使用者已有劇本拆成逐鏡分鏡。根據去向選擇“AI導演接力版”或“直接執行分鏡版”。
++
++使用者只說“幫我改成分鏡”“直接開始”時，預設執行 **S1 → S3**。明確要求保留原文臺詞、一字不改、橫式、特定集長、總集數上限、交接 AI 導演或特定平臺時，以使用者要求覆蓋預設值。
++
++## 工作方式
++
++收到源文字時，先閱讀 [references/workflow.md](references/workflow.md)，完成源文字體檢，並建立內部故事聖經、角色稱呼對映、情節節點賬本與連續性狀態。不要僅憑開頭概括長文字，也不要把原文分批、劇情拆集和逐鏡拆分混為一件事。
++
++進入 S3 或使用者要求“分鏡、鏡頭表、可拍攝版本、交給AI導演”時，讀取 [references/storyboard-schema.md](references/storyboard-schema.md)。預設交付易複製的逐鏡塊；使用者說“表格”時改用分鏡表。
++
++交付任何完整批次前，讀取 [references/quality-control.md](references/quality-control.md) 並完成核驗。核驗預設只輸出簡潔摘要；使用者要求“詳細核驗/對照報告”時才展示逐節點證據。
++
++需要正式製作時長時，優先用後端估算工具（模組 `reach_video/services/chaoge_tools.py`，原 `scripts/estimate_timeline.py`）計算。臺詞與畫面通常同步發生，單鏡時長取二者較大值再加必要停頓，不得把全部臺詞時長與全部畫面時長機械相加。
++
++## 制式、預設值與提問邊界
++
++先自動判斷適合的制式，再給推薦，不把 2 分鐘以內強加給中長劇：
++
++- **短劇模式**：60、90 或 120 秒/集；未指定時推薦 90 秒、直式 9:16。
++- **中長劇模式**：推薦 5、10、15、25 或 45 分鐘/集；未指定時依據事件密度推薦，橫式預設 16:9。
++- **自定義模式**：接受使用者輸入任意合理單集時長、總集數上限或“不拆集”。不拆集時仍按幕、場和戲劇單元分批製作。
++
++中文對白估算預設 4 字/秒。短劇前三秒優先出現衝突或異常並在集末設定可見鉤子；中長劇按戲劇單元設計鉤子與呼吸區，不機械套用每 15–25 秒反轉。
++
++源文字體檢後只做一次確認：制式與目標集長、拆分方式、改編模式/交付去向。使用者已經說明的專案不再詢問；不知道時允許回覆“按推薦”。每輪最多問 3 個短問題。未指定標題、鏡頭數量或平臺時不要阻塞。
++
++## 輸入體量門禁
++
++- 3,000–12,000 個有效字元是單批詳細改編的最佳區間；12,000–20,000 可處理但優先拆集。
++- 20,000–50,000 只先做全域性診斷、故事總綱和劇集地圖，詳細改編按 8,000–12,000 字分批。
++- 超過 50,000 或約 50 章時，不直接承諾一次性詳細改編。先建立總綱、人物關係、事件時間線和劇集地圖，再按每批 2–5 章且不超過 12,000 字推進。
++- 字元數是主判斷，章節數是輔助判斷。優先分批，不要求使用者隨意刪掉關鍵情節。
++- 可讀取本地純文字時，可用後端源文字統計工具（模組 `reach_video/services/chaoge_tools.py`，原 `scripts/analyze_source.py`）獲得穩定統計；其他格式按同一門禁人工統計。
++
++## 不可破壞的規則
++
++- 先建立完整情節目錄，再改編；每個目錄節點至少落到一個場次或鏡頭。
++- 臺詞歸屬必須透過真實姓名、暱稱、ID、職稱和代號的對映核對，不憑感覺猜人。
++- 心理敘述必須轉成可見行為、微表情、VO、聲音或可拍攝資訊。
++- 一鏡只承擔一個主要視覺動作；複雜的先後動作拆鏡，避免生成模型在一鏡內完成多階段表演。
++- 保持螢幕方向、人物位置、服裝傷勢、持有物、時間與光線連續。
++- S1 不擅自改名、換地點或打亂因果；需要刪減時只壓縮重複資訊，不得漏掉改變人物選擇或後續結果的事件。
++- S2 必須重建表達與戲劇因果，不以“換名換場景”冒充原創。
++- 劇本正文保持純淨；進度、說明和核驗放在正文程式碼塊外。
++- 長文字在完整場景、情節節點或集末邊界分批。若單次回覆放不下，在邊界停止，給出 `已完成 X/N`、未完成節點和明確的“繼續”恢復點；不得假裝後臺自動輸出。
++- 分鏡資產只登記和標記人物、場景，不建立道具資產清單或 `@道具` 標籤。劇情中的重要物件仍必須保留在動作、臺詞和連續性事實中，是否升級為關鍵道具資產交給下游 AI 導演判斷。
++- AI導演接力版鎖定劇情事實，鏡號、景別、機位、運鏡、鏡頭數、單鏡時長和剪輯節奏預設只作建議；只有使用者明確標記 `LOCK` 的鏡頭才視為鎖定。
++
++## 使用者體驗
++
++接收後先給使用者看“理解得對不對”，再大量改寫。接收診斷保持短而有用，包含：有效字元數/章節數、題材、核心衝突、預計成片時長、推薦制式與集長、拆分建議、輸入狀態和處理批次。若使用者已經明確模式與規格，直接執行。
++
++最終交付順序：成品正文 → 簡潔驗收摘要 → 下一步可選動作。不要附加自我宣傳、聯絡方式或與任務無關的固定拒絕文案。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/SKILL.zh-Hans.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/SKILL.zh-Hans.md"
+new file mode 100644
+index 0000000..7858fb9
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/SKILL.zh-Hans.md"
+@@ -0,0 +1,71 @@
++---
++name: chaoge-storyboard
++description: 将小说、网文片段或现有剧本改编成短剧、中视频、精品剧或中长剧剧本与技术分镜；支持源文本体量诊断、按目标集长拆集、精准改编、原创重构、人物/场景资产识别、情节覆盖校验、分镜时长估算，以及向 chaoge AI导演交接。用户说“chaoge 分镜剧本”“chaoge分镜剧本”“小说转剧本”“改成短剧”“改成长剧”“转成分镜”“保留原著改编”“重新原创一版”“出分镜表”“交给AI导演”等表达时使用。
++metadata:
++  author: "超级AI客"
++  version: "1.1.0"
++---
++
++# chaoge 分镜剧本
++
++把源文本转成能拍、能剪、能继续交给 AI 导演的剧本。短剧和中长剧共用同一入口，但采用不同集长、拆分和交付策略。
++
++## 入口
++
++接受编号或自然语言，不要求用户记命令：
++
++- **S1 精准改编**：保留原著人物、设定、事件顺序、标题与章节信息，完成镜头化影视改编。
++- **S2 原创重构**：保留用户指定的核心母题、爽点或权力关系，重新设计人物、动机、场景、事件因果与台词；不得只做同义词替换或改名换皮，也不得声称已自动获得版权安全或“洗成原创”。
++- **S3 技术分镜**：把 S1、S2 或用户已有剧本拆成逐镜分镜。根据去向选择“AI导演接力版”或“直接执行分镜版”。
++
++用户只说“帮我改成分镜”“直接开始”时，默认执行 **S1 → S3**。明确要求保留原文台词、一字不改、横屏、特定集长、总集数上限、交接 AI 导演或特定平台时，以用户要求覆盖默认值。
++
++## 工作方式
++
++收到源文本时，先阅读 [references/workflow.md](references/workflow.md)，完成源文本体检，并建立内部故事圣经、角色称呼映射、情节节点账本与连续性状态。不要仅凭开头概括长文本，也不要把原文分批、剧情拆集和逐镜拆分混为一件事。
++
++进入 S3 或用户要求“分镜、镜头表、可拍摄版本、交给AI导演”时，读取 [references/storyboard-schema.md](references/storyboard-schema.md)。默认交付易复制的逐镜块；用户说“表格”时改用分镜表。
++
++交付任何完整批次前，读取 [references/quality-control.md](references/quality-control.md) 并完成核验。核验默认只输出简洁摘要；用户要求“详细核验/对照报告”时才展示逐节点证据。
++
++需要正式制作时长时，优先用后端估算工具（模块 `reach_video/services/chaoge_tools.py`，原 `scripts/estimate_timeline.py`）计算。台词与画面通常同步发生，单镜时长取二者较大值再加必要停顿，不得把全部台词时长与全部画面时长机械相加。
++
++## 制式、默认值与提问边界
++
++先自动判断适合的制式，再给推荐，不把 2 分钟以内强加给中长剧：
++
++- **短剧模式**：60、90 或 120 秒/集；未指定时推荐 90 秒、竖屏 9:16。
++- **中长剧模式**：推荐 5、10、15、25 或 45 分钟/集；未指定时依据事件密度推荐，横屏默认 16:9。
++- **自定义模式**：接受用户输入任意合理单集时长、总集数上限或“不拆集”。不拆集时仍按幕、场和戏剧单元分批制作。
++
++中文对白估算默认 4 字/秒。短剧前三秒优先出现冲突或异常并在集末设置可见钩子；中长剧按戏剧单元设计钩子与呼吸区，不机械套用每 15–25 秒反转。
++
++源文本体检后只做一次确认：制式与目标集长、拆分方式、改编模式/交付去向。用户已经说明的项目不再询问；不知道时允许回复“按推荐”。每轮最多问 3 个短问题。未指定标题、镜头数量或平台时不要阻塞。
++
++## 输入体量门禁
++
++- 3,000–12,000 个有效字符是单批详细改编的最佳区间；12,000–20,000 可处理但优先拆集。
++- 20,000–50,000 只先做全局诊断、故事总纲和剧集地图，详细改编按 8,000–12,000 字分批。
++- 超过 50,000 或约 50 章时，不直接承诺一次性详细改编。先建立总纲、人物关系、事件时间线和剧集地图，再按每批 2–5 章且不超过 12,000 字推进。
++- 字符数是主判断，章节数是辅助判断。优先分批，不要求用户随意删掉关键情节。
++- 可读取本地纯文本时，可用后端源文本统计工具（模块 `reach_video/services/chaoge_tools.py`，原 `scripts/analyze_source.py`）获得稳定统计；其他格式按同一门禁人工统计。
++
++## 不可破坏的规则
++
++- 先建立完整情节目录，再改编；每个目录节点至少落到一个场次或镜头。
++- 台词归属必须通过真实姓名、昵称、ID、职称和代号的映射核对，不凭感觉猜人。
++- 心理叙述必须转成可见行为、微表情、VO、声音或可拍摄信息。
++- 一镜只承担一个主要视觉动作；复杂的先后动作拆镜，避免生成模型在一镜内完成多阶段表演。
++- 保持屏幕方向、人物位置、服装伤势、持有物、时间与光线连续。
++- S1 不擅自改名、换地点或打乱因果；需要删减时只压缩重复信息，不得漏掉改变人物选择或后续结果的事件。
++- S2 必须重建表达与戏剧因果，不以“换名换场景”冒充原创。
++- 剧本正文保持纯净；进度、说明和核验放在正文代码块外。
++- 长文本在完整场景、情节节点或集末边界分批。若单次回复放不下，在边界停止，给出 `已完成 X/N`、未完成节点和明确的“继续”恢复点；不得假装后台自动输出。
++- 分镜资产只登记和标记人物、场景，不建立道具资产清单或 `@道具` 标签。剧情中的重要物件仍必须保留在动作、台词和连续性事实中，是否升级为关键道具资产交给下游 AI 导演判断。
++- AI导演接力版锁定剧情事实，镜号、景别、机位、运镜、镜头数、单镜时长和剪辑节奏默认只作建议；只有用户明确标记 `LOCK` 的镜头才视为锁定。
++
++## 用户体验
++
++接收后先给用户看“理解得对不对”，再大量改写。接收诊断保持短而有用，包含：有效字符数/章节数、题材、核心冲突、预计成片时长、推荐制式与集长、拆分建议、输入状态和处理批次。若用户已经明确模式与规格，直接执行。
++
++最终交付顺序：成品正文 → 简洁验收摘要 → 下一步可选动作。不要附加自我宣传、联系方式或与任务无关的固定拒绝文案。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/meta.json" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/meta.json"
+new file mode 100644
+index 0000000..595b41d
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/meta.json"
+@@ -0,0 +1,17 @@
++{
++ "cn": "chaoge 分镜剧本",
++ "cn_tc": "超哥分鏡劇本",
++ "cn_sc": "chaoge 分镜剧本",
++ "skillKey": "chaoge-storyboard",
++ "version": "1.1.0",
++ "author": "超级AI客",
++ "description": "将小说、网文片段或现有剧本改编成短剧、中视频、精品剧或中长剧剧本与技术分镜",
++ "desc_tc": "將小說、網文片段或現有劇本改編成短劇、中影片、精品劇或中長劇劇本與技術分鏡；支援源文字體量診斷、按目標集長拆集、精準改編、原創重構、情節覆蓋校驗與向 AI 導演交接。",
++ "desc_sc": "将小说、网文片段或现有剧本改编成短剧、中视频、精品剧或中长剧剧本与技术分镜；支持源文本体量诊断、按目标集长拆集、精准改编、原创重构、情节覆盖校验与向 AI 导演交接。",
++ "desc_en": "Adapts novels, web-fiction excerpts, or existing scripts into short/medium/long-form drama scripts and technical storyboards: source-size triage, episode splitting, faithful adaptation or original reconstruction, coverage QC, and handoff to the AI director.",
++ "default_prompt": "使用 chaoge-storyboard 先檢測我提供原文的體量和適合制式，再按推薦改編成分鏡。",
++ "allow_implicit_invocation": true,
++ "source": "外部 skill 匯入（SKL-01）：【Libtv系统教程】剧本到成片全流程/相关Skill/chaoge-storyboard v1.1.0",
++ "extraction": "agent copy",
++ "license": "未確認——原作者 超级AI客 之二次散布/修改授權待確認；依工單 SKL-01 派工註記：僅供內部使用，Skill 庫標為私有"
++}
+\ No newline at end of file
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/quality-control.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/quality-control.md"
+new file mode 100644
+index 0000000..3500f82
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/quality-control.md"
+@@ -0,0 +1,73 @@
++# 交付核驗
++
++交付完整批次前依次檢查。發現問題先修成品，再輸出摘要，不把自檢草稿展示給使用者。
++
++## 1. 情節覆蓋
++
++- 情節節點賬本中的每一項是否對應至少一個場次或鏡頭。
++- 觸發—行動—結果是否完整，後文依賴的資訊是否提前出現。
++- 合併節點時是否保留兩者的敘事功能，而非用“已合併”掩蓋遺漏。
++
++## 2. 人物與臺詞歸屬
++
++- 姓名、暱稱、ID、職稱、代號是否對映到同一人物。
++- 發言人是否與原文或新故事邏輯一致。
++- S1 是否誤改人物姓名、身份、關係和關鍵臺詞含義。
++- S2 是否仍存在原名、原地點、原標誌性措辭或逐場一一對應。
++
++## 3. 連續性
++
++- 人物位置、面向、入場/離場、服裝、傷勢、溼汙程度是否連續。
++- 重要物件是否憑空出現、消失、換手或損壞後復原。
++- 時段、天氣、光線和場景地理關係是否自洽。
++- 人物是否只使用自己已經獲知的資訊。
++
++## 4. 可見性與可生成性
++
++- 抽象心理是否已變成動作、微表情、VO、聲音或環境反饋。
++- 每鏡是否只有一個主要動作與明確焦點。
++- 是否存在無法在同一時間完成的多階段動作、多人同時複雜表演或鏡頭內跳時空。
++- 資產標籤是否只引用本鏡實際出現的人物和場景，且沒有 `@道具` 標籤。
++
++## 5. 節奏與鉤子
++
++- 短劇前 3 秒是否有具體抓點；中長劇開場是否及時建立問題、慾望或異常。
++- 場景是否過度鋪墊、重複解釋或只對話不行動。
++- 每集或不拆集影片的每個戲劇單元是否形成區域性目標、阻力、變化和推進力。
++- 鉤子是否由前文鋪墊而來，並影響下一集。
++
++## 6. 時長
++
++- 是否使用“對白與動作取較大值”的時間線模型。
++- 每鏡時長之和是否等於單集時長。
++- 超長鏡頭是否有足夠的表演或排程理由。
++- 建議集數是否由總時長與使用者目標集長計算，而非隨意判斷。
++
++## 7. 制式、體量與交接
++
++- 是否把原文分批、劇情拆集和逐鏡拆分分別處理。
++- 20,000 字以上是否先做總綱和劇集地圖；詳細批次是否遵守 8,000–12,000 字優先、20,000 字硬上限。
++- 是否分別記錄目標集長和總集數上限。
++- AI導演接力版是否包含交接契約，並把技術鏡頭標為可重構建議。
++- 劇情事實是否完整鎖定；使用者 `LOCK` 鏡頭是否被保留。
++
++## 8. 輸出潔淨度
++
++- 正文程式碼塊內只有成品，沒有進度、核驗、選單或解釋。
++- 場景編號、集號、鏡號連續且唯一。
++- 動作、臺詞、VO、音效與字幕標記一致。
++- 若分批，停止點位於完整場景、節點或集末。
++
++## 預設驗收摘要
++
++```text
++✅ 本批驗收
++- 節點覆蓋：X/X
++- 角色與連續性：透過 / 需使用者確認 ...
++- 時間線：約 X 秒，共 X 鏡
++- 進度：已完成 X/N；下一批從“節點 ...”開始
++```
++
++全部完成時把最後一行改為：`進度：全部完成，共 X 集 / X 鏡。`
++
++使用者要求詳細核驗時，才逐節點列出：`節點 → 集/場/鏡號 → 對應證據`。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/quality-control.zh-Hans.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/quality-control.zh-Hans.md"
+new file mode 100644
+index 0000000..f278880
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/quality-control.zh-Hans.md"
+@@ -0,0 +1,73 @@
++# 交付核验
++
++交付完整批次前依次检查。发现问题先修成品，再输出摘要，不把自检草稿展示给用户。
++
++## 1. 情节覆盖
++
++- 情节节点账本中的每一项是否对应至少一个场次或镜头。
++- 触发—行动—结果是否完整，后文依赖的信息是否提前出现。
++- 合并节点时是否保留两者的叙事功能，而非用“已合并”掩盖遗漏。
++
++## 2. 人物与台词归属
++
++- 姓名、昵称、ID、职称、代号是否映射到同一人物。
++- 发言人是否与原文或新故事逻辑一致。
++- S1 是否误改人物姓名、身份、关系和关键台词含义。
++- S2 是否仍存在原名、原地点、原标志性措辞或逐场一一对应。
++
++## 3. 连续性
++
++- 人物位置、面向、入场/离场、服装、伤势、湿污程度是否连续。
++- 重要物件是否凭空出现、消失、换手或损坏后复原。
++- 时段、天气、光线和场景地理关系是否自洽。
++- 人物是否只使用自己已经获知的信息。
++
++## 4. 可见性与可生成性
++
++- 抽象心理是否已变成动作、微表情、VO、声音或环境反馈。
++- 每镜是否只有一个主要动作与明确焦点。
++- 是否存在无法在同一时间完成的多阶段动作、多人同时复杂表演或镜头内跳时空。
++- 资产标签是否只引用本镜实际出现的人物和场景，且没有 `@道具` 标签。
++
++## 5. 节奏与钩子
++
++- 短剧前 3 秒是否有具体抓点；中长剧开场是否及时建立问题、欲望或异常。
++- 场景是否过度铺垫、重复解释或只对话不行动。
++- 每集或不拆集影片的每个戏剧单元是否形成局部目标、阻力、变化和推进力。
++- 钩子是否由前文铺垫而来，并影响下一集。
++
++## 6. 时长
++
++- 是否使用“对白与动作取较大值”的时间线模型。
++- 每镜时长之和是否等于单集时长。
++- 超长镜头是否有足够的表演或调度理由。
++- 建议集数是否由总时长与用户目标集长计算，而非随意判断。
++
++## 7. 制式、体量与交接
++
++- 是否把原文分批、剧情拆集和逐镜拆分分别处理。
++- 20,000 字以上是否先做总纲和剧集地图；详细批次是否遵守 8,000–12,000 字优先、20,000 字硬上限。
++- 是否分别记录目标集长和总集数上限。
++- AI导演接力版是否包含交接契约，并把技术镜头标为可重构建议。
++- 剧情事实是否完整锁定；用户 `LOCK` 镜头是否被保留。
++
++## 8. 输出洁净度
++
++- 正文代码块内只有成品，没有进度、核验、菜单或解释。
++- 场景编号、集号、镜号连续且唯一。
++- 动作、台词、VO、音效与字幕标记一致。
++- 若分批，停止点位于完整场景、节点或集末。
++
++## 默认验收摘要
++
++```text
++✅ 本批验收
++- 节点覆盖：X/X
++- 角色与连续性：通过 / 需用户确认 ...
++- 时间线：约 X 秒，共 X 镜
++- 进度：已完成 X/N；下一批从“节点 ...”开始
++```
++
++全部完成时把最后一行改为：`进度：全部完成，共 X 集 / X 镜。`
++
++用户要求详细核验时，才逐节点列出：`节点 → 集/场/镜号 → 对应证据`。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/storyboard-schema.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/storyboard-schema.md"
+new file mode 100644
+index 0000000..8294855
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/storyboard-schema.md"
+@@ -0,0 +1,100 @@
++# 技術分鏡規範
++
++本檔案用於 S3，目標是讓分鏡既適合真人拍攝，也便於 AI 影片生成。
++
++## 一、開場規格
++
++每集開頭記錄：
++
++- 集號與標題
++- 畫幅、目標時長、題材與視覺基調
++- 本集敘事目標
++- 前 3 秒鉤子
++- 集尾鉤子
++- 本集使用的人物資產與場景資產
++- 交付模式：AI導演接力版 / 直接執行分鏡版
++
++## 二、預設逐鏡塊
++
++預設使用逐鏡塊，避免寬表格在手機上難讀：
++
++```text
++【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】
++【場景】廢棄碼頭 - 深夜暴雨
++【畫面】沈戟單膝跪在積水裡，右手攥緊斷裂軍牌；拇指擦過模糊姓名。
++【表演】下頜繃緊，呼吸壓抑，目光始終不離軍牌。
++【臺詞/VO】沈戟（VO）：老鄭，這筆賬今晚就清。
++【聲音】暴雨、鐵皮悶響；無音樂。
++【銜接】動作匹配切至軍牌特寫。
++【資產】@沈戟 @廢棄碼頭
++```
++
++沒有內容的欄位省略，不寫“無”。每個鏡頭必須能在不依賴下一鏡的情況下描述清楚主體、動作和環境。斷裂軍牌等物件仍寫在畫面、表演和連續性中，但不進入資產標籤。
++
++## 三、分鏡表模式
++
++使用者說“表格、鏡頭表、Excel 結構”時使用以下列：
++
++| 鏡號 | 時長 | 場景 | 景別 | 機位/運鏡 | 畫面與動作 | 表演/微表情 | 臺詞/VO | 聲音 | 銜接/連續性 | 人物/場景資產 |
++|---|---:|---|---|---|---|---|---|---|---|---|
++
++畫面與動作列控制在約 15–35 個漢字；複雜鏡頭可以更長，但優先拆鏡。
++
++## 四、鏡頭拆分規則
++
++- 一鏡一個主動作、一個視覺焦點、一個主要情緒結果。
++- 同一鏡中出現“先……然後……接著……”且任一步改變位置、朝向、道具狀態或情緒結果時，通常拆鏡。
++- 重要臺詞至少有清晰說話人鏡頭或有意設計的畫外音；反應鏡頭只在改變關係或情緒時使用。
++- 建立鏡交代空間後，近景和特寫必須遵守人物相對位置與視線方向。
++- 快切蒙太奇逐項編號並分別計時，不把多個地點塞進一個普通鏡頭。
++- AI 生成鏡頭優先單主體、單動作、明確起止狀態；需要複雜連續表演時拆成可拼接鏡頭。
++
++## 五、景別與機位
++
++使用自然、行業通行的中文：大遠景、遠景、全景、中景、中近景、近景、特寫、大特寫；平視、俯拍、仰拍、過肩、主觀鏡頭；固定、推、拉、搖、移、跟、環繞、手持。
++
++不要為每鏡堆疊運鏡。沒有敘事價值時用固定或輕微運動；只有視線、力量關係或資訊揭示需要時才改變機位。
++
++## 六、時長模型
++
++對白與畫面通常同時發生，不能機械相加。
++
++1. 對白基準：有效漢字與字母數字數量 ÷ 4 字/秒，向上取到 0.1 秒，再加 0.3–0.8 秒自然停頓。
++2. 動作基準：簡單動作 2–3 秒；中等動作 3–5 秒；複雜動作 5–8 秒；氛圍建立 2–4 秒；情緒特寫 4 秒起。
++3. 單鏡時長：`max(對白基準, 動作基準, 鏡頭最低時長) + 實際佔時的轉場`。
++4. 一般鏡頭超過 8 秒時檢查是否應拆鏡；有明確排程價值的長鏡頭除外。
++5. 單集時長為逐鏡時長之和。轉場僅在實際佔用時間時計入，普通硬切為 0 秒。
++
++正式估算時呼叫後端估算工具（模組 `reach_video/services/chaoge_tools.py`），不要只憑感覺報精確秒數。
++
++## 七、節奏與鉤子
++
++- 短劇前 3 秒展示異常、危險、慾望落差、身份反差或未解結果之一，不用空泛環境鋪墊佔滿開頭。
++- 短劇通常每 15–25 秒發生一次資訊、力量關係、目標或風險變化；中長劇按戲劇單元、情緒積蓄和呼吸區設計，不機械套用該頻率。
++- 集尾鉤子必須是可見的新事實、新威脅、新選擇或動作未果；不拆集的完整影片則在幕尾或戲劇單元末設定推進力。
++- 鉤子不能憑空增加設定，必須來自已鋪墊的人物、道具、資訊或危險。
++
++## 八、與後續 AI 導演工作流相容
++
++- 人物和場景使用全篇唯一標準名。
++- 資產標籤只列本鏡真正可見的人物和場景，不列道具。
++- 同一場景連續鏡頭沿用已鎖定的時段、天氣、光線和空間方向。
++- 每鏡寫明動作起點與結果；若下一鏡承接，銜接欄位說明姿態、位置、持物和視線。
++- 不在分鏡階段編寫具體平臺提示詞，除非使用者明確要求；分鏡應作為下游提示詞的可靠事實源。
++
++### AI導演接力版
++
++開頭必須附交接契約：
++
++```text
++交接模式：AI導演接力版
++鎖定事實：劇情節點、人物、場景、臺詞、事件順序、可見動作結果和連續性
++導演可重構：鏡號、景別、焦段、機位、運鏡、鏡頭數量、單鏡時長和剪輯節奏
++使用者鎖定鏡頭：僅 `LOCK` 標記項
++```
++
++該版本仍可提供鏡頭建議，但不以原分鏡替代下游導演判斷。AI 導演可在不改變劇情事實的前提下拆鏡、並鏡、調整機位和節奏；改變臺詞、事件結果、角色關係或結局前必須獲得使用者確認。
++
++### 直接執行分鏡版
++
++完整輸出鏡號、景別、焦段/機位、運鏡、時長、動作、表演、聲音、銜接和人物/場景資產。技術鏡頭視為當前執行方案；使用者仍可要求 AI 導演複審，但不得預設靜默改寫已經標記 `LOCK` 的鏡頭。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/storyboard-schema.zh-Hans.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/storyboard-schema.zh-Hans.md"
+new file mode 100644
+index 0000000..49abc99
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/storyboard-schema.zh-Hans.md"
+@@ -0,0 +1,100 @@
++# 技术分镜规范
++
++本文件用于 S3，目标是让分镜既适合真人拍摄，也便于 AI 视频生成。
++
++## 一、开场规格
++
++每集开头记录：
++
++- 集号与标题
++- 画幅、目标时长、题材与视觉基调
++- 本集叙事目标
++- 前 3 秒钩子
++- 集尾钩子
++- 本集使用的人物资产与场景资产
++- 交付模式：AI导演接力版 / 直接执行分镜版
++
++## 二、默认逐镜块
++
++默认使用逐镜块，避免宽表格在手机上难读：
++
++```text
++【镜头 1-01｜3.5s｜近景｜平视·缓慢推进】
++【场景】废弃码头 - 深夜暴雨
++【画面】沈戟单膝跪在积水里，右手攥紧断裂军牌；拇指擦过模糊姓名。
++【表演】下颌绷紧，呼吸压抑，目光始终不离军牌。
++【台词/VO】沈戟（VO）：老郑，这笔账今晚就清。
++【声音】暴雨、铁皮闷响；无音乐。
++【衔接】动作匹配切至军牌特写。
++【资产】@沈戟 @废弃码头
++```
++
++没有内容的字段省略，不写“无”。每个镜头必须能在不依赖下一镜的情况下描述清楚主体、动作和环境。断裂军牌等物件仍写在画面、表演和连续性中，但不进入资产标签。
++
++## 三、分镜表模式
++
++用户说“表格、镜头表、Excel 结构”时使用以下列：
++
++| 镜号 | 时长 | 场景 | 景别 | 机位/运镜 | 画面与动作 | 表演/微表情 | 台词/VO | 声音 | 衔接/连续性 | 人物/场景资产 |
++|---|---:|---|---|---|---|---|---|---|---|---|
++
++画面与动作列控制在约 15–35 个汉字；复杂镜头可以更长，但优先拆镜。
++
++## 四、镜头拆分规则
++
++- 一镜一个主动作、一个视觉焦点、一个主要情绪结果。
++- 同一镜中出现“先……然后……接着……”且任一步改变位置、朝向、道具状态或情绪结果时，通常拆镜。
++- 重要台词至少有清晰说话人镜头或有意设计的画外音；反应镜头只在改变关系或情绪时使用。
++- 建立镜交代空间后，近景和特写必须遵守人物相对位置与视线方向。
++- 快切蒙太奇逐项编号并分别计时，不把多个地点塞进一个普通镜头。
++- AI 生成镜头优先单主体、单动作、明确起止状态；需要复杂连续表演时拆成可拼接镜头。
++
++## 五、景别与机位
++
++使用自然、行业通行的中文：大远景、远景、全景、中景、中近景、近景、特写、大特写；平视、俯拍、仰拍、过肩、主观镜头；固定、推、拉、摇、移、跟、环绕、手持。
++
++不要为每镜堆叠运镜。没有叙事价值时用固定或轻微运动；只有视线、力量关系或信息揭示需要时才改变机位。
++
++## 六、时长模型
++
++对白与画面通常同时发生，不能机械相加。
++
++1. 对白基准：有效汉字与字母数字数量 ÷ 4 字/秒，向上取到 0.1 秒，再加 0.3–0.8 秒自然停顿。
++2. 动作基准：简单动作 2–3 秒；中等动作 3–5 秒；复杂动作 5–8 秒；氛围建立 2–4 秒；情绪特写 4 秒起。
++3. 单镜时长：`max(对白基准, 动作基准, 镜头最低时长) + 实际占时的转场`。
++4. 一般镜头超过 8 秒时检查是否应拆镜；有明确调度价值的长镜头除外。
++5. 单集时长为逐镜时长之和。转场仅在实际占用时间时计入，普通硬切为 0 秒。
++
++正式估算时调用后端估算工具（模块 `reach_video/services/chaoge_tools.py`），不要只凭感觉报精确秒数。
++
++## 七、节奏与钩子
++
++- 短剧前 3 秒展示异常、危险、欲望落差、身份反差或未解结果之一，不用空泛环境铺垫占满开头。
++- 短剧通常每 15–25 秒发生一次信息、力量关系、目标或风险变化；中长剧按戏剧单元、情绪积蓄和呼吸区设计，不机械套用该频率。
++- 集尾钩子必须是可见的新事实、新威胁、新选择或动作未果；不拆集的完整影片则在幕尾或戏剧单元末设置推进力。
++- 钩子不能凭空增加设定，必须来自已铺垫的人物、道具、信息或危险。
++
++## 八、与后续 AI 导演工作流兼容
++
++- 人物和场景使用全篇唯一标准名。
++- 资产标签只列本镜真正可见的人物和场景，不列道具。
++- 同一场景连续镜头沿用已锁定的时段、天气、光线和空间方向。
++- 每镜写明动作起点与结果；若下一镜承接，衔接字段说明姿态、位置、持物和视线。
++- 不在分镜阶段编写具体平台提示词，除非用户明确要求；分镜应作为下游提示词的可靠事实源。
++
++### AI导演接力版
++
++开头必须附交接契约：
++
++```text
++交接模式：AI导演接力版
++锁定事实：剧情节点、人物、场景、台词、事件顺序、可见动作结果和连续性
++导演可重构：镜号、景别、焦段、机位、运镜、镜头数量、单镜时长和剪辑节奏
++用户锁定镜头：仅 `LOCK` 标记项
++```
++
++该版本仍可提供镜头建议，但不以原分镜替代下游导演判断。AI 导演可在不改变剧情事实的前提下拆镜、并镜、调整机位和节奏；改变台词、事件结果、角色关系或结局前必须获得用户确认。
++
++### 直接执行分镜版
++
++完整输出镜号、景别、焦段/机位、运镜、时长、动作、表演、声音、衔接和人物/场景资产。技术镜头视为当前执行方案；用户仍可要求 AI 导演复审，但不得默认静默改写已经标记 `LOCK` 的镜头。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/workflow.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/workflow.md"
+new file mode 100644
+index 0000000..6e8eb97
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/workflow.md"
+@@ -0,0 +1,164 @@
++# 改編工作流
++
++本檔案用於源文字接收、制式診斷、S1 精準改編、S2 原創重構和長文字續作。
++
++## 一、接收與預檢
++
++收到小說或劇本後，先區分三個層級：**原文分批輸入、劇情拆集、逐鏡拆分**。三者分別決定上下文負載、劇集結構和鏡頭結構，不得互相替代。
++
++先統計有效字元數、章節數、現有場/集標記和文字完整性；純文字檔案優先呼叫後端源文字統計工具（模組 `reach_video/services/chaoge_tools.py`）。按以下質量門禁處理：
++
++| 有效字元數 | 接收策略 |
++|---:|---|
++| 3,000 以下 | 可直接進入單集或單段詳細改編 |
++| 3,000–12,000 | 最佳詳細改編區間 |
++| 12,000–20,000 | 可處理，先確認集長並優先按戲劇節點拆分 |
++| 20,000–50,000 | 先交付全域性診斷、故事總綱和劇集地圖；詳細稿按 8,000–12,000 字分批 |
++| 50,000 以上 | 不一次性詳細改編；先建立專案總綱，再按每批 2–5 章且不超過 12,000 字推進 |
++
++章節數只作輔助指標。章節過長時仍服從字元門禁；約 50 章或以上即使字數不明，也先執行專案級規劃。不要要求使用者隨意刪減關鍵情節，優先建議分批；正文缺頁或檔案截斷時才要求補齊來源。
++
++逐段掃描當前允許處理的全文，在內部建立五張表：
++
++1. **故事聖經**：題材、時代/世界規則、主角目標、阻力、核心衝突、情感基調、結尾狀態。
++2. **角色稱呼對映**：`真實姓名 = 姓名 / 暱稱 / ID / 職稱 / 代號`，並記錄關係、目標、秘密和當前狀態。
++3. **情節節點賬本**：按因果順序編號；每個節點寫明觸發、行動、結果、後續依賴，不把同一事件拆成重複節點。
++4. **人物與場景資產賬本**：規範人物名、地點、時段、氛圍、進入/離開場景的人物。這裡只登記人物和場景。
++5. **連續性賬本**：服裝、傷勢、持有物、人物位置、已知資訊、時間流逝和未兌現伏筆。物件可作為劇情事實記錄，但不得建立道具資產表。
++
++長文字不能只分析開頭。若附件讀取失敗、檔案截斷或正文顯著缺頁，明確指出缺失範圍並停止在可驗證邊界。
++
++## 二、接收診斷
++
++完成體檢後先給制式與拆分建議。使用者尚未選模式時，輸出以下精簡結構；使用者可以只回復“按推薦”：
++
++```text
++📄 已完成源文字解析
++原文體量：約 X 個有效字元 / X 章
++輸入狀態：適合直接處理 / 建議先拆集 / 必須先做專案總綱
++題材與規格：...
++核心衝突：...
++
++情節目錄（N 個節點）
++1. ...
++2. ...
++
++製作判斷
++- 預計成片：約 X–X 分鐘
++- 推薦制式：短劇 / 中長劇
++- 推薦方案：約 N 集，每集約 X 分鐘
++- 拆分方式：按戲劇節點 / 保留章節邊界 / 不拆集
++- 處理批次：一次完成 / 共 N 批，每批約 X 字
++
++可以直接說：
++按推薦執行
++改成 90 秒短劇 / 改成 10 分鐘一集 / 自定義 X 分鐘一集
++按戲劇節點拆分 / 保留章節 / 不拆集
++S1 保留原著 / S2 原創重構 / S3 直接分鏡 / 交給 AI 導演
++```
++
++如果使用者已說明制式、集長、拆分方式或改編模式，複用已知答案，不重複詢問。只有會改變交付結構的未知項才詢問，最多一次 3 個短問題。
++
++### 制式建議
++
++- 短劇：60、90、120 秒/集，未指定時推薦 90 秒；預設 9:16。
++- 精品短片/中影片：3–5 分鐘/集。
++- 橫式精品劇：8–12 分鐘/集，常用推薦為 10 分鐘。
++- 中長單集：15–25 分鐘/集。
++- 傳統長劇：35–45 分鐘/集。
++- 自定義：接受使用者指定單集分鐘數、總集數上限或“不拆集”。
++
++“單集時長”和“總集數上限”必須分開記錄。不拆集只是不劃分劇集，內部仍按幕、場和戲劇單元生產。預計原文容量超過目標集長時，預設建議按目標改變、轉折、場景變化或情緒落點拆集；章節邊界僅供參考，除非使用者要求保留。
++
++## 三、S1 精準改編
++
++目標是忠實而不是機械照抄，適用於短劇和中長劇。
++
++### 保留
++
++- 原書名、章節號與章節名；使用者另有要求除外。
++- 人物姓名、身份、關係、世界設定、關鍵地點與標誌性道具。
++- 事件因果、資訊揭示順序、關鍵臺詞含義、人物弧光和結尾鉤子。
++
++### 可轉換
++
++- 心理描寫 → 微表情、動作、VO、音效或環境反饋。
++- 長敘述 → 可見動作鏈或蒙太奇。
++- 重複資訊 → 一次清晰表達；不能刪掉後續劇情所依賴的資訊。
++- 過長對白 → 保留資訊與情緒功能後壓縮；使用者要求原句保留時不得改寫。
++
++### 交付結構
++
++```text
++《原書名 / 原章節名》
++
++零、故事簡介
++一、角色稱呼對映（僅有多重稱呼者）
++二、人設篇
++三、鏡頭化劇本
++```
++
++鏡頭化劇本採用：
++
++```text
++第 1 集
++1-1
++【場景：地點 - 時段 / 氛圍】
++【人物：角色 A，角色 B】
++△ 每個可見動作獨佔一行。
++角色 A（情緒/動作）：臺詞。
++角色 B（VO）：獨白。
++【音效：...】
++【鉤子】...
++```
++
++動作行保持單一動作語義。場景頭變化時新開場次。
++
++## 四、S2 原創重構
++
++先在內部完成 S1 的事實提取，再圍繞使用者允許保留的母題重構。預設不展示 S1 中間稿。
++
++### 必須重構
++
++- 人物姓名、個人目標、身份細節、性格缺口和關鍵選擇。
++- 主要場景、標誌性道具、衝突的具體發生方式。
++- 臺詞措辭、句式、攻防策略與潛臺詞。
++- 至少一層事件因果或反轉機制，避免原情節逐場一一對應。
++
++### 可以保留
++
++- 使用者明確指定的題材、核心母題、情緒曲線或抽象權力關係。
++- 型別片常見結構，如受壓—反擊—反轉，但具體表達必須重新設計。
++
++### 禁止
++
++- 只改姓名、地點、服裝、道具和同義詞，卻保留逐場事件及臺詞結構。
++- 向使用者保證“已經規避版權”“絕對原創”或可透過任何平臺稽核。
++- 在使用者未要求時公開新舊逐項對映；預設只提供新成品與重構說明。
++
++S2 的標題與章節名必須適配新故事，不能殘留原名關鍵詞。交付格式與 S1 相同，可繼續進入 S3。
++
++## 五、S3 技術分鏡
++
++讀取 [storyboard-schema.md](storyboard-schema.md)，以情節節點賬本為索引逐鏡拆解。每個節點至少有一個鏡頭，重要轉折通常需要建立—行動—反應三個層次。
++
++使用者若直接從小說進入 S3，內部先執行 S1 的事實提取，但無需重複輸出場景劇本。
++
++根據交付去向自動選擇：
++
++- 使用者明確說“交給AI導演、繼續AI導演流程、導演接力”時，用**AI導演接力版**。
++- 使用者明確說“直接拍、直接生成、完整技術分鏡、可執行鏡頭表”時，用**直接執行分鏡版**。
++- 使用者未說明去向時，根據當前上下文判斷；無法判斷且兩種結果會實質不同時，最多追問 1 次。
++
++## 六、長文字與續作
++
++- 20,000 字以上先鎖定故事總綱、全篇情節目錄和劇集地圖，再輸出第一批，避免邊寫邊改總結構。
++- 每批優先包含完整的一集；單集過長時在完整場景末尾停止。
++- 詳細改編批次優先 8,000–12,000 字，通常 2–5 章；不得超過 20,000 字質量硬上限。
++- 批次外維護進度：已覆蓋節點、未覆蓋節點、人物/場景和連續性當前狀態、下批起點。
++- 使用者說“繼續”“接著寫”“下一批”時，從進度賬本繼續，不重新解析已確認內容。
++- 使用者修改前文時，先更新故事聖經和受影響的後續節點，再繼續。
++
++## 七、交付潔淨度
++
++正文放在一個或多個 Markdown 程式碼塊內；程式碼塊內不出現核驗、解釋、選單或進度。程式碼塊外的預設驗收摘要只寫四項：節點覆蓋、連續性、時長、下一批起點/已完成。
+diff --git "a/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/workflow.zh-Hans.md" "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/workflow.zh-Hans.md"
+new file mode 100644
+index 0000000..19365e8
+--- /dev/null
++++ "b/skill/\347\237\255\345\212\207\346\274\253\345\212\207/chaoge-storyboard/workflow.zh-Hans.md"
+@@ -0,0 +1,164 @@
++# 改编工作流
++
++本文件用于源文本接收、制式诊断、S1 精准改编、S2 原创重构和长文本续作。
++
++## 一、接收与预检
++
++收到小说或剧本后，先区分三个层级：**原文分批输入、剧情拆集、逐镜拆分**。三者分别决定上下文负载、剧集结构和镜头结构，不得互相替代。
++
++先统计有效字符数、章节数、现有场/集标记和文本完整性；纯文本文件优先调用后端源文本统计工具（模块 `reach_video/services/chaoge_tools.py`）。按以下质量门禁处理：
++
++| 有效字符数 | 接收策略 |
++|---:|---|
++| 3,000 以下 | 可直接进入单集或单段详细改编 |
++| 3,000–12,000 | 最佳详细改编区间 |
++| 12,000–20,000 | 可处理，先确认集长并优先按戏剧节点拆分 |
++| 20,000–50,000 | 先交付全局诊断、故事总纲和剧集地图；详细稿按 8,000–12,000 字分批 |
++| 50,000 以上 | 不一次性详细改编；先建立项目总纲，再按每批 2–5 章且不超过 12,000 字推进 |
++
++章节数只作辅助指标。章节过长时仍服从字符门禁；约 50 章或以上即使字数不明，也先执行项目级规划。不要要求用户随意删减关键情节，优先建议分批；正文缺页或文件截断时才要求补齐来源。
++
++逐段扫描当前允许处理的全文，在内部建立五张表：
++
++1. **故事圣经**：题材、时代/世界规则、主角目标、阻力、核心冲突、情感基调、结尾状态。
++2. **角色称呼映射**：`真实姓名 = 姓名 / 昵称 / ID / 职称 / 代号`，并记录关系、目标、秘密和当前状态。
++3. **情节节点账本**：按因果顺序编号；每个节点写明触发、行动、结果、后续依赖，不把同一事件拆成重复节点。
++4. **人物与场景资产账本**：规范人物名、地点、时段、氛围、进入/离开场景的人物。这里只登记人物和场景。
++5. **连续性账本**：服装、伤势、持有物、人物位置、已知信息、时间流逝和未兑现伏笔。物件可作为剧情事实记录，但不得建立道具资产表。
++
++长文本不能只分析开头。若附件读取失败、文件截断或正文显著缺页，明确指出缺失范围并停止在可验证边界。
++
++## 二、接收诊断
++
++完成体检后先给制式与拆分建议。用户尚未选模式时，输出以下精简结构；用户可以只回复“按推荐”：
++
++```text
++📄 已完成源文本解析
++原文体量：约 X 个有效字符 / X 章
++输入状态：适合直接处理 / 建议先拆集 / 必须先做项目总纲
++题材与规格：...
++核心冲突：...
++
++情节目录（N 个节点）
++1. ...
++2. ...
++
++制作判断
++- 预计成片：约 X–X 分钟
++- 推荐制式：短剧 / 中长剧
++- 推荐方案：约 N 集，每集约 X 分钟
++- 拆分方式：按戏剧节点 / 保留章节边界 / 不拆集
++- 处理批次：一次完成 / 共 N 批，每批约 X 字
++
++可以直接说：
++按推荐执行
++改成 90 秒短剧 / 改成 10 分钟一集 / 自定义 X 分钟一集
++按戏剧节点拆分 / 保留章节 / 不拆集
++S1 保留原著 / S2 原创重构 / S3 直接分镜 / 交给 AI 导演
++```
++
++如果用户已说明制式、集长、拆分方式或改编模式，复用已知答案，不重复询问。只有会改变交付结构的未知项才询问，最多一次 3 个短问题。
++
++### 制式建议
++
++- 短剧：60、90、120 秒/集，未指定时推荐 90 秒；默认 9:16。
++- 精品短片/中视频：3–5 分钟/集。
++- 横屏精品剧：8–12 分钟/集，常用推荐为 10 分钟。
++- 中长单集：15–25 分钟/集。
++- 传统长剧：35–45 分钟/集。
++- 自定义：接受用户指定单集分钟数、总集数上限或“不拆集”。
++
++“单集时长”和“总集数上限”必须分开记录。不拆集只是不划分剧集，内部仍按幕、场和戏剧单元生产。预计原文容量超过目标集长时，默认建议按目标改变、转折、场景变化或情绪落点拆集；章节边界仅供参考，除非用户要求保留。
++
++## 三、S1 精准改编
++
++目标是忠实而不是机械照抄，适用于短剧和中长剧。
++
++### 保留
++
++- 原书名、章节号与章节名；用户另有要求除外。
++- 人物姓名、身份、关系、世界设定、关键地点与标志性道具。
++- 事件因果、信息揭示顺序、关键台词含义、人物弧光和结尾钩子。
++
++### 可转换
++
++- 心理描写 → 微表情、动作、VO、音效或环境反馈。
++- 长叙述 → 可见动作链或蒙太奇。
++- 重复信息 → 一次清晰表达；不能删掉后续剧情所依赖的信息。
++- 过长对白 → 保留信息与情绪功能后压缩；用户要求原句保留时不得改写。
++
++### 交付结构
++
++```text
++《原书名 / 原章节名》
++
++零、故事简介
++一、角色称呼映射（仅有多重称呼者）
++二、人设篇
++三、镜头化剧本
++```
++
++镜头化剧本采用：
++
++```text
++第 1 集
++1-1
++【场景：地点 - 时段 / 氛围】
++【人物：角色 A，角色 B】
++△ 每个可见动作独占一行。
++角色 A（情绪/动作）：台词。
++角色 B（VO）：独白。
++【音效：...】
++【钩子】...
++```
++
++动作行保持单一动作语义。场景头变化时新开场次。
++
++## 四、S2 原创重构
++
++先在内部完成 S1 的事实提取，再围绕用户允许保留的母题重构。默认不展示 S1 中间稿。
++
++### 必须重构
++
++- 人物姓名、个人目标、身份细节、性格缺口和关键选择。
++- 主要场景、标志性道具、冲突的具体发生方式。
++- 台词措辞、句式、攻防策略与潜台词。
++- 至少一层事件因果或反转机制，避免原情节逐场一一对应。
++
++### 可以保留
++
++- 用户明确指定的题材、核心母题、情绪曲线或抽象权力关系。
++- 类型片常见结构，如受压—反击—反转，但具体表达必须重新设计。
++
++### 禁止
++
++- 只改姓名、地点、服装、道具和同义词，却保留逐场事件及台词结构。
++- 向用户保证“已经规避版权”“绝对原创”或可通过任何平台审核。
++- 在用户未要求时公开新旧逐项映射；默认只提供新成品与重构说明。
++
++S2 的标题与章节名必须适配新故事，不能残留原名关键词。交付格式与 S1 相同，可继续进入 S3。
++
++## 五、S3 技术分镜
++
++读取 [storyboard-schema.md](storyboard-schema.md)，以情节节点账本为索引逐镜拆解。每个节点至少有一个镜头，重要转折通常需要建立—行动—反应三个层次。
++
++用户若直接从小说进入 S3，内部先执行 S1 的事实提取，但无需重复输出场景剧本。
++
++根据交付去向自动选择：
++
++- 用户明确说“交给AI导演、继续AI导演流程、导演接力”时，用**AI导演接力版**。
++- 用户明确说“直接拍、直接生成、完整技术分镜、可执行镜头表”时，用**直接执行分镜版**。
++- 用户未说明去向时，根据当前上下文判断；无法判断且两种结果会实质不同时，最多追问 1 次。
++
++## 六、长文本与续作
++
++- 20,000 字以上先锁定故事总纲、全篇情节目录和剧集地图，再输出第一批，避免边写边改总结构。
++- 每批优先包含完整的一集；单集过长时在完整场景末尾停止。
++- 详细改编批次优先 8,000–12,000 字，通常 2–5 章；不得超过 20,000 字质量硬上限。
++- 批次外维护进度：已覆盖节点、未覆盖节点、人物/场景和连续性当前状态、下批起点。
++- 用户说“继续”“接着写”“下一批”时，从进度账本继续，不重新解析已确认内容。
++- 用户修改前文时，先更新故事圣经和受影响的后续节点，再继续。
++
++## 七、交付洁净度
++
++正文放在一个或多个 Markdown 代码块内；代码块内不出现核验、解释、菜单或进度。代码块外的默认验收摘要只写四项：节点覆盖、连续性、时长、下一批起点/已完成。
+diff --git a/static/director3.js b/static/director3.js
+index 3ba5cfe..4d90242 100644
+--- a/static/director3.js
++++ b/static/director3.js
+@@ -649,6 +649,50 @@
+     });
+   }
+ 
++  // ---- SKL-01：匯入 S3 分鏡（貼上 → 解析預覽 → 套用）
++  function importStoryboardDialog(dpId) {
++    const isNew = dpId === "new";
++    const d = dialog({
++      title: T("dv3.sbTitle"),
++      bodyHtml: `${isNew ? `<label class="dv3-field"><span>${esc(T("dv3.projTitle"))}</span><input name="title" placeholder="${esc(T("dv3.projTitlePh"))}"></label>` : ""}
++        <label class="dv3-field"><span>${esc(T("dv3.sbLabel"))}</span><textarea name="text" rows="12" placeholder="${esc(T("dv3.sbPh"))}"></textarea></label>`,
++      okText: T("dv3.sbPreview"),
++      onOk: async (mask) => {
++        const text = mask.querySelector("[name=text]").value;
++        if (!text.trim()) throw new Error(T("dv3.sbNeedText"));
++        const payload = { proposal_text: text, dry_run: true };
++        if (isNew) payload.title = (mask.querySelector("[name=title]")?.value || "").trim();
++        else payload.expected_revision = S.rev;
++        const prev = await api(`/api/director/projects/${dpId}/storyboard-import`,
++          { method: "POST", body: JSON.stringify(payload) });
++        const counts = prev.counts || {};
++        const summary = Object.keys(counts).length
++          ? Object.entries(counts).map(([k, v]) => `${esc(T(`dv3.type.${k}`))} × ${v}`).join(" · ")
++          : esc(T("dv3.sbEmpty"));
++        const conflicts = prev.conflicts || [];
++        const body = mask.querySelector(".wb-pop-body");
++        body.innerHTML = `<p style="margin:0 0 6px;font-size:13px">${esc(T("dv3.sbPrevIntro"))}</p>
++          <p style="margin:0 0 6px;font-size:13px"><strong>${summary}</strong></p>
++          ${conflicts.length ? `<p class="muted" style="font-size:12px;margin:0">${esc(T("dv3.sbConflicts"))}：${conflicts.length}</p>` : ""}`;
++        const foot = mask.querySelector(".wb-pop-f");
++        const okBtn = foot.querySelector("[data-ok]");
++        okBtn.textContent = T("dv3.sbApply");
++        okBtn.disabled = false;  // dialog() 外層 onOk 停用後不再恢復——預覽換手動作要重開
++        okBtn.onclick = async (e) => {
++          const btn = e.target; btn.disabled = true;
++          try {
++            const out = await api(`/api/director/projects/${dpId}/storyboard-import`,
++              { method: "POST", body: JSON.stringify({ ...payload, dry_run: false }) });
++            d.close();
++            if (isNew) { location.href = `/director/${out.project_id}`; return; }
++            toast(`${T("dv3.sbDone")}（rev ${out.rev}）`);
++            openProject(dpId);
++          } catch (err) { toast(err.message || String(err), true); btn.disabled = false; }
++        };
++      },
++    });
++  }
++
+   // ---- mobile 抽屜
+   function setMview(view) {
+     document.querySelectorAll("#dv3-mobile-nav [data-mview]").forEach((b) => b.classList.toggle("on", b.dataset.mview === view));
+@@ -661,6 +705,8 @@
+     const m = location.pathname.match(DP_ID_RE);
+     $("dv3-new").onclick = newProjectDialog;
+     $("dv3-import-legacy").onclick = fromLegacyDialog;
++    $("dv3-import-sb").onclick = () => importStoryboardDialog("new");
++    $("dv3-import-sb-ws").onclick = () => importStoryboardDialog(S.dp ? S.dp.id : "new");
+     $("dv3-back").onclick = () => { location.href = "/director"; };
+     $("dv3-conv-new").onclick = newConvDialog;
+     $("dv3-composer").addEventListener("submit", sendMessage);
+diff --git a/static/shell.js b/static/shell.js
+index dbee945..01284f9 100644
+--- a/static/shell.js
++++ b/static/shell.js
+@@ -127,6 +127,12 @@
+       "dv3.applyTpl": "套用", "dv3.appliedTpl": "範本已套用", "dv3.noTemplates": "尚無範本。",
+       "dv3.noWs": "專案未屬於任何 workspace。", "dv3.noVb": "尚無 Visual Bible。",
+       "dv3.facts": "事實確認", "dv3.factsHint": "分鏡／角色卡上對 fact 來源按「事實已核實」。",
++      "dv3.importSb": "匯入 S3 分鏡", "dv3.sbTitle": "匯入 S3 分鏡",
++      "dv3.sbLabel": "分鏡文字（S3 逐鏡塊或分鏡表）",
++      "dv3.sbPh": "【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】\\n【場景】…\\n【畫面】…\\n【資產】@人物 @場景",
++      "dv3.sbNeedText": "請先貼上 S3 分鏡文字", "dv3.sbPreview": "解析預覽",
++      "dv3.sbApply": "套用匯入", "dv3.sbPrevIntro": "解析結果（套用前預覽）：",
++      "dv3.sbConflicts": "衝突", "dv3.sbDone": "已匯入", "dv3.sbEmpty": "沒有解析到任何鏡頭",
+     },
+     "zh-Hans": {
+       "nav.home": "首页", "nav.projects": "项目", "nav.assets": "素材库", "nav.skills": "Skill 库", "nav.create": "创作",
+@@ -254,6 +260,12 @@
+       "dv3.applyTpl": "套用", "dv3.appliedTpl": "范本已套用", "dv3.noTemplates": "尚无范本。",
+       "dv3.noWs": "项目未属于任何 workspace。", "dv3.noVb": "尚无 Visual Bible。",
+       "dv3.facts": "事实确认", "dv3.factsHint": "分镜／角色卡上对 fact 来源按「事实已核实」。",
++      "dv3.importSb": "导入 S3 分镜", "dv3.sbTitle": "导入 S3 分镜",
++      "dv3.sbLabel": "分镜文字（S3 逐镜块或分镜表）",
++      "dv3.sbPh": "【镜头 1-01｜3.5s｜近景｜平视·缓慢推进】\\n【场景】…\\n【画面】…\\n【资产】@人物 @场景",
++      "dv3.sbNeedText": "请先贴上 S3 分镜文字", "dv3.sbPreview": "解析预览",
++      "dv3.sbApply": "套用导入", "dv3.sbPrevIntro": "解析结果（套用前预览）：",
++      "dv3.sbConflicts": "冲突", "dv3.sbDone": "已导入", "dv3.sbEmpty": "没有解析到任何镜头",
+     },
+     en: {
+       "nav.home": "Home", "nav.projects": "Projects", "nav.assets": "Assets", "nav.skills": "Skills", "nav.create": "Create",
+@@ -382,6 +394,12 @@
+       "dv3.applyTpl": "Apply", "dv3.appliedTpl": "Template applied", "dv3.noTemplates": "No templates yet.",
+       "dv3.noWs": "This project has no workspace.", "dv3.noVb": "No Visual Bible yet.",
+       "dv3.facts": "Fact confirmation", "dv3.factsHint": "On shot/character cards, press “Fact verified” for fact-sourced items.",
++      "dv3.importSb": "Import S3 storyboard", "dv3.sbTitle": "Import S3 storyboard",
++      "dv3.sbLabel": "Storyboard text (S3 shot blocks or table)",
++      "dv3.sbPh": "【Shot 1-01|3.5s|Close-up|Eye level·Slow push in】\\n【Scene】…\\n【Action】…\\n【Assets】@character @scene",
++      "dv3.sbNeedText": "Paste S3 storyboard text first", "dv3.sbPreview": "Preview parse",
++      "dv3.sbApply": "Apply import", "dv3.sbPrevIntro": "Parsed result (preview before apply):",
++      "dv3.sbConflicts": "Conflicts", "dv3.sbDone": "Imported", "dv3.sbEmpty": "No shots parsed",
+     },
+   };
+   const store = {
+diff --git a/templates/director3.html b/templates/director3.html
+index c295090..a2196ac 100644
+--- a/templates/director3.html
++++ b/templates/director3.html
+@@ -10,6 +10,7 @@
+       <h1 data-i18n="dv3.listTitle">導演專案</h1>
+       <div class="dv3-list-actions">
+         <button type="button" class="ghost small" id="dv3-import-legacy" data-i18n="dv3.fromLegacy">從 Legacy 對話升級</button>
++        <button type="button" class="ghost small" id="dv3-import-sb" data-i18n="dv3.importSb">匯入 S3 分鏡</button>
+         <button type="button" class="primary small" id="dv3-new" data-i18n="dv3.newProject">新增導演專案</button>
+       </div>
+     </header>
+@@ -27,6 +28,7 @@
+     <aside class="dv3-side" id="dv3-side">
+       <div class="dv3-side-head">
+         <button type="button" class="ghost small" id="dv3-back" data-i18n="dv3.back">← 專案列表</button>
++        <button type="button" class="ghost small" id="dv3-import-sb-ws" data-i18n="dv3.importSb">匯入 S3 分鏡</button>
+       </div>
+       <div class="dv3-proj-info" id="dv3-proj-info"></div>
+       <div class="dv3-conv-head">
+diff --git a/tests/test_authz_matrix.py b/tests/test_authz_matrix.py
+index 050d7cf..fc7bf1f 100644
+--- a/tests/test_authz_matrix.py
++++ b/tests/test_authz_matrix.py
+@@ -17,6 +17,12 @@ TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
+ H = {"X-Requested-With": "fetch"}
+ PW = "correct-horse-battery"
+ 
++# SKL-01：矩陣用最小合法 S3 逐鏡塊（成功分支 fixture）
++_SB_FX_TEXT = ("【鏡頭 9-01｜3.5s｜近景｜固定】\n"
++               "【場景】Fx 碼頭 - 深夜\n"
++               "【畫面】Fx 人物站定。\n"
++               "【資產】@Fx人物\n")
++
+ # D48 P2-①：非 GET 路由允許回 400 的白名單（rule, method）→ 原因（集中管理、矩陣外不得擴）。
+ # 401/403/404/5xx 一律視為矩陣失敗；GET 一律必須 2xx（Provider/ComfyUI 由 mock 涵蓋）。
+ ALLOW_400 = {
+@@ -353,7 +359,7 @@ class AuthzMatrixTest(unittest.TestCase):
+         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
+         app = self.appmod.app
+         rules = list(app.url_map.iter_rules())
+-        self.assertEqual(len(rules), 139, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 17 條）")
++        self.assertEqual(len(rules), 140, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條）")
+         policies = set(self.declared.values())
+         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
+             self.assertIn(need, policies)
+@@ -699,6 +705,10 @@ class AuthzMatrixTest(unittest.TestCase):
+                                 "created_at": "2026-12-01T00:00:00Z"},
+                    "shots": [{"shot_id": "sh_bbbbbbbbbbbb", "title": "Fx"}]}
+             return {"package": pkg, "expected_revision": self._fx_dp_rev(fx["dp_id"])}
++        if r == "/api/director/projects/<dp_id>/storyboard-import":
++            # SKL-01：最小合法 S3 逐鏡塊 → B/A 走成功分支 2xx（每次新 id，不衝突）
++            return {"proposal_text": _SB_FX_TEXT,
++                    "expected_revision": self._fx_dp_rev(fx["dp_id"])}
+         if r == "/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>":
+             rev = self._dir_shot_rev(fx["dp_id"], fx["entity_id"])
+             body = {"title": "MX"}
+diff --git a/tests/test_skl01_chaoge_tools.py b/tests/test_skl01_chaoge_tools.py
+new file mode 100644
+index 0000000..0273dc4
+--- /dev/null
++++ b/tests/test_skl01_chaoge_tools.py
+@@ -0,0 +1,110 @@
++"""SKL-01：chaoge-storyboard scripts 模組化驗收。
++
++- analyze_source 五級門禁邊界值（原 scripts/analyze_source.py 邏輯原樣）
++- estimate_timeline 取 max(對白,動作) 不相加、0.1s 進位、超 8 秒告警（規格新增，加法）
++- 模組純計算（不 I/O）：輸入 str / list[dict]，輸出 dict
++"""
++import unittest
++
++from reach_video.services import chaoge_tools
++
++
++class AnalyzeGateTest(unittest.TestCase):
++    def _level(self, chars: int, chapters: int = 0) -> str:
++        return chaoge_tools.classify(chars, chapters)["level"]
++
++    def test_five_levels_and_boundaries(self):
++        self.assertEqual(self._level(2_999), "short_source")
++        self.assertEqual(self._level(3_000), "ideal_detail_range")
++        self.assertEqual(self._level(12_000), "ideal_detail_range")
++        self.assertEqual(self._level(12_001), "split_recommended")
++        self.assertEqual(self._level(20_000), "split_recommended")
++        self.assertEqual(self._level(20_001), "episode_map_first")
++        self.assertEqual(self._level(50_000), "episode_map_first")
++        self.assertEqual(self._level(50_001), "project_map_required")
++
++    def test_chapter_count_forces_project_map(self):
++        self.assertEqual(self._level(100, chapters=50), "project_map_required")
++        self.assertEqual(self._level(100, chapters=49), "short_source")
++
++    def test_analyze_counts_effective_chars_and_chapters(self):
++        text = "第一章\n他走了。\n第二章\n她來了。abc\n"  # 有效：第一章(3)+他走了(3)+第二章(3)+她來了(3)+abc(3) = 15
++        out = chaoge_tools.analyze(text)
++        self.assertEqual(out["effective_characters"], 15)
++        self.assertEqual(out["detected_chapters"], 2)
++        self.assertIn("level", out)
++
++    def test_analyze_ignores_punctuation_and_space(self):
++        out = chaoge_tools.analyze("　鏡頭 ， 。 ！ abc")
++        self.assertEqual(out["effective_characters"], 5)  # 鏡頭 + abc
++
++
++def _shot(sid="1-01", dialogue="", action_class="none", action_seconds=None,
++          shot_type="default", minimum_seconds=None, transition_seconds=None):
++    s = {"id": sid, "dialogue": dialogue, "action_class": action_class,
++         "shot_type": shot_type}
++    if action_seconds is not None:
++        s["action_seconds"] = action_seconds
++    if minimum_seconds is not None:
++        s["minimum_seconds"] = minimum_seconds
++    if transition_seconds is not None:
++        s["transition_seconds"] = transition_seconds
++    return s
++
++
++class EstimateTimelineTest(unittest.TestCase):
++    def test_max_not_sum(self):
++        # 對白 10 字 → 10/4=2.5 + 0.5 停頓 = 3.0s；動作 4.0s → 取 4.0，不相加
++        out = chaoge_tools.estimate([_shot(dialogue="一二三四五六七八九十",
++                                           action_class="medium", action_seconds=4.0)])
++        self.assertEqual(out["shots"][0]["duration_seconds"], 4.0)
++
++    def test_dialogue_rate_and_breath(self):
++        # 8 字 / 4字每秒 = 2.0 + 0.5 = 2.5s；動作 none=0 → max(2.5, 0, 2.0) = 2.5
++        out = chaoge_tools.estimate([_shot(dialogue="一二三四五六七八")])
++        self.assertEqual(out["shots"][0]["dialogue_seconds"], 2.5)
++        self.assertEqual(out["shots"][0]["duration_seconds"], 2.5)
++
++    def test_ceils_to_tenth(self):
++        # 9 字 → 2.25 + 0.5 = 2.75 → max(2.75, 0, 2.0) = 2.75 → 進位 2.8
++        out = chaoge_tools.estimate([_shot(dialogue="一二三四五六七八九")])
++        self.assertEqual(out["shots"][0]["duration_seconds"], 2.8)
++
++    def test_transition_added_on_top(self):
++        out = chaoge_tools.estimate([_shot(action_class="simple", transition_seconds=0.5)])
++        self.assertEqual(out["shots"][0]["duration_seconds"], 3.0)  # 2.5 + 0.5
++
++    def test_summary_and_recommended_episodes(self):
++        out = chaoge_tools.estimate(
++            [_shot(str(i), action_class="simple") for i in range(4)],
++            target_episode_seconds=10.0)
++        self.assertEqual(out["summary"]["shot_count"], 4)
++        self.assertEqual(out["summary"]["total_seconds"], 10.0)
++        self.assertEqual(out["summary"]["recommended_episodes"], 1)
++
++    def test_over_8s_warning(self):
++        out = chaoge_tools.estimate([_shot("1-01", action_class="complex",
++                                           action_seconds=9.5)])
++        self.assertTrue(out["shots"][0]["should_split"])
++        self.assertIn("1-01", out["summary"]["long_shots"])
++        self.assertTrue(out["summary"]["warnings"])
++        # 8 秒整不告警
++        out2 = chaoge_tools.estimate([_shot("1-02", action_class="complex",
++                                            action_seconds=8.0)])
++        self.assertFalse(out2["shots"][0]["should_split"])
++
++    def test_rejects_bad_action_class_and_negative(self):
++        with self.assertRaises(ValueError):
++            chaoge_tools.estimate([_shot(action_class="dance")])
++        with self.assertRaises(ValueError):
++            chaoge_tools.estimate([_shot(action_seconds=-1)])
++        with self.assertRaises(ValueError):
++            chaoge_tools.estimate([])
++
++    def test_accepts_payload_dict_form(self):
++        out = chaoge_tools.estimate({"shots": [_shot(dialogue="一二三四五六七八")]})
++        self.assertEqual(out["summary"]["shot_count"], 1)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_skl01_skill_entry.py b/tests/test_skl01_skill_entry.py
+new file mode 100644
+index 0000000..866964b
+--- /dev/null
++++ b/tests/test_skl01_skill_entry.py
+@@ -0,0 +1,72 @@
++"""SKL-01：chaoge-storyboard 納入 Skill 庫驗收（讀真實 repo 檔）。
++
++- skill/短劇漫劇/chaoge-storyboard/ 可被 _skill_dirs() 掃到
++- meta.json 欄位齊（cn_tc/version/author 來源標註）；SKILL.md frontmatter 僅 name+description
++- 三語：SKILL.md（繁中）＋ SKILL.zh-Hans.md（簡中原文）；references 三支頂層 md（tc＋sc）
++- 繁中化抽查：鏡頭/資訊/影片/預設/拍攝 等台灣用語存在、且主檔無殘留簡體「镜头」
++"""
++import json
++import re
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++SKILL_DIR = ROOT / "skill" / "短劇漫劇" / "chaoge-storyboard"
++
++TC_ONLY_TOKENS = ("鏡頭", "資產", "場景", "預設", "拍攝")
++SC_TOKENS = ("镜头", "资产", "场景")
++
++
++class SkillEntryTest(unittest.TestCase):
++    def test_scanned_by_skill_dirs(self):
++        from app import _skill_dirs
++        info = _skill_dirs().get("chaoge-storyboard")
++        self.assertIsNotNone(info, "chaoge-storyboard 未被 _skill_dirs() 掃到")
++        self.assertEqual(info["category"], "短劇漫劇")
++
++    def test_meta_json_fields(self):
++        m = json.loads((SKILL_DIR / "meta.json").read_text(encoding="utf-8"))
++        self.assertEqual(m["cn_tc"], "超哥分鏡劇本")
++        self.assertEqual(m["cn_sc"], "chaoge 分镜剧本")
++        self.assertEqual(m["version"], "1.1.0")
++        self.assertEqual(m["author"], "超级AI客")
++        for key in ("desc_tc", "desc_sc", "desc_en"):
++            self.assertTrue(m.get(key), f"meta.json 缺 {key}")
++
++    def test_skill_md_frontmatter_minimal(self):
++        text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
++        m = re.match(r"^---\n(.*?)\n---\n\n", text, re.S)
++        self.assertIsNotNone(m, "SKILL.md 缺 frontmatter")
++        fm = m.group(1)
++        self.assertIn("name: chaoge-storyboard", fm)
++        self.assertIn("description:", fm)
++
++    def test_traditional_conversion_tokens(self):
++        text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
++        for t in TC_ONLY_TOKENS:
++            self.assertIn(t, text)
++        self.assertNotIn("镜头", text)
++        self.assertNotIn("信息", text)
++
++    def test_simplified_variant_kept(self):
++        text = (SKILL_DIR / "SKILL.zh-Hans.md").read_text(encoding="utf-8")
++        for t in SC_TOKENS:
++            self.assertIn(t, text)
++
++    def test_reference_files_present(self):
++        for name in ("workflow.md", "storyboard-schema.md", "quality-control.md"):
++            self.assertTrue((SKILL_DIR / name).is_file(), f"缺 {name}")
++            self.assertTrue((SKILL_DIR / (name.replace(".md", ".zh-Hans.md"))).is_file(),
++                            f"缺 {name} 簡中版")
++
++    def test_extras_listed_by_api_shape(self):
++        import app as appmod
++        info = appmod._skill_dirs()["chaoge-storyboard"]
++        extras = sorted(p.name for p in info["dir"].glob("*.md")
++                        if p.name != "SKILL.md"
++                        and not re.search(r"\.(zh-Hans|en)\.md$", p.name))
++        self.assertEqual(extras, ["quality-control.md", "storyboard-schema.md", "workflow.md"])
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_skl01_storyboard_import.py b/tests/test_skl01_storyboard_import.py
+new file mode 100644
+index 0000000..e7d201b
+--- /dev/null
++++ b/tests/test_skl01_storyboard_import.py
+@@ -0,0 +1,281 @@
++"""SKL-01：S3 分鏡 → M3 proposal 轉換器與匯入（走既有 apply 流程）驗收。
++
++- 逐鏡塊＋分鏡表（markdown 表）雙格式解析；解析失敗 422
++- 【資產】@人物/@場景 → characters/scenes 實體（名稱去重、跨鏡共用同 id）
++- LOCK 標記保留（camera.locked＋描述前綴）
++- 時長 → 有理數字串 duration_estimate（如 "7/2"）
++- 匯入走 apply 原語：schema 驗證 422、expected_revision 409 衝突零寫入、
++  覆寫歷史快照（可 restore）、provenance.origin=chaoge_storyboard
++- REST 路由：dp_id=new 建新導演專案（dev 匿名）；政策 director:write
++"""
++import tempfile
++import unittest
++from pathlib import Path
++from unittest import mock
++
++from reach_video import store
++from reach_video.services import authz, director, schema
++from reach_video.services.director import DirectorError
++from reach_video.services import storyboard_import
++
++BLOCK = """\
++【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】
++【場景】廢棄碼頭 - 深夜暴雨
++【畫面】沈戟單膝跪在積水裡，右手攥緊斷裂軍牌。
++【表演】下頜繃緊，呼吸壓抑。
++【台詞/VO】沈戟（VO）：老鄭，這筆帳今晚就清。
++【聲音】暴雨、鐵皮悶響。
++【銜接】動作匹配切至軍牌特寫。
++【資產】@沈戟 @廢棄碼頭
++
++【鏡頭 1-02｜4s｜特寫｜固定】LOCK
++【場景】廢棄碼頭 - 深夜暴雨
++【畫面】軍牌上模糊的姓名。
++【資產】@廢棄碼頭
++"""
++
++TABLE = """\
++| 镜号 | 时长 | 场景 | 景别 | 机位/运镜 | 画面与动作 | 表演/微表情 | 台词/VO | 声音 | 衔接/连续性 | 人物/场景资产 |
++|---|---:|---|---|---|---|---|---|---|---|---|
++| 2-01 | 3.5s | 废弃码头 - 深夜暴雨 | 近景 | 平视·缓慢推进 | 沈戟跪在积水里攥紧军牌 | 下颌绷紧 | 沈戟（VO）：这笔账今晚就清 | 暴雨 | 接军牌特写 | @沈戟 @废弃码头 |
++| 2-02 | 4s | 废弃码头 - 深夜暴雨 | 特写 | 固定 | 军牌上模糊的姓名 | | | 雨声 | | @废弃码头 |
++"""
++
++
++def _patch(tmp: Path):
++    for sub in ("director", "projects", "jobs", "media"):
++        (tmp / sub).mkdir(parents=True, exist_ok=True)
++    return mock.patch.multiple(store, DIRECTOR=tmp / "director", PROJECTS=tmp / "projects",
++                               JOBS=tmp / "jobs", MEDIA=tmp / "media")
++
++
++class ParseTest(unittest.TestCase):
++    def test_block_mode_parses_shots_fields(self):
++        p = storyboard_import.parse_storyboard(BLOCK)
++        self.assertEqual(len(p["shots"]), 2)
++        s1 = p["shots"][0]
++        self.assertEqual(s1["title"], "鏡頭 1-01")
++        self.assertEqual(s1["duration_estimate"], "7/2")
++        self.assertEqual(s1["camera"]["shot_size"], "近景")
++        self.assertEqual(s1["camera"]["angle"], "平視")
++        self.assertEqual(s1["camera"]["movement"], "緩慢推進")
++        self.assertIn("沈戟單膝跪在積水裡", s1["prompt"])
++        self.assertIn("下頜繃緊", s1["description"])
++        self.assertIn("暴雨", s1["description"])
++        self.assertNotIn("LOCK", s1["title"])
++
++    def test_lock_marker_preserved(self):
++        p = storyboard_import.parse_storyboard(BLOCK)
++        s2 = p["shots"][1]
++        self.assertTrue(s2["camera"]["locked"])
++        self.assertTrue(s2["description"].startswith("【LOCK】"))
++
++    def test_assets_map_to_characters_and_scenes(self):
++        p = storyboard_import.parse_storyboard(BLOCK)
++        cnames = {c["name"] for c in p["characters"]}
++        snames = {s["name"] for s in p["scenes"]}
++        self.assertEqual(cnames, {"沈戟"})
++        self.assertEqual(snames, {"廢棄碼頭"})
++        # 場景欄位拆解：地點 - 時段
++        scn = p["scenes"][0]
++        self.assertEqual(scn["location"], "廢棄碼頭")
++        self.assertEqual(scn["time_of_day"], "深夜暴雨")
++        # 跨鏡去重：同一場景實體共用同一 scene_id
++        s1, s2 = p["shots"]
++        self.assertEqual(s1["scene_id"], s2["scene_id"])
++        self.assertEqual(len(p["scenes"]), 1)
++        # 人物參照落到 shot.character_ids
++        self.assertTrue(s1["character_ids"])
++        self.assertFalse(s2.get("character_ids"))
++        self.assertEqual(
++            {c["character_id"] for c in p["characters"]},
++            {sid for s in p["shots"] for sid in s.get("character_ids") or []})
++        self.assertEqual(
++            {s["scene_id"] for s in p["shots"]},
++            {sc["scene_id"] for sc in p["scenes"]})
++
++    def test_ids_match_schema_pattern(self):
++        import re
++        p = storyboard_import.parse_storyboard(BLOCK)
++        for s in p["shots"]:
++            self.assertRegex(s["shot_id"], r"^sh_[a-f0-9]{12}$")
++        for c in p["characters"]:
++            self.assertRegex(c["character_id"], r"^chr_[a-f0-9]{12}$")
++        for sc in p["scenes"]:
++            self.assertRegex(sc["scene_id"], r"^scn_[a-f0-9]{12}$")
++
++    def test_table_mode_parses(self):
++        p = storyboard_import.parse_storyboard(TABLE)
++        self.assertEqual(len(p["shots"]), 2)
++        s1 = p["shots"][0]
++        self.assertEqual(s1["title"], "鏡頭 2-01")
++        self.assertEqual(s1["duration_estimate"], "7/2")
++        self.assertIn("沈戟跪在積水", s1["prompt"])  # 表內容已繁中化（简体照收）
++        self.assertIn("軍牌", s1["prompt"])
++        self.assertEqual({c["name"] for c in p["characters"]}, {"沈戟"})
++
++    def test_garbage_raises(self):
++        with self.assertRaises(storyboard_import.StoryboardParseError):
++            storyboard_import.parse_storyboard("這裡沒有任何分鏡結構的文字。")
++
++    def test_no_prop_entities_structurally(self):
++        # 工單 SKL-01：不建立 @道具——proposal 只有 shots／characters／scenes 三類
++        #（來源 skill 規則：資產標籤只登記人物與場景；道具留在畫面/連續性文字）
++        p = storyboard_import.parse_storyboard(BLOCK)
++        self.assertEqual(set(p), {"shots", "characters", "scenes"})
++
++    def test_proposal_validates_against_package_schema(self):
++        p = storyboard_import.parse_storyboard(BLOCK)
++        prod = schema.load_schema()
++        defs = prod["$defs"]
++        v = schema.Validator(prod)
++        for s in p["shots"]:
++            self.assertEqual(v.errors_for(s, defs["shot"]), [])
++        for c in p["characters"]:
++            self.assertEqual(v.errors_for(c, defs["character"]), [])
++        for sc in p["scenes"]:
++            self.assertEqual(v.errors_for(sc, defs["scene"]), [])
++
++
++class ImportServiceTest(unittest.TestCase):
++    def setUp(self):
++        self.tmp = Path(tempfile.mkdtemp(prefix="reach_skl01_"))
++        self.p = _patch(self.tmp)
++        self.p.start()
++        self.addCleanup(self.p.stop)
++        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
++        self.env.start()
++        self.addCleanup(self.env.stop)
++        self.principal = authz.Principal(user_id=None)
++
++    def test_import_into_new_project(self):
++        out = director.import_storyboard(self.principal, "new", proposal_text=BLOCK,
++                                         title="測試匯入")
++        dp = director.get_project(self.principal, out["project_id"])
++        self.assertIn("shots", out["applied"])
++        self.assertEqual(len(dp["shots"]), 2)
++        self.assertEqual(dp["title"], "測試匯入")
++        # 跨參照成立：shot 的 scene_id 指到已建立的場景實體
++        scene_ids = {s["scene_id"] for s in dp["scenes"]}
++        self.assertTrue({s["scene_id"] for s in dp["shots"]} <= scene_ids)
++        # provenance 來源標記
++        self.assertEqual({s["provenance"]["origin"] for s in dp["shots"]},
++                         {"chaoge_storyboard"})
++
++    def test_import_into_existing_bumps_project_rev(self):
++        dp0 = director.create_project(self.principal, title="既有")
++        out = director.import_storyboard(self.principal, dp0["id"],
++                                         proposal_text=BLOCK,
++                                         expected_revision=dp0["rev"])
++        self.assertIn("shots", out["applied"])
++
++    def test_expected_revision_mismatch_409_zero_write(self):
++        dp0 = director.create_project(self.principal, title="衝突")
++        stale = dp0["rev"] - 1
++        with self.assertRaises(DirectorError) as cm:
++            director.import_storyboard(self.principal, dp0["id"],
++                                       proposal_text=BLOCK, expected_revision=stale)
++        self.assertEqual(cm.exception.status, 409)
++        dp = director.get_project(self.principal, dp0["id"])
++        self.assertEqual(dp["rev"], dp0["rev"])  # 零寫入
++        self.assertEqual(dp.get("shots"), [])
++
++    def test_entity_conflict_409_zero_write(self):
++        dp0 = director.create_project(self.principal, title="實體衝突")
++        pre = storyboard_import.parse_storyboard(BLOCK)
++        # 先套一次；再帶「同一批 id＋舊 entity revision」再匯 → 模擬他端已改 → 409
++        out1 = director.import_storyboard(self.principal, dp0["id"], proposal=pre,
++                                          expected_revision=dp0["rev"])
++        sid = pre["shots"][0]["shot_id"]
++        # 他端改動：entity revision 0 → 1
++        director.upsert_entity(self.principal, dp0["id"], "shots",
++                               {"shot_id": sid, "title": "他端改過"}, expected_revision=0)
++        dp2 = director.get_project(self.principal, dp0["id"])
++        stale_proposal = {"shots": [dict(pre["shots"][0], revision=0)]}
++        with self.assertRaises(DirectorError) as cm:
++            director.import_storyboard(self.principal, dp0["id"],
++                                       proposal=stale_proposal,
++                                       expected_revision=dp2["rev"])
++        self.assertEqual(cm.exception.status, 409)
++        dp3 = director.get_project(self.principal, dp0["id"])
++        self.assertEqual([s["title"] for s in dp3["shots"] if s["shot_id"] == sid],
++                         ["他端改過"])  # 零寫入
++
++    def test_overwrite_records_history_for_restore(self):
++        dp0 = director.create_project(self.principal, title="歷史")
++        pre = storyboard_import.parse_storyboard(BLOCK)
++        out1 = director.import_storyboard(self.principal, dp0["id"], proposal=pre,
++                                          expected_revision=dp0["rev"])
++        sid = out1["proposal"]["shots"][0]["shot_id"]
++        # 第二次匯入（同 id）→ 覆寫既有鏡頭 → 必須留下可還原快照
++        director.import_storyboard(self.principal, dp0["id"],
++                                   proposal={"shots": [dict(pre["shots"][0], title="改版")]},
++                                   expected_revision=out1["rev"])
++        hist = director.entity_history(self.principal, dp0["id"], "shots", sid)
++        self.assertGreaterEqual(len(hist), 1)
++        self.assertEqual(hist[-1]["snapshot"]["title"], "鏡頭 1-01")  # 覆寫前快照
++
++    def test_dry_run_does_not_write(self):
++        dp0 = director.create_project(self.principal, title="預覽")
++        out = director.import_storyboard(self.principal, dp0["id"],
++                                         proposal_text=BLOCK, dry_run=True,
++                                         expected_revision=dp0["rev"])
++        self.assertTrue(out["dry_run"])
++        self.assertEqual(out["conflicts"], [])
++        dp = director.get_project(self.principal, dp0["id"])
++        self.assertEqual(dp.get("shots"), [])
++
++    def test_invalid_text_422(self):
++        with self.assertRaises(DirectorError) as cm:
++            director.import_storyboard(self.principal, "new", proposal_text="沒有結構")
++        self.assertEqual(cm.exception.status, 422)
++
++    def test_non_member_404(self):
++        from reach_video import workspace
++        dp0 = director.create_project(authz.Principal(user_id="owner"), title="私密")
++        other = authz.Principal(user_id="stranger")
++        with mock.patch.object(director, "_dev_anonymous", return_value=False):
++            with self.assertRaises(workspace.AuthzError) as cm:
++                director.import_storyboard(other, dp0["id"], proposal_text=BLOCK)
++        self.assertEqual(cm.exception.status, 404)  # 非成員 404（private 不存在語意）
++
++
++class RestRouteTest(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
++        cls.env.start()
++        import app as appmod
++        cls.appmod = appmod
++        cls.client = appmod.app.test_client()
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.env.stop()
++
++    def setUp(self):
++        self.tmp = Path(tempfile.mkdtemp(prefix="reach_skl01_api_"))
++        self.p = _patch(self.tmp)
++        self.p.start()
++        self.addCleanup(self.p.stop)
++
++    def test_route_imports_and_creates_project(self):
++        r = self.client.post("/api/director/projects/new/storyboard-import",
++                             json={"proposal_text": BLOCK, "title": "路由測試"},
++                             headers={"X-Requested-With": "fetch",
++                                      "Content-Type": "application/json"})
++        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
++        body = r.get_json()
++        self.assertIn("shots", body["applied"])
++        self.assertEqual(body["counts"]["shots"], 2)
++
++    def test_route_rejects_garbage_422(self):
++        r = self.client.post("/api/director/projects/new/storyboard-import",
++                             json={"proposal_text": "沒有結構"},
++                             headers={"X-Requested-With": "fetch",
++                                      "Content-Type": "application/json"})
++        self.assertEqual(r.status_code, 422)
++
++
++if __name__ == "__main__":
++    unittest.main()
