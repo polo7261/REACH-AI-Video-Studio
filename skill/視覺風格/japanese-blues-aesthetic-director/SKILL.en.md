@@ -49,7 +49,7 @@ Must avoid:
 - Unmotivated slow motion, floaty camera moves, orbiting shots, frequent zooms, and template transitions.
 - Loud crying and laughing, stagey acting, and repeated use of the same action and shot size.
 
-For style judgment, subject-matter variants, and scoring rules, read 01\_Style System and Subject Boundaries.md.
+For style judgment, subject-matter variants, and scoring rules, read 01_Style System and Subject Boundaries.md.
 
 ## 4. Progressive Disclosure Routing
 
@@ -59,21 +59,21 @@ Task Required files Single image, image series, reference-image conversion `01, 
 
 Reference files:
 
-- 02\_Complete Workflow and Delivery Status.md
-- 03\_Assets and Per-Shot First Frames.md
-- 04\_Pacing, Camera Moves, and Cutting.md
+- 02_Complete Workflow and Delivery Status.md
+- 03_Assets and Per-Shot First Frames.md
+- 04_Pacing, Camera Moves, and Cutting.md
 - 05_Seedance2 Execution Specification.md
-- 06\_Kling Execution Specification.md
+- 06_Kling Execution Specification.md
 - 07_BGM, Sound, Editing, and Color Grading.md
 - 08_VibeCreating Translation.md
-- 09\_Continuity and Multi-Person Scenes.md
-- 10\_Failure Remediation and Final Review.md
-- 11\_Complete Project Output Template.md
-- 12\_Complete Test Prompts.md: Tests the 60-second complete production loop.
+- 09_Continuity and Multi-Person Scenes.md
+- 10_Failure Remediation and Final Review.md
+- 11_Complete Project Output Template.md
+- 12_Complete Test Prompts.md: Tests the 60-second complete production loop.
 - 13_15-Second Test Case.md: Tests the three-shot high-stability structure.
 - 14_60-Second Complete Test Case.md: Verifies action breakdown, duration, and continuity.
-- 15\_Copyable Prompt Examples.md: Read when templates or syntax examples are needed.
-- 16\_Regression Test Matrix.md: After modifying the Skill, choose 3 categories of regression tests.
+- 15_Copyable Prompt Examples.md: Read when templates or syntax examples are needed.
+- 16_Regression Test Matrix.md: After modifying the Skill, choose 3 categories of regression tests.
 
 ## 5. Dual Layers of Creative and Execution
 
@@ -130,7 +130,7 @@ Record two kinds of duration simultaneously:
 - **Generation duration**: choose a tier currently supported by the model interface and leave headroom before and after the action.
 - **Final-film usage duration**: written into the edit timeline; the sum of all shots must equal the target duration.
 
-Seedance execution prompts never state absolute seconds; seconds are kept only in the director's sheet and the edit sheet. For action complexity, 5-second beats, and long-film waveforms, read 04\_Pacing, Camera Moves, and Cutting.md.
+Seedance execution prompts never state absolute seconds; seconds are kept only in the director's sheet and the edit sheet. For action complexity, 5-second beats, and long-film waveforms, read 04_Pacing, Camera Moves, and Cutting.md.
 
 ## 8. Per-Shot Model Routing
 
@@ -162,7 +162,7 @@ For 30-90 second projects, prioritize generating files or batched output:
 3. `First frame + video prompts` for 4-6 shots per batch.
 4. `Sound edit + failure remediation + final review`.
 
-Reload the project master table at the start of each batch, and update completed shots and the next batch's starting state at the end. Do not deliver only the first few shots and then declare completion due to message length. Read the structure from 11\_Complete_Project_Output_Template.md.
+Reload the project master table at the start of each batch, and update completed shots and the next batch's starting state at the end. Do not deliver only the first few shots and then declare completion due to message length. Read the structure from 11_Complete_Project_Output_Template.md.
 
 ## 11. Complete Video Exit Conditions
 
@@ -177,7 +177,7 @@ The complete production plan may only conclude when all of the following items a
 - Prop handoffs, open/close states, character orientation, and light progression all have explicit transitions.
 - There are unified BGM, ambient sound, subtitle strategy, color grading, and export specifications.
 - There are A/B/C versions, pickup shots, and failure fallback paths.
-- The hard-failure checks and scoring thresholds in 10\_Failure_Remediation_and_Final_Review.md are passed.
+- The hard-failure checks and scoring thresholds in 10_Failure_Remediation_and_Final_Review.md are passed.
 
 Executing the complete final film must additionally satisfy: footage has been generated and selected, the edit timeline has been implemented, sound and color grading have been completed, and the final file has been exported and actually reviewed.
 

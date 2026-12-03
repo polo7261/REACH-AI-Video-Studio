@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "topdown-blocking plan 0.2.1",
+  "type": "object",
+  "required": ["scene_id", "layout_revision", "shot_id", "duration", "scene", "action", "camera_style", "obstacles", "characters", "cameras"],
+  "properties": {
+    "scene_id": {"type": "string"},
+    "layout_revision": {"type": "string"},
+    "shot_id": {"type": "string"},
+    "duration": {"type": "number", "exclusiveMinimum": 0, "maximum": 8},
+    "scene": {"type": "string"},
+    "action": {"type": "string"},
+    "camera_style": {"type": "string"},
+    "obstacles": {
+      "type": "array",
+      "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}}
+    },
+    "landmarks": {
+      "description": "選填。場景中有名字的位置（出口、門、桌子），提示詞會用名字描述走位。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "x", "y"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "x": {"type": "number", "minimum": 0, "maximum": 1},
+          "y": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    },
+    "characters": {
+      "type": "array", "minItems": 1, "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "number", "color", "keys"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "number": {"type": "integer", "minimum": 1, "maximum": 6},
+          "color": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+          "keys": {"$ref": "#/$defs/keys"}
+        }
+      }
+    },
+    "cameras": {
+      "type": "array", "minItems": 1, "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "locked", "focal_mm", "height_m", "fov_deg", "keys"],
+        "properties": {
+          "id": {"type": "string"},
+          "locked": {"type": "boolean"},
+          "focal_mm": {"type": "number", "exclusiveMinimum": 0},
+          "height_m": {"type": "number", "exclusiveMinimum": 0},
+          "fov_deg": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180},
+          "keys": {"$ref": "#/$defs/keys"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "keys": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["t", "x", "y", "angle"],
+        "properties": {
+          "t": {"type": "number", "minimum": 0},
+          "x": {"type": "number", "minimum": 0, "maximum": 1},
+          "y": {"type": "number", "minimum": 0, "maximum": 1},
+          "angle": {"type": "number", "minimum": 0, "exclusiveMaximum": 360},
+          "action": {"description": "選填。抵達此路點時的動作（如：停下回頭、伸手攔住）。", "type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory
+import yaml
 
 from reach_video import pipeline, providers, voices
 from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
@@ -396,6 +397,24 @@ def page_skills():
     return render_template("skills.html")
 
 
+def _parse_frontmatter(text: str) -> tuple[dict, str]:
+    """SKL-01 r1：YAML frontmatter 以 ``yaml.safe_load`` 解析——LF／CRLF／BOM 都吃；
+    支援折疊純量（``>``）、字面區塊（``|``）、引號內冒號與巢狀鍵。
+    safe_load 不執行任意 Python 物件（``!!python/object`` 等標籤直接拒絕）。
+    無 frontmatter、解析失敗或結果非 dict → ({}, 原文)（不猜、不擋瀏覽）。"""
+    t = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    m = re.match(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", t, re.S)
+    if not m:
+        return {}, text
+    try:
+        data = yaml.safe_load(m.group(1))
+    except yaml.YAMLError:
+        return {}, text
+    if not isinstance(data, dict):
+        return {}, text
+    return data, t[m.end():].lstrip("\n")
+
+
 def _skill_dirs() -> dict[str, dict]:
     """slug -> {meta, dir, category}，結構 skill/<分類>/<slug>/。"""
     out: dict[str, dict] = {}
@@ -425,8 +444,8 @@ def api_skills_list():
         if not sk.is_file():
             continue
         text = sk.read_text(encoding="utf-8")
-        m = re.match(r"^---\n(.*?)\n---\n\n", text, re.S)
-        dm = re.search(r'description: "(.*)"', fm := (m.group(1) if m else ""))
+        fm, _body = _parse_frontmatter(text)  # BUG-1：YAML 解析（LF／CRLF／BOM）
+        meta_cat = fm.get("metadata").get("category") if isinstance(fm.get("metadata"), dict) else ""
         cover = next(
             (
                 f"cover{ext}"
@@ -438,12 +457,14 @@ def api_skills_list():
         items.append(
             {
                 "slug": slug,
-                "category": info["category"],
+                "name": fm.get("name") or slug,  # BUG-2：單一事實來源＝frontmatter name
+                "name_mismatch": bool(fm.get("name") and fm.get("name") != slug),
+                "category": meta_cat or info["category"],  # 類別：frontmatter metadata.category 優先
                 "cn": meta.get("cn_tc") or meta.get("cn") or slug,
                 "cn_sc": meta.get("cn_sc") or "",
-                "version": meta.get("version"),
+                "version": meta.get("version") or fm.get("version"),
                 "description": {
-                    "tc": meta.get("desc_tc") or (dm.group(1) if dm else ""),
+                    "tc": meta.get("desc_tc") or (fm.get("description") or ""),
                     "sc": meta.get("desc_sc") or meta.get("description") or "",
                     "en": meta.get("desc_en") or "",
                 },
@@ -477,12 +498,14 @@ def api_skill_detail(slug: str):
     if not path.is_file():  # 缺翻譯時退回繁中
         path = info["dir"] / "SKILL.md"
     text = path.read_text(encoding="utf-8")
-    m = re.match(r"^---\n(.*?)\n---\n\n", text, re.S)
+    fm, body = _parse_frontmatter(text)  # BUG-1：YAML 解析（LF／CRLF／BOM），鍵值回傳
     return jsonify(
         slug=slug,
         lang=lang,
-        frontmatter=m.group(1) if m else "",
-        markdown=text[m.end():] if m else text,
+        name=fm.get("name") or slug,  # BUG-2：單一事實來源＝frontmatter name
+        name_mismatch=bool(fm.get("name") and fm.get("name") != slug),
+        frontmatter=fm,
+        markdown=body,
     )
 
 
@@ -4353,6 +4376,26 @@ def api_director_turn_apply(dp_id: str, conv_id: str, turn_id: str):
     types = body.get("types")
     out = svc_director.apply_proposal(_director_principal(), dp_id, conv_id, turn_id,
                                       types=tuple(types) if isinstance(types, list) else None)
+    return jsonify(out)
+
+
+# ------------------------------------------------------------------ SKL-01：S3 分鏡匯入
+@app.post("/api/director/projects/<dp_id>/storyboard-import")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_storyboard_import(dp_id: str):
+    """chaoge-storyboard S3 逐鏡塊／分鏡表 → proposal → apply 流程匯入（SKL-01）。
+
+    body：{"proposal_text"|"proposal", "title"?, "expected_revision"?, "dry_run"?}；
+    dp_id="new" 建新導演專案（個人工作區）。解析失敗 422；revision/內容衝突 409（零寫入）。
+    """
+    body = request.get_json(silent=True) or {}
+    out = svc_director.import_storyboard(
+        _director_principal(), dp_id,
+        proposal_text=body.get("proposal_text"),
+        proposal=body.get("proposal") if isinstance(body.get("proposal"), dict) else None,
+        expected_revision=body.get("expected_revision"),
+        dry_run=bool(body.get("dry_run")),
+        title=str(body.get("title") or ""))
     return jsonify(out)
 
 

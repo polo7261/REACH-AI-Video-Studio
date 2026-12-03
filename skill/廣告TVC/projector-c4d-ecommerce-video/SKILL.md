@@ -78,11 +78,11 @@ For each segment, create a complete director's breakdown:
 
 **Input Checklist:**
 
-- \[ \] Product image (1 high-res photo, white background or scene shot)
-- \[ \] Product specifications: dimensions, materials, key features, selling points
-- \[ \] Brand guidelines: logo files, color palette, typography, tone
-- \[ \] Target audience: demographics, use cases, pain points
-- \[ \] Optional: reference videos, mood boards, competitor analysis
+- [ ] Product image (1 high-res photo, white background or scene shot)
+- [ ] Product specifications: dimensions, materials, key features, selling points
+- [ ] Brand guidelines: logo files, color palette, typography, tone
+- [ ] Target audience: demographics, use cases, pain points
+- [ ] Optional: reference videos, mood boards, competitor analysis
 
 **Style Lock Creation:**
 
@@ -123,11 +123,11 @@ For each segment, create a complete director's breakdown:
 
 For each generated segment, verify:
 
-- \[ \] Product identity match: Does the product look identical to anchor? (Check form factor, color, logo placement)
-- \[ \] Style adherence: Does color palette match master guide? Are materials rendered correctly?
-- \[ \] Character consistency (if present): Same face, same wardrobe?
-- \[ \] Technical quality: No artifacts, no text corruption, no model distortion
-- \[ \] Narrative clarity: Does the shot convey its intended function?
+- [ ] Product identity match: Does the product look identical to anchor? (Check form factor, color, logo placement)
+- [ ] Style adherence: Does color palette match master guide? Are materials rendered correctly?
+- [ ] Character consistency (if present): Same face, same wardrobe?
+- [ ] Technical quality: No artifacts, no text corruption, no model distortion
+- [ ] Narrative clarity: Does the shot convey its intended function?
 
 If any check fails → regenerate with corrected prompt.
 
@@ -148,7 +148,7 @@ For each segment:
 Based on user feedback, identify specific issues:
 
 - **Product visibility issues**: "Projector not visible in bedroom scene" → Regenerate with explicit placement ("Projector on nightstand, lens pointing to ceiling")
-- **Missing content**: "No projection screen visible" → Add specific prompt element ("Projection beam hits ceiling, clear image of \[content\] displayed")
+- **Missing content**: "No projection screen visible" → Add specific prompt element ("Projection beam hits ceiling, clear image of [content] displayed")
 - **Style drift**: "Background too bright" → Reinforce style lock ("Deep space black background, high contrast, darkened corners")
 - **Character inconsistency**: "Person looks different" → Re-reference character anchor ("Use A-CHAR-01, same face, same wardrobe")
 
@@ -165,7 +165,7 @@ If a scene spans multiple segments (e.g., living room scene = 2 segments), regen
 To add new content mid-production:
 
 1. Extract final frame of preceding segment → use as starting anchor for new segment
-2. Generate new segment with explicit bridging ("Continue from \[preceding segment final frame\], then \[new action\]")
+2. Generate new segment with explicit bridging ("Continue from [preceding segment final frame], then [new action]")
 3. Insert into segment sequence → re-merge final video
 
 **Final Assembly:**

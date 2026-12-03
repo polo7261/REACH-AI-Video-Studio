@@ -63,7 +63,7 @@ Critical enforcement: If the agent skips any gate, the user MUST be able to halt
 - Product subject (specific model/variant if available, or generic category)
 - Visual type selection: A (product-only), B (product + driver/character), C (pure scene/lifestyle)
 - Lighting style: natural light, studio high-key, dramatic low-key, backlit silhouette
-- Scene context(s): 1-3 environments from \[racetrack, desert/wilderness, mountain pass, urban street, coastal highway, industrial zone\]
+- Scene context(s): 1-3 environments from [racetrack, desert/wilderness, mountain pass, urban street, coastal highway, industrial zone]
 - Target duration/resolution: 15s/30s/60s × 720p/1080p
 
 **Pre-Production Decisions:**
@@ -147,7 +147,7 @@ Critical enforcement: If the agent skips any gate, the user MUST be able to halt
 
 ## Recommended Tools & Models
 
-Use \[@tool:video_generation_kuaishou_kling_v1_6_standard:Kling 1.6 Standard:\*\*\*\*s://a.lovart.ai/tool-icons/video_generation/kuaishou_kling_v1_6_standard.png\] for all video shot generation (anchor-referenced prompts, 5s/10s clip support, 720p/1080p output). Use \[@tool:generate_music:Music Generation:\*\*\*\*s://a.lovart.ai/tool-icons/audio/generate_music.png\] for three-part BGM creation with timestamp control.
+Use [@tool:video_generation_kuaishou_kling_v1_6_standard:Kling 1.6 Standard:****s://a.lovart.ai/tool-icons/video_generation/kuaishou_kling_v1_6_standard.png] for all video shot generation (anchor-referenced prompts, 5s/10s clip support, 720p/1080p output). Use [@tool:generate_music:Music Generation:****s://a.lovart.ai/tool-icons/audio/generate_music.png] for three-part BGM creation with timestamp control.
 
 ## Advanced Techniques
 

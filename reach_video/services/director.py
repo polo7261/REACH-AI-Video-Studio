@@ -737,6 +737,58 @@ def _base_exp(block_type: str, entity: dict, pbase: Optional[dict]) -> Optional[
     return None if exp is None else int(exp)
 
 
+def _apply_proposal_entities(principal: authz.Principal, dp: dict, proposal: dict,
+                             wanted: list) -> list[str]:
+    """鎖內套用 proposal 區塊（chat apply 與 SKL-01 匯入共用）。
+
+    呼叫端須已持 document 鎖、已驗證 schema 與衝突；此函式只做套用：
+    逐實體 _stamp（create/＋1）、覆寫前 _push_history 快照（M3-2d，可 restore）、
+    單例 script／visual_bible 推進 revision。回 applied 型別清單。"""
+    applied: list[str] = []
+    for block_type in wanted:
+        payload = proposal.get(block_type)
+        if payload in (None, [], {}, ""):
+            continue
+        if block_type in ("script", "visual_bible"):
+            value = dict(payload or {})
+            prov = value.get("provenance") or {}
+            if not prov.get("origin"):
+                prov["origin"] = "ai_chat"
+            value["provenance"] = prov
+            _push_singleton_history(dp, block_type)  # 覆寫前快照（M3-2d）
+            old = dp.get(block_type)
+            value["revision"] = int((old or {}).get("revision") or 0) + 1  # M3-06
+            dp[block_type] = value
+            applied.append(block_type)
+        else:
+            idf = _PROPOSAL_ID_FIELD.get(block_type, "")
+            prefix = LIST_ENTITIES[block_type][2]
+            container = dp.setdefault(block_type, [])
+            for entity in (payload if isinstance(payload, list) else []):
+                entity = dict(entity)
+                prov = entity.get("provenance") or {}
+                if not prov.get("origin"):
+                    prov["origin"] = "ai_chat"
+                entity["provenance"] = prov
+                eid = entity.get(idf)
+                idx = next((i for i, e in enumerate(container)
+                            if e.get(idf) == eid), None) if eid else None
+                if idx is None:
+                    if not eid:
+                        eid = new_id(prefix)
+                        entity[idf] = eid
+                    _stamp(entity, principal.user_id, create=True)
+                    container.append(entity)
+                else:
+                    _push_history(dp, block_type, container[idx])  # 覆寫前快照（M3-2d）
+                    _stamp(entity, principal.user_id, create=False,
+                           base_revision=int(container[idx].get("revision") or 0))  # F-03
+                    container[idx] = entity
+            applied.append(block_type)
+    dp["updated_at"] = _now()
+    return applied
+
+
 def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
                    types: Optional[tuple] = None) -> dict:
     """把 turn 的 proposal 部分套用到專案（AI_DIRECTOR_V3.md：部分套用、產生新 revision）。
@@ -763,48 +815,7 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
         if conflicts:
             raise DirectorError(409, "conflict", "proposal 與現值衝突",
                                 payload={"conflicts": conflicts})
-        applied: list[str] = []
-        for block_type in wanted:
-            payload = proposal.get(block_type)
-            if payload in (None, [], {}, ""):
-                continue
-            if block_type in ("script", "visual_bible"):
-                value = dict(payload or {})
-                prov = value.get("provenance") or {}
-                if not prov.get("origin"):
-                    prov["origin"] = "ai_chat"
-                value["provenance"] = prov
-                _push_singleton_history(dp, block_type)  # 覆寫前快照（M3-2d）
-                old = dp.get(block_type)
-                value["revision"] = int((old or {}).get("revision") or 0) + 1  # M3-06
-                dp[block_type] = value
-                applied.append(block_type)
-            else:
-                idf = _PROPOSAL_ID_FIELD.get(block_type, "")
-                prefix = LIST_ENTITIES[block_type][2]
-                container = dp.setdefault(block_type, [])
-                for entity in (payload if isinstance(payload, list) else []):
-                    entity = dict(entity)
-                    prov = entity.get("provenance") or {}
-                    if not prov.get("origin"):
-                        prov["origin"] = "ai_chat"
-                    entity["provenance"] = prov
-                    eid = entity.get(idf)
-                    idx = next((i for i, e in enumerate(container)
-                                if e.get(idf) == eid), None) if eid else None
-                    if idx is None:
-                        if not eid:
-                            eid = new_id(prefix)
-                            entity[idf] = eid
-                        _stamp(entity, principal.user_id, create=True)
-                        container.append(entity)
-                    else:
-                        _push_history(dp, block_type, container[idx])  # 覆寫前快照（M3-2d）
-                        _stamp(entity, principal.user_id, create=False,
-                               base_revision=int(container[idx].get("revision") or 0))  # F-03
-                        container[idx] = entity
-                applied.append(block_type)
-        dp["updated_at"] = _now()
+        applied = _apply_proposal_entities(principal, dp, proposal, wanted)
         out = store.save_document(NS, dp_id, dp)
         # M3-r1 M3-05：套用收據記在 turn 上——UI 重新開啟對話依此還原操作區狀態
         conv = _get_conv(out, conv_id)
@@ -814,6 +825,124 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
                 {"at": _now(), "types": list(applied), "rev": out["rev"]})
             out = store.save_document(NS, dp_id, out)
     return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": []}
+
+
+# ============================================================ SKL-01：S3 分鏡匯入
+def _import_entity_conflicts(dp: dict, proposal: dict, wanted: list) -> list[dict]:
+    """直接匯入的衝突檢查（無 turn／base 快照；鎖內原子的「以現值為 base」語意）。
+
+    - 提案實體自帶 ``revision``（同一批分鏡再匯入的舊快照）→ 與現值不符 → revision_conflict。
+    - id 不存在 → 新實體，直接建立。
+    - 專案層 expected_revision 由呼叫端 _check_revision 先行擋（409 同型）。
+    """
+    conflicts: list[dict] = []
+    for btype in wanted:
+        items = proposal.get(btype)
+        if items in (None, [], {}, "") or btype in ("script", "visual_bible"):
+            continue
+        idf = _PROPOSAL_ID_FIELD.get(btype, "")
+        cur_map = {e.get(idf): int(e.get("revision") or 0)
+                   for e in (dp.get(btype) or []) if isinstance(e, dict)}
+        for item in (items if isinstance(items, list) else []):
+            if not isinstance(item, dict):
+                conflicts.append({"type": btype, "reason": "invalid_entity"})
+                continue
+            eid = item.get(idf)
+            if not eid or eid not in cur_map:
+                continue
+            if item.get("revision") is None:
+                continue  # 無帶 base revision → 以現值為 base（鎖內原子，無競態窗）
+            if int(item["revision"]) != cur_map[eid]:
+                conflicts.append({"type": btype, idf: eid,
+                                  "base_revision": int(item["revision"]),
+                                  "current_revision": cur_map[eid],
+                                  "reason": "revision_conflict"})
+    return conflicts
+
+
+def _parse_or_422(proposal_text: str) -> dict:
+    from reach_video.services import storyboard_import as _sb
+    try:
+        return _sb.parse_storyboard(proposal_text or "")
+    except _sb.StoryboardParseError as exc:
+        raise DirectorError(422, "invalid_storyboard", f"S3 分鏡解析失敗：{exc}") from exc
+
+
+def _sb_counts(proposal: dict) -> dict:
+    return {t: len(proposal[t]) for t in ("shots", "characters", "scenes")
+            if proposal.get(t)}
+
+
+def import_storyboard(principal: authz.Principal, dp_id: str, *,
+                      proposal_text: Optional[str] = None,
+                      proposal: Optional[dict] = None,
+                      expected_revision: Optional[int] = None,
+                      dry_run: bool = False,
+                      title: str = "") -> dict:
+    """SKL-01：chaoge-storyboard S3 分鏡文字 → proposal → 既有 apply 流程匯入。
+
+    - ``proposal_text``：S3 逐鏡塊／分鏡表原文（解析失敗 → 422 invalid_storyboard）；
+      ``proposal``：已轉換的 proposal dict（shots／characters／scenes）。
+    - ``dp_id``="new"/""/None → 建新導演專案（title 或預設）；既有專案需 ``expected_revision``
+      （缺漏 400、不符 409，同 package 匯入慣例）。
+    - 套用走與 chat apply 相同原語：schema 驗證 422、衝突 409 零寫入、逐實體 history
+      快照（可 restore）、原子 save；收據記 dp["import_receipts"]（package 匯入同欄位）。
+    - dry_run=True：回解析結果＋衝突預覽，不落盤（含不建新專案）。
+    - 順序（I4）：既有專案授權先於解析——非成員 404，不得先 422。
+    """
+    create_new = dp_id in (None, "", "new", "null")
+    proposal = proposal if isinstance(proposal, dict) else None
+    if proposal is not None and not any(
+            proposal.get(t) for t in ("shots", "characters", "scenes")):
+        raise DirectorError(422, "invalid_storyboard", "proposal 沒有可匯入的分鏡內容")
+    if proposal is None and create_new:
+        # 建立路徑（授權目標是新建的個人工作區）：解析先行，失敗 422、不落任何檔
+        proposal = _parse_or_422(proposal_text)
+        if not any(proposal.get(t) for t in ("shots", "characters", "scenes")):
+            raise DirectorError(422, "invalid_storyboard", "proposal 沒有可匯入的分鏡內容")
+    if create_new and dry_run:  # 預覽不建專案
+        return {"dry_run": True, "project_id": "new", "conflicts": [],
+                "proposal": proposal, "counts": _sb_counts(proposal)}
+    if create_new:
+        dp_doc = create_project(principal, title=title or "S3 分鏡匯入")
+        dp_id = dp_doc["id"]
+    with store.document_lock(NS, dp_id):
+        dp = _load(dp_id)
+        _require(principal, "write", dp)  # 授權先於驗證（I4）——含解析（非成員 404，不得 422）
+        if proposal is None:
+            proposal = _parse_or_422(proposal_text)
+            if not any(proposal.get(t) for t in ("shots", "characters", "scenes")):
+                raise DirectorError(422, "invalid_storyboard", "proposal 沒有可匯入的分鏡內容")
+        if not create_new:
+            _check_revision(dp.get("rev"), expected_revision)  # 同 package 匯入慣例（缺漏 400）
+        wanted = [t for t in _PROPOSAL_TYPES
+                  if proposal.get(t) not in (None, [], {}, "")]
+        _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
+        conflicts = _import_entity_conflicts(dp, proposal, wanted)
+        counts = _sb_counts(proposal)
+        if dry_run:
+            return {"dry_run": True, "project_id": dp_id, "conflicts": conflicts,
+                    "proposal": proposal, "counts": counts}
+        if conflicts:
+            raise DirectorError(409, "conflict", "proposal 與現值衝突",
+                                payload={"conflicts": conflicts})
+        rev_before = int(dp.get("rev") or 0)
+        applied = _apply_proposal_entities(principal, dp, proposal, wanted)
+        import_id = new_id("imp")
+        dp.setdefault("import_receipts", {})[import_id] = {
+            "import_id": import_id,
+            "source": "chaoge_storyboard",
+            "created": counts,
+            "updated": {},
+            "revision_after": rev_before + 1,
+            "committed_at": _now(),
+        }
+        out = store.save_document(NS, dp_id, dp)
+        if out.get("rev") != rev_before + 1:
+            dp.setdefault("import_receipts", {})[import_id]["revision_after"] = out["rev"]
+            out = store.save_document(NS, dp_id, dp)
+    return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": [],
+            "project_id": dp_id, "counts": counts, "proposal": proposal}
 
 
 # ============================================================ M3-2d：歷史與 diff

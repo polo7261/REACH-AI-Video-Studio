@@ -3,15 +3,6 @@ name: step-by-step-tutorial-video
 description: "博主分步演示產品用法,適用自媒體種草短影片"
 ---
 
----
-
-## name: ugc-tutorial-flow\\
-
-namespace: industry\
-title: "UGC 教程影片"\
-description: "UGC 風格教程影片——達人分步演示某產品的用法，畫面帶『Step N — Heading』步驟字幕。分鏡板為 21:9 橫條含 4 個豎 9:16 槽、每槽一個使用步驟、步驟全域性連續編號，CTA 只在末板末格。覆蓋用法分析→人設錨點→獨白→序列出板→逐鏡生成→合成。"\
-version: 3
-
 # ugc-tutorial-flow
 
 做 UGC 風格教程影片（達人**分步演示某產品用法**、畫面帶「Step N」步驟字幕）時用本 skill。創作（人設 / 獨白 / 分鏡 prompt）由你自己做——源裡委託給後端 enhancer，本環境沒有。你管控制流、門控、時序、拼接。
@@ -80,7 +71,7 @@ version: 3
 
 ## 配合（query 需同時載入 / 也是本 skill 的評估組合）
 
-關係目標用途必需?provenance依賴product-analyzer產品用法分析、匯出 step_captions必需源生依賴image-generation人設 / 產品 / 分鏡板出圖必需源生依賴video-generation逐鏡生成必需源生依賴montageN≥2 拼接（montage 源正文明列 ugc-\* 當 N≥2 調本 skill）N≥2 必需源生依賴character-consistency達人身份鎖定必需源生
+關係目標用途必需?provenance依賴product-analyzer產品用法分析、匯出 step_captions必需源生依賴image-generation人設 / 產品 / 分鏡板出圖必需源生依賴video-generation逐鏡生成必需源生依賴montageN≥2 拼接（montage 源正文明列 ugc-* 當 N≥2 調本 skill）N≥2 必需源生依賴character-consistency達人身份鎖定必需源生
 
 邊界（改道，非依賴）：產品為主角 → ugc-product-flow；試穿 → ugc-try-on-flow；開箱 → ugc-unboxing-flow；口播評測（無分步演示）→ ugc-flow；換人復刻 → ugc-model-swap。
 

@@ -1,0 +1,33 @@
+{
+  "scene_id": "warehouse-01",
+  "layout_revision": "1",
+  "shot_id": "shot-01",
+  "duration": 6,
+  "scene": "空倉庫，固定側窗光線",
+  "action": "兩人沿不同走道走向出口，不接觸",
+  "camera_style": "平滑橫移跟拍",
+  "obstacles": [[0.45, 0.35, 0.55, 0.65]],
+  "landmarks": [
+    {"name": "出口", "x": 0.85, "y": 0.5},
+    {"name": "中央貨架", "x": 0.5, "y": 0.5}
+  ],
+  "characters": [
+    {"id": "hero", "name": "女主", "number": 1, "color": "#16A34A", "keys": [
+      {"t": 0, "x": 0.15, "y": 0.25, "angle": 0},
+      {"t": 3, "x": 0.5, "y": 0.25, "angle": 0, "action": "停下回頭看向男主"},
+      {"t": 4, "x": 0.5, "y": 0.25, "angle": 90},
+      {"t": 6, "x": 0.8, "y": 0.45, "angle": 30}
+    ]},
+    {"id": "partner", "name": "男主", "number": 2, "color": "#2563EB", "keys": [
+      {"t": 0, "x": 0.15, "y": 0.75, "angle": 0},
+      {"t": 3, "x": 0.5, "y": 0.75, "angle": 0},
+      {"t": 6, "x": 0.8, "y": 0.55, "angle": 330}
+    ]}
+  ],
+  "cameras": [
+    {"id": "C1", "locked": false, "focal_mm": 35, "height_m": 1.6, "fov_deg": 60, "keys": [
+      {"t": 0, "x": 0.1, "y": 0.92, "angle": 300},
+      {"t": 6, "x": 0.6, "y": 0.92, "angle": 320}
+    ]}
+  ]
+}

@@ -41,5 +41,5 @@ Includes episode-scene number, scene name, interior/exterior and day/night, char
 # Notes
 
 - Actions must be reverse-deconstructed from the dialogue context (e.g., "said with a sneer" split into "△Sneer" + dialogue).
-- Missing interior/exterior or day/night information must be completed based on context and marked with "\*".
+- Missing interior/exterior or day/night information must be completed based on context and marked with "*".
 - Ensure the information density of each shot meets the fast-paced requirements of short dramas.

@@ -1,6 +1,6 @@
 ---
 name: soccer-action-cinematic
-description: "Use when 使用者想上傳自己的角色圖，或先建立角色，再生成實拍、3D 或 2D 畫風的酷炫單人足球運動短片。\" version: 1"
+description: "Use when 使用者想上傳自己的角色圖，或先建立角色，再生成實拍、3D 或 2D 畫風的酷炫單人足球運動短片。" version: 1"
 ---
 
 # Wander 角色足球動作短片

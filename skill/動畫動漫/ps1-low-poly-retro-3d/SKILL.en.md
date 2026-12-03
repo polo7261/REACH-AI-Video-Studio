@@ -301,8 +301,8 @@ Core pacing:
 
 > Fixed camera observation + low frame rate character movement + old-game hard cuts + UI interruptions + sudden anomalies + brief pauses.
 
-The video can be slow, but it must not be slow all the time.\
-The video can use fixed cameras, but not every shot should contain only one action.\
+The video can be slow, but it must not be slow all the time.
+The video can use fixed cameras, but not every shot should contain only one action.
 The video can be low-res, but it must have event progression.
 
 ---
@@ -469,8 +469,8 @@ Each time this Skill is executed, the output should follow this order:
  9. Negative prompt
 10. Review checklist
 
-The simpler the user's request, the shorter the output.\
-The more complex the user's request, the more it unfolds layer by layer.\
+The simpler the user's request, the shorter the output.
+The more complex the user's request, the more it unfolds layer by layer.
 Do not output all the appendix content right away.
 
 ---

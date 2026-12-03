@@ -3,11 +3,11 @@ name: cinematic-travel-video-producer
 description: "Cinematic travel film: from vague inspiration straight to cinematic travel footage — poster, copy, and final cut all in one go"
 ---
 
-## name: travel-vlog\\
+## name: travel-vlog
 
-namespace: industry\
-title: "Aesthetic Travel Video"\
-description: "Turns vague travel-shoot themes/copy/prose/ideas into cinematic-grade aesthetic travel videos — an 11-stage pause-gate pipeline: parameter confirmation → character three-view sheet → creative directions + influencer-grade narration → pure instrumental → write Spec + four-part prompt → dynamic timeline storyboard → auto shot-cutting generation + QA rating → voiceover → poster planning → poster matrix → promotional copy → compositing QC. Self-contained: 5 visual-gene deconstruction rules (6:3:1 / narration visualization / real-scene anchors), full-text four-part video prompt template, pure-instrumental structure formula, three-view lock words, poster prompt, four QC red lines. Real-person live-action style, portrait/landscape, multiple 15-second auto shot-cutting units."\
+namespace: industry
+title: "Aesthetic Travel Video"
+description: "Turns vague travel-shoot themes/copy/prose/ideas into cinematic-grade aesthetic travel videos — an 11-stage pause-gate pipeline: parameter confirmation → character three-view sheet → creative directions + influencer-grade narration → pure instrumental → write Spec + four-part prompt → dynamic timeline storyboard → auto shot-cutting generation + QA rating → voiceover → poster planning → poster matrix → promotional copy → compositing QC. Self-contained: 5 visual-gene deconstruction rules (6:3:1 / narration visualization / real-scene anchors), full-text four-part video prompt template, pure-instrumental structure formula, three-view lock words, poster prompt, four QC red lines. Real-person live-action style, portrait/landscape, multiple 15-second auto shot-cutting units."
 version: 2
 
 # travel-vlog

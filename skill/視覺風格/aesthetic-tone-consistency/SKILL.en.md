@@ -3,11 +3,11 @@ name: aesthetic-tone-consistency
 description: "Aesthetic tone-consistent short film: one sref code locks the whole film's look — no aesthetic drift, consistent tone shot by shot"
 ---
 
-## name: aesthetic-film\\
+## name: aesthetic-film
 
-namespace: industry\
-title: "Aesthetic-Defined Short Film"\
-description: "Art short films centered on a Midjourney aesthetic style (sref tone-setting): first use MJ to lock in the visual tone for the whole film, then Seedance produces the finished film shot by shot. For 'turning a short story / mood piece into a finished film with one unified cinematic aesthetic baseline.' Two modes — A: MJ directly outputs key frames per shot → Seedance; B: MJ outputs an element reference board → Nano Banana lightly composites/edits into key_frame → Seedance. Pure image aesthetics (no video) → image-generation; general multi-shot narrative (not MJ aesthetic-defined) → cinematic-flow."\
+namespace: industry
+title: "Aesthetic-Defined Short Film"
+description: "Art short films centered on a Midjourney aesthetic style (sref tone-setting): first use MJ to lock in the visual tone for the whole film, then Seedance produces the finished film shot by shot. For 'turning a short story / mood piece into a finished film with one unified cinematic aesthetic baseline.' Two modes — A: MJ directly outputs key frames per shot → Seedance; B: MJ outputs an element reference board → Nano Banana lightly composites/edits into key_frame → Seedance. Pure image aesthetics (no video) → image-generation; general multi-shot narrative (not MJ aesthetic-defined) → cinematic-flow."
 version: 3
 
 # aesthetic-film
@@ -150,7 +150,7 @@ The engine accepts natural language; these wrappers help the model distinguish m
 
 ### cut to Multi-Stage Actions
 
-For highly complex / multi-stage action within one shot, describe the sequence **in order**, using `cut to` labels for transitions (shot A…, cut to shot B…, cut to shot C…). Example:\
+For highly complex / multi-stage action within one shot, describe the sequence **in order**, using `cut to` labels for transitions (shot A…, cut to shot B…, cut to shot C…). Example:
 `Shot1: {{image_1}} his hands carefully open a dusty wooden box, with the sound of a soft creak. {{image_1}} His expression is focused and curious. The camera is a fixed shot, and the background attic is static. Shot2: cut to a bright blue light emanates from the artifact inside, casting an ethereal glow on his face and creating long, shifting shadows in the room. {{image_1}} His expression changes from focused to shocked awe as the camera begins a slow zoom in on his face. Shot3: cut to {{image_1}} he looks up with determination, the blue light reflecting in his eyes, as he slightly turns his head to the left to look past the camera. (no dialogue, no music, no subtitles)`
 
 ### Three Negative Constraints (always include in video prompts)

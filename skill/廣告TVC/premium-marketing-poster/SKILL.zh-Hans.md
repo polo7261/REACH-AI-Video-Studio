@@ -3,15 +3,6 @@ name: premium-marketing-poster
 description: "高端营销广告海报生成，适配多种营销场景"
 ---
 
----
-
-## name: premium-ad-posters\\
-
-namespace: industry\
-title: "高端广告海报"\
-description: "生成高端促销海报、零售/科技广告创意、社媒广告图、带文字叠加的营销图——重排版保真、硬件/产品精度、布局纪律、品牌一致。6 项技术写实清单规避 AI 常见瑕疵（硬件机械对称/屏幕UI层深度/解剖正常/背景伪影防护/高对比排版/参考映射vs目标格式），含 Prompt 结构模板（主体/风格/指令/文字/约束）。图片专用，用 generate_image_v3（质量高、清晰度 2k 或 4k）。做整套品牌视觉系统走 brand-visual-kit，logo 设计走 logo-design，产品 hero/场景图走 product-photoshoot，亚马逊合规套图走 amazon-product-listing。"\
-version: 1
-
 # premium-ad-posters
 
 做高端海报、广告创意图、社媒广告图（带文字叠加）时用本 skill。图片专用，用 `generate_image_v3`。
@@ -20,7 +11,7 @@ version: 1
 
 ## 模型与规格
 
-海报/广告成败在排版保真、硬件精度、布局纪律、品牌一致。用 `generate_image_v3`，\*\*质量选高、清晰度 2k（或 4k）\*\*以保证字形与硬件接缝清晰。
+海报/广告成败在排版保真、硬件精度、布局纪律、品牌一致。用 `generate_image_v3`，**质量选高、清晰度 2k（或 4k）**以保证字形与硬件接缝清晰。
 
 比例按投放位选择：
 

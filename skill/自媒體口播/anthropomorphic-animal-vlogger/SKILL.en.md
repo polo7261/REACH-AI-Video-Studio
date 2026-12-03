@@ -3,11 +3,11 @@ name: anthropomorphic-animal-vlogger
 description: "Anthropomorphic animal vlogger videos: animal influencer talks on camera in funny short videos, realistic vertical-screen style"
 ---
 
-## name: animal-vlogger\\
+## name: animal-vlogger
 
-namespace: industry\
-title: "Anthropomorphic Animal Vlog"\
-description: "Make hyper-realistic, funny short videos of anthropomorphic animals appearing on camera like human Vloggers — specify animal type / location / outfit / dialogue (embedded lines drive the lip-sync) in real-world vertical scenes. Image-to-video workflow: use generate_image_v3 for the character image + generate_video_v3 for the final video."\
+namespace: industry
+title: "Anthropomorphic Animal Vlog"
+description: "Make hyper-realistic, funny short videos of anthropomorphic animals appearing on camera like human Vloggers — specify animal type / location / outfit / dialogue (embedded lines drive the lip-sync) in real-world vertical scenes. Image-to-video workflow: use generate_image_v3 for the character image + generate_video_v3 for the final video."
 version: 2
 
 # animal-vlogger
@@ -58,5 +58,5 @@ Anthropomorphic animal video, funny monkey video, animal blogger, animal vlog, a
 
 ## Integration
 
-No cross-skill dependencies; this skill is self-contained (sourced from a standalone muapi recipe, references no other skills).\
+No cross-skill dependencies; this skill is self-contained (sourced from a standalone muapi recipe, references no other skills).
 Boundaries (do not use this skill; route elsewhere instead): talking babies → talking-baby-video; real-person talking heads / explainer videos → talking-head-director; cute-pet everyday at-work vlogs without anthropomorphic lip-sync → pet-worker-vlog.

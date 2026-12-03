@@ -1,0 +1,11 @@
+{
+ "cn_tc": "俯視圖調度導演",
+ "cn_sc": "俯视图调度导演",
+ "desc_tc": "一張俯視圖鎖定場景、走位與機位——複雜多人調度（打鬥／追逐／一鏡到底）的分鏡前期工具。九宮格場景資產→人物站位（編號＋固定色）→彩色軌跡與編號路點→AI 依軌跡反推機位→組影片提示詞；走位一律轉成攝影機視角的時間敘事。附本地 CLI 驗證調度 JSON、出站位／軌跡／機位圖與 A/B 提示詞；單鏡 ≤8 秒、單一攝影機，LOCK 機位不得覆寫。",
+ "desc_sc": "一张俯视图锁定场景、走位与机位——复杂多人调度（打斗／追逐／一镜到底）的分镜前期工具。九宫格场景资产→人物站位（编号＋固定色）→彩色轨迹与编号路点→AI 依轨迹反推机位→组影片提示词；走位一律转成摄影机视角的时间叙事。附本地 CLI 验证调度 JSON、出站位／轨迹／机位图与 A/B 提示词；单镜 ≤8 秒、单一摄影机，LOCK 机位不得覆写。",
+ "desc_en": "Top-down blocking director: lock scene, staging and camera positions on one overhead grid for complex multi-actor blocking (fights / chases / oners). 9-cell scene assets → numbered站位 with fixed colors → colored trajectories → camera inference → video prompts, with a local CLI for validating plans and rendering position/trajectory/camera diagrams.",
+ "version": "0.2.1",
+ "author": "REACH AI Video Studio",
+ "license": "REACH 自有 Skill（無授權疑慮；工單 SKL-01 追加 2026-12-03）",
+ "source": "skills-inbox/topdown-blocking-v0.2.1.zip"
+}

@@ -261,23 +261,23 @@ Once confirmation passes, output in sequence:
 
 ## Self-Check
 
-- \[ \] Does it only produce real-person UGC beauty/personal care product reviews, rather than TVCs or livestream selling?
-- \[ \] Does Round 0 only request the core product images, with image quality judged by the Agent?
-- \[ \] Is there only one consolidated project confirmation, allowing the user to continue with "go with the defaults"?
-- \[ \] Is there only one core review question and at most one auxiliary observation?
-- \[ \] Are user-defined selling points explicitly recorded, not silently replaced or omitted by the Agent?
-- \[ \] Is the translation "selling point → concern → filmable evidence → on-the-spot reaction → limited conclusion" completed?
-- \[ \] Does the voiceover sound like a genuine in-the-moment reaction while also letting viewers accurately understand the core selling point?
-- \[ \] Is every conclusion supported by a visible action or an on-the-spot observation?
-- \[ \] Are observations, user-provided information, creative inferences, and claims requiring confirmation distinguished?
-- \[ \] Does it default to using only product images + creator identity images, adding assets only under an explicit risk of failure?
-- \[ \] Are all of them resolved to actual `@ImageN` and repeatedly referenced during their active time ranges?
-- \[ \] Is the 4–30 second duration a single node, with timestamps covering the entire video and continuous?
-- \[ \] Is the voiceover triggered by in-the-moment feelings, restrained, and does it allow pauses?
-- \[ \] Does it maintain the native look of phone footage, real skin, and single-person shootability?
-- \[ \] Does it explicitly specify no BGM, no random subtitles, no watermarks, and subject-related prohibitions?
-- \[ \] Have unresolved template placeholders such as `{...}` and `<...>` and internal asset names been cleared?
-- \[ \] Are Seedance 2.0 legacy rules such as "split segments when over 15 seconds" and "generate in segments then composite" absent?
+- [ ] Does it only produce real-person UGC beauty/personal care product reviews, rather than TVCs or livestream selling?
+- [ ] Does Round 0 only request the core product images, with image quality judged by the Agent?
+- [ ] Is there only one consolidated project confirmation, allowing the user to continue with "go with the defaults"?
+- [ ] Is there only one core review question and at most one auxiliary observation?
+- [ ] Are user-defined selling points explicitly recorded, not silently replaced or omitted by the Agent?
+- [ ] Is the translation "selling point → concern → filmable evidence → on-the-spot reaction → limited conclusion" completed?
+- [ ] Does the voiceover sound like a genuine in-the-moment reaction while also letting viewers accurately understand the core selling point?
+- [ ] Is every conclusion supported by a visible action or an on-the-spot observation?
+- [ ] Are observations, user-provided information, creative inferences, and claims requiring confirmation distinguished?
+- [ ] Does it default to using only product images + creator identity images, adding assets only under an explicit risk of failure?
+- [ ] Are all of them resolved to actual `@ImageN` and repeatedly referenced during their active time ranges?
+- [ ] Is the 4–30 second duration a single node, with timestamps covering the entire video and continuous?
+- [ ] Is the voiceover triggered by in-the-moment feelings, restrained, and does it allow pauses?
+- [ ] Does it maintain the native look of phone footage, real skin, and single-person shootability?
+- [ ] Does it explicitly specify no BGM, no random subtitles, no watermarks, and subject-related prohibitions?
+- [ ] Have unresolved template placeholders such as `{...}` and `<...>` and internal asset names been cleared?
+- [ ] Are Seedance 2.0 legacy rules such as "split segments when over 15 seconds" and "generate in segments then composite" absent?
 
 ## Ask User
 

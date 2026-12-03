@@ -46,7 +46,7 @@ Different AI models have fundamentally different prompt processing capabilities.
 
 - Character limit: hard cap 1024 characters, target &lt;800 to leave buffer
 - Structure: comma-separated keyword phrases only, no subordinate clauses
-- Order: \[subject + action\], \[shot size + angle\], \[environment\], \[camera + lens\], \[lighting\], \[color palette\], \[mood\], \[style anchors\]
+- Order: [subject + action], [shot size + angle], [environment], [camera + lens], [lighting], [color palette], [mood], [style anchors]
 - Forbidden: long descriptive sentences, stacked realism paragraphs, Chinese characters
 - Realism condensing: replace full technical paragraphs with 5-6 tokens ("photorealistic, cinematic film still, clean deep shadows, dense midtones, filmic tonal range, optical sharpness")
 
@@ -105,11 +105,11 @@ If Option B chosen, extract atmosphere keywords from user's description and perf
 
 **Asset Inventory Checklist**:
 
-- \[ \] Character reference image (if Phase 1 = Option A)
-- \[ \] Scene reference image (if Phase 2 = Option A)
-- \[ \] Style routing completed (if no references provided)
-- \[ \] Target model identified (MJ / Seedream / image2)
-- \[ \] Batch size confirmed (see Batch Generation Control below)
+- [ ] Character reference image (if Phase 1 = Option A)
+- [ ] Scene reference image (if Phase 2 = Option A)
+- [ ] Style routing completed (if no references provided)
+- [ ] Target model identified (MJ / Seedream / image2)
+- [ ] Batch size confirmed (see Batch Generation Control below)
 
 ### 2. Initial Design Stage
 
@@ -189,11 +189,11 @@ For scenes involving massive creatures or structures:
 
 When producing series with same character:
 
-- \[ \] Face structure identical across all outputs (check: eye spacing, nose shape, jawline)
-- \[ \] Body proportions maintained (check: height ratios, limb length)
-- \[ \] Signature costume elements present (check: specific accessories, color blocking)
-- \[ \] Lighting can vary but should not alter core facial features
-- \[ \] If inconsistency detected, regenerate using original reference `{{node_key}}` with stronger identity reinforcement
+- [ ] Face structure identical across all outputs (check: eye spacing, nose shape, jawline)
+- [ ] Body proportions maintained (check: height ratios, limb length)
+- [ ] Signature costume elements present (check: specific accessories, color blocking)
+- [ ] Lighting can vary but should not alter core facial features
+- [ ] If inconsistency detected, regenerate using original reference `{{node_key}}` with stronger identity reinforcement
 
 **When to Accept vs. Regenerate**
 

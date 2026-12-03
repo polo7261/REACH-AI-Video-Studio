@@ -28,11 +28,11 @@ dreamcore 只有**一套 look**(低饱和、低对比、抬黑位、高柔光、
 
 > **全局默认**:MJ 画质"自适应"、Lib Image"标准画质";**每条 MJ prompt ≤ 1024 字符**;所有 MJ 场景图统一 **V8.2**。提示词**英文书写**(参数/种子代码保持原样)。
 
-- **造型图 = Seedream 5.0 Pro**(**2K、无任何尾串/参数**):出**一张 16:9、白底的造型图,从左到右横排 4 个全身造型、4 套明显各不相同**,真人模特、脸与全身清晰;用户从这 4 个里**选 1 个**(选中锁为全片主造型)。**有造型参考图则作 Seedream 的图参考;人像/人脸参考图一律不喂 Seedream。** prompt 英文自然语言(性别/人种/造型方向 + 着装/人物底线),**不带任何** `--sref` **/** `--ar` **/** `--v` **/** `--no` **尾串**。\
+- **造型图 = Seedream 5.0 Pro**(**2K、无任何尾串/参数**):出**一张 16:9、白底的造型图,从左到右横排 4 个全身造型、4 套明显各不相同**,真人模特、脸与全身清晰;用户从这 4 个里**选 1 个**(选中锁为全片主造型)。**有造型参考图则作 Seedream 的图参考;人像/人脸参考图一律不喂 Seedream。** prompt 英文自然语言(性别/人种/造型方向 + 着装/人物底线),**不带任何** `--sref` **/** `--ar` **/** `--v` **/** `--no` **尾串**。
   示例:`one 16:9 2K white-background styling sheet; the same [gender] [ethnicity] real adult model shown as four different full-body looks side by side, four clearly distinct outfits, all in the chosen mood's dreamcore styling direction (甜美怀旧 sweet doll / 空灵纯净 all-white nightwear+JK / 微寒梦魇 icy powder-blue — 见「造型语言」); for a male subject swap any skirt for trousers, keep the same fabrics and elements; clear face and full body, natural hands; modest tasteful fully-covered outfit, high modest neckline, opaque non-transparent fabrics, knee-length or longer skirt (or with matching modesty shorts); clean skin with no tattoos and no piercings; pure white seamless background, even soft studio light, photographic`
-- **三视图 = Lib Image**(强制,默认**标准画质**),造型确认后**据所选那套全身造型扩写 16:9 白底全身三视图**。**硬性:必须把用户选定的那张 Seedream 造型图作为图输入 / 参考连线接入 Lib Image**——不连线三视图会另起炉灶、与所选造型对不上,整步作废;三视图的**款式 / 颜色 / 廓形 / 面料 / 比例(及无人像时的脸)必须与所选造型图逐项一致**,只补出侧 / 背视角。**真人模特**;**排版强制:所有内容在一张图内、16:9,全身左/中/右三视(正/侧/背),不放头部特写/大头**;**有人像参考图→三视人脸用纯白圆形贴纸完全遮住 + 右下角中文小字「人脸单独提供 · 此图仅用于服装造型参考」**(真脸由原图在 Seedance 锁)、**无人像参考图→保留所选那套 Seedream 造型的脸**(脸即身份)。\
+- **三视图 = Lib Image**(强制,默认**标准画质**),造型确认后**据所选那套全身造型扩写 16:9 白底全身三视图**。**硬性:必须把用户选定的那张 Seedream 造型图作为图输入 / 参考连线接入 Lib Image**——不连线三视图会另起炉灶、与所选造型对不上,整步作废;三视图的**款式 / 颜色 / 廓形 / 面料 / 比例(及无人像时的脸)必须与所选造型图逐项一致**,只补出侧 / 背视角。**真人模特**;**排版强制:所有内容在一张图内、16:9,全身左/中/右三视(正/侧/背),不放头部特写/大头**;**有人像参考图→三视人脸用纯白圆形贴纸完全遮住 + 右下角中文小字「人脸单独提供 · 此图仅用于服装造型参考」**(真脸由原图在 Seedance 锁)、**无人像参考图→保留所选那套 Seedream 造型的脸**(脸即身份)。
   要点:`using the selected styling image as image input/reference, expand it into a single 16:9 white-background turnaround; keep the exact same outfit (style / color / silhouette / fabric) and proportions as the input, only three full-body views — left / center / right (front / side / back) of the same real adult photographic model, no head close-ups, infer side and back consistently, clean skin no tattoos no piercings, pure white seamless background, even soft studio light, photographic`。**有人像参考图时**:`cover each face with a plain solid white circular sticker, add a small Chinese caption at the bottom-right: 人脸单独提供 · 此图仅用于服装造型参考`(无人像则保留脸、不加贴纸与标注)。
-- **场景图 = Midjourney V8.2**(默认**自适应**,prompt ≤ 1024 字),**固定 dreamcore 种子** `--sref 4658243766 --profile yp7vzjb`,**全景无人、零文字、超现实但写实**。\
+- **场景图 = Midjourney V8.2**(默认**自适应**,prompt ≤ 1024 字),**固定 dreamcore 种子** `--sref 4658243766 --profile yp7vzjb`,**全景无人、零文字、超现实但写实**。
   尾串:`… --sref 4658243766 --profile yp7vzjb --ar <16:9|4:3|9:16> --v 8.2 --no text, words, letters, numbers, captions, signage, logo, watermark, extra patterns, cartoon, illustration`
 - **视频 = Seedance 2.5**,输入 = 场景图 + 白底三视图(锁造型/身形)+ **人脸参考**(有人像参考图→原图/视频;无人像→所选那套 Seedream 造型的脸;**人像参考图不喂造型模型、只在此处喂**)+ **对口型段的音频切片(连线到音频输入口)**。
 
@@ -77,18 +77,18 @@ dreamcore 只有**一套 look**(低饱和、低对比、抬黑位、高柔光、
 
 **dreamcore 造型语言(补写 spec 时对齐;英文书写;按三档情绪各一套、彼此拉开区分;全性别通用——男生把裙装一律换成裤装,面料/元素/色系不变;皮肤无纹身无穿孔;裙长守底线=及膝或更长 / 或配同色系安全裤)**:
 
-- **甜美怀旧(warm,偏粉 / 杏 / 奶)** — 参考:娃娃领、蕾丝纱裙、玛丽珍娃娃鞋、可爱头饰:\
+- **甜美怀旧(warm,偏粉 / 杏 / 奶)** — 参考:娃娃领、蕾丝纱裙、玛丽珍娃娃鞋、可爱头饰:
   `nostalgic sweet doll styling — peter-pan / doll collar blouse, layered tulle tutu skirt (knee-length or with matching modesty shorts) or soft layered chiffon skirt, mary-jane doll shoes, striped or lace knee socks, ribbons / bows / patchwork hair accessories, soft bangs; warm pastel palette (blush-pink, apricot, cream); vintage doll-like sweetness`男:裙 → `soft tailored pastel trousers or cropped pants`,保留娃娃领上衣、缎带/蝴蝶结发饰(从简)、玛丽珍风鞋,同色系与面料不变。
-- **空灵纯净(白色系为主)** — 参考:睡衣元素、jk 校服元素、纯白层叠:\
+- **空灵纯净(白色系为主)** — 参考:睡衣元素、jk 校服元素、纯白层叠:
   `ethereal all-white styling — nightwear-inspired layered white blouse with lace-trim bloomers, plus JK school-uniform elements (knee-length pleated skirt, sailor / doll collar, ribbon tie), soft chiffon layers, white knee socks, delicate white hair piece; pure innocent airy vibe; monochrome white / off-white / cream palette`男:裙 → `white JK-style shirt with ribbon tie and tailored white trousers, or white pajama-style layered shirt with lace-trim trousers`,同为纯白、睡衣/校服元素与柔纱面料。
-- **微寒梦魇(淡蓝 / 冷色系为主)** — 参考:淡蓝按扣背心裙、荷叶泡泡袖、手套、星星发饰:\
+- **微寒梦魇(淡蓝 / 冷色系为主)** — 参考:淡蓝按扣背心裙、荷叶泡泡袖、手套、星星发饰:
   `cool-toned dreamcore doll styling in icy powder-blue — button-front pinafore or vest over a white ruffle puff-sleeve top, matching gloves, star / snowflake hair clips, pleated hem (knee-length or with matching modesty shorts); faintly cold pristine uneasy mood; cool pastel palette (powder-blue, ice-blue, cool grey)`男:裙 → `icy powder-blue button-front vest over a ruffle-cuff shirt with matching tailored trousers and gloves`,同为冷调淡蓝、按扣/荷叶元素。
 
 最多一个稍亮点缀色,其余压在该档色系里;守着装底线(端庄全覆盖、无纹身穿孔、穿裙配同色系安全裤)。**这三套造型与上面三档情绪的「调色子句/前置风格句」一一对应**。
 
 ### 阶段 1 · Final_Video_Spec(已并入开拍前卡)
 
-情绪档 / 画幅 / 画质**已在开拍前那张卡里问过**(第 7\~9 项),此处不再另开卡。**时长不问——段数/总长由【选段】确定**(选了几段 ≤15s = 几段视频 = 总长),每段 = 一条 ≤15s,装配顺接。粗粝/梦感靠颗粒与调色,不靠低分辨率。
+情绪档 / 画幅 / 画质**已在开拍前那张卡里问过**(第 7~9 项),此处不再另开卡。**时长不问——段数/总长由【选段】确定**(选了几段 ≤15s = 几段视频 = 总长),每段 = 一条 ≤15s,装配顺接。粗粝/梦感靠颗粒与调色,不靠低分辨率。
 
 > spec 随卡一并确认,无需单独暂停。
 
@@ -98,7 +98,7 @@ dreamcore 只有**一套 look**(低饱和、低对比、抬黑位、高柔光、
 
 - **场景**(紧接三视图确认后):按选定段数(= 地点数)**先给 3–4 个开放场景选项、也允许自描述 → 用户选定用哪几个场景后立即按阶段 3 出图**;自描述则照其意 + 套情绪档调色 + 零文字 + 全景无人 + 超现实但写实。同一地点多分镜共用选中那 1 张。
 
-- **分镜脚本(生视频前必出、需确认,用表格)**:逐段逐镜列,列固定为 **段/镜号 | 音频切片(段级) | 画面(角色表演 + 场景 + 裂缝)| 时长(s)| 运镜(手持/升格)| 表演/表情 | 与上下段衔接**。**每段第一列后紧跟「音频切片」列,写清本段用**哪条切片\*\*(切片编号)+ **有人声(→对口型)/ 器乐(→不对口型)**——生视频时照此把该切片连线接入 Seedance,把音频写进表能显著降低"漏连音频、口型/BGM 全丢"的概率。示例:
+- **分镜脚本(生视频前必出、需确认,用表格)**:逐段逐镜列,列固定为 **段/镜号 | 音频切片(段级) | 画面(角色表演 + 场景 + 裂缝)| 时长(s)| 运镜(手持/升格)| 表演/表情 | 与上下段衔接**。**每段第一列后紧跟「音频切片」列,写清本段用**哪条切片**(切片编号)+ **有人声(→对口型)/ 器乐(→不对口型)**——生视频时照此把该切片连线接入 Seedance,把音频写进表能显著降低"漏连音频、口型/BGM 全丢"的概率。示例:
 
   段/镜音频切片画面时长(s)运镜表演/表情衔接1-1切片①(有人声→对口型)主角已在泳池间水面上,近景,开口跟唱4慢 push-in缓睁眼、轻呼吸、口型对上歌词开场即含人、不空镜1-2↑ 同段切片①连续运镜升起,中景4升格发丝飘动、若有所思承上镜方向连续运镜2-1切片②(器乐→不对口型)走入花海,中景4慢平移不唱、轻旋身承 1 段末镜:主体位置/运镜方向延续
 
@@ -125,7 +125,7 @@ prompt 结构(顺序,英文书写):
 5. **运动**:`slow dreamy camera, natural handheld with subtle breathing motion`;升格镜 `slow motion / overcranked, weightless floating`;一镜到底仅按需。
 6. **音频 + 时长 + 零文字**:生成画面**始终零文字/logo/无烧录字幕**(字幕如需在阶段 5 按所选语言叠加)。**每段靠连线接入的音频切片驱动口型 + 作 BGM**;**prompt 绝不出现** `no music` **/** `no audio` **/** `no sound` **/** `no BGM` **/** `无音乐` **这类字样**(会压掉口型与 BGM);传入音乐一律作 BGM 保留、不改原音频、**不写真实歌词**;器乐段只写"角色不唱、只做表演"。**时长 = 该段音频向上取整到整秒**,阶段 5 再按音频实际时长裁剪。负面 `text, words, letters, numbers, logo, watermark, extra patterns, cartoon, illustration, stiff, rigid, frozen, robotic motion, dissolve, crossfade, fade transition, morph, tattoo, piercing`(合规靠**正向词**实现,负面**不写**任何涉黄/暴露敏感词、也**不写 no music/no BGM**)。
 
-**表演默认**(用户没写时按 dreamcore 注入,每镜≥1 表情+1 动作,慢/轻):`serene wistful presence, slow ethereal movement, gentle gaze drifting, weightless dreamlike detachment, soft turning of the head, dress and hair drifting`。\
+**表演默认**(用户没写时按 dreamcore 注入,每镜≥1 表情+1 动作,慢/轻):`serene wistful presence, slow ethereal movement, gentle gaze drifting, weightless dreamlike detachment, soft turning of the head, dress and hair drifting`。
 **通用治僵硬(每镜都加)**:`subtle breathing with chest gently rising and falling, hair and fabric micro-movement, expression slowly shifting (e.g. serene → faintly wistful), a slow soft blink, relaxed natural posture, natural unhurried lifelike movement easing in and out`(对口型时 `jaw and lips actually moving to the incoming audio`)。
 
 > 一条一条生,逐条确认。
@@ -154,7 +154,7 @@ prompt 结构(顺序,英文书写):
 
 ### 注意
 
-- **开拍前只用一张问询卡**(音频有无 → 曲风+主题\[仅无音频\] → 人声性别+语言 → 有无人像/造型参考图 → 人种\[仅无人像\] → 字幕 → 情绪档 → 画幅 → 画质);**主角性别=人声性别、人种按语言推荐、时长由选段定,都不单独问**;问完停下等上传。
+- **开拍前只用一张问询卡**(音频有无 → 曲风+主题[仅无音频] → 人声性别+语言 → 有无人像/造型参考图 → 人种[仅无人像] → 字幕 → 情绪档 → 画幅 → 画质);**主角性别=人声性别、人种按语言推荐、时长由选段定,都不单独问**;问完停下等上传。
 - **无音频先生成音乐(dream pop/ambient)→ 暂停等用户确认满意 → 才切片**;切完确认切片,再选段。风格字段与歌词字段分开,别把描述词当歌词唱;音乐提示词 ≤ 1024 字。
 - **音频·口型·BGM(核心)**:切片(≤15s、连续)+ **拿准确歌词仅内部对齐、绝不写进 prompt** → 选段定时长;**生视频必须把选定音频切片连线到 Seedance 2.5 音频输入口(硬性)**、作音频锚点驱动口型;prompt 只写"口型与传入音频一致"、**不写真实歌词**;**传入音乐作 BGM 保留、不改原音频、prompt 不写 no music/no BGM**;**生成时长=音频向上取整→按实际裁剪**;器乐段不唱但切片仍连线作 BGM。**最终合成用各段生成视频自带音乐、不拼原音乐单独轨。**
 - **模型**:造型图 = **Seedream 5.0 Pro**(2K、无尾串、横排 4 造型、四选一);三视图 = **Lib Image**(16:9、全身左/中/右三视、无大头;**硬性:必须把选定的 Seedream 造型图作图输入/参考连线接入,不连则三视图跑偏、与所选造型不符、作废**;款式/颜色/廓形/比例与所选造型逐项一致;有人像→白圆贴遮脸+右下角中文小字,无→保留脸);场景图 = **MJ V8.2**(固定 dreamcore 种子 `--sref 4658243766 --profile yp7vzjb`);视频 = **Seedance 2.5**。**人脸参考图不喂造型模型、只在 Seedance 喂;造型参考图才作 Seedream 图参考。**

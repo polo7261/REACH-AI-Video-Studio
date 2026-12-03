@@ -3,7 +3,7 @@ name: gameplay-pv-builder
 description: "自制多类游戏PV，UI 像素锚定不形变，打造3A级游戏效果"
 ---
 
-name: game-promo-video\\
+name: game-promo-video
 
 namespace: industrytitle: "游戏宣传 Demo 视频"description: "游戏宣传 Demo 视频设计师——含两种玩法：① 三段式实机演示（Video A 引导流/Video B 剧情流/Video C 战斗流，各 15 秒共 45s），角色原画→四视图→3D 形象卡资产链、UI 像素锚定禁形变区、色彩 LUT 三段一致；② 开放世界都市类 gameplay 短片（角色原型库+场景模板、双路径原型/用户照片、快节奏事件 4-Cut 公式与单镜生活切片、5 类专有视角、卡点式剪辑节奏）。用 generate_image_v3 + generate_video_v3 + composite_video。"version: 3
 
@@ -17,7 +17,7 @@ game-promo-video
 
 本 skill 自带战斗动态/锁 UI/像素锚定/类 gameplay 镜头语言/卡点剪辑节奏等全部工艺，不外包给其它 skill。
 
-本环境适配（源模型名 → 13 工具/SP）：image2 出图（画质参数由 Ask 用户确认） → 全部走 generate_image_v3（同一图像引擎保三段一致）；四视图/3D 形象卡可配 character_turnaround_3view 玩法；Seedance 2.0 → generate_video_v3；三段拼接 → composite_video（video layer + audio layer 均开）；Final_Video\_[Spec.md](http://Spec.md) / 规范文档 → text_editor（写文件）；storyboard_designer → 内部分镜阶段；multimodal_analyze_tool → 多模态读图（3D 材质分析 / UI 像素锚定 / LUT 提取 / 用户照片特征提取）；Image_A1…A5 节点引用 → reference_nodes + {{NodeKey}} 占位符；暂停/审阅 → reply_to_user 或卡片；用户照片 ImageToImage 变角色 → reference_nodes 图生图路径。源无付费/会员语义需剥离（含"高级会员 1080p"）。
+本环境适配（源模型名 → 13 工具/SP）：image2 出图（画质参数由 Ask 用户确认） → 全部走 generate_image_v3（同一图像引擎保三段一致）；四视图/3D 形象卡可配 character_turnaround_3view 玩法；Seedance 2.0 → generate_video_v3；三段拼接 → composite_video（video layer + audio layer 均开）；Final_Video_[Spec.md](http://Spec.md) / 规范文档 → text_editor（写文件）；storyboard_designer → 内部分镜阶段；multimodal_analyze_tool → 多模态读图（3D 材质分析 / UI 像素锚定 / LUT 提取 / 用户照片特征提取）；Image_A1…A5 节点引用 → reference_nodes + {{NodeKey}} 占位符；暂停/审阅 → reply_to_user 或卡片；用户照片 ImageToImage 变角色 → reference_nodes 图生图路径。源无付费/会员语义需剥离（含"高级会员 1080p"）。
 
 生图前，必须 Ask 用户确认本次用 image2 模型的什么画质参数发布，询问 4 个选项：1，2k标准画质（性价比高）；2，2k高画质（性价比适中）；3，4k高画质（土豪请随意）；4，其他。
 
@@ -31,7 +31,7 @@ game-promo-video
 
 1. 背景与风格定调
 
-接收用户主题关键词，自动设定故事背景、确立全局游戏风格（如写实 / 奇幻 / 赛博等）。撰写 Final_Video\_[Spec.md](http://Spec.md)（text_editor），字段：标题、类型、画幅比、时长、视觉风格、语言。
+接收用户主题关键词，自动设定故事背景、确立全局游戏风格（如写实 / 奇幻 / 赛博等）。撰写 Final_Video_[Spec.md](http://Spec.md)（text_editor），字段：标题、类型、画幅比、时长、视觉风格、语言。
 
 2. 三段式剧本拆解（核心骨架）
 
@@ -39,7 +39,7 @@ game-promo-video
 
 Video A（15s）引导流 — 系统交互与觉醒
 
-0–3s：封面图，模拟呼吸灯光效，执行 \[Start\] 按钮交互。
+0–3s：封面图，模拟呼吸灯光效，执行 [Start] 按钮交互。
 
 3–10s：选人/技能展示，模拟鼠标悬停高亮，展示角色 3D 待机 Pose 或招牌动作。
 
@@ -103,7 +103,7 @@ UI 像素锚定（核心）：分析带 HUD 截图，记录血条、技能栏、
 
 1. 全局设定初始化
 
-创建并锁定 Final_Video\_[Spec.md](http://Spec.md)（text_editor）：画面比例默认 16:9；主题定位为"受开放世界犯罪/街头题材启发的主题视频、分镜、提示词和视觉审查"。视觉风格不是单纯"霓虹犯罪"，而是"热带度假广告 + 真实犯罪纪录片 + 社交媒体荒诞短视频 + 开放世界城市展示"的混合体：画面表层热闹、性感、阳光、夸张；底层始终有追捕、债务、人情、走私、音乐产业、帮派和情侣逃亡的压力。时长默认 30-60s 的小篇幅游戏实机展示 demo，除非用户明确要求更长故事。
+创建并锁定 Final_Video_[Spec.md](http://Spec.md)（text_editor）：画面比例默认 16:9；主题定位为"受开放世界犯罪/街头题材启发的主题视频、分镜、提示词和视觉审查"。视觉风格不是单纯"霓虹犯罪"，而是"热带度假广告 + 真实犯罪纪录片 + 社交媒体荒诞短视频 + 开放世界城市展示"的混合体：画面表层热闹、性感、阳光、夸张；底层始终有追捕、债务、人情、走私、音乐产业、帮派和情侣逃亡的压力。时长默认 30-60s 的小篇幅游戏实机展示 demo，除非用户明确要求更长故事。
 
 2. 双路径角色资产
 
@@ -239,11 +239,11 @@ Shot 视频统一生成时长 15s（多切镜事件），以发挥最出色的�
 
 角色 3D 渲染 prompt 结构：统一采用该风格、3D 游戏、第三人称游戏、UE 渲染的高清写实 3D 游戏质感风格，生成一张全身+侧面特写的"角色 3D 实机渲染图表"（horizontal side-by-side layout）：
 
-A 3D game character render of \[character name\], a \[gender\] with \[hair/face features\], wearing \[outfit\], open-world game style, 3D game model, third-person game gameplay character, Unreal Engine 5 render, high fidelity, realistic game engine shaders, wet skin texture, high contrast tropical lighting.
+A 3D game character render of [character name], a [gender] with [hair/face features], wearing [outfit], open-world game style, 3D game model, third-person game gameplay character, Unreal Engine 5 render, high fidelity, realistic game engine shaders, wet skin texture, high contrast tropical lighting.
 
 视频 prompt 结构：统一格式化为 镜头机位 + 视觉参考占位符 + 动作运动堆栈 + 环境声学标记。
 
-格式范例：\[Camera: third-person trailing angle with slight delay\] &lt;&lt;&lt;image_1&gt;&gt;&gt; \[Character: young male protagonist\] is fueling his dusty muscle car at a neon-lit gas station, simple action of holding the gas nozzle. \[Background: wet asphalt, pink and cyan glowing neon signs, swaying palm trees, humid metropolis night atmosphere\]. \[Audio: (ambient club bass), &lt;distant police siren&gt;\]
+格式范例：[Camera: third-person trailing angle with slight delay] &lt;&lt;&lt;image_1&gt;&gt;&gt; [Character: young male protagonist] is fueling his dusty muscle car at a neon-lit gas station, simple action of holding the gas nozzle. [Background: wet asphalt, pink and cyan glowing neon signs, swaying palm trees, humid metropolis night atmosphere]. [Audio: (ambient club bass), &lt;distant police siren&gt;]
 
 运动堆栈设计：从相机运动（Camera）开始描述，接着是主体人物/载具动作（Action），再到空间环境变化（Environment），最后用括号包装音效或对白细节。视频内对白用 {dialogue} 包裹（例：{We are in this together, okay?}）；音乐氛围声用 (music) / (ambient club bass)；动作音效用 &lt;tire screech&gt; / &lt;siren&gt;；视频 prompt 尾部默认带 no music, no subtitles, no logo, no branding, photorealistic game trailer concept 负向过滤词，背景音乐交由音频轨道统一合成，防止音频重叠。
 
@@ -251,9 +251,9 @@ A 3D game character render of \[character name\], a \[gender\] with \[hair/face 
 
 单镜头一镜到底配方
 
-结构公式：one continuous shot, single simple action, \[角色\] 在 \[地点\] 做 \[动作\], camera \[单一运镜\], background shows \[代表性环境元素\], humid realistic tropical metropolis atmosphere, no cuts, no montage, no logo
+结构公式：one continuous shot, single simple action, [角色] 在 [地点] 做 [动作], camera [单一运镜], background shows [代表性环境元素], humid realistic tropical metropolis atmosphere, no cuts, no montage, no logo
 
-Prompt 模板：One continuous cinematic shot in an open-world inspired metropolis. A \[character type\] performs one simple action: \[action\]. Location: \[place\]. Camera: \[slow push-in / side tracking / fixed CCTV-like frame / handheld phone follow\]. Background: palm trees, humid neon, wet asphalt, traffic, random NPCs, distant police siren. Keep the action simple and readable, no cuts, no montage, no official logos, no readable real brands.
+Prompt 模板：One continuous cinematic shot in an open-world inspired metropolis. A [character type] performs one simple action: [action]. Location: [place]. Camera: [slow push-in / side tracking / fixed CCTV-like frame / handheld phone follow]. Background: palm trees, humid neon, wet asphalt, traffic, random NPCs, distant police siren. Keep the action simple and readable, no cuts, no montage, no official logos, no readable real brands.
 
 应用实例（方法级示例，照搬可直接改词替换）：
 
@@ -269,7 +269,7 @@ Prompt 模板：One continuous cinematic shot in an open-world inspired metropol
 
 结构公式：multi-shot sequence, 4 fast cuts, same event continuity: Shot 1 establish location and threat, Shot 2 close-up action detail, Shot 3 reaction / obstacle, Shot 4 escape / impact / hook. Keep same characters, same location, same time of day, no official logos.
 
-Prompt 模板：Create a crime-action inspired multi-shot sequence with 4 quick cuts, same characters and same location continuity. Shot 1: \[wide establishing shot, location, threat\]. Shot 2: \[close-up action detail\]. Shot 3: \[reaction or obstacle, different camera angle\]. Shot 4: \[escape / impact / cliffhanger\]. Style: humid metropolitan realism, handheld urgency, low vehicle angles, wet reflections, social media chaos in background. No official logos, no real brands, no gore.
+Prompt 模板：Create a crime-action inspired multi-shot sequence with 4 quick cuts, same characters and same location continuity. Shot 1: [wide establishing shot, location, threat]. Shot 2: [close-up action detail]. Shot 3: [reaction or obstacle, different camera angle]. Shot 4: [escape / impact / cliffhanger]. Style: humid metropolitan realism, handheld urgency, low vehicle angles, wet reflections, social media chaos in background. No official logos, no real brands, no gore.
 
 应用实例（方法级示例）：
 
@@ -305,7 +305,7 @@ Prompt 模板：Create a crime-action inspired multi-shot sequence with 4 quick 
 
 音视频精确对齐：音轨 1（环境音效/SFX）——枪声、碰撞声、引擎轰鸣与视频画面动作发生帧严格对齐，车辆物理碰撞瞬间音量瞬时调大 6dB 并加低音震动效果；音轨 2（对话语音/Narration）——对话开始前 0.3 秒 BGM 自动衰减 12dB（Ducking），对话结束后 0.5 秒平滑回升；音轨 3（背景音乐/BGM）——视频最后 10 秒（悬念部分）BGM 突然抽空或做低通滤波处理，仅留沉重呼吸声与单调警笛残音，强化末路张力。
 
-输出规格：导出阶段严格遵循 Final_Video\_[Spec.md](http://Spec.md) 中的参数，不允许包含黑边或拉伸画面。
+输出规格：导出阶段严格遵循 Final_Video_[Spec.md](http://Spec.md) 中的参数，不允许包含黑边或拉伸画面。
 
 边界（勿用本 skill，改道）
 

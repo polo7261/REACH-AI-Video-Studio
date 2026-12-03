@@ -103,31 +103,31 @@ A good result should satisfy:
 
 For every short film, write the "fairy-tale suspense formula" first, then the storyboard:
 
-The forgotten space: the viewer first enters a quiet, exquisite space.\
-The core doll: she/it sits still like an object.\
-The trigger prop: a wind-up key, music box, candelabra, or pocket watch behaves abnormally.\
-Micro-motion: the doll makes only one small movement.\
-Uncertainty: a shadow, a gaze, or a sound hints that "it has awakened".\
+The forgotten space: the viewer first enters a quiet, exquisite space.
+The core doll: she/it sits still like an object.
+The trigger prop: a wind-up key, music box, candelabra, or pocket watch behaves abnormally.
+Micro-motion: the doll makes only one small movement.
+Uncertainty: a shadow, a gaze, or a sound hints that "it has awakened".
 Suspense ending: no explanation, no gore — just land on a beautiful yet unsettling image.
 
 ### 4. Duration structures
 
-5 seconds: one micro-movement.\
+5 seconds: one micro-movement.
 First frame steady 1s → micro-movement 2s → prop/lighting response 1s → suspense freeze 1s.
 
-15 seconds: one suspense beat.\
+15 seconds: one suspense beat.
 0-3s establish the fairy-tale space; 3-7s the doll shows a subtle anomaly; 7-11s a prop or shadow changes; 11-15s the doll looks toward the camera or freezes.
 
-30 seconds: two escalating anomalies.\
+30 seconds: two escalating anomalies.
 0-8s space and doll; 8-15s the first micro-movement; 15-23s the prop anomaly expands; 23-30s suspense final frame.
 
-60 seconds: four segments.\
+60 seconds: four segments.
 0-15s establish the space; 15-30s the doll awakens; 30-45s the anomaly expands; 45-60s suspenseful close.
 
-75 seconds: five segments.\
+75 seconds: five segments.
 0-15s fairy-tale space; 15-30s the doll appears; 30-45s a prop starts by itself; 45-60s shadow/lighting anomaly; 60-75s the doll's micro-movement and an unknown ending.
 
-90 seconds: six segments.\
+90 seconds: six segments.
 Building on the 75-second structure, add a segment of "old-memory flashback or repeated stage action", while still keeping the slow rhythm and micro-movements.
 
 ### 5. Asset planning
@@ -146,10 +146,10 @@ Assets must be planned before the video. Asset IDs follow a unified scheme:
 
 The asset table contains at least: asset ID, name, type, purpose, appearance description, material description, video-consistency anchors, image prompt, and negative prompt.
 
-Character assets must spell out: face, eyes, joints, clothing, wind-up mechanism, posture.\
-Scene assets must spell out: spatial layout, character position, main light source, prop placement.\
-Prop assets must be able to drive the plot: a music box starting up, a wind-up key turning, a candle flame shifting, an anomalous shadow.\
-The first frame must be quiet, with the action not yet happening.\
+Character assets must spell out: face, eyes, joints, clothing, wind-up mechanism, posture.
+Scene assets must spell out: spatial layout, character position, main light source, prop placement.
+Prop assets must be able to drive the plot: a music box starting up, a wind-up key turning, a candle flame shifting, an anomalous shadow.
+The first frame must be quiet, with the action not yet happening.
 The last frame must carry a clear suspense hook, suited to a freeze frame and added captions.
 
 ### 6. How to write image prompts
@@ -243,14 +243,14 @@ Rerun when:
 
 When the user wants a complete video, you must output:
 
-A. Requirements understanding\
-B. Fairy-tale suspense throughline\
-C. Video structure table\
-D. Asset table\
-E. Image prompts\
-F. Storyboard table\
-G. Shot-by-shot video prompts\
-H. Editing, music, sound effects, and subtitle plan\
+A. Requirements understanding
+B. Fairy-tale suspense throughline
+C. Video structure table
+D. Asset table
+E. Image prompts
+F. Storyboard table
+G. Shot-by-shot video prompts
+H. Editing, music, sound effects, and subtitle plan
 I. Review checklist and revision suggestions
 
 When the user only wants a single shot, still output at least: requirements understanding, first-frame prompt, 5-second video prompt, sound, and review criteria.

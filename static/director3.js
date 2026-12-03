@@ -649,6 +649,50 @@
     });
   }
 
+  // ---- SKL-01：匯入 S3 分鏡（貼上 → 解析預覽 → 套用）
+  function importStoryboardDialog(dpId) {
+    const isNew = dpId === "new";
+    const d = dialog({
+      title: T("dv3.sbTitle"),
+      bodyHtml: `${isNew ? `<label class="dv3-field"><span>${esc(T("dv3.projTitle"))}</span><input name="title" placeholder="${esc(T("dv3.projTitlePh"))}"></label>` : ""}
+        <label class="dv3-field"><span>${esc(T("dv3.sbLabel"))}</span><textarea name="text" rows="12" placeholder="${esc(T("dv3.sbPh"))}"></textarea></label>`,
+      okText: T("dv3.sbPreview"),
+      onOk: async (mask) => {
+        const text = mask.querySelector("[name=text]").value;
+        if (!text.trim()) throw new Error(T("dv3.sbNeedText"));
+        const payload = { proposal_text: text, dry_run: true };
+        if (isNew) payload.title = (mask.querySelector("[name=title]")?.value || "").trim();
+        else payload.expected_revision = S.rev;
+        const prev = await api(`/api/director/projects/${dpId}/storyboard-import`,
+          { method: "POST", body: JSON.stringify(payload) });
+        const counts = prev.counts || {};
+        const summary = Object.keys(counts).length
+          ? Object.entries(counts).map(([k, v]) => `${esc(T(`dv3.type.${k}`))} × ${v}`).join(" · ")
+          : esc(T("dv3.sbEmpty"));
+        const conflicts = prev.conflicts || [];
+        const body = mask.querySelector(".wb-pop-body");
+        body.innerHTML = `<p style="margin:0 0 6px;font-size:13px">${esc(T("dv3.sbPrevIntro"))}</p>
+          <p style="margin:0 0 6px;font-size:13px"><strong>${summary}</strong></p>
+          ${conflicts.length ? `<p class="muted" style="font-size:12px;margin:0">${esc(T("dv3.sbConflicts"))}：${conflicts.length}</p>` : ""}`;
+        const foot = mask.querySelector(".wb-pop-f");
+        const okBtn = foot.querySelector("[data-ok]");
+        okBtn.textContent = T("dv3.sbApply");
+        okBtn.disabled = false;  // dialog() 外層 onOk 停用後不再恢復——預覽換手動作要重開
+        okBtn.onclick = async (e) => {
+          const btn = e.target; btn.disabled = true;
+          try {
+            const out = await api(`/api/director/projects/${dpId}/storyboard-import`,
+              { method: "POST", body: JSON.stringify({ ...payload, dry_run: false }) });
+            d.close();
+            if (isNew) { location.href = `/director/${out.project_id}`; return; }
+            toast(`${T("dv3.sbDone")}（rev ${out.rev}）`);
+            openProject(dpId);
+          } catch (err) { toast(err.message || String(err), true); btn.disabled = false; }
+        };
+      },
+    });
+  }
+
   // ---- mobile 抽屜
   function setMview(view) {
     document.querySelectorAll("#dv3-mobile-nav [data-mview]").forEach((b) => b.classList.toggle("on", b.dataset.mview === view));
@@ -661,6 +705,8 @@
     const m = location.pathname.match(DP_ID_RE);
     $("dv3-new").onclick = newProjectDialog;
     $("dv3-import-legacy").onclick = fromLegacyDialog;
+    $("dv3-import-sb").onclick = () => importStoryboardDialog("new");
+    $("dv3-import-sb-ws").onclick = () => importStoryboardDialog(S.dp ? S.dp.id : "new");
     $("dv3-back").onclick = () => { location.href = "/director"; };
     $("dv3-conv-new").onclick = newConvDialog;
     $("dv3-composer").addEventListener("submit", sendMessage);

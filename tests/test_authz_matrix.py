@@ -17,6 +17,12 @@ TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
 H = {"X-Requested-With": "fetch"}
 PW = "correct-horse-battery"
 
+# SKL-01：矩陣用最小合法 S3 逐鏡塊（成功分支 fixture）
+_SB_FX_TEXT = ("【鏡頭 9-01｜3.5s｜近景｜固定】\n"
+               "【場景】Fx 碼頭 - 深夜\n"
+               "【畫面】Fx 人物站定。\n"
+               "【資產】@Fx人物\n")
+
 # D48 P2-①：非 GET 路由允許回 400 的白名單（rule, method）→ 原因（集中管理、矩陣外不得擴）。
 # 401/403/404/5xx 一律視為矩陣失敗；GET 一律必須 2xx（Provider/ComfyUI 由 mock 涵蓋）。
 ALLOW_400 = {
@@ -355,7 +361,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 140, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 17 條＋PUB-01 visibility 1 條）")
+        self.assertEqual(len(rules), 141, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -701,6 +707,10 @@ class AuthzMatrixTest(unittest.TestCase):
                                 "created_at": "2026-12-01T00:00:00Z"},
                    "shots": [{"shot_id": "sh_bbbbbbbbbbbb", "title": "Fx"}]}
             return {"package": pkg, "expected_revision": self._fx_dp_rev(fx["dp_id"])}
+        if r == "/api/director/projects/<dp_id>/storyboard-import":
+            # SKL-01：最小合法 S3 逐鏡塊 → B/A 走成功分支 2xx（每次新 id，不衝突）
+            return {"proposal_text": _SB_FX_TEXT,
+                    "expected_revision": self._fx_dp_rev(fx["dp_id"])}
         if r == "/api/director/projects/<dp_id>/entities/<entity_type>/<entity_id>":
             rev = self._dir_shot_rev(fx["dp_id"], fx["entity_id"])
             body = {"title": "MX"}

@@ -3,15 +3,6 @@ name: celebrity-award-moment
 description: "15 秒電影級頒獎名場面,聚光燈鎖定人群裡的TA"
 ---
 
----
-
-## name: award-ceremony-video\\
-
-namespace: industry\
-title: "頒獎典禮影片"\
-description: "生成 15 秒電影感頒獎典禮影片——主持人上臺宣佈獲獎者、聚光燈在人群中找到 TA、走向領獎臺、領獎、LED 屏揭示名字與獎項。獲獎者/主持人雙人身份鎖定、多機位廣播質感。用於 generate_image_v3 + generate_video_v3。"\
-version: 1
-
 # award-ceremony-video
 
 做"頒獎典禮"這類個性化榮譽/趣味影片時用本 skill。一條 15 秒電影感一鏡：主持人在臺上宣佈 → 聚光燈掃到人群中的獲獎者 → 起身走向領獎臺 → 領獎 → LED 屏亮出名字與獎項。**圖序 = 身份序：第一張 = 獲獎者 =** `@image_1`**，第二張 = 主持人 =** `@image_2`**；調換會把"宣佈者"與"上臺者"對調。**
@@ -34,7 +25,7 @@ version: 1
 
 ### 三、生成成片
 
-用 `generate_video_v3` 圖生影片，一步出片：`reference_nodes` 按 \[獲獎者, 主持人\] 順序傳入；`aspect_ratio=16:9`、`resolution=720p`、`duration_sec=15`、開啟生成音訊。prompt 覆蓋下述五軸 + 15 秒時間線：
+用 `generate_video_v3` 圖生影片，一步出片：`reference_nodes` 按 [獲獎者, 主持人] 順序傳入；`aspect_ratio=16:9`、`resolution=720p`、`duration_sec=15`、開啟生成音訊。prompt 覆蓋下述五軸 + 15 秒時間線：
 
 **風格與基調**：極寫實真人頒獎典禮現場，多機位廣播質感——在精修的電視轉播機位與貼身手持紀錄片鏡頭之間切換；奧斯卡/格萊美級製作水準；真實人類反應，不過度表演。
 
@@ -65,5 +56,5 @@ version: 1
 
 ## 相關（邊界，非依賴）
 
-邊界（勿用本 skill，改道）：把自己插進名場面/體育高光 → sports-self-insert；與名人合影靜圖 → celebrity-selfie。\
+邊界（勿用本 skill，改道）：把自己插進名場面/體育高光 → sports-self-insert；與名人合影靜圖 → celebrity-selfie。
 跨鏡身份鎖定方法本 skill 已內聯自足；若同一人設還要在別處複用，可與 `character-consistency` 同載沿用同一錨點（可選，非必需）。

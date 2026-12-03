@@ -3,18 +3,18 @@ name: tilt-shift-miniature-animator
 description: "Tilt-shift miniature healing animation: gentle emotional shorts staged in miniature model scenes, tilt-shift aesthetics, great for holiday greetings."
 ---
 
-## name: miniature-world\\
+## name: miniature-world
 
-namespace: industry\\
-title: "Miniature World Tilt-Shift Emotional Short Film"\\
-description: "Gentle emotional short films (holiday wishes/life stories) staged in miniature model scenes, with character arcs — tilt-shift photography aesthetics, 5-stage checkpoint pipeline, 4–6 segment narrative arc, miniature figure aesthetics, 4–8s per shot · restrained camerawork across 10–18 shots, iron rules of size consistency (large props handled by many hands / no proportion distortion / no glowing or floating), four-layer image prompt structure + four-block video timeline format, light piano-and-strings BGM. Defaults: 9:16, 60–90s."\\
+namespace: industry
+title: "Miniature World Tilt-Shift Emotional Short Film"
+description: "Gentle emotional short films (holiday wishes/life stories) staged in miniature model scenes, with character arcs — tilt-shift photography aesthetics, 5-stage checkpoint pipeline, 4–6 segment narrative arc, miniature figure aesthetics, 4–8s per shot · restrained camerawork across 10–18 shots, iron rules of size consistency (large props handled by many hands / no proportion distortion / no glowing or floating), four-layer image prompt structure + four-block video timeline format, light piano-and-strings BGM. Defaults: 9:16, 60–90s."
 version: 2
 
 # miniature-world
 
 Staged on miniature props and model scenes, telling gentle little stories with character arcs (holiday wishes/life stories). Refined and delicate art style, restrained camerawork, **tilt-shift photography aesthetics** — suited to emotional short films. Defaults: 9:16, 60–90s, warm and soft.
 
-> Environment adaptation (Flova → our 13 tools): GPT Image 2/Nano Banana/Seedream/MJ → `generate_image_v3`; Seedance/Kling/MultiModalToVideo/FirstFrameToVideo → `generate_video_v3`; text_to_instrumental/text to narration → `generate_audio`; text_editor (Final_Video_Spec) → `write_file_v2`; video_assembler → `composite_video`. The "membership required" resolution/model tiers in the source = `no credit system`, no gates set. \*\***This skill is self-contained and inlined, depending on no other skill.** Long content (image/video prompt structures, multimodal analysis, assembly specs) lives in `references/` (internal files of this skill, not dependencies).
+> Environment adaptation (Flova → our 13 tools): GPT Image 2/Nano Banana/Seedream/MJ → `generate_image_v3`; Seedance/Kling/MultiModalToVideo/FirstFrameToVideo → `generate_video_v3`; text_to_instrumental/text to narration → `generate_audio`; text_editor (Final_Video_Spec) → `write_file_v2`; video_assembler → `composite_video`. The "membership required" resolution/model tiers in the source = `no credit system`, no gates set. ****This skill is self-contained and inlined, depending on no other skill.** Long content (image/video prompt structures, multimodal analysis, assembly specs) lives in `references/` (internal files of this skill, not dependencies).
 
 ## 5-Stage Pipeline (5 Mandatory Checkpoints, Cannot Be Skipped)
 
@@ -23,7 +23,7 @@ Staged on miniature props and model scenes, telling gentle little stories with c
   - **Video resolution** (single choice): 720p (standard) / 1080p (HD).
   - **Target duration** (single choice): 60s (streamlined, ~10–12 shots) / 90s (standard, ~14–18 shots) / custom (user enters seconds).
   - **Image generation model / video generation model**: in this environment everything goes through `generate_image_v3` / `generate_video_v3` (the source's five-model menu → our model tiers; see references/pipeline-and-generation.md for the model tier notes).
-  - After receiving the choices, use `write_file_v2` to create **Final_Video_Spec.md**, writing in: video type = miniature life-story film (emotional short film), aspect ratio \[chosen\], target duration \[chosen\], video resolution \[chosen\], image model (resolution 2K), video model + resolution \[chosen\], visual style = miniature model photography style · tilt-shift lens feel · refined and delicate · warm soft tones, audio style = light music BGM (piano/strings led) · gentle narration or no narration, output language = same as the user's interaction language.
+  - After receiving the choices, use `write_file_v2` to create **Final_Video_Spec.md**, writing in: video type = miniature life-story film (emotional short film), aspect ratio [chosen], target duration [chosen], video resolution [chosen], image model (resolution 2K), video model + resolution [chosen], visual style = miniature model photography style · tilt-shift lens feel · refined and delicate · warm soft tones, audio style = light music BGM (piano/strings led) · gentle narration or no narration, output language = same as the user's interaction language.
   - **Mandatory CP0 pause**: present a summary of the confirmed parameters; do not proceed to Stage 1 before receiving explicit confirmation.
 - **Stage 1 Story Script**〔CP1〕: guide the user to give a synopsis or have the AI auto-draft (characters/scenes/emotional arc); complete key element definitions (protagonist/supporting characters/main scenes/core props) + shot planning (shot size/camera movement/duration/narrative pacing, durations aligned with the Spec) + audio layer design (number of BGM tracks/narration rules). Present the full story script and shot plan (per-shot shot size/camera movement/narrative content summary) for confirmation.
 - **Stage 2 Key Element Images**〔CP2〕: prioritize generating all character key element images (front-facing reference images + action/expression variants) using the model specified in the Spec; then generate scene key element images (miniature streetscapes/interior sets); if there is narration, also use `generate_audio` at this stage to generate the narration audio as the audio condition for later. **Present all element images together for confirmation**; if the user asks to regenerate any one, regenerate and then confirm again.

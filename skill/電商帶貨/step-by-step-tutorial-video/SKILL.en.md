@@ -3,15 +3,6 @@ name: step-by-step-tutorial-video
 description: "Step-by-step tutorial short video: a blogger demonstrates product usage step by step; ideal for influencer recommendation shorts."
 ---
 
----
-
-## name: ugc-tutorial-flow\\
-
-namespace: industry\
-title: "UGC Tutorial Video"\
-description: "UGC-style tutorial video—an influencer demonstrates how to use a product step by step, with 'Step N — Heading' step captions on screen. Storyboard panels are 21:9 horizontal strips containing 4 vertical 9:16 slots, one usage step per slot, step numbering globally continuous, CTA only in the last cell of the last panel. Covers usage analysis→persona anchor→monologue→serial panel generation→per-shot generation→compositing."\
-version: 3
-
 # ugc-tutorial-flow
 
 Use this skill when making UGC-style tutorial videos (an influencer **demonstrating how to use a product step by step**, with "Step N" step captions on screen). You do the creative work (persona / monologue / storyboard prompt) yourself—the source delegates it to a backend enhancer, which this environment doesn't have. You handle control flow, gating, timing, and stitching.
@@ -80,7 +71,7 @@ The influencer anchor must have the look and feel of a **real phone selfie**, no
 
 ## Companions (queries must load these together / also this skill's evaluation portfolio)
 
-RelationTargetPurposeRequired?provenanceDepends onproduct-analyzerproduct usage analysis, deriving step_captionsrequiredsource-nativeDepends onimage-generationpersona / product / storyboard panel image generationrequiredsource-nativeDepends onvideo-generationper-shot generationrequiredsource-nativeDepends onmontageN≥2 stitching (the montage source text explicitly lists ugc-\* calling this skill when N≥2)required when N≥2source-nativeDepends oncharacter-consistencyinfluencer identity lockrequiredsource-native
+RelationTargetPurposeRequired?provenanceDepends onproduct-analyzerproduct usage analysis, deriving step_captionsrequiredsource-nativeDepends onimage-generationpersona / product / storyboard panel image generationrequiredsource-nativeDepends onvideo-generationper-shot generationrequiredsource-nativeDepends onmontageN≥2 stitching (the montage source text explicitly lists ugc-* calling this skill when N≥2)required when N≥2source-nativeDepends oncharacter-consistencyinfluencer identity lockrequiredsource-native
 
 Boundary (rerouting, not dependencies): product as the protagonist → ugc-product-flow; try-on → ugc-try-on-flow; unboxing → ugc-unboxing-flow; talking-head review (no step-by-step demonstration) → ugc-flow; model-swap recreation → ugc-model-swap.
 

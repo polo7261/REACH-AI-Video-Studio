@@ -3,7 +3,7 @@ name: gameplay-pv-builder
 description: "Gameplay demo builder: creates various game PVs with pixel-anchored, distortion-free UI for AAA-game effects"
 ---
 
-name: game-promo-video\\
+name: game-promo-video
 
 namespace: industrytitle: "Game Promo Demo Video"description: "Game promo demo video designer — includes two modes: ① Three-segment gameplay demo (Video A onboarding flow / Video B story flow / Video C combat flow, 15 seconds each, 45s in total), with the character concept art → four-view → 3D character card asset chain, UI pixel-anchored no-deformation zones, and consistent color LUT across the three segments; ② Open-world urban gameplay short film (character prototype library + scene templates, dual-path prototypes/user photos, fast-paced event 4-Cut formula and single-shot lifestyle slices, 5 types of exclusive camera angles, beat-synced editing rhythm). Uses generate_image_v3 + generate_video_v3 + composite_video."version: 3
 
@@ -17,7 +17,7 @@ Mode 2 · Open-World Urban Gameplay Short Film: draws on the visual grammar, sho
 
 This skill ships with all the craftsmanship built in — combat dynamics / locked UI / pixel anchoring / gameplay-style shot language / beat-synced editing rhythm, etc. — and does not outsource to other skills.
 
-Adaptation for this environment (source model names → 13 tools/SP): image2 image generation (image quality parameters confirmed via Ask user) → all via generate_image_v3 (the same image engine keeps the three segments consistent); four-view/3D character card can be paired with the character_turnaround_3view mode; Seedance 2.0 → generate_video_v3; three-segment stitching → composite_video (video layer + audio layer both enabled); Final_Video\_[Spec.md](http://Spec.md) / spec document → text_editor (write files); storyboard_designer → internal storyboard stage; multimodal_analyze_tool → multimodal image reading (3D material analysis / UI pixel anchoring / LUT extraction / user photo feature extraction); Image_A1…A5 node references → reference_nodes + {{NodeKey}} placeholders; pause/review → reply_to_user or cards; user photo ImageToImage to character → reference_nodes image-to-image path. Paid/membership semantics in the source must be stripped (including "Premium member 1080p").
+Adaptation for this environment (source model names → 13 tools/SP): image2 image generation (image quality parameters confirmed via Ask user) → all via generate_image_v3 (the same image engine keeps the three segments consistent); four-view/3D character card can be paired with the character_turnaround_3view mode; Seedance 2.0 → generate_video_v3; three-segment stitching → composite_video (video layer + audio layer both enabled); Final_Video_[Spec.md](http://Spec.md) / spec document → text_editor (write files); storyboard_designer → internal storyboard stage; multimodal_analyze_tool → multimodal image reading (3D material analysis / UI pixel anchoring / LUT extraction / user photo feature extraction); Image_A1…A5 node references → reference_nodes + {{NodeKey}} placeholders; pause/review → reply_to_user or cards; user photo ImageToImage to character → reference_nodes image-to-image path. Paid/membership semantics in the source must be stripped (including "Premium member 1080p").
 
 Before generating images, you must Ask the user to confirm which image quality parameter of the image2 model to publish with this time, offering 4 options: 1, 2k standard quality (high value for money); 2, 2k high quality (moderate value for money); 3, 4k high quality (big spenders, feel free); 4, Other.
 
@@ -31,7 +31,7 @@ Do not run everything in one pass. Stop after each key stage, confirm with the u
 
 1. Background and Style Setting
 
-Receive the user's theme keywords, automatically set the story background, and establish the global game style (e.g., realistic / fantasy / cyber, etc.). Write Final_Video\_[Spec.md](http://Spec.md) (text_editor); fields: title, genre, aspect ratio, duration, visual style, language.
+Receive the user's theme keywords, automatically set the story background, and establish the global game style (e.g., realistic / fantasy / cyber, etc.). Write Final_Video_[Spec.md](http://Spec.md) (text_editor); fields: title, genre, aspect ratio, duration, visual style, language.
 
 2. Three-Segment Script Breakdown (Core Skeleton)
 
@@ -39,7 +39,7 @@ Break the demo content into a three-segment (15s each) structured script, with a
 
 Video A (15s) Onboarding Flow — System Interaction and Awakening
 
-0–3s: Cover image, simulate a breathing light effect, perform the \[Start\] button interaction.
+0–3s: Cover image, simulate a breathing light effect, perform the [Start] button interaction.
 
 3–10s: Character selection / skill showcase, simulate mouse-hover highlighting, display the character's 3D idle Pose or signature move.
 
@@ -102,7 +102,7 @@ An independent gameplay oriented toward "open-world urban crime/street-themed in
 
 1. Global Settings Initialization
 
-Create and lock Final_Video\_[Spec.md](http://Spec.md) (text_editor): the aspect ratio defaults to 16:9; the theme is positioned as "theme videos, storyboards, prompts, and visual review inspired by open-world crime/street themes". The visual style is not simply "neon crime" but a hybrid of "tropical vacation commercial + true-crime documentary + social-media absurdist short video + open-world city showcase": the surface of the frame is lively, sexy, sunny, and exaggerated; underneath, there is always the pressure of pursuit, debt, personal favors, smuggling, the music industry, gangs, and couples on the run. Duration defaults to a 30-60s short-form in-game gameplay demo unless the user explicitly requests a longer story.
+Create and lock Final_Video_[Spec.md](http://Spec.md) (text_editor): the aspect ratio defaults to 16:9; the theme is positioned as "theme videos, storyboards, prompts, and visual review inspired by open-world crime/street themes". The visual style is not simply "neon crime" but a hybrid of "tropical vacation commercial + true-crime documentary + social-media absurdist short video + open-world city showcase": the surface of the frame is lively, sexy, sunny, and exaggerated; underneath, there is always the pressure of pursuit, debt, personal favors, smuggling, the music industry, gangs, and couples on the run. Duration defaults to a 30-60s short-form in-game gameplay demo unless the user explicitly requests a longer story.
 
 2. Dual-Path Character Assets
 
@@ -237,20 +237,20 @@ Daylight: harsh tropical sunlight, overexposed edges, deep dark hard shadows, he
 
 Character 3D render prompt structure: uniformly adopt a high-definition realistic 3D game-texture style featuring this style, 3D game, third-person game, UE rendering, to generate a "character 3D in-engine render sheet" of full body + side close-up (horizontal side-by-side layout):
 
-A 3D game character render of \[character name\], a \[gender\] with \[hair/face features\], wearing \[outfit\], open-world game style, 3D game model, third-person game gameplay character, Unreal Engine 5 render, high fidelity, realistic game engine shaders, wet skin texture, high contrast tropical lighting.
+A 3D game character render of [character name], a [gender] with [hair/face features], wearing [outfit], open-world game style, 3D game model, third-person game gameplay character, Unreal Engine 5 render, high fidelity, realistic game engine shaders, wet skin texture, high contrast tropical lighting.
 
 Video prompt structure: uniformly formatted as camera position + visual reference placeholder + action/motion stack + ambient acoustic markers.
 
-Format example: \[Camera: third-person trailing angle with slight delay\] &lt;&lt;&lt;image_1&gt;&gt;&gt; \[Character: young male protagonist\] is fueling his dusty muscle car at a neon-lit gas station, simple action of holding the gas nozzle. \[Background: wet asphalt, pink and cyan glowing neon signs, swaying palm trees, humid metropolis night atmosphere\]. \[Audio: (ambient club bass), &lt;distant police siren&gt;\]
+Format example: [Camera: third-person trailing angle with slight delay] &lt;&lt;&lt;image_1&gt;&gt;&gt; [Character: young male protagonist] is fueling his dusty muscle car at a neon-lit gas station, simple action of holding the gas nozzle. [Background: wet asphalt, pink and cyan glowing neon signs, swaying palm trees, humid metropolis night atmosphere]. [Audio: (ambient club bass), &lt;distant police siren&gt;]
 
 Motion stack design: start the description with camera movement (Camera), followed by the subject character/vehicle action (Action), then spatial environment changes (Environment), and finally wrap sound effects or dialogue details in parentheses. In-video dialogue is wrapped in {dialogue} (e.g., {We are in this together, okay?}); music/atmosphere sounds use (music) / (ambient club bass); action sound effects use &lt;tire screech&gt; / &lt;siren&gt;; the end of the video prompt defaults to the negative filter words no music, no subtitles, no logo, no branding, photorealistic game trailer concept, with background music left to the audio track for unified synthesis to prevent audio overlap.
 9. Recipe library (single-shot / multi-cut templates + high-frequency shot recipes)
 
 Single-shot one-continuous-take recipe
 
-Structure formula: one continuous shot, single simple action, \[character\] does \[action\] at \[location\], camera \[single camera move\], background shows \[representative environmental elements\], humid realistic tropical metropolis atmosphere, no cuts, no montage, no logo
+Structure formula: one continuous shot, single simple action, [character] does [action] at [location], camera [single camera move], background shows [representative environmental elements], humid realistic tropical metropolis atmosphere, no cuts, no montage, no logo
 
-Prompt template: One continuous cinematic shot in an open-world inspired metropolis. A \[character type\] performs one simple action: \[action\]. Location: \[place\]. Camera: \[slow push-in / side tracking / fixed CCTV-like frame / handheld phone follow\]. Background: palm trees, humid neon, wet asphalt, traffic, random NPCs, distant police siren. Keep the action simple and readable, no cuts, no montage, no official logos, no readable real brands.
+Prompt template: One continuous cinematic shot in an open-world inspired metropolis. A [character type] performs one simple action: [action]. Location: [place]. Camera: [slow push-in / side tracking / fixed CCTV-like frame / handheld phone follow]. Background: palm trees, humid neon, wet asphalt, traffic, random NPCs, distant police siren. Keep the action simple and readable, no cuts, no montage, no official logos, no readable real brands.
 
 Application examples (method-level examples; copy them and just swap words as needed):
 
@@ -265,7 +265,7 @@ Night-street entertainment district exploration: One continuous third-person exp
 Multi-cut event recipe
 
 Structure formula: multi-shot sequence, 4 fast cuts, same event continuity: Shot 1 establish location and threat, Shot 2 close-up action detail, Shot 3 reaction / obstacle, Shot 4 escape / impact / hook. Keep same characters, same location, same time of day, no official logos.
-Prompt template: Create a crime-action inspired multi-shot sequence with 4 quick cuts, same characters and same location continuity. Shot 1: \[wide establishing shot, location, threat\]. Shot 2: \[close-up action detail\]. Shot 3: \[reaction or obstacle, different camera angle\]. Shot 4: \[escape / impact / cliffhanger\]. Style: humid metropolitan realism, handheld urgency, low vehicle angles, wet reflections, social media chaos in background. No official logos, no real brands, no gore.
+Prompt template: Create a crime-action inspired multi-shot sequence with 4 quick cuts, same characters and same location continuity. Shot 1: [wide establishing shot, location, threat]. Shot 2: [close-up action detail]. Shot 3: [reaction or obstacle, different camera angle]. Shot 4: [escape / impact / cliffhanger]. Style: humid metropolitan realism, handheld urgency, low vehicle angles, wet reflections, social media chaos in background. No official logos, no real brands, no gore.
 
 Application examples (method-level examples):
 
@@ -300,7 +300,7 @@ Gameplay-like life slice: one continuous take, full length 5-12 seconds with no 
 
 Precise audio-video alignment: Track 1 (ambient sound effects/SFX) — gunshots, collision sounds, and engine roars strictly frame-aligned with the on-screen action, with volume momentarily boosted by 6dB at the instant of physical vehicle collisions plus an added bass rumble effect; Track 2 (dialogue voice/Narration) — BGM automatically ducked by 12dB 0.3 seconds before dialogue begins, smoothly rising back 0.5 seconds after dialogue ends; Track 3 (background music/BGM) — in the final 10 seconds of the video (the suspense section), the BGM is abruptly cut out or low-pass filtered, leaving only heavy breathing and the lingering hum of a monotonous siren, heightening the end-of-the-road tension.
 
-Output specs: the export stage must strictly follow the parameters in Final_Video\_[Spec.md](http://Spec.md); black bars or stretched frames are not allowed.
+Output specs: the export stage must strictly follow the parameters in Final_Video_[Spec.md](http://Spec.md); black bars or stretched frames are not allowed.
 
 Boundaries (do not use this skill, reroute)
 

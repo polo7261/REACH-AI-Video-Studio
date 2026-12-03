@@ -1,6 +1,7 @@
 ---
 name: influencer-fashion-try-on
-description: "UGC 風格試穿影片——達人試穿某可穿戴產品，展示版型與材質細節，收於造型 pose。\"\\ version: 3"
+description: "UGC 風格試穿影片——達人試穿某可穿戴產品，展示版型與材質細節，收於造型 pose。"
+version: 3
 ---
 
 # ugc-try-on-flow

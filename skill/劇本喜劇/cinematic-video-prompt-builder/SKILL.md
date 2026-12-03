@@ -6,7 +6,7 @@
 
 不只是擴寫 Prompt，而是先判斷任務類型、檢查素材、綁定 `@參考資產`、識別生成風險，再根據鏡頭複雜度自動組織空間、動作、運鏡、物理、表演、燈光、音訊和連續性控制。
 
-核心目標：\
+核心目標：
 提高一次生成可用率，減少無效反覆生成；如果生成失敗，優先定位失敗模組並進行最小變數修復，而不是整條 Prompt 重寫。
 
 ## 需要什麼輸入
@@ -34,17 +34,17 @@
 
 例如：
 
-林曉\_角色\_基礎三聯參考圖\_常態\_v1\
-林曉\_角色\_臉部特寫\_常態\_v1\
-林曉\_角色\_基礎三聯參考圖\_受傷\_v1\
-訓練廳\_場景\_主視角\_白天\_v1\
-訓練廳\_場景\_反打\_白天\_v1\
-水晶手臂\_道具\_標準態\_v1\
-水晶手臂\_道具\_損壞態\_v1\
-天台對峙\_關鍵幀\_首幀\_v1\
-天台對峙\_關鍵幀\_尾幀\_v1
+林曉_角色_基礎三聯參考圖_常態_v1
+林曉_角色_臉部特寫_常態_v1
+林曉_角色_基礎三聯參考圖_受傷_v1
+訓練廳_場景_主視角_白天_v1
+訓練廳_場景_反打_白天_v1
+水晶手臂_道具_標準態_v1
+水晶手臂_道具_損壞態_v1
+天台對峙_關鍵幀_首幀_v1
+天台對峙_關鍵幀_尾幀_v1
 
-命名必須儘量使用劇本中的真實名稱，建議中文優先。\
+命名必須儘量使用劇本中的真實名稱，建議中文優先。
 如果使用者專案已經有自己的命名規範，則優先沿用使用者規範，不強制重新命名。
 
 ## 怎麼做
@@ -112,16 +112,16 @@
 
 示例：
 
-@林曉\_角色\_基礎三聯參考圖\_受傷\_v1\
-用於林曉的人物身份、臉部、體型、服裝和當前受傷狀態。\
+@林曉_角色_基礎三聯參考圖_受傷_v1
+用於林曉的人物身份、臉部、體型、服裝和當前受傷狀態。
 不要繼承原圖背景、構圖和原始機位。
 
-@訓練廳\_場景\_主視角\_白天\_v1\
-只用於訓練廳的建築結構、空間關係、材質和地標。\
+@訓練廳_場景_主視角_白天_v1
+只用於訓練廳的建築結構、空間關係、材質和地標。
 不要繼承原圖人物、原始鏡頭構圖或攝影機位置。
 
-@揮拳動作參考\_v1\
-只參考揮拳動作軌跡、身體重心和動作節奏。\
+@揮拳動作參考_v1
+只參考揮拳動作軌跡、身體重心和動作節奏。
 不要繼承人物身份、服裝、場景或原影片攝影機。
 
 ### 4. 參考素材職責分類
@@ -145,8 +145,8 @@
 
 人物身份與當前狀態 &gt; 關鍵道具 &gt; 場景空間 &gt; 動作 &gt; 運鏡 &gt; 風格
 
-動作參考不能覆蓋人物身份。\
-運鏡參考不能自動繼承原影片人物和場景。\
+動作參考不能覆蓋人物身份。
+運鏡參考不能自動繼承原影片人物和場景。
 風格參考不能破壞角色與場景連續性。
 
 ### 5. 生成前風險診斷
@@ -247,7 +247,7 @@
 
 避免重要人物從空鏡中無依據出現。
 
-但不要機械要求所有影片第一秒必須是廣角。\
+但不要機械要求所有影片第一秒必須是廣角。
 真正目標是讓模型在第一幀就能讀懂完整關係。
 
 ### 8. 複雜場景建立空間地圖
@@ -280,13 +280,13 @@ Position → Path → Destination
 
 複雜動作優先按時間段組織：
 
-0–1.5s\
+0–1.5s
 主要動作
 
-1.5–3.0s\
+1.5–3.0s
 接觸 / 反應
 
-3.0–5.0s\
+3.0–5.0s
 後續動作 / 收勢
 
 每個 Beat 儘量只承擔一個主要動作目標和必要反應。
@@ -323,11 +323,11 @@ Cause → Contact → Reaction → Follow-through → Settlement
 
 例如：
 
-拳頭撞擊門板\
-→ 門板沿鉸鏈方向彎曲\
-→ 木屑飛出\
-→ 人物上半身因慣性繼續前衝\
-→ 腳步調整承接重心\
+拳頭撞擊門板
+→ 門板沿鉸鏈方向彎曲
+→ 木屑飛出
+→ 人物上半身因慣性繼續前衝
+→ 腳步調整承接重心
 → 碎屑落地並停止
 
 根據場景補充：
@@ -390,7 +390,7 @@ Cause → Contact → Reaction → Follow-through → Settlement
 
 不要只寫：
 
-cinematic lighting\
+cinematic lighting
 dramatic lighting
 
 優先明確：
@@ -418,28 +418,28 @@ dramatic lighting
 
 示例：
 
-@林曉 only says:\
+@林曉 only says:
 “……”
 
 @陳默 remains silent.
 
-Ambient room tone only.\
+Ambient room tone only.
 No additional dialogue.
 
 ### 16. Style 放在執行控制之後
 
 Prompt 的優先順序：
 
-參考與身份\
-→ 空間\
-→ 第一幀\
-→ 動作\
-→ Camera\
-→ Physics\
-→ Performance\
-→ Lighting\
-→ Audio\
-→ Continuity\
+參考與身份
+→ 空間
+→ 第一幀
+→ 動作
+→ Camera
+→ Physics
+→ Performance
+→ Lighting
+→ Audio
+→ Continuity
 → Style
 
 不要用大量：
@@ -452,38 +452,38 @@ cinematic / masterpiece / IMAX / ultra-realistic
 
 推薦主架構：
 
-\[SCENE GOAL\]
+[SCENE GOAL]
 
-\[@ACTIVE REFERENCES\]
+[@ACTIVE REFERENCES]
 
-\[WORLD / GEO SPATIAL LAYOUT\]\
+[WORLD / GEO SPATIAL LAYOUT]
 條件呼叫
 
-\[FIRST FRAME & SPATIAL BLOCKING\]
+[FIRST FRAME & SPATIAL BLOCKING]
 
-\[FORMAT MODE\]
+[FORMAT MODE]
 
-\[OPTICS & CAMERA\]
+[OPTICS & CAMERA]
 
-\[ACTION / STORY TIMELINE\]
+[ACTION / STORY TIMELINE]
 
-\[PHYSICS\]\
+[PHYSICS]
 條件呼叫
 
-\[PERFORMANCE\]\
+[PERFORMANCE]
 條件呼叫
 
-\[LIGHTING\]
+[LIGHTING]
 
-\[AUDIO / DIALOGUE\]\
+[AUDIO / DIALOGUE]
 條件呼叫
 
-\[VFX / ENVIRONMENT RESPONSE\]\
+[VFX / ENVIRONMENT RESPONSE]
 條件呼叫
 
-\[CONTINUITY & STATE LOCKS\]
+[CONTINUITY & STATE LOCKS]
 
-\[STYLE\]
+[STYLE]
 
 不是每條 Prompt 都必須出現全部模組。
 
@@ -491,16 +491,16 @@ cinematic / masterpiece / IMAX / ultra-realistic
 
 ### 18. Prompt 密度自適應
 
-簡單鏡頭：\
+簡單鏡頭：
 保持簡潔。
 
-普通人物鏡頭：\
+普通人物鏡頭：
 中等密度。
 
-多人物 / 多參考 / 複雜動作：\
+多人物 / 多參考 / 複雜動作：
 使用結構化高密度 Prompt。
 
-長影片：\
+長影片：
 使用時間軸和分段結構。
 
 原則：
