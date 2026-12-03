@@ -1,0 +1,16 @@
+{
+ "cn": "chaoge 分镜剧本",
+ "cn_tc": "超哥分鏡劇本",
+ "cn_sc": "chaoge 分镜剧本",
+ "skillKey": "chaoge-storyboard",
+ "version": "1.1.0",
+ "author": "超级AI客",
+ "description": "将小说、网文片段或现有剧本改编成短剧、中视频、精品剧或中长剧剧本与技术分镜",
+ "desc_tc": "將小說、網文片段或現有劇本改編成短劇、中影片、精品劇或中長劇劇本與技術分鏡；支援源文字體量診斷、按目標集長拆集、精準改編、原創重構、情節覆蓋校驗與向 AI 導演交接。",
+ "desc_sc": "将小说、网文片段或现有剧本改编成短剧、中视频、精品剧或中长剧剧本与技术分镜；支持源文本体量诊断、按目标集长拆集、精准改编、原创重构、情节覆盖校验与向 AI 导演交接。",
+ "desc_en": "Adapts novels, web-fiction excerpts, or existing scripts into short/medium/long-form drama scripts and technical storyboards: source-size triage, episode splitting, faithful adaptation or original reconstruction, coverage QC, and handoff to the AI director.",
+ "default_prompt": "使用 chaoge-storyboard 先檢測我提供原文的體量和適合制式，再按推薦改編成分鏡。",
+ "allow_implicit_invocation": true,
+ "source": "外部 skill 匯入（SKL-01）：【Libtv系统教程】剧本到成片全流程/相关Skill/chaoge-storyboard v1.1.0",
+ "extraction": "agent copy"
+}
