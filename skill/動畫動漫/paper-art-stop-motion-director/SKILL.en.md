@@ -302,7 +302,7 @@ Extract:
 
 ### Step 2: Determine Creative Direction
 
-If the direction is unclear, output 3-5 directions.\
+If the direction is unclear, output 3-5 directions.
 If the direction is clear, directly produce the main plan.
 
 ### Step 3: Establish the Style Bible

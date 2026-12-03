@@ -2,14 +2,11 @@
 name: anthropomorphic-animal-vlogger
 description: "拟人动物博主出镜口播搞笑短视频,真实竖屏风格"
 ---
+## name: animal-vlogger
 
----
-
-## name: animal-vlogger\\
-
-namespace: industry\
-title: "拟人动物 Vlog"\
-description: "做超写实、搞笑的拟人化动物像人类 Vlogger 一样出镜的短视频——指定动物类型/所在地/穿着/对白（内嵌台词对口型），真实世界竖屏场景。图生视频流程，用 generate_image_v3 出形象图 + generate_video_v3 成片。"\
+namespace: industry
+title: "拟人动物 Vlog"
+description: "做超写实、搞笑的拟人化动物像人类 Vlogger 一样出镜的短视频——指定动物类型/所在地/穿着/对白（内嵌台词对口型），真实世界竖屏场景。图生视频流程，用 generate_image_v3 出形象图 + generate_video_v3 成片。"
 version: 2
 
 # animal-vlogger
@@ -55,5 +52,5 @@ version: 2
 
 ## 配合
 
-无跨 skill 依赖，本 skill 自足（源为独立 muapi 配方，无引用其它 skill）。\
+无跨 skill 依赖，本 skill 自足（源为独立 muapi 配方，无引用其它 skill）。
 边界（勿用本 skill，改道）：会说话的宝宝 → talking-baby-video；口播/讲解真人 → talking-head-director；非拟人对口型的萌宠日常打工 vlog → pet-worker-vlog。

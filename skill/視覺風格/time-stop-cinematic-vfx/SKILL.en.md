@@ -3,11 +3,11 @@ name: time-stop-cinematic-vfx
 description: "Time-stop VFX short: snap your fingers and everything freezes, the hero walks alone in a still world—one shot, three segments, cinematic VFX."
 ---
 
-## name: time-freeze-effect\\
+## name: time-freeze-effect
 
-namespace: industry\
-title: "Time-Freeze Effect Video"\
-description: "Generate a cinematic 'time-freeze' effect video — one snap of the fingers and the scene stops dead, the protagonist moves through the frozen world, and another snap brings time back. Upload a protagonist reference image to keep the look consistent throughout, and customize the scene / frozen-moment visual / closing line / aspect ratio and duration. Complete the three phases 'freeze → walk-through → restore' together with the matching sound arc within a single take. Use generate_video_v3."\
+namespace: industry
+title: "Time-Freeze Effect Video"
+description: "Generate a cinematic 'time-freeze' effect video — one snap of the fingers and the scene stops dead, the protagonist moves through the frozen world, and another snap brings time back. Upload a protagonist reference image to keep the look consistent throughout, and customize the scene / frozen-moment visual / closing line / aspect ratio and duration. Complete the three phases 'freeze → walk-through → restore' together with the matching sound arc within a single take. Use generate_video_v3."
 version: 1
 
 # time-freeze-effect

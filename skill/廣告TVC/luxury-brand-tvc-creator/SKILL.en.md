@@ -247,7 +247,7 @@ All subsequent storyboard product visuals must be based on these two images.
 
 Real estate / hotels and other "space-as-product" cases: there is no physical product; instead upload or virtually generate 5–8 real-scene images {{Space Real-Scene}} (virtual generation at 16:9) to replace the product three-view and double as the scene anchor.
 
-Reverse-engineering a reference video: first run scripts/extract\_[frames.sh](http://frames.sh) to extract frames and read the specs, then produce a matching version; **generate whole segments at 15s per clip—split 30s / 60s into 2 / 4 15s clips (each clip's prompt written out in full in one pass and generated as one whole segment); never split into many single shots generated one by one.**
+Reverse-engineering a reference video: first run scripts/extract_[frames.sh](http://frames.sh) to extract frames and read the specs, then produce a matching version; **generate whole segments at 15s per clip—split 30s / 60s into 2 / 4 15s clips (each clip's prompt written out in full in one pass and generated as one whole segment); never split into many single shots generated one by one.**
 
 ② While generating the three-views, immediately pop up a merged ask_human question card (don't wait for the images to finish generating—saves time), asking everything in one pass (for items where the category already provides a default, just confirm / modify, with "you decide for me" left as an option; if the user says "you decide everything," proceed through with the defaults):
 
@@ -387,7 +387,7 @@ Shot 5 | Product close-up / slow steady orbit: close with an orbit around the pr
 Do not generate background sound effects (video muted, soundtrack added in post). Camera movement silky and fluid, frame rate stable and consistent, no dropped frames, no stuttering, no jitter, motion smooth with natural motion blur; character actions at normal speed, natural and fluid, never sluggish.
 ```
 
-> The 5 shots above are written into **the same prompt** and generated in one pass as **one 15s clip**; for 30s, write a 2nd clip prompt like this, for 60s write up to the 4th — never split Shot 1\~Shot 5 into 5 separate generations.
+> The 5 shots above are written into **the same prompt** and generated in one pass as **one 15s clip**; for 30s, write a 2nd clip prompt like this, for 60s write up to the 4th — never split Shot 1~Shot 5 into 5 separate generations.
 
 ---
 
@@ -395,7 +395,7 @@ Do not generate background sound effects (video muted, soundtrack added in post)
 
 The element-deconstruction menu, style-seed mapping table, and pre-output self-check checklist are all inlined in this file.
 
-references/[seedance-output.md](http://seedance-output.md), scripts/extract\_[frames.sh](http://frames.sh) (frame-extraction/compositing script, to be added).
+references/[seedance-output.md](http://seedance-output.md), scripts/extract_[frames.sh](http://frames.sh) (frame-extraction/compositing script, to be added).
 
 ---
 
@@ -431,65 +431,65 @@ Confirm each item before generating the prompt; deliver only when every box is c
 
 Generation granularity
 
-- \[ \] **One prompt = one 15s clip = one generation? 15s=1 / 30s=2 / 60s=4 clips?**
-- \[ \] **No generating the numbered shots as independent tasks one shot at a time? (Numbered shot breakdowns exist only inside a single clip and are left to the model to split automatically)**
-- \[ \] For 30s/60s, are the multi-clip prompts written out in full at once and able to be generated in parallel (or the user has requested clip-by-clip confirmation)?
+- [ ] **One prompt = one 15s clip = one generation? 15s=1 / 30s=2 / 60s=4 clips?**
+- [ ] **No generating the numbered shots as independent tasks one shot at a time? (Numbered shot breakdowns exist only inside a single clip and are left to the model to split automatically)**
+- [ ] For 30s/60s, are the multi-clip prompts written out in full at once and able to be generated in parallel (or the user has requested clip-by-clip confirmation)?
 
 Language and format
 
-- \[ \] Delivered in Chinese?
-- \[ \] Within each clip, is the shot breakdown numbered as Shot 1 / Shot 2 / Shot 3…, with each shot specifying shot size + camera movement + content?
+- [ ] Delivered in Chinese?
+- [ ] Within each clip, is the shot breakdown numbered as Shot 1 / Shot 2 / Shot 3…, with each shot specifying shot size + camera movement + content?
 
 Scene and fixed opening sentence
 
-- \[ \] Is the first sentence of every prompt the fixed sentence "Reference @scene-mood image as the scene and tone reference, reference @character three-view as the character subject, reference @product three-view and @product detail three-view as the product reference." (correctly trimmed based on presence of a model / spatial category, with wording unchanged)?
-- \[ \] Does every @name in the sentence correspond to one generated, confirmed anchor image (no empty references)? When calling Seedance, are these images attached along with the prompt, with names matching one to one? Do parallel multi-clips attach the same set of anchor images?
-- \[ \] Is the scene carried by the @scene-mood image, with no further textual description of scene mood / environment / color tone in the body?
-- \[ \] For live-action categories such as real estate / hotels: does the opening instead reference @real-space footage, is every shot based on the real filmed scene, with no separately invented fictional spaces?
+- [ ] Is the first sentence of every prompt the fixed sentence "Reference @scene-mood image as the scene and tone reference, reference @character three-view as the character subject, reference @product three-view and @product detail three-view as the product reference." (correctly trimmed based on presence of a model / spatial category, with wording unchanged)?
+- [ ] Does every @name in the sentence correspond to one generated, confirmed anchor image (no empty references)? When calling Seedance, are these images attached along with the prompt, with names matching one to one? Do parallel multi-clips attach the same set of anchor images?
+- [ ] Is the scene carried by the @scene-mood image, with no further textual description of scene mood / environment / color tone in the body?
+- [ ] For live-action categories such as real estate / hotels: does the opening instead reference @real-space footage, is every shot based on the real filmed scene, with no separately invented fictional spaces?
 
 Consistency anchors
 
-- \[ \] Is the product clear in every shot, governed by {{product three-view}}?
-- \[ \] Do characters use {{Mixed N}}, with character, clothing, and lighting consistent across shots/clips and no continuity goofs at the joins?
-- \[ \] For wearable products (clothing/shoes/bags etc.): does the model in the character three-view already wear the product (same style and color as the @product three-view)? Is the clothing image look styled around the product? Does the product's state not conflict between the character-in-frame shots and the product close-up shots?
-- \[ \] For 30s/60s: are the multi-clip prompts written out in full at once and able to be generated in parallel? Do all clips reference the same anchor images, and have the opening and closing shots across clips been designed to echo each other?
+- [ ] Is the product clear in every shot, governed by {{product three-view}}?
+- [ ] Do characters use {{Mixed N}}, with character, clothing, and lighting consistent across shots/clips and no continuity goofs at the joins?
+- [ ] For wearable products (clothing/shoes/bags etc.): does the model in the character three-view already wear the product (same style and color as the @product three-view)? Is the clothing image look styled around the product? Does the product's state not conflict between the character-in-frame shots and the product close-up shots?
+- [ ] For 30s/60s: are the multi-clip prompts written out in full at once and able to be generated in parallel? Do all clips reference the same anchor images, and have the opening and closing shots across clips been designed to echo each other?
 
 Generation tools
 
-- \[ \] Are scene mood images generated with Midjourney v8.1 (style seed + --v 8.1 at the end of the prompt)? Does the style seed use only a numeric --sref with no personal profile?
-- \[ \] Are clothing images and character three-views generated with GPT Image 2?
+- [ ] Are scene mood images generated with Midjourney v8.1 (style seed + --v 8.1 at the end of the prompt)? Does the style seed use only a numeric --sref with no personal profile?
+- [ ] Are clothing images and character three-views generated with GPT Image 2?
 
 Characters and visuals
 
-- \[ \] Are character expressions natural and believable, with no exaggerated or bizarre expressions?
-- \[ \] Do character actions move naturally at normal speed (no sluggishness / floating / unexplained slow motion), with slow motion used only in explicitly specified emphasis shots?
-- \[ \] For no-model (pure product) videos: is the camera movement varied, showing every side of the product, without constantly shoving the logo into frame (logo only at the ending)?
+- [ ] Are character expressions natural and believable, with no exaggerated or bizarre expressions?
+- [ ] Do character actions move naturally at normal speed (no sluggishness / floating / unexplained slow motion), with slow motion used only in explicitly specified emphasis shots?
+- [ ] For no-model (pure product) videos: is the camera movement varied, showing every side of the product, without constantly shoving the logo into frame (logo only at the ending)?
 
 Pacing and cuts
 
-- \[ \] Is the first shot of each clip not a pure empty-scene shot: with a model = the model is in the scene; without a model = the product already appears in the second shot?
-- \[ \] Is there a hook in the first 3 seconds, with the product showing up within the timing specified for the category (promotional/demo: product visible at 3s)?
-- \[ \] Do the shot count and per-shot duration within a clip match that category's pacing table in Section 4 (15s clip ≈ 4–6 shots, fast-paced may go 6–8)?
-- \[ \] Fast-paced categories (food/sports/tech/promotional): does each clip follow the hard rules with 6–8 shots, each shot ≤ 2s (sports ≤ 1.5s), using ≥ 2 types of dynamic camera movement, fast-action shot verbs, a clear action in every shot, and no slow-pace words dominating? Does the total shot count × per-shot duration ≈ 15s per clip?
-- \[ \] Are shot sizes cut with the "skip three levels" rule, hard cuts as the default, and no shuffling between adjacent levels?
+- [ ] Is the first shot of each clip not a pure empty-scene shot: with a model = the model is in the scene; without a model = the product already appears in the second shot?
+- [ ] Is there a hook in the first 3 seconds, with the product showing up within the timing specified for the category (promotional/demo: product visible at 3s)?
+- [ ] Do the shot count and per-shot duration within a clip match that category's pacing table in Section 4 (15s clip ≈ 4–6 shots, fast-paced may go 6–8)?
+- [ ] Fast-paced categories (food/sports/tech/promotional): does each clip follow the hard rules with 6–8 shots, each shot ≤ 2s (sports ≤ 1.5s), using ≥ 2 types of dynamic camera movement, fast-action shot verbs, a clear action in every shot, and no slow-pace words dominating? Does the total shot count × per-shot duration ≈ 15s per clip?
+- [ ] Are shot sizes cut with the "skip three levels" rule, hard cuts as the default, and no shuffling between adjacent levels?
 
 Camera movement and transitions
 
-- \[ \] Does each clip prompt end with a motion quality sentence (no dropped frames / no stuttering / silky smooth + natural motion blur)?
-- \[ \] Are orbiting/rotating shots slowed down and explicitly specified as "slow, constant-speed orbit, smooth continuous rotation"?
-- \[ \] No frame skipping or axis crossing between shots (observing the 180° axis rule)?
+- [ ] Does each clip prompt end with a motion quality sentence (no dropped frames / no stuttering / silky smooth + natural motion blur)?
+- [ ] Are orbiting/rotating shots slowed down and explicitly specified as "slow, constant-speed orbit, smooth continuous rotation"?
+- [ ] No frame skipping or axis crossing between shots (observing the 180° axis rule)?
 
 Prohibited items
 
-- \[ \] No cross-dissolve / superimposed transitions (use match cut / action match where smoothness is needed)?
-- \[ \] No particle effects?
-- \[ \] Does the prompt explicitly state "do not generate background sound effects," with the video generated muted (all audio added in post)?
+- [ ] No cross-dissolve / superimposed transitions (use match cut / action match where smoothness is needed)?
+- [ ] No particle effects?
+- [ ] Does the prompt explicitly state "do not generate background sound effects," with the video generated muted (all audio added in post)?
 
 Structure and payoff
 
-- \[ \] Does one video carry only one core message point and hook viewers in the first 3 seconds?
-- \[ \] Is there an ending payoff (logo / CTA / proposition)? For 30s/60s, is the logo lock-up only at the end of the last clip?
+- [ ] Does one video carry only one core message point and hook viewers in the first 3 seconds?
+- [ ] Is there an ending payoff (logo / CTA / proposition)? For 30s/60s, is the logo lock-up only at the end of the last clip?
 
 Safety
 
-- \[ \] No real public figures involved, no reproduction of identifiable elements from specific brands' real ads, no fabricated false claims about real brands, and content appropriate and harmless?
+- [ ] No real public figures involved, no reproduction of identifiable elements from specific brands' real ads, no fabricated false claims about real brands, and content appropriate and harmless?

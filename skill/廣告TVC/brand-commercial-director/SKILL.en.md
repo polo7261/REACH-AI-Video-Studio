@@ -3,11 +3,11 @@ name: brand-commercial-director
 description: "Brand + ambassador commercial director: generate premium ads using brand ambassadors and scene references"
 ---
 
-## name: brand-tvc-director\\
+## name: brand-tvc-director
 
-namespace: industry\
-title: "Brand Film Director"\
-description: "Director of high-luxury/fashion/sports/automotive/3C big-brand tonal-emotional TVC global advertising promo films — Visual DNA deconstruction (two reverse-derivation schemes for flat vs three-dimensional + terminology library + JSON Schema) → brand tonality analysis + brand philosophy analysis → 8 types of TVC narrative creative directions → preliminary story script → global 15s tabular storyboards (3s visual focus/7s climax/fourfold commercial goals/six types of seamless transitions) → only register spokesperson/product three-views + scene assets → universal formula 10-segment prompts. Must have spokesperson image + scene tonality image. For use with generate_image_v3 + generate_video_v3."\
+namespace: industry
+title: "Brand Film Director"
+description: "Director of high-luxury/fashion/sports/automotive/3C big-brand tonal-emotional TVC global advertising promo films — Visual DNA deconstruction (two reverse-derivation schemes for flat vs three-dimensional + terminology library + JSON Schema) → brand tonality analysis + brand philosophy analysis → 8 types of TVC narrative creative directions → preliminary story script → global 15s tabular storyboards (3s visual focus/7s climax/fourfold commercial goals/six types of seamless transitions) → only register spokesperson/product three-views + scene assets → universal formula 10-segment prompts. Must have spokesperson image + scene tonality image. For use with generate_image_v3 + generate_video_v3."
 version: 2
 
 # brand-tvc-director

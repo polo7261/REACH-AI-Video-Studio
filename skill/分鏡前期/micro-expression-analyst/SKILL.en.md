@@ -2,8 +2,6 @@
 name: micro-expression-analyst
 description: "Micro-expression emotion control: say goodbye to stiff, awkward acting with precise micro-expression mastery"
 ---
-
----
 name: micro-expression-control
 namespace: reach-industry
 title: "Fine-Grained Control of Micro-Expressions and Emotional Acting"

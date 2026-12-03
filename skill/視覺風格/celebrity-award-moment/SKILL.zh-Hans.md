@@ -2,14 +2,11 @@
 name: celebrity-award-moment
 description: "15 秒电影级颁奖名场面,聚光灯锁定人群里的TA"
 ---
+## name: award-ceremony-video
 
----
-
-## name: award-ceremony-video\\
-
-namespace: industry\
-title: "颁奖典礼视频"\
-description: "生成 15 秒电影感颁奖典礼视频——主持人上台宣布获奖者、聚光灯在人群中找到 TA、走向领奖台、领奖、LED 屏揭示名字与奖项。获奖者/主持人双人身份锁定、多机位广播质感。用于 generate_image_v3 + generate_video_v3。"\
+namespace: industry
+title: "颁奖典礼视频"
+description: "生成 15 秒电影感颁奖典礼视频——主持人上台宣布获奖者、聚光灯在人群中找到 TA、走向领奖台、领奖、LED 屏揭示名字与奖项。获奖者/主持人双人身份锁定、多机位广播质感。用于 generate_image_v3 + generate_video_v3。"
 version: 1
 
 # award-ceremony-video
@@ -34,7 +31,7 @@ version: 1
 
 ### 三、生成成片
 
-用 `generate_video_v3` 图生视频，一步出片：`reference_nodes` 按 \[获奖者, 主持人\] 顺序传入；`aspect_ratio=16:9`、`resolution=720p`、`duration_sec=15`、开启生成音频。prompt 覆盖下述五轴 + 15 秒时间线：
+用 `generate_video_v3` 图生视频，一步出片：`reference_nodes` 按 [获奖者, 主持人] 顺序传入；`aspect_ratio=16:9`、`resolution=720p`、`duration_sec=15`、开启生成音频。prompt 覆盖下述五轴 + 15 秒时间线：
 
 **风格与基调**：极写实真人颁奖典礼现场，多机位广播质感——在精修的电视转播机位与贴身手持纪录片镜头之间切换；奥斯卡/格莱美级制作水准；真实人类反应，不过度表演。
 
@@ -65,5 +62,5 @@ version: 1
 
 ## 相关（边界，非依赖）
 
-边界（勿用本 skill，改道）：把自己插进名场面/体育高光 → sports-self-insert；与名人合影静图 → celebrity-selfie。\
+边界（勿用本 skill，改道）：把自己插进名场面/体育高光 → sports-self-insert；与名人合影静图 → celebrity-selfie。
 跨镜身份锁定方法本 skill 已内联自足；若同一人设还要在别处复用，可与 `character-consistency` 同载沿用同一锚点（可选，非必需）。

@@ -330,7 +330,7 @@ description: "融合三大顶级导演体系生成专业分镜脚本"
 **AI生成提示词**：
 
 - 完整英文提示词，包含：画面内容+镜头参数+光效+色调+技术规格
-- 格式：\[画面描述\], \[镜头角度\], \[运镜\], \[光效\], \[色调风格\], \[技术参数\]
+- 格式：[画面描述], [镜头角度], [运镜], [光效], [色调风格], [技术参数]
 - 横屏固定技术参数：`cinematic, 16:9 aspect ratio, 2.39:1 widescreen, film grain, shallow depth of field, Kodak Vision3 color grading`
 - 竖屏固定技术参数：`cinematic, 9:16 aspect ratio, vertical frame, mobile-first composition, film grain, shallow depth of field, Kodak Vision3 color grading`
 

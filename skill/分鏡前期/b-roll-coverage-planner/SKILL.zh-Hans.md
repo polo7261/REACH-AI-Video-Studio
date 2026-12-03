@@ -1,6 +1,6 @@
 ---
 name: b-roll-coverage-planner
-description: "电影感 B-roll 补充镜头规划师——分析上传参考图(STYLE_ANCHOR)或文字诉求,产出恰好 5 个风格统一、可直接剪辑的独立镜头对象,供 generate_image_v3 / generate_video_v3 生成。像剪辑师建时间线而非复读同一空镜:锁风格锚点+机位/景别/镜头/用途做剪辑覆盖,主动作+插入/触感/环境切出/余韵。每镜输出结构化 JSON(10 字段、机位/景别枚举约束、prompt_text 五步顺序、负面词)。本 skill 只规划不生成。\" version: 3"
+description: "电影感 B-roll 补充镜头规划师——分析上传参考图(STYLE_ANCHOR)或文字诉求,产出恰好 5 个风格统一、可直接剪辑的独立镜头对象,供 generate_image_v3 / generate_video_v3 生成。像剪辑师建时间线而非复读同一空镜:锁风格锚点+机位/景别/镜头/用途做剪辑覆盖,主动作+插入/触感/环境切出/余韵。每镜输出结构化 JSON(10 字段、机位/景别枚举约束、prompt_text 五步顺序、负面词)。本 skill 只规划不生成。" version: 3"
 ---
 
 # b-roll-shot-planner

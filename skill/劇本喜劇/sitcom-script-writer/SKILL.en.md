@@ -68,7 +68,7 @@ Follow the "plot content" framework (Section IV): map the three beats onto numbe
 Complete per the framework (Section III): bright high-key flat lighting, almost no shadows + warm lightly oversaturated TV texture + fixed main set with frontal proscenium + uniform-style outfits + multi-camera medium-wide shots, cutting between speaking/reaction + closing canned laughter beat.
 
 ### Step 5 · Output in Seedance 2.0 Format
-Follow the Section 5 format: Chinese style-lock sentence + global settings → numbered shot breakdown under "Strictly follow the order of \[N\] shots:" (shot sizes, including {{Mixed N}}, use `【CUT】` to cut to reaction shots) → Chinese closing sentence. **Write the prompt in Chinese (you can read it directly); keep dialogue in the original text of the chosen language; explicitly state "no subtitles or on-screen text"—subtitles must never enter generation**. List subtitles separately in an appended "Subtitle List" (burned in at Step 7). Wrap the prompt in a code block. **When the duration &gt;15s, split it into 15s segments, outputting one prompt per segment (Segment 1/Segment 2… each in its own code block) + the corresponding subtitle list**, sharing the character/scene bindings and the style-lock sentence, **each segment forming its own joke and landing its own punchline**.
+Follow the Section 5 format: Chinese style-lock sentence + global settings → numbered shot breakdown under "Strictly follow the order of [N] shots:" (shot sizes, including {{Mixed N}}, use `【CUT】` to cut to reaction shots) → Chinese closing sentence. **Write the prompt in Chinese (you can read it directly); keep dialogue in the original text of the chosen language; explicitly state "no subtitles or on-screen text"—subtitles must never enter generation**. List subtitles separately in an appended "Subtitle List" (burned in at Step 7). Wrap the prompt in a code block. **When the duration &gt;15s, split it into 15s segments, outputting one prompt per segment (Segment 1/Segment 2… each in its own code block) + the corresponding subtitle list**, sharing the character/scene bindings and the style-lock sentence, **each segment forming its own joke and landing its own punchline**.
 
 ### Step 6 · After Confirmation, Generate on the Platform Canvas
 
@@ -374,21 +374,21 @@ Same method: {{Mixed 1}} confidently delivers a pickup line at the bar → cut t
 
 ### Output Checklist
 
-- \[ \] **Pre-production config fully confirmed in Step 1** (purpose + posting scenario/aspect ratio, duration, laugh engine, dialogue language, subtitle language, narration, segment pacing) before moving into Step 2
-- \[ \] Style-lock sentence + high-key flat lighting with almost no shadows + **aspect ratio (9:16/16:9/1:1)** + closing sentence
-- \[ \] Numbered shots, mainly medium/wide sizes, cutting between "speaking ↔ reaction"
-- \[ \] **Characters' relative positions locked** (left/right, sitting/standing fixed), cuts never swap them
-- \[ \] Background extras (optional) low-key, no interaction / no looking at the camera / no scene-stealing
-- \[ \] {{Mixed N}} fully described on first appearance (including nationality/ethnicity + signature uniform-style outfit), reused afterward, interaction subject/object clear; three-view sheet + scene image already generated and bound (same aspect ratio)
-- \[ \] Three beats: normal setup → absurd twist → reaction + laughter ending
-- \[ \] The joke lands with `subtle live-audience laughter`
-- \[ \] Prompt written in Chinese, dialogue kept in the original of the chosen language; **the prompt includes "no subtitles or on-screen text," so no text of any kind gets generated**
-- \[ \] Subtitles listed separately in a "Subtitle List" appended after the prompt, burned in only at Step 7 after the final video (default bilingual · Chinese on top / English on bottom)
-- \[ \] Image-to-video: with bound images, prompt focuses on camera movement and action; narration off by default
-- \[ \] **No** glances at the camera / handheld / crash zoom / interview shots
-- \[ \] When the prompt is ready, ask the user for OK first; only after OK, take it to the platform canvas to generate
-- \[ \] Single language throughout, code block copyable; duration per Step 1 selection, one laugh point; duo of "chaos × normal"
-- \[ \] &gt;15s already split into 15s segments, each segment a self-contained laugh point landing its own punchline, sharing the bound assets
+- [ ] **Pre-production config fully confirmed in Step 1** (purpose + posting scenario/aspect ratio, duration, laugh engine, dialogue language, subtitle language, narration, segment pacing) before moving into Step 2
+- [ ] Style-lock sentence + high-key flat lighting with almost no shadows + **aspect ratio (9:16/16:9/1:1)** + closing sentence
+- [ ] Numbered shots, mainly medium/wide sizes, cutting between "speaking ↔ reaction"
+- [ ] **Characters' relative positions locked** (left/right, sitting/standing fixed), cuts never swap them
+- [ ] Background extras (optional) low-key, no interaction / no looking at the camera / no scene-stealing
+- [ ] {{Mixed N}} fully described on first appearance (including nationality/ethnicity + signature uniform-style outfit), reused afterward, interaction subject/object clear; three-view sheet + scene image already generated and bound (same aspect ratio)
+- [ ] Three beats: normal setup → absurd twist → reaction + laughter ending
+- [ ] The joke lands with `subtle live-audience laughter`
+- [ ] Prompt written in Chinese, dialogue kept in the original of the chosen language; **the prompt includes "no subtitles or on-screen text," so no text of any kind gets generated**
+- [ ] Subtitles listed separately in a "Subtitle List" appended after the prompt, burned in only at Step 7 after the final video (default bilingual · Chinese on top / English on bottom)
+- [ ] Image-to-video: with bound images, prompt focuses on camera movement and action; narration off by default
+- [ ] **No** glances at the camera / handheld / crash zoom / interview shots
+- [ ] When the prompt is ready, ask the user for OK first; only after OK, take it to the platform canvas to generate
+- [ ] Single language throughout, code block copyable; duration per Step 1 selection, one laugh point; duo of "chaos × normal"
+- [ ] &gt;15s already split into 15s segments, each segment a self-contained laugh point landing its own punchline, sharing the bound assets
 
 ---
 

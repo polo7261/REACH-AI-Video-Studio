@@ -2,21 +2,18 @@
 name: tilt-shift-miniature-animator
 description: "以微缩模型场景为舞台的温柔情感短片,移轴美学,适合节日祝福等"
 ---
+## name: miniature-world
 
----
-
-## name: miniature-world\\
-
-namespace: industry\\
-title: "微缩世界移轴情感短片"\\
-description: "以微缩模型场景为舞台、讲有人物弧光的温柔情感短片(节日祝福/生活故事)——移轴摄影美学、5 段 checkpoint 管线、4–6 环节叙事弧、微缩人偶美学、单镜 4–8s·10–18 镜克制运镜、尺寸一致性铁律(大道具众人合力/禁比例失调/禁发光悬浮)、图像四层 prompt 结构 + 视频四区块时间线格式、钢琴弦乐轻 BGM。默认 9:16、60–90s。"\\
+namespace: industry
+title: "微缩世界移轴情感短片"
+description: "以微缩模型场景为舞台、讲有人物弧光的温柔情感短片(节日祝福/生活故事)——移轴摄影美学、5 段 checkpoint 管线、4–6 环节叙事弧、微缩人偶美学、单镜 4–8s·10–18 镜克制运镜、尺寸一致性铁律(大道具众人合力/禁比例失调/禁发光悬浮)、图像四层 prompt 结构 + 视频四区块时间线格式、钢琴弦乐轻 BGM。默认 9:16、60–90s。"
 version: 2
 
 # miniature-world
 
 以微型道具与模型场景为舞台,讲有人物弧光的温柔小故事(节日祝福/生活故事)。画风精致细腻、镜头克制、**移轴摄影美学**,适合情感短片。默认 9:16、60–90s、温暖柔和。
 
-> 本环境适配(Flova→我方 13 工具):GPT Image 2/Nano Banana/Seedream/MJ → `generate_image_v3`;Seedance/Kling/MultiModalToVideo/FirstFrameToVideo → `generate_video_v3`;text_to_instrumental/text to narration → `generate_audio`;text_editor(Final_Video_Spec) → `write_file_v2`;video_assembler → `composite_video`。源里"需要会员"的分辨率/模型档 = `无积分系统`,不设门。 \*\***本 skill 自足内联,不依赖任何其他 skill。** 长内容(图像/视频 prompt 结构、多模态分析、装配规范)见 `references/`(属本 skill 内部文件,非依赖)。
+> 本环境适配(Flova→我方 13 工具):GPT Image 2/Nano Banana/Seedream/MJ → `generate_image_v3`;Seedance/Kling/MultiModalToVideo/FirstFrameToVideo → `generate_video_v3`;text_to_instrumental/text to narration → `generate_audio`;text_editor(Final_Video_Spec) → `write_file_v2`;video_assembler → `composite_video`。源里"需要会员"的分辨率/模型档 = `无积分系统`,不设门。 ****本 skill 自足内联,不依赖任何其他 skill。** 长内容(图像/视频 prompt 结构、多模态分析、装配规范)见 `references/`(属本 skill 内部文件,非依赖)。
 
 ## 5 段管线(5 个强制 checkpoint,不可跳)
 
@@ -25,7 +22,7 @@ version: 2
   - **视频分辨率**(单选):720p(标准)/ 1080p(高清)。
   - **目标时长**(单选):60s(精简,约 10–12 镜)/ 90s(标准,约 14–18 镜)/ 自定义(用户输入秒数)。
   - **图片生成模型 / 视频生成模型**:本环境统一走 `generate_image_v3` / `generate_video_v3`(源的五选模型菜单→我方模型档,详见 references/pipeline-and-generation.md 的模型档说明)。
-  - 收到选择后 `write_file_v2` 建 **Final_Video_Spec.md**,写入:视频类型=微缩生活故事片(情感短片)、画面比例\[选\]、目标时长\[选\]、视频分辨率\[选\]、图片模型(分辨率 2K)、视频模型+分辨率\[选\]、视觉风格=微缩模型摄影风格·移轴镜头感·精致细腻·色调温暖柔和、音频风格=轻音乐 BGM(钢琴/弦乐为主)·温柔旁白或无旁白、输出语言=与用户交互语言一致。
+  - 收到选择后 `write_file_v2` 建 **Final_Video_Spec.md**,写入:视频类型=微缩生活故事片(情感短片)、画面比例[选]、目标时长[选]、视频分辨率[选]、图片模型(分辨率 2K)、视频模型+分辨率[选]、视觉风格=微缩模型摄影风格·移轴镜头感·精致细腻·色调温暖柔和、音频风格=轻音乐 BGM(钢琴/弦乐为主)·温柔旁白或无旁白、输出语言=与用户交互语言一致。
   - **强制暂停 CP0**:展示已确认参数摘要,收到明确确认前不得进入阶段 1。
 - **阶段 1 故事脚本**〔CP1〕:引导用户给梗概或 AI 自动起草(人物/场景/情感弧光);完成关键元素定义(主角/配角/主要场景/核心道具)+ 分镜规划(景别/运镜/时长/叙事节奏,时长对齐 Spec)+ 音频层设计(BGM 条数/旁白规则)。展示完整故事脚本与分镜方案(每镜景别/运镜/叙事内容摘要)确认。
 - **阶段 2 关键元素图**〔CP2〕:优先生成所有角色关键元素图(正面参考图 + 动作/表情变体),用 Spec 指定模型;再生成场景关键元素图(微缩街景/室内布景);如有旁白,在此阶段同步 `generate_audio` 生成旁白音频作后续音频条件。**所有元素图集中展示确认**,用户要求重生成某张则重生成后再确认。

@@ -81,7 +81,7 @@ You must complete the conversion: product function → user situation → emotio
 
 Product intervention must be natural; it may come from a character's habitual action, an environmental trigger, active use, connection with others, or an emotional turning point. After the product appears, the character's state must change visibly, such as slower breathing, steadier steps, a more relaxed expression, more composed movements, or a quieter space.
 
-Output: life scenario; character situation; surface problem; deep feeling; the state the user truly wants; external conflict; internal conflict; the micro-conflict best suited for expression; overdone conflicts not recommended; product intervention method; state changes before use, at the moment of use, and after use; emotional proposition: "This is not an ad about \_____\_, it is an ad about \_____\_."
+Output: life scenario; character situation; surface problem; deep feeling; the state the user truly wants; external conflict; internal conflict; the micro-conflict best suited for expression; overdone conflicts not recommended; product intervention method; state changes before use, at the moment of use, and after use; emotional proposition: "This is not an ad about ______, it is an ad about ______."
 
 ### 4. Story Creative Motif Generation
 

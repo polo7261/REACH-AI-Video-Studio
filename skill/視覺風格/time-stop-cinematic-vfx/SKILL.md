@@ -2,14 +2,11 @@
 name: time-stop-cinematic-vfx
 description: "響指一打萬物凝固、主角獨行於靜止世界,一鏡三段電影級特效"
 ---
+## name: time-freeze-effect
 
----
-
-## name: time-freeze-effect\\
-
-namespace: industry\
-title: "時間靜止特效影片"\
-description: "生成電影感'時間靜止'特效影片——響指一打場景驟停、主角在凝固的世界裡穿行、再一個響指時間恢復。上傳主角參考圖保持全片外貌一致,自定義場景/凝固瞬間視覺/收尾臺詞/畫幅時長。一鏡內完成'凝固→穿行→恢復'三段與配套音效弧。用 generate_video_v3。"\
+namespace: industry
+title: "時間靜止特效影片"
+description: "生成電影感'時間靜止'特效影片——響指一打場景驟停、主角在凝固的世界裡穿行、再一個響指時間恢復。上傳主角參考圖保持全片外貌一致,自定義場景/凝固瞬間視覺/收尾臺詞/畫幅時長。一鏡內完成'凝固→穿行→恢復'三段與配套音效弧。用 generate_video_v3。"
 version: 1
 
 # time-freeze-effect

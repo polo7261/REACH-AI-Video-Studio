@@ -330,7 +330,7 @@ Shot No.Shot SizeCamera AngleCamera MovementCompositionVisual Content (landscape
 **AI generation prompt**:
 
 - Complete English prompt, including: visual content + camera parameters + lighting + color tone + technical specs
-- Format: \[visual description\], \[camera angle\], \[camera movement\], \[lighting\], \[color tone style\], \[technical parameters\]
+- Format: [visual description], [camera angle], [camera movement], [lighting], [color tone style], [technical parameters]
 - Fixed landscape technical parameters: `cinematic, 16:9 aspect ratio, 2.39:1 widescreen, film grain, shallow depth of field, Kodak Vision3 color grading`
 - Fixed portrait technical parameters: `cinematic, 9:16 aspect ratio, vertical frame, mobile-first composition, film grain, shallow depth of field, Kodak Vision3 color grading`
 

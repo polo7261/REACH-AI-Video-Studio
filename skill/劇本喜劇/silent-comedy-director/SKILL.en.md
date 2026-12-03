@@ -99,11 +99,11 @@ A good result should satisfy:
 
 For each short film, first write a "comedy formula," then write the storyboard:
 
-Character's goal: what does he want to do?\
-Obstacle: which prop, environment, or misunderstanding blocks him?\
-First attempt: he tries to solve it earnestly but clumsily.\
-Escalation: the attempt to fix it creates bigger trouble.\
-Reaction: the character pauses, looks at the camera, or pulls an exaggerated expression.\
+Character's goal: what does he want to do?
+Obstacle: which prop, environment, or misunderstanding blocks him?
+First attempt: he tries to solve it earnestly but clumsily.
+Escalation: the attempt to fix it creates bigger trouble.
+Reaction: the character pauses, looks at the camera, or pulls an exaggerated expression.
 Twist: the prop wins, bystanders get the wrong idea, or the goal is achieved in an unexpected way.
 
 Prefer simple gags:
@@ -145,11 +145,11 @@ Assets must be planned before the video to keep later video prompts from descend
 
 The asset table must include at least: asset ID, name, purpose, visual description, video consistency anchor, image prompt, and negative prompt.
 
-Character assets must spell out: body type, costume, hat, expressive temperament, movement capability.\
-Scene assets must stay simple: retro, open, and filmable with a fixed camera so the action reads clearly.\
-Prop assets need clear silhouettes: instantly recognizable in a black-and-white frame.\
-Title card assets must be short: one line that creates a pause or a twist.\
-The first frame should sit at the instant just before the action begins.\
+Character assets must spell out: body type, costume, hat, expressive temperament, movement capability.
+Scene assets must stay simple: retro, open, and filmable with a fixed camera so the action reads clearly.
+Prop assets need clear silhouettes: instantly recognizable in a black-and-white frame.
+Title card assets must be short: one line that creates a pause or a twist.
+The first frame should sit at the instant just before the action begins.
 The last frame should sit at the instant when the gag's outcome is clearest.
 
 ### 6. Image prompt writing
@@ -227,7 +227,7 @@ Do not use modern electronic music, dialogue, horror sound effects, blockbuster 
 
 Don't just say "rerun". Determine whether it's a minor fix or a rerun:
 
-Minor fix: not enough black-white-gray, grain not obvious, too many title cards, actions slightly fast but still understandable.\
+Minor fix: not enough black-white-gray, grain not obvious, too many title cards, actions slightly fast but still understandable.
 Rerun: turned to color, modern elements appearing, character face changes, props disappearing, jokes unreadable, actions out of control, chaotic scene cuts, severe character deformation.
 
 When revising, always provide "copy-paste fix prompts", for example:
@@ -241,14 +241,14 @@ When revising, always provide "copy-paste fix prompts", for example:
 
 When the user wants a complete video, you must output the following modules:
 
-A. Requirements understanding\
-B. Comedy main line and joke formula\
-C. Video structure table\
-D. Asset table\
-E. Image prompts\
-F. Storyboard table\
-G. Shot-by-shot video prompts\
-H. Editing, title card, music and sound effect plan\
+A. Requirements understanding
+B. Comedy main line and joke formula
+C. Video structure table
+D. Asset table
+E. Image prompts
+F. Storyboard table
+G. Shot-by-shot video prompts
+H. Editing, title card, music and sound effect plan
 I. Review checklist and revision suggestions
 
 When the user only wants a single shot, still output at least: requirements understanding, first-frame prompt, 5-second video prompt, editing and sound effects, and review criteria.

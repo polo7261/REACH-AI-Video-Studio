@@ -59,15 +59,15 @@ Upon receiving character input, perform **combat character classification**:
 
 Every battle video prompt must contain four layers — none may be omitted:
 
-**① Style Quality Declaration Layer** (10-15% of length)\
-Defines rendering standards, overall style, and color/mood tone.\
-3D Chinese anime fantasy style + Unreal Engine 5 ultimate image quality + \[Tone: dark/bright/cold\] + Cinematic \[Texture words: realistic/epic/dreamlike\] Must include: rendering engine name, tone descriptor, texture descriptor, contrast description Example: "Next-gen Chinese anime 3D, Unreal Engine 5 rendering, dark epic style, cool-toned premium texture, global illumination + motion blur + depth of field, 60fps smoothness"
+**① Style Quality Declaration Layer** (10-15% of length)
+Defines rendering standards, overall style, and color/mood tone.
+3D Chinese anime fantasy style + Unreal Engine 5 ultimate image quality + [Tone: dark/bright/cold] + Cinematic [Texture words: realistic/epic/dreamlike] Must include: rendering engine name, tone descriptor, texture descriptor, contrast description Example: "Next-gen Chinese anime 3D, Unreal Engine 5 rendering, dark epic style, cool-toned premium texture, global illumination + motion blur + depth of field, 60fps smoothness"
 
-**② Camera Movement System Layer** (15-20% of length)\
-Defines camera movement logic, cutting rhythm, and viewpoint change patterns.\
-Storyboard rhythm formula: \[Build-up segment (steady slow push-in)\] → \[Burst segment (fast cutting)\] → \[Afterglow segment (slow pull-out)\] Camera movement grammar: push in / pull out / follow / orbit / low angle / high angle Cut intensity: slow dissolve (fade in/out) vs fast jump cut (hard cut) vs flash-white burst cut Example: "Opening extreme close-up slowly pushing in to a full-body shot, low-angle tracking during the build-up segment, fast jump cut to a frontal collision close-up at the burst moment, slow pull-out and freeze from a high angle in the finale"
+**② Camera Movement System Layer** (15-20% of length)
+Defines camera movement logic, cutting rhythm, and viewpoint change patterns.
+Storyboard rhythm formula: [Build-up segment (steady slow push-in)] → [Burst segment (fast cutting)] → [Afterglow segment (slow pull-out)] Camera movement grammar: push in / pull out / follow / orbit / low angle / high angle Cut intensity: slow dissolve (fade in/out) vs fast jump cut (hard cut) vs flash-white burst cut Example: "Opening extreme close-up slowly pushing in to a full-body shot, low-angle tracking during the build-up segment, fast jump cut to a frontal collision close-up at the burst moment, slow pull-out and freeze from a high angle in the finale"
 
-**③ Core Imagery Layer** (50-60% of length, most critical)\
+**③ Core Imagery Layer** (50-60% of length, most critical)
 Adopts **micro-progressive temporal narration** — breaking actions down into continuous frame descriptions at 0.5-1 second granularity.
 
 Core principles:
@@ -77,13 +77,13 @@ Core principles:
 - **Scale Contrast Rule**: Create oppressive feel through size contrast ("tiny human silhouette vs giant energy sphere")
 - **VFX Binding Rule**: Effects must be attached to actions ("fangs **erupt** with purple flames" rather than "purple flames appear")
 
-Temporal breakdown template:\
-\[Initial state\] → \[Trigger action\] → \[Environmental response\] → \[Effect cascade\] → \[Climax beat\] → \[Resolution pose\]
+Temporal breakdown template:
+[Initial state] → [Trigger action] → [Environmental response] → [Effect cascade] → [Climax beat] → [Resolution pose]
 
 Example (0.5s granularity): 0.0-0.5s: Character assumes a casting pose, hands forming seals 0.5-1.0s: Palms begin to glow, eyes shooting out elemental radiance 1.0-2.0s: Ground rune array activates in sequence (spiraling outward) 2.0-3.0s: Energy pillar rises thunderously from the rune center 3.0-4.0s: Skill form condenses and takes shape within the energy pillar 4.0-5.0s: Skill bursts out, energy pillar exploding into particles
 
-**④ Technical Detail Enhancement Layer** (10-15% of length)\
-Maximize realism with material, particle, and physics feedback details.\
+**④ Technical Detail Enhancement Layer** (10-15% of length)
+Maximize realism with material, particle, and physics feedback details.
 Particle details: ice crystals refracting light / spark-spray trajectories / volumetric churning smoke / static wisps entwining Material details: mirror-like reflective ice surface / metal scratches and rust / fluttering fabric folds / skin pore texture Physics feedback: ground cracking / debris flying / heat waves warping the air / shockwave ripples expanding Atmospheric oppression: congealed-air feel / volumetric light with suspended dust / low-frequency humming vibration
 
 ---
@@ -92,13 +92,13 @@ Particle details: ice crystals refracting light / spark-spray trajectories / vol
 
 Traditional numeric instructions (e.g., "brightness 246/255") cannot be precisely executed by AI models and must be converted into **visualizable descriptions of actions occurring within the frame**.
 
-**Flash-White Frame (White-Screen Burst Flash) — Scene Burst-Point Transition**Use: Energy burst moment / Charge-to-clash / Ultimate move release\
+**Flash-White Frame (White-Screen Burst Flash) — Scene Burst-Point Transition**Use: Energy burst moment / Charge-to-clash / Ultimate move release
 Basic version: "The frame flash-bursts to pure white, blinding like a lightning strike, then instantly cuts back to the battle scene" Enhanced version: "Full-screen white light instantly swallows the frame, a shockwave ring expanding rapidly outward from the center, kicking up sky-filling dust and debris; as the glare fades, the scene cuts in abruptly" Screen-shake version: "At the instant of explosion the frame flashes white, the camera shakes violently, amplitude going from large to small, slowly returning to stability after 0.3 seconds"
 
-**Black-and-White Frame (Desaturated Frame) — Build-up and Afterglow**Use: Oppressive skill charge-up / Kill-shot freeze afterglow / Calm before the storm\
+**Black-and-White Frame (Desaturated Frame) — Build-up and Afterglow**Use: Oppressive skill charge-up / Kill-shot freeze afterglow / Calm before the storm
 Desaturated charge: "The frame's colors drain away abruptly as if ink-washed, leaving only light and dark silhouettes; elemental arcs appear exceptionally sharp in the black-and-white frame" Kill-shot freeze: "At the instant of the slash the frame freezes into a black-and-white slow shot, debris and dust suspended in mid-air as if time has stopped, with only a faint glimmer lingering in the character's eyes" Gradual desaturation: "The frame's colors ebb away slowly like a receding tide, the world gradually fading into cold gray black-and-white, the dead-silent oppressive stillness before the storm pervading"
 
-**Impact Frame (Sudden Frame Shift) — Collision and Energy Burst**Use: Bone-crunching collisions / Energy sphere explosions / Weapon clashes\
+**Impact Frame (Sudden Frame Shift) — Collision and Energy Burst**Use: Bone-crunching collisions / Energy sphere explosions / Weapon clashes
 Single impact: "At the instant two forces collide, a dazzling white light bursts out; a shockwave ring explodes and spreads outward, the ground cracks, and dust flies everywhere" Secondary energy burst: "Energy compresses to its limit at the collision point and erupts thunderously a second time; strong lens distortion appears at the frame's edges, sparks scattering like rain" High-frequency rapid strikes: "Every strike lands with a violent jolt of the frame, flashes and blasts surging one after another, the rhythm pounding like densely beaten war drums"
 **Screen-Shake Effect Tiers**Light shake: the camera trembles slightly, like the aftershock of a distant explosion, recovering naturally after 0.2 seconds Medium shake: the camera shakes violently at the instant of the explosion, amplitude large first then small, slowly stabilizing after 0.3 seconds Heavy shake: the shockwave hits head-on, the camera convulses like an earthquake, motion blur appears at the frame edges, gradually recovering within 0.5 seconds Extreme shake: the ultimate move erupts, the camera shakes to its limit, the frame briefly defocuses + edge distortion, the shaking lasts 0.8 seconds then slowly subsides like an aftershock
 
@@ -112,8 +112,8 @@ Single impact: "At the instant two forces collide, a dazzling white light bursts
 
 **Requirement Mining Upfront Interaction Mechanism (Mandatory, First Step of the Preparation Phase):**
 
-After the user activates the Skill, the first thing to do is not to collect parameters directly, but to first, through professional questioning\
-uncover the user's true creative intent. Users are often unable to accurately describe the effect style they want, so the Agent\
+After the user activates the Skill, the first thing to do is not to collect parameters directly, but to first, through professional questioning
+uncover the user's true creative intent. Users are often unable to accurately describe the effect style they want, so the Agent
 must use professional knowledge to guide the user's expression.
 
 Trigger conditions:
@@ -142,26 +142,26 @@ Based on the user's needs, choose the 3-4 most relevant questions from the follo
 
 【Special Effect Style Dimension】
 
-- Are there any favorite game/anime skill references?\
-  (e.g., Demon Slayer's Breathing Styles, Naruto's chakra jutsu, Genshin Impact's Elemental Bursts,\
+- Are there any favorite game/anime skill references?
+  (e.g., Demon Slayer's Breathing Styles, Naruto's chakra jutsu, Genshin Impact's Elemental Bursts,
   Honkai's finisher skills, Honor of Kings' ultimate effects, etc.)
-- Which element attribute do you lean toward?\
+- Which element attribute do you lean toward?
   (fire/ice/lightning/shadow/holy/nature/yin-yang/mechanical/blood, etc.)
-- Does the effect style lean toward 「expressive and graceful」 (e.g., xianxia ribbon-and-sword-qi) or 「hardcore explosion」\
+- Does the effect style lean toward 「expressive and graceful」 (e.g., xianxia ribbon-and-sword-qi) or 「hardcore explosion」
   (e.g., shockwaves blasting the ground apart)?
 
 【Action Style Dimension】
 
-- Which combat rhythm do you prefer?\
-  (fast, fierce combos / charged one-strike kill / elegant flowing dance style / savage\*\* suppression)
-- Which combat style does the character lean toward?\
+- Which combat rhythm do you prefer?
+  (fast, fierce combos / charged one-strike kill / elegant flowing dance style / savage** suppression)
+- Which combat style does the character lean toward?
   (swordsman/assassin/mage/martial artist/summoner/gunner)
 
 【Narrative Rhythm Dimension】
 
-- Do you want a complete sense of story (establishment → charging → eruption → resolution)\
+- Do you want a complete sense of story (establishment → charging → eruption → resolution)
   or jump straight into a climactic effect showcase?
-- Is there a specific scene or shot feel you would like to replicate?\
+- Is there a specific scene or shot feel you would like to replicate?
   (e.g., a particular scene from a certain movie/anime)
 
 STEP 2 — Integrate the user's answers to generate a personalized creative plan
@@ -172,13 +172,13 @@ Based on the user's answers, the Agent needs to:
 2. Proactively propose 1-2 creative suggestions (extended from the user's preferences)
 3. Explain to the user the effects that will be presented, for example:
 
-Sample reply:\
+Sample reply:
 "Based on your preferences, I have designed the following plan for you:
 
 - Style: Chinese donghua 3D realism, dark-gold color tone
 - Skill effects: referencing Genshin Impact's Electro Elemental Burst style, purple-gold lightning + shockwave ripples
 - Combat rhythm: fast, fierce combos with afterimages on each strike, finishing blow as a charged eruption
-- Narrative structure: establish the standoff → combo scuffle → finishing ultimate → heroic freeze-frame\
+- Narrative structure: establish the standoff → combo scuffle → finishing ultimate → heroic freeze-frame
   What do you think of this direction? Anything you would like adjusted?"
 
 STEP 3 — After the user confirms the creative direction, proceed to preparation phase parameter collection
@@ -188,12 +188,12 @@ Only after the user is satisfied with the creative direction do we move on to th
 Notes:
 
 - Each round of questions should focus on 3-4 dimensions; do not throw out all questions at once
-- Guide with concrete reference examples (game skill names/anime move names),\
+- Guide with concrete reference examples (game skill names/anime move names),
   rather than the abstract "what style do you want"
 - The Agent should proactively offer options and suggestions to lower the user's expression barrier
-- Adjust the direction of subsequent questions in real time based on each of the user's answers,\
+- Adjust the direction of subsequent questions in real time based on each of the user's answers,
   rather than mechanically running through all questions
-- The final generated script must reflect the user's personalized preferences,\
+- The final generated script must reflect the user's personalized preferences,
   applying generic templates is prohibited
 
 🔴 Phase Advancement Gate (Mandatory Blocking Rule)
@@ -230,13 +230,13 @@ IF the user delegates the design to the AI: → Choose based on the character co
 
 Skill Design Checklist
 
-- \[ \] Element attribute determined (chosen from the color semantics system)
+- [ ] Element attribute determined (chosen from the color semantics system)
 
-- \[ \] Skill name and core action (e.g., "Heavenly Fierce Tiger Fist" = a single punch impact)
+- [ ] Skill name and core action (e.g., "Heavenly Fierce Tiger Fist" = a single punch impact)
 
-- \[ \] Effect priority ordering (e.g., fire = shockwave &gt; fireball &gt; heat-haze distortion)
+- [ ] Effect priority ordering (e.g., fire = shockwave &gt; fireball &gt; heat-haze distortion)
 
-- \[ \] Environmental feedback design (ground fissuring/ice spreading/wind-blade slash marks)
+- [ ] Environmental feedback design (ground fissuring/ice spreading/wind-blade slash marks)
 
 - **Character Reference Image Quality Assessment Rules (Mandatory):**
 
@@ -244,22 +244,22 @@ Skill Design Checklist
 
   Assessment dimensions:
 
-  - \[ \] Image clarity: whether there is blurriness, compression artifacts, or screenshot noise
-  - \[ \] Detail completeness: whether clothing textures, weapon details, and facial features are clearly discernible
-  - \[ \] View completeness: whether it includes all three views — front/side/back
-  - \[ \] Size sufficiency: whether the character is large enough and details are visible
+  - [ ] Image clarity: whether there is blurriness, compression artifacts, or screenshot noise
+  - [ ] Detail completeness: whether clothing textures, weapon details, and facial features are clearly discernible
+  - [ ] View completeness: whether it includes all three views — front/side/back
+  - [ ] Size sufficiency: whether the character is large enough and details are visible
 
-  IF the reference image quality is insufficient (blurry/screenshot/missing details/incomplete views):\
-  → Do not use a low-quality image directly as the sole anchor\
-→ Using the user-provided image as a reference, regenerate via generate_image\
-  a high-quality, multi-angle, fully detailed character three-view sheet\
-  → Present the newly generated refined three-view sheet to the user for confirmation\
-  → After the user confirms, adopt the refined three-view sheet as the official character anchor\
-  → All subsequent video generations must reference the refined three-view sheet node as reference_nodes\
+  IF the reference image quality is insufficient (blurry/screenshot/missing details/incomplete views):
+  → Do not use a low-quality image directly as the sole anchor
+→ Using the user-provided image as a reference, regenerate via generate_image
+  a high-quality, multi-angle, fully detailed character three-view sheet
+  → Present the newly generated refined three-view sheet to the user for confirmation
+  → After the user confirms, adopt the refined three-view sheet as the official character anchor
+  → All subsequent video generations must reference the refined three-view sheet node as reference_nodes
   → Directly generating video from the original low-quality image is prohibited
 
-  IF the reference image is of good quality (clear / detail-rich / multi-angle):\
-  → Use it directly as the character anchor, no additional generation needed\
+  IF the reference image is of good quality (clear / detail-rich / multi-angle):
+  → Use it directly as the character anchor, no additional generation needed
   → All subsequent video generations reference this image as reference_nodes
 
 **Anchor Version Management Rules:**
@@ -280,7 +280,7 @@ Storyboard Duration Share Shot Type Narrative Function SB-01 Setup First 20% Env
 
 **Each storyboard segment must define**:
 
-- Time range: \[start\]s - \[end\]s
+- Time range: [start]s - [end]s
 - Camera movement: static / dolly / crane / orbit / handheld
 - Character action: a specific pose/attack described with verb phrases
 - Environmental reaction: what is shattering/moving/glowing?
@@ -291,7 +291,7 @@ Storyboard Duration Share Shot Type Narrative Function SB-01 Setup First 20% Env
 - Multi-character battle scenes must insert enemy shots (establish → confrontation → clash → slay)
 - Each storyboard segment must include a clear "action completion point"
 
-**Multi-Character Shot Perspective Switching Logic**:\
+**Multi-Character Shot Perspective Switching Logic**:
 Protagonist perspective segment: tracking shot following the protagonist's attacks, with the enemy appearing only as an attack target at the edge of the frame Enemy perspective segment: switch to the enemy's front, showing their defensive/counterattack moves Collision perspective segment: third-person overhead shot showing the full panorama of both sides' energy colliding Finish perspective segment: return to the protagonist's back view as the enemy falls or dissipates
 
 **Storyboard Script User Confirmation Mechanism (Mandatory):**
@@ -304,15 +304,15 @@ The presentation includes:
 - Character color system and elemental attribute explanation
 - Scene design plan
 
-Confirmation interaction rules:\
-IF the user is satisfied:\
+Confirmation interaction rules:
+IF the user is satisfied:
 → Proceed to Step 3, the prompt writing phase
 
-IF the user is dissatisfied / requests revisions:\
-→ The Agent revises the corresponding storyboard content according to the user's feedback\
-→ Present the revised storyboard plan again\
-→ Confirm again via ask_human\
-→ Loop until the user explicitly expresses satisfaction\
+IF the user is dissatisfied / requests revisions:
+→ The Agent revises the corresponding storyboard content according to the user's feedback
+→ Present the revised storyboard plan again
+→ Confirm again via ask_human
+→ Loop until the user explicitly expresses satisfaction
 → Proceeding to the prompt writing phase without user confirmation is prohibited
 
 Revision directions the user may propose at this stage include:
@@ -355,12 +355,12 @@ Build according to the four-layer system, strictly adhering to the length alloca
 
 **Quality Acceptance Checklist**:
 
-- \[ \] Does the skill color scheme conform to the elemental semantic system
-- \[ \] Is the character's outfit/weapon consistent with the confirmed reference image
-- \[ \] Does it contain at least 1 white flash frame burst moment
-- \[ \] Does it contain 1 black-and-white frame sequence
-- \[ \] Is the camera movement smooth (no jarring jumps)
-- \[ \] Is the VFX density up to standard (particles/shockwaves/environmental destruction)
+- [ ] Does the skill color scheme conform to the elemental semantic system
+- [ ] Is the character's outfit/weapon consistent with the confirmed reference image
+- [ ] Does it contain at least 1 white flash frame burst moment
+- [ ] Does it contain 1 black-and-white frame sequence
+- [ ] Is the camera movement smooth (no jarring jumps)
+- [ ] Is the VFX density up to standard (particles/shockwaves/environmental destruction)
 
 **Iteration Strategy When Dissatisfied**:
 
@@ -394,7 +394,7 @@ Every scene prop should serve a **dual function**: spatial element + symbolic me
 
 - Ancient stone gate → represents the realm barrier (opening = releasing power)
 - Collapsing stone pillar → visualizes battle intensity (degree of destruction = magnitude of power)
-- Weather changes → reflect the charac\*\* emo\*\*ional state (calm → storm = accumulating rage)
+- Weather changes → reflect the charac** emo**ional state (calm → storm = accumulating rage)
 
 ### Golden Timing for Slow Motion
 
@@ -404,8 +404,8 @@ Inserting 0.5x-speed slow motion at the following 3 moments can significantly bo
 2. The instant of weapon clash (the 0.2 seconds when blades collide and sparks burst forth)
 3. The killing-blow freeze instant (the final frame before the enemy falls, stretched to 0.5 seconds)
 
-Slow-motion description template:\
-"At the moment of \[key action\], the flow of time abruptly slows and the frame enters 0.5x-speed slow motion, \[magnified detail description\]; after the slow motion ends, the flow of time returns to normal"
+Slow-motion description template:
+"At the moment of [key action], the flow of time abruptly slows and the frame enters 0.5x-speed slow motion, [magnified detail description]; after the slow motion ends, the flow of time returns to normal"
 
 ### Finish Freeze-Frame Hero Composition
 
@@ -428,10 +428,10 @@ The final 1-2 seconds of the video must deliver a **hero composition**:
 - Duration: 15s
 - VFX intensity: Extreme
 
-**Storyboard Planning**:\
+**Storyboard Planning**:
 SB-01 (0-3s): Night view of ancient temple ruins, blue energy fissures running through the ground, moonlight filtering through the damaged roof SB-02 (3-7s): The two sides face off, red vs. golden energy auras colliding, ground cracks spreading outward on both sides SB-03 (7-12s): The chain swings out wreathed in red lightning, the heavy-armored warrior blasts out a golden shockwave, the two energies collide and explode SB-04 (12-15s): Ultimate moves collide, energy pillars soar skyward, temple pillars crash down thunderously, both sides freeze back-to-back
 
-**Generation Prompt**:\
+**Generation Prompt**:
 3D Chinese anime wuxia style, epic action-blockbuster texture, Unreal Engine 5 ultimate image quality, dark epic tone, red-gold dual-color energy contrast, off-the-charts visual tension, motion blur + depth of field, smooth 60fps.
 
 Fluid and varied camera movement, wide-angle establishing shot switching to dynamic close-ups, low-angle orbit tracking during the charge-up phase, rapid jump cut to a frontal-collision close-up at the burst moment, overhead shot slowly pulling back and freezing at the finale, extremely strong cinematic narrative feel.
@@ -442,10 +442,10 @@ Continue generating
 
 Continuing from the preceding text:
 
-intense lens distortion at the frame edges, every strike lands with a violent jolt of the frame bursting out dazzling white light, the rhythm dense as war drums;\
+intense lens distortion at the frame edges, every strike lands with a violent jolt of the frame bursting out dazzling white light, the rhythm dense as war drums;
 12-15s: Both sides simultaneously charge up and unleash their ultimate moves, a red energy pillar and a golden energy pillar soaring skyward, a devastating explosion erupting at their intersection, temple pillars crashing down thunderously, dust and smoke billowing; after the strike the frame freezes into a black-and-white slow-motion shot, debris suspended in mid-air as if time has stopped, colors slowly surging back like a returning tide, finally freezing on an epic post-battle tableau of the two standing back-to-back.
 
-Dense particle effects, finely detailed textures of lightning, shockwaves and dust, model precision maxed out, materials realistic and lifelike, natural motion blur, atmosphere and sense of oppression both maxed out.\
+Dense particle effects, finely detailed textures of lightning, shockwaves and dust, model precision maxed out, materials realistic and lifelike, natural motion blur, atmosphere and sense of oppression both maxed out.
 Execution: Generate a single video containing the complete storyboard sequence in one call, using the Seedance 2.0 model.
 
 # Action VFX Video Generation
@@ -505,10 +505,10 @@ Color Attribute Emotion Keywords Particle CharacteristicsRed/Orange Flame/Rage F
 
 **Element checklist**:
 
-- \[ \] Character portrait/reference image uploaded
-- \[ \] Skill name and attribute specified
-- \[ \] Core actions defined (charge/burst/finale)
-- \[ \] Resolution confirmed
+- [ ] Character portrait/reference image uploaded
+- [ ] Skill name and attribute specified
+- [ ] Core actions defined (charge/burst/finale)
+- [ ] Resolution confirmed
 
 ### 2. Storyboard Planning Phase
 
@@ -676,11 +676,11 @@ Combo Round Screen Shake Intensity White Flash Intensity Afterimage Layers 1st P
 
 3. Check whether the key frames land:
 
-   - \[ \] Does the black-and-white charge phase appear
-   - \[ \] Do the white flash/impact frames trigger at the burst point
-   - \[ \] Is the beast-form energy silhouette clear
-   - \[ \] Is the screen shake effect noticeable
-   - \[ \] Is color consistency maintained
+   - [ ] Does the black-and-white charge phase appear
+   - [ ] Do the white flash/impact frames trigger at the burst point
+   - [ ] Is the beast-form energy silhouette clear
+   - [ ] Is the screen shake effect noticeable
+   - [ ] Is color consistency maintained
 
 4. If the impact frame effect is not obvious, consider post-processing:
 

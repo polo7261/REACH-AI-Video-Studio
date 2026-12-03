@@ -330,7 +330,7 @@ description: "融合三大頂級導演體系生成專業分鏡指令碼"
 **AI生成提示詞**：
 
 - 完整英文提示詞，包含：畫面內容+鏡頭引數+光效+色調+技術規格
-- 格式：\[畫面描述\], \[鏡頭角度\], \[運鏡\], \[光效\], \[色調風格\], \[技術引數\]
+- 格式：[畫面描述], [鏡頭角度], [運鏡], [光效], [色調風格], [技術引數]
 - 橫屏固定技術引數：`cinematic, 16:9 aspect ratio, 2.39:1 widescreen, film grain, shallow depth of field, Kodak Vision3 color grading`
 - 豎屏固定技術引數：`cinematic, 9:16 aspect ratio, vertical frame, mobile-first composition, film grain, shallow depth of field, Kodak Vision3 color grading`
 

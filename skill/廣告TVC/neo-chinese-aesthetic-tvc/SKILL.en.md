@@ -23,7 +23,7 @@ This skill only produces **Neo-Chinese Guochao (China-chic)** as its single visu
 
 The 5 dimensions of a TVC commercial (production method is no longer asked; it is fixed to live action). Once the product category is set, most dimensions already have defaults; the conversation only needs to fill in or correct them, without re-asking known items; **aspect ratio and resolution have no defaults—you must ask the user**.
 
-**1. Ad purpose**: Product · Brand · Image · Promotion · Public service\
+**1. Ad purpose**: Product · Brand · Image · Promotion · Public service
 → Determines information density and where the ending lands: Promotion = strong CTA; Brand/Image = close on a proposition/slogan; Product = selling points + CTA. (By default no logo is added; the ending relies mainly on a slogan caption or a natural close on the visuals/product.)
 
 **2. Creative approach** (= the prompt-generation skeleton): Story · Emotion · Demonstration
@@ -34,15 +34,15 @@ The 5 dimensions of a TVC commercial (production method is no longer asked; it i
 
 > "Audiovisual spectacle / fashion film" is not a separate approach but a **high-production aesthetic style** (dense camera movement, aesthetics first, slow motion, generous negative space), often layered on top of Story/Emotion/Demonstration (apparel, beauty, jewelry, home fragrance), built up through the breakdown elements in Section 3.
 
-**3. Video length**: 15s · 30s · 60s\
+**3. Video length**: 15s · 30s · 60s
 → Determines the number of shots (15s ≈ 3–5 shots / 30s ≈ 6–9 / 60s more), and triggers **segmented generation in 15s chunks** (see Workflow Step 4).
 
-**4. Aspect ratio**: 16:9 · 4:3 · 9:16 · 3:4\
+**4. Aspect ratio**: 16:9 · 4:3 · 9:16 · 3:4
 → Determines the final frame format (also used for the scene mood images and the `--ar` parameter in Seedance generation): 16:9 landscape (TV/OTT/horizontal), 9:16 vertical (social-media vertical, the first 3 seconds hit even harder), 4:3 retro square screen, 3:4 portrait. This item **must be chosen by the user**. When multiple versions are needed, a single draft can output two versions (e.g., 16:9 + 9:16).
 
 > **Production method is no longer asked as a dimension**—this skill always uses the **live-action style** (cinematic commercial base + Neo-Chinese Guochao live-action texture), no animation/CG; the style-lock sentence is fixed to a live-action base.
 
-**5. Generation resolution**: 480p · 720p · 1080p\
+**5. Generation resolution**: 480p · 720p · 1080p
 → Determines the output-resolution parameter when invoking SD2, directly affecting final clarity and generation time/cost; this item **must be chosen by the user**, no default applied.
 
 ---
@@ -122,11 +122,11 @@ Pick one setting per dimension; the italic notes are the "defaults by category".
 
 ### Step 1 · User uploads the product
 
-The user uploads product images (or a product description / reference video). From the product, identify: its subtype (see the table in Section 1), product form/material/selling points, and whether a `{{Mixed N}}` character is needed. Once the subtype is known, it brings along the default traits + recommended creative approaches + default knob settings.\
+The user uploads product images (or a product description / reference video). From the product, identify: its subtype (see the table in Section 1), product form/material/selling points, and whether a `{{Mixed N}}` character is needed. Once the subtype is known, it brings along the default traits + recommended creative approaches + default knob settings.
 **[Mandatory step · cannot be skipped] Immediately after upload, generate two product anchor images** (the basis for product consistency across all subsequent storyboard shots): **the [user-uploaded product image] must be used as the reference image (image reference / image-to-image); never generate purely from text** — feed the original image(s) into the generation model (GPT Image with fidelity recommended) and generate according to the real shape/color/material/proportions/brand logo; if there are multiple, feed them all. **White background, 16:9**, serving as the anchors `{{Product Three Views}}` (front/side/back) + `{{Product Detail View}}` (key details chosen by function, e.g., skincare = bottle body/pump head/texture). Both are indispensable; after generation, compare them against the originals and regenerate if shape/color scheme/logo don't match; both must exist before entering Step 2. All subsequent storyboard product visuals must follow these images.
 
-> If **only a text description is given, with no product image**: first inform that "generation can only be text-to-image from the description and may differ from the real product," ask follow-up questions about key appearance details, then generate; if the user later uploads images, it must be redone.\
-****Categories such as real estate/hotels where "the space is the product"**: there is no physical product; instead, have the user **upload 5–8 real-scene photos** (or have the skill virtually generate 5–8, at 16:9), serving as `{{Space Real Scenes}}` — **replacing the product three views while also acting as the scene anchor**. All subsequent storyboard spaces/sets/lighting must follow these; the space itself has no people, but a character must still be selected, with people appearing through lifestyle scenes (strolling / tea tasting / writing at a desk), not a film of empty shots throughout.\
+> If **only a text description is given, with no product image**: first inform that "generation can only be text-to-image from the description and may differ from the real product," ask follow-up questions about key appearance details, then generate; if the user later uploads images, it must be redone.
+****Categories such as real estate/hotels where "the space is the product"**: there is no physical product; instead, have the user **upload 5–8 real-scene photos** (or have the skill virtually generate 5–8, at 16:9), serving as `{{Space Real Scenes}}` — **replacing the product three views while also acting as the scene anchor**. All subsequent storyboard spaces/sets/lighting must follow these; the space itself has no people, but a character must still be selected, with people appearing through lifestyle scenes (strolling / tea tasting / writing at a desk), not a film of empty shots throughout.
 ****Reverse-engineering a reference video**: first use `scripts/extract_frames.sh` to extract frames and read the specs (first-3-second hook / rhythm / camera movement / landing point / which subtype it belongs to), then produce a matching piece, uniformly rewritten into the neo-Chinese guochao aesthetic (without changing the original's narrative structure and rhythm — only replacing colors/patterns/objects/styling with guochao language); never describe footage you haven't seen out of thin air. **Reverse-engineering likewise generates each 15s segment as a whole (numbered storyboard shots; one continuous prompt produces one entire segment), with 30s / 60s split into multiple sequential 15s segments — do not split it into many single shots generated separately.**
 
 ### Step 2 · One input card confirms all dimensions at once (continuous inquiry, unified recording)
@@ -166,7 +166,7 @@ Depending on what the user uploads, there are four cases (in all of them, first 
 
    The image must fit the product/brand tone, not be random. **This skill mandates that every ad include a human figure; this item cannot be skipped** (even when the object/product is the visual protagonist, you must still select the character who will appear for hands/partial shots).
 
-2. **Select the scene atmosphere**: give 3 text options, each condensing "scene/set + color palette + lighting + texture" into one sentence. **The direction is not pure classical replication, but a collision of "Chinese aesthetic elements × futurism/minimalism/metallic texture"**—combining Eastern motifs (window lattices/moon gates/ink wash/cloud patterns/garden silhouettes/vessels) with modern material languages (silver-white/mirror/stainless steel/acrylic/matte metal/minimalist vast negative space/cool light/floating structures) to create something fresh.\
+2. **Select the scene atmosphere**: give 3 text options, each condensing "scene/set + color palette + lighting + texture" into one sentence. **The direction is not pure classical replication, but a collision of "Chinese aesthetic elements × futurism/minimalism/metallic texture"**—combining Eastern motifs (window lattices/moon gates/ink wash/cloud patterns/garden silhouettes/vessels) with modern material languages (silver-white/mirror/stainless steel/acrylic/matte metal/minimalist vast negative space/cool light/floating structures) to create something fresh.
    **Hard requirement on scale: it must be a large scene that can accommodate a full-body model's movement (panoramic / extreme-long-shot scale)**—a "space/building/environment one can walk into," not a tabletop installation or partial countertop; it needs depth, a ground plane, and room to stand and move, so that the later storyboard frames containing the model can place the person fully in the picture. For example:
 
    - Minimalist silver-white double-height exhibition hall, with a giant floating moon-gate mirror installation spanning the panorama, cool soft light + a thread of warm gold edging, vast negative space and depth
@@ -181,7 +181,7 @@ Depending on what the user uploads, there are four cases (in all of them, first 
 - **MJ styling image (if there is a model)**: **MJ V8.1 + fixed style seed** `--sref 4608797467 --profile nn1ntrp`**, **`--ar 3:4`. **Generate only one set of front-facing images, with the composition as full-body/three-quarter-body as possible** (so the full outfit pairing / bottoms / footwear / silhouette are clearly visible—at least from the thighs up, full body if possible), face in sharp focus; run the same prompt once (4 images by default), no splitting or upscaling—go straight to picking 1 of 4. The framing must explicitly state "full-body or three-quarter-body front-facing standing pose, fully showcasing the complete outfit and footwear". **Branch per ①-④: only ②③ feed the styling image to MJ as an image reference; the face image is never fed under any circumstance**; the spec combines scene atmosphere + model look + guochao (China-chic) styling language (modernized hanfu / mandarin collar with frog buttons / Chinese red & guochao gold / cloud & fret motifs). **After generation, stop and present a pick-1-of-4 option for the user to choose**—the options must indicate each image's position in the MJ 4-grid: **1 (top-left), 2 (top-right), 3 (bottom-left), 4 (bottom-right)** (matching MJ's default 2×2 output order); proceed onward only after a selection is made.
 - **Character three-view sheet (one per person, 16:9)**: **generate with LibImage** (not MJ), **expanded from the user-selected front-facing image**—white background, **full-body three views arranged left/center/right (front/side/back), not a head close-up**, with proportions/styling (including clothing) consistent with the selected front-facing image. **Face handling branches per Step 3.0**: ①③ have a face reference image → **cover each face completely with a white circular sticker (covering the faces in all three views), and add a small Chinese-text annotation at the bottom-right of the image: "人脸单独提供 · 此图仅用于服装造型参考"** (the real face is reserved for the SD2-stage face reference image to lock); ②④ have no face reference image → keep the face from the MJ front-facing image, uncovered. The three-view sheet serves as the `{{Mixed N}}` consistency anchor, with natural expressions. **If the styling reference image and the MJ result differ, the user-selected MJ front-facing image prevails.**
 
-Attach to the images one line of concept keywords + the locked list of dial settings (one setting per each of the 7 dimensions).\
+Attach to the images one line of concept keywords + the locked list of dial settings (one setting per each of the 7 dimensions).
 **Only after the user confirms is the visual direction locked, and only then do we move to the next step**—the subsequent storyboards are written strictly according to the selected model and scene atmosphere. The moodboard is the gatekeeping checkpoint before producing the video prompt.
 
 ### Step 4 · Segment by Duration (do not ask for a mode; unified 15s whole-segment generation)
@@ -214,7 +214,7 @@ Attach to the images one line of concept keywords + the locked list of dial sett
 
 Write strictly according to the confirmed moodboard + storyboard table. **The first sentence of every output prompt is fixed as a reference to the scene image**:
 
-> Please refer to `{{Scene Atmosphere Image}}` as the scene atmosphere.\
+> Please refer to `{{Scene Atmosphere Image}}` as the scene atmosphere.
 ****Real estate / hotels and other categories requiring real-shot imagery**: change the first sentence to reference `{{Real Space Photo}}`, and **every shot must take place within that real-shot scene**; fictional / imagined spaces may not be used.
 
 The body that follows **contains only the quality lock (cinematic/ad-grade) + subject / action / camera / product**, and **no longer describes the scene atmosphere / environment / color tone in text** (the scene is always carried by the selected `{{Scene Atmosphere Image}}`; writing it into the body would be mutually exclusive with the image reference; whether the scene is right is judged by the selected image).
@@ -275,7 +275,7 @@ premium product-film aesthetic, natural film-scan color fidelity (avoid an over-
 
 ## General Constraints (Quick Reference · See the Corresponding Step for Details)
 
-- **Both product-anchor images are mandatory**: after the product is uploaded and before the dimensions are confirmed, \*\*must use the uploaded product image as the reference (image-to-image, not text-to-image)\*\* to generate `{{product three-view}}`+`{{product detail image}}` (white background, 16:9); if the shape/color scheme/brand logo don't match, regenerate — this cannot be skipped; when the space itself is the product (real estate/hotel), use `{{real-space photo}}` instead.
+- **Both product-anchor images are mandatory**: after the product is uploaded and before the dimensions are confirmed, **must use the uploaded product image as the reference (image-to-image, not text-to-image)** to generate `{{product three-view}}`+`{{product detail image}}` (white background, 16:9); if the shape/color scheme/brand logo don't match, regenerate — this cannot be skipped; when the space itself is the product (real estate/hotel), use `{{real-space photo}}` instead.
 - **Product anti-drift (feed the reference every segment)**: when SD2 generates video, **every 15s segment must have the same set of** `{{product three-view}}`**+**`{{product detail image}}` **fed in as image reference** — not just the opening segment; whenever the product appears on screen it must be complete, clear, and not excessively occluded, and the prompt must explicitly state "the product strictly follows the anchor images — no deformation / no color change / no altering the logo"; compare segment by segment, and on any drift, check whether a reference was missed and regenerate that segment.
 - **New-Chinese guochao only**: scenes/props/patterns/colors/styling must all stay within the guochao (China-chic) language, with no mixing of Western fashion/cyber styles, etc.
 - **Fixed style seed**: MJ uniformly uses `--sref 4608797467 --profile nn1ntrp` + `--v 8.1`; do not show the code, do not offer options, and no swapping is allowed.

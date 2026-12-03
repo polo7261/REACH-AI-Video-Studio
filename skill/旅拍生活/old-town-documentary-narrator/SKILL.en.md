@@ -3,10 +3,10 @@ name: old-town-documentary-narrator
 description: "Old-town humanistic narrative films: small-town culture shorts with understated emotional storytelling and an effortless documentary feel"
 ---
 
-## name: city-memory-film\\
+## name: city-memory-film
 
-namespace: industry\
-title: "City Memory Narrative Short Film"\
+namespace: industry
+title: "City Memory Narrative Short Film"
 description: "Humanistic narrative short film set in small towns/old neighborhoods—driven by a chain of low-drama everyday events, building emotion through observation rather than dramatic confrontation. Core craft: six methods of script narrative construction (planting suspense threads / characters have history / key objects recurring twice with a changed state / traces left between scenes / subverted expectations / double-meaning ending), character motivation of small dignity with big stakes + roundabout dialogue phrasing, spaces that must carry social information, a three-tier shot duration table (short/medium/long) + five-part rhythm structure, and a dual-route generation strategy of 80% plain-narration first-frame-driven + 20% high-intensity multimodal. Three sets of color grading and lighting for day/night/interior, dual prompt formulas for first frame and video + vocabulary library. 10–16 shots / 1–3 minutes, 16:9 (or 4:3/2.35:1 to emphasize a sense of oppression). Belongs to the documentary-humanist family (listed alongside East Asian art-house film / Jia Zhangke style; their craft systems are mutually incompatible and must not be mixed)."
 version: 1
 
@@ -21,7 +21,7 @@ Use this skill when making humanistic narrative short films set in small towns/o
 1. **Story premise acquisition (choose one of two)**:
    - **User has uploaded a script/text material**: the agent parses it itself, extracting character relationships, core conflict, scene list, key event nodes, and key objects. Output a concise one-sentence story premise summary and ask the user to confirm before entering step 2. **Do not enter step 2 before confirmation.**
    - **User has not uploaded material**: collect via card-guided prompts: the place and time period of the story, the core dilemma or decision facing the protagonist, and another key character and their relationship to the protagonist. When information is insufficient, default to: duration 1–3 minutes, genre "short drama film". After collection, output a concise one-sentence story premise for the user to confirm.
-2. Confirm with the user and establish Final_Video\_[Spec.md](http://Spec.md) (film title, genre tone, scene setting, aspect ratio, target duration, visual style, output language) → `write_file_v2`
+2. Confirm with the user and establish Final_Video_[Spec.md](http://Spec.md) (film title, genre tone, scene setting, aspect ratio, target duration, visual style, output language) → `write_file_v2`
 3. Generate the storyboard (key elements, shot list, audio layers). Once the storyboard is ready, scan the context for assets provided by the user or already generated, bind them to the corresponding storyboard slots, then proceed to the generation steps.
 4. Set up elements:
    - If the user has uploaded element assets (character reference images, scene reference images): register them as anchors and bind them to the corresponding key elements.
@@ -34,11 +34,11 @@ Use this skill when making humanistic narrative short films set in small towns/o
    - Narration: generate uniformly with `generate_audio`; if narration exceeds 15s, split it into multiple segments and generate them separately, keeping the same character parameters consistent (voice-timbre chain extraction has no corresponding capability in this environment; see the adaptation notes above).
 8. Complete the full-film timeline assembly, aligning narration segments in order to their corresponding positions → `composite_video`
 
-**Dependency order**: 2→1; 3→2; 4→3; 5→3,4; 6→3,5; 7→3; 8→6,7\
-**Pause points**: Do not run the entire workflow in one go. Pause after premise confirmation, storyboard completion, element image/first-frame image completion, video batch completion, and audio generation, waiting for user confirmation before continuing.\
+**Dependency order**: 2→1; 3→2; 4→3; 5→3,4; 6→3,5; 7→3; 8→6,7
+**Pause points**: Do not run the entire workflow in one go. Pause after premise confirmation, storyboard completion, element image/first-frame image completion, video batch completion, and audio generation, waiting for user confirmation before continuing.
 **When the user provides media**: prioritize binding it to the corresponding storyboard slots; do not regenerate content the user has already provided.
 
-### Guidelines for Establishing Final_Video\_[Spec.md](http://Spec.md)
+### Guidelines for Establishing Final_Video_[Spec.md](http://Spec.md)
 
 - Film title tone: fit the story's genre and emotion; avoid an overly artsy or commercial leaning.
 - Aspect ratio: 16:9 recommended; choose 4:3 or 2.35:1 when emphasizing a sense of oppression or intimacy.
@@ -194,7 +194,7 @@ Shot Type Duration Function and Usage Timing Short shot 2–3s Key-object insert
 
 Core logic: capture the "decisive moment," emphasizing film color texture, real light and shadow, and atmosphere; drop camera-movement and rhythm vocabulary.
 
-**Prompt formula**: \[main subject and micro-actions\] + \[spatial environment and social-information carriers\] + \[atmospheric feel\] + \[lighting state\] + \[photographic language and shot size\] + \[color system and film texture\] + \[style references\]
+**Prompt formula**: [main subject and micro-actions] + [spatial environment and social-information carriers] + [atmospheric feel] + [lighting state] + [photographic language and shot size] + [color system and film texture] + [style references]
 
 **Core vocabulary bank**:
 
@@ -214,7 +214,7 @@ Core logic: capture the "decisive moment," emphasizing film color texture, real 
 
 Core logic: focus on "the flow of time" and the observational feel of a long take; keep watching a moment longer even after the action completes; ambient sound takes priority over score description.
 
-**Prompt formula**: \[real slice-of-life cinematic footage of a small Chinese town, era/season/time, location\]; \[character appearance and clothing\] is \[specific action\]; composition: \[shot size, figure position, foreground/midground/background layering, occlusion relationships\]; lighting and tone: \[lighting type\], low saturation, slight grain, lived-in texture; camera: \[movement type\], \[duration\], actions occurring naturally, pauses preserved; sound: \[ambient sound/diegetic music/broadcast/traffic sounds\]; avoid: polished-ad look, over-beautification, theatrical acting, exaggerated tears, strong movie lights, flashy camera moves
+**Prompt formula**: [real slice-of-life cinematic footage of a small Chinese town, era/season/time, location]; [character appearance and clothing] is [specific action]; composition: [shot size, figure position, foreground/midground/background layering, occlusion relationships]; lighting and tone: [lighting type], low saturation, slight grain, lived-in texture; camera: [movement type], [duration], actions occurring naturally, pauses preserved; sound: [ambient sound/diegetic music/broadcast/traffic sounds]; avoid: polished-ad look, over-beautification, theatrical acting, exaggerated tears, strong movie lights, flashy camera moves
 
 **Camera-movement vocabulary (strictly restrained)**: Fixed camera / Slight handheld breathing / Extremely slow push-in / Extremely slow pan; **forbidden**: rotation, fast push/pull, drones, MV-style rapid cutting
 

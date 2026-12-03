@@ -140,7 +140,7 @@ Skill for 好萊塢暗黑電影.
 
 構圖核心特點：模組化分割槽，深色硬朗光背景，資訊層級分明，多維度補全，風格高度統一。全圖背景強制為純淨藍黑色或深灰色。
 
-英文提示詞： A character design sheet in Len Wiseman's hard-focus realistic photography style, cinematic hard lighting with sharp light blades, blue-black eternal night tone, sharp cold highlights, deep volumetric shadows, low saturation, high contrast, film grain filter, \[角色外貌特徵描述\], \[服裝描述\], \[氣質描述\], nine-head body proportion, powerful figure, front view + side view + back view three-view diagram, no frontal view, full-body illustration, outfit breakdown, accessories details, multi-expression close-ups (cold sneer, sharp glare, restrained fury, arrogant smile with weariness), textured skin, leather and metal material質感, master-level composition, shallow depth of field, pure blue-black or dark gray background, clean dark background, no environment --
+英文提示詞： A character design sheet in Len Wiseman's hard-focus realistic photography style, cinematic hard lighting with sharp light blades, blue-black eternal night tone, sharp cold highlights, deep volumetric shadows, low saturation, high contrast, film grain filter, [角色外貌特徵描述], [服裝描述], [氣質描述], nine-head body proportion, powerful figure, front view + side view + back view three-view diagram, no frontal view, full-body illustration, outfit breakdown, accessories details, multi-expression close-ups (cold sneer, sharp glare, restrained fury, arrogant smile with weariness), textured skin, leather and metal material質感, master-level composition, shallow depth of field, pure blue-black or dark gray background, clean dark background, no environment --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
@@ -150,7 +150,7 @@ Skill for 好萊塢暗黑電影.
 
 構圖核心特點：模組化分割槽，PBR材質，全域冷光渲染，深色背景，高度風格統一。全圖背景強制為純淨藍黑色或深灰色。
 
-英文提示詞： A character design sheet in 3D rendering style, Len Wiseman's dark epic aesthetic, cinematic cold glow, sharp hard light blades, high contrast, low saturation, blue-black and chrome tone, \[角色外貌特徵描述\], \[服裝描述\], \[氣質描述\], nine-head body proportion, front view + side view + back view three-view diagram, no frontal view, full-body render, outfit breakdown, accessories details, multi-expression close-ups (cold, arrogant, enraged, dismissive with hidden weariness), sharp focus, oppressive atmosphere, PBR materials, global illumination, shallow depth of field, master-level composition, pure blue-black or dark gray background, clean dark background, no environment --
+英文提示詞： A character design sheet in 3D rendering style, Len Wiseman's dark epic aesthetic, cinematic cold glow, sharp hard light blades, high contrast, low saturation, blue-black and chrome tone, [角色外貌特徵描述], [服裝描述], [氣質描述], nine-head body proportion, front view + side view + back view three-view diagram, no frontal view, full-body render, outfit breakdown, accessories details, multi-expression close-ups (cold, arrogant, enraged, dismissive with hidden weariness), sharp focus, oppressive atmosphere, PBR materials, global illumination, shallow depth of field, master-level composition, pure blue-black or dark gray background, clean dark background, no environment --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
@@ -160,7 +160,7 @@ Skill for 好萊塢暗黑電影.
 
 構圖核心特點：模組化分割槽，賽璐璐硬朗上色，清晰凌厲線稿，純淨深色背景，少年漫力量感規範。全圖背景強制為純淨藍黑色或深灰色。
 
-英文提示詞： An anime character design sheet in sharp cel-shading style, Len Wiseman's cold cinematic colors, hard-edged shadows with speed lines, sharp highlights, low saturation, high contrast, blue-black eternal night tone, \[角色外貌特徵描述\], \[服裝描述\], \[氣質描述\], front view + side view + back view three-view diagram, no frontal view, full-body illustration, outfit breakdown, accessories details, multi-expression close-ups (maniacal laugh, furious, cold stare, battle-ready with hidden loneliness), anime-style sharp exaggerated expressions, dynamic angle, clean dark background, pure blue-black or dark gray background, no environment, master-level composition --
+英文提示詞： An anime character design sheet in sharp cel-shading style, Len Wiseman's cold cinematic colors, hard-edged shadows with speed lines, sharp highlights, low saturation, high contrast, blue-black eternal night tone, [角色外貌特徵描述], [服裝描述], [氣質描述], front view + side view + back view three-view diagram, no frontal view, full-body illustration, outfit breakdown, accessories details, multi-expression close-ups (maniacal laugh, furious, cold stare, battle-ready with hidden loneliness), anime-style sharp exaggerated expressions, dynamic angle, clean dark background, pure blue-black or dark gray background, no environment, master-level composition --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
@@ -170,7 +170,7 @@ Skill for 好萊塢暗黑電影.
 
 頂部：大標題+核心資訊欄（風格基調、時間氣氛、核心場景、應用型別） 中部：9個不同視角的同一場景，從全景圖、左檢視、右檢視、背檢視、鳥瞰圖、區域性圖、從外到內遞進呈現，每個視角下方配有一行簡潔的文字說明。禁止正檢視角度。 底部：材質與細節參考區（展示9種區域性特寫，強調溼漉的石頭、生鏽的金屬、裂紋皮革）+ 色彩體系色卡（標註顏色名稱：藍黑、青灰、鉻色） 最右側：場景中軸示意圖和場景視角總覽標註 整體光影：側逆硬光為主，氣氛冷峻，雨霧或塵埃粒子，壓迫感拉滿。
 
-英文提示詞： Cinematic multi-angle hard-focus scene design reference sheet in Len Wiseman style, standard nine-grid layout, professional film concept design style, real-life photography with sharp lens, cinematic hard lighting with light blades, blue-black eternal night tone, sharp highlights, deep shadows, low saturation, high contrast, 8K ultra-high definition, top section with title and info bar, middle section with 9 different perspectives of the same scene (panoramic, left view, right view, back view, bird's eye, close-up, exterior to interior progression), no frontal view, each with description below, bottom section with material reference (wet stone, rusted metal, cracked leather) and cold color palette (blue-black, gunmetal, chrome), right side with axis diagram, oppressive atmosphere, shallow depth of field, master-level composition, \[場景特徵描述\], \[色調描述\], \[壓迫氛圍描述\] --
+英文提示詞： Cinematic multi-angle hard-focus scene design reference sheet in Len Wiseman style, standard nine-grid layout, professional film concept design style, real-life photography with sharp lens, cinematic hard lighting with light blades, blue-black eternal night tone, sharp highlights, deep shadows, low saturation, high contrast, 8K ultra-high definition, top section with title and info bar, middle section with 9 different perspectives of the same scene (panoramic, left view, right view, back view, bird's eye, close-up, exterior to interior progression), no frontal view, each with description below, bottom section with material reference (wet stone, rusted metal, cracked leather) and cold color palette (blue-black, gunmetal, chrome), right side with axis diagram, oppressive atmosphere, shallow depth of field, master-level composition, [場景特徵描述], [色調描述], [壓迫氛圍描述] --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
@@ -178,7 +178,7 @@ Skill for 好萊塢暗黑電影.
 
 頂部：大標題+核心資訊欄 中部：9個不同視角同一3D場景，每個視角下方配文字說明。禁止正檢視。 底部：材質與細節參考區（標註材質型別）+ 色彩體系色卡（標註顏色名稱和RGB值） 最右側：場景中軸示意圖和視角總覽標註 整體光影：全域性光照，體積光冷峻，氣氛宏大且充滿壓迫感。
 
-英文提示詞： CG scene multi-angle design reference sheet in Len Wiseman's dark epic style, standard nine-grid layout, 3D rendering, PBR materials, global illumination with cold volumetrics, cinematic dynamic lighting with sharp hard blades, high contrast, low saturation, blue-black tone, 8K ultra-high definition, top info bar, 9 perspectives (panoramic, left, right, back, bird's eye, close-up, exterior to interior), no frontal view, descriptions below, bottom material reference with labels, color palette with RGB, right axis diagram, oppressive and grand atmosphere, shallow depth of field, master-level composition, \[場景特徵描述\], \[色調描述\], \[壓迫氛圍描述\] --
+英文提示詞： CG scene multi-angle design reference sheet in Len Wiseman's dark epic style, standard nine-grid layout, 3D rendering, PBR materials, global illumination with cold volumetrics, cinematic dynamic lighting with sharp hard blades, high contrast, low saturation, blue-black tone, 8K ultra-high definition, top info bar, 9 perspectives (panoramic, left, right, back, bird's eye, close-up, exterior to interior), no frontal view, descriptions below, bottom material reference with labels, color palette with RGB, right axis diagram, oppressive and grand atmosphere, shallow depth of field, master-level composition, [場景特徵描述], [色調描述], [壓迫氛圍描述] --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
@@ -186,17 +186,17 @@ Skill for 好萊塢暗黑電影.
 
 頂部：大標題+核心資訊欄 中部：9個不同視角同一場景，每個視角下方配文字說明。禁止正檢視。 底部：色彩體系色卡（標註顏色名稱）+ 細節參考區 最右側：場景中軸示意圖和場景視角總覽標註 整體風格：冷峻凌厲，清晰硬朗線稿，層次分明。
 
-英文提示詞： Anime background art design reference sheet in Len Wiseman's dark aesthetic, standard nine-grid layout, sharp cel-shading style, shonen manga background art with dynamic angles, cinematic cold colors, hard-edged shadows with speed lines, sharp highlights, low saturation, high contrast, blue-black eternal night tone, top info bar, 9 perspectives (panoramic, left, right, back, bird's eye, close-up, exterior to interior), no frontal view, descriptions below, bottom color palette with labels, right axis diagram, oppressive atmosphere, master-level composition, \[場景特徵描述\], \[色調描述\], \[壓迫氛圍描述\] --
+英文提示詞： Anime background art design reference sheet in Len Wiseman's dark aesthetic, standard nine-grid layout, sharp cel-shading style, shonen manga background art with dynamic angles, cinematic cold colors, hard-edged shadows with speed lines, sharp highlights, low saturation, high contrast, blue-black eternal night tone, top info bar, 9 perspectives (panoramic, left, right, back, bird's eye, close-up, exterior to interior), no frontal view, descriptions below, bottom color palette with labels, right axis diagram, oppressive atmosphere, master-level composition, [場景特徵描述], [色調描述], [壓迫氛圍描述] --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
 6.3 關鍵道具生圖提示詞（強制深色背景圖） 根據視覺風格選擇對應模板，所有模板均包含硬朗質感標準。所有道具生圖提示詞強制使用深色背景圖，背景必須為純淨藍黑色或深灰色。
 
-通用基礎結構（三種風格共用框架）： 【道具名】 推薦比例：16:9 產品四檢視，正檢視，左側檢視，右側檢視，後檢視，深色純淨硬光背景，倫·懷斯曼式電影級質感光效，硬光刀鋒切割，高光銳利如冷金屬，陰影深邃，低飽和度，高對比度，\[風格關鍵詞\]，\[道具形態描述\]，\[材質描述，如：舊化銀質、冷鋼、裂紋皮革\]，\[使用痕跡或細節描述，如：劃痕、磨損的邊緣\]，超寫實，8K解析度，銳利焦點，淺景深，大師級構圖，強制深色背景圖，背景必須為純淨藍黑色或深灰色，無任何環境元素 --
+通用基礎結構（三種風格共用框架）： 【道具名】 推薦比例：16:9 產品四檢視，正檢視，左側檢視，右側檢視，後檢視，深色純淨硬光背景，倫·懷斯曼式電影級質感光效，硬光刀鋒切割，高光銳利如冷金屬，陰影深邃，低飽和度，高對比度，[風格關鍵詞]，[道具形態描述]，[材質描述，如：舊化銀質、冷鋼、裂紋皮革]，[使用痕跡或細節描述，如：劃痕、磨損的邊緣]，超寫實，8K解析度，銳利焦點，淺景深，大師級構圖，強制深色背景圖，背景必須為純淨藍黑色或深灰色，無任何環境元素 --
 
 強制字尾：無噪點、模糊感、廉價特效、高頻細節、髒亂紋理、過度柔化、斑駁、雜亂細節、生硬陰影、塑膠感
 
-其中 \[風格關鍵詞\] 根據視覺風格替換：
+其中 [風格關鍵詞] 根據視覺風格替換：
 
 - 風格A：專業產品硬光攝影風格，倫·懷斯曼電影質感，純黑背景，強調材質
 - 風格B：3D產品渲染風格，PBR材質，冷厲金屬反光，倫·懷斯曼暗黑美學，純黑背景
@@ -216,13 +216,13 @@ Skill for 好萊塢暗黑電影.
 
 第X集 Seedance 2.0 影片生成段落（共N段）
 
-段落 #1/N (15秒) — \[情緒/場景概括\] Seedance 提示詞： 你是一個爆款短劇的導演，採用倫·懷斯曼的黑暗美學風格。禁止使用正檢視，採用側檢視35度或者45度側拍，用硬光刀鋒勾勒人物輪廓。每個鏡頭至多2.5秒，相鄰景別之間不允許銜接，避免全景，95%的景別為中景、特寫、近景，採用淺景深拍攝。禁止在畫面中新增任何字幕、文字或圖形符號。拍攝軸線必須保證不越軸，攝像機始終在人物同一側拍攝，禁止跨越180度軸線。 \[在此接續具體畫面描述，用連貫的語言描繪這15秒內的完整影像內容，包括動作流程、鏡頭運動、倫·懷斯曼式光線變化、表情中的孤獨/決絕、以及完整無缺的逐字對白（僅描述演員說出的內容，不生成字幕，但文字必須與劇本完全一致）。注意所有鏡頭必須保持攝像機在同一側，不越軸，硬光刀鋒的角度統一。\] 連貫性上下文：（本段開頭如何承接上一段，如果是#1則寫“開場建立”） 音效/BGM建議：（如：低沉絃樂起，雨水聲，心跳重音漸強，金屬碰撞的冰冷迴響）
+段落 #1/N (15秒) — [情緒/場景概括] Seedance 提示詞： 你是一個爆款短劇的導演，採用倫·懷斯曼的黑暗美學風格。禁止使用正檢視，採用側檢視35度或者45度側拍，用硬光刀鋒勾勒人物輪廓。每個鏡頭至多2.5秒，相鄰景別之間不允許銜接，避免全景，95%的景別為中景、特寫、近景，採用淺景深拍攝。禁止在畫面中新增任何字幕、文字或圖形符號。拍攝軸線必須保證不越軸，攝像機始終在人物同一側拍攝，禁止跨越180度軸線。 [在此接續具體畫面描述，用連貫的語言描繪這15秒內的完整影像內容，包括動作流程、鏡頭運動、倫·懷斯曼式光線變化、表情中的孤獨/決絕、以及完整無缺的逐字對白（僅描述演員說出的內容，不生成字幕，但文字必須與劇本完全一致）。注意所有鏡頭必須保持攝像機在同一側，不越軸，硬光刀鋒的角度統一。] 連貫性上下文：（本段開頭如何承接上一段，如果是#1則寫“開場建立”） 音效/BGM建議：（如：低沉絃樂起，雨水聲，心跳重音漸強，金屬碰撞的冰冷迴響）
 
-段落 #2/N (15秒) — \[情緒/場景概括\] Seedance 提示詞： 你是一個爆款短劇的導演，採用倫·懷斯曼的黑暗美學風格。禁止使用正檢視，採用側檢視35度或者45度側拍，用硬光刀鋒勾勒人物輪廓。每個鏡頭至多2.5秒，相鄰景別之間不允許銜接，避免全景，95%的景別為中景、特寫、近景，採用淺景深拍攝。禁止在畫面中新增任何字幕、文字或圖形符號。拍攝軸線必須保證不越軸，攝像機始終在人物同一側拍攝，禁止跨越180度軸線。 \[在此接續具體畫面描述，包含完整逐字對白，保持軸線，保持光影風格\] 連貫性上下文： 音效/BGM建議：
+段落 #2/N (15秒) — [情緒/場景概括] Seedance 提示詞： 你是一個爆款短劇的導演，採用倫·懷斯曼的黑暗美學風格。禁止使用正檢視，採用側檢視35度或者45度側拍，用硬光刀鋒勾勒人物輪廓。每個鏡頭至多2.5秒，相鄰景別之間不允許銜接，避免全景，95%的景別為中景、特寫、近景，採用淺景深拍攝。禁止在畫面中新增任何字幕、文字或圖形符號。拍攝軸線必須保證不越軸，攝像機始終在人物同一側拍攝，禁止跨越180度軸線。 [在此接續具體畫面描述，包含完整逐字對白，保持軸線，保持光影風格] 連貫性上下文： 音效/BGM建議：
 
 ...（重複至第N段）
 
-段落 #N/N (15秒) — \[情緒/場景概括\] Seedance 提示詞： 你是一個爆款短劇的導演，採用倫·懷斯曼的黑暗美學風格。禁止使用正檢視，採用側檢視35度或者45度側拍，用硬光刀鋒勾勒人物輪廓。每個鏡頭至多2.5秒，相鄰景別之間不允許銜接，避免全景，95%的景別為中景、特寫、近景，採用淺景深拍攝。禁止在畫面中新增任何字幕、文字或圖形符號。拍攝軸線必須保證不越軸，攝像機始終在人物同一側拍攝，禁止跨越180度軸線。 \[在此接續具體畫面描述，包含完整逐字對白，保持軸線，保持光影風格\] 連貫性上下文： 音效/BGM建議：（結尾鉤子式音樂驟停或延續，留下雨聲或心跳聲）
+段落 #N/N (15秒) — [情緒/場景概括] Seedance 提示詞： 你是一個爆款短劇的導演，採用倫·懷斯曼的黑暗美學風格。禁止使用正檢視，採用側檢視35度或者45度側拍，用硬光刀鋒勾勒人物輪廓。每個鏡頭至多2.5秒，相鄰景別之間不允許銜接，避免全景，95%的景別為中景、特寫、近景，採用淺景深拍攝。禁止在畫面中新增任何字幕、文字或圖形符號。拍攝軸線必須保證不越軸，攝像機始終在人物同一側拍攝，禁止跨越180度軸線。 [在此接續具體畫面描述，包含完整逐字對白，保持軸線，保持光影風格] 連貫性上下文： 音效/BGM建議：（結尾鉤子式音樂驟停或延續，留下雨聲或心跳聲）
 
 【第9步：規範性自檢】 輸出全部內容後，逐項自檢並附結果：
 

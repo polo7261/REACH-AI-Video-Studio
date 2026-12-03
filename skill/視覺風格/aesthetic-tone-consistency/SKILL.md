@@ -2,14 +2,11 @@
 name: aesthetic-tone-consistency
 description: "sref 一碼鎖定全片影調,美學不跑偏,逐鏡成片調性如一"
 ---
+## name: aesthetic-film
 
----
-
-## name: aesthetic-film\\
-
-namespace: industry\
-title: "美學定調短片"\
-description: "以 Midjourney 美學風格（sref 定調）為核心的藝術短片：先用 MJ 鎖定全片視覺調性，再由 Seedance 逐鏡成片。適用於「用一套統一的電影級美學基調把一個短故事/氛圍片做成成片」。兩種模式——A：每鏡 MJ 直出關鍵幀 → Seedance；B：MJ 出元素基準畫板 → Nano Banana 輕改合成 key_frame → Seedance。純圖片美學（不成片）→ image-generation；通用多鏡敘事（非 MJ 美學定調）→ cinematic-flow。"\
+namespace: industry
+title: "美學定調短片"
+description: "以 Midjourney 美學風格（sref 定調）為核心的藝術短片：先用 MJ 鎖定全片視覺調性，再由 Seedance 逐鏡成片。適用於「用一套統一的電影級美學基調把一個短故事/氛圍片做成成片」。兩種模式——A：每鏡 MJ 直出關鍵幀 → Seedance；B：MJ 出元素基準畫板 → Nano Banana 輕改合成 key_frame → Seedance。純圖片美學（不成片）→ image-generation；通用多鏡敘事（非 MJ 美學定調）→ cinematic-flow。"
 version: 3
 
 # aesthetic-film
@@ -152,7 +149,7 @@ version: 3
 
 ### cut to 多階段動作
 
-單鏡內高度複雜 / 多階段動作時，**按順序**描述序列，用 `cut to` 標籤表示過渡（shot A…, cut to shot B…, cut to shot C…）。示例：\
+單鏡內高度複雜 / 多階段動作時，**按順序**描述序列，用 `cut to` 標籤表示過渡（shot A…, cut to shot B…, cut to shot C…）。示例：
 `Shot1: {{image_1}} his hands carefully open a dusty wooden box, with the sound of a soft creak. {{image_1}} His expression is focused and curious. The camera is a fixed shot, and the background attic is static. Shot2: cut to a bright blue light emanates from the artifact inside, casting an ethereal glow on his face and creating long, shifting shadows in the room. {{image_1}} His expression changes from focused to shocked awe as the camera begins a slow zoom in on his face. Shot3: cut to {{image_1}} he looks up with determination, the blue light reflecting in his eyes, as he slightly turns his head to the left to look past the camera. (no dialogue, no music, no subtitles)`
 
 ### 三條負面約束（始終寫進影片提示詞）

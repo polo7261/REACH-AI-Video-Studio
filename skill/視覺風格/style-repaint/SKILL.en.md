@@ -2,8 +2,6 @@
 name: style-repaint
 description: "Style repaint: convert live-action footage to anime, 2D, or 3D styles."
 ---
-
----
 name: style-repaint
 namespace: reach-industry
 title: "Style Repaint"

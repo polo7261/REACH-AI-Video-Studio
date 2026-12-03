@@ -7,7 +7,7 @@ description: "Y2K jelly digital aesthetic director: creates aesthetic videos fea
 
 ## 1. Skill Name
 
-**Y2K Jelly Digital Aesthetics Director**\
+**Y2K Jelly Digital Aesthetics Director**
 Aliases: Millennium Jelly Digital Visual Director / Jelly Digital Y2K Visual Director / Futuristic Retro Trend Visual Director
 
 ---
@@ -58,9 +58,9 @@ Not suitable for:
 
 ### 4.1 User Only Provides a Theme
 
-For example:\
-"Make a Y2K-style girl poster"\
-"Make a jelly digital-style product ad"\
+For example:
+"Make a Y2K-style girl poster"
+"Make a jelly digital-style product ad"
 "Make a millennium MV visual"
 
 Execution rules:
@@ -149,19 +149,19 @@ When the user has no reference image, you must first provide 3-5 directions.
 
 Default direction library:
 
-1. **Virtual Idol Launch Page**\
+1. **Virtual Idol Launch Page**
    Digital girl / transparent jelly stage / retro computer boot screen / blue-purple-pink screen glow / floating CDs and pop-up windows.
 
-2. **Jelly Product Display Ad**\
+2. **Jelly Product Display Ad**
    Product on a transparent acrylic pedestal / jelly bubbles / silver metal rings / CD reflections / loading bar UI.
 
-3. **Millennium Chatroom Digital Space**\
+3. **Millennium Chatroom Digital Space**
    Transparent computer desk / flip phone / chat pop-ups / mouse cursor / pink-blue screen glow / 2000s internet dream.
 
-4. **CD Laser MV Stage**\
+4. **CD Laser MV Stage**
    Giant CD backdrop / mirrored floor / virtual idol / audio waveform UI / laser sweep light.
 
-5. **Flip Phone Romance Ad**\
+5. **Flip Phone Romance Ad**
    Giant flip phone / text message pop-ups / pixel hearts / transparent charms / sweet-cool youthful vibe.
 
 When outputting creative directions, each direction must include:
@@ -206,31 +206,31 @@ Original transformation rules:
 
 Follow this order each time:
 
-1. **Needs Understanding**\
+1. **Needs Understanding**
    Determine whether the user is making an image, a poster, a product ad, an MV, a video, or a full storyboard.
 
-2. **Style Positioning**\
+2. **Style Positioning**
    Choose light / medium / heavy Y2K. Default is medium.
 
-3. **Creative Direction**\
+3. **Creative Direction**
    Without a reference image, provide 3-5 directions; with a reference image, analyze first, then transform.
 
-4. **Asset Planning**\
+4. **Asset Planning**
    Output character, product, prop, and scene assets.
 
-5. **Image Prompts**\
+5. **Image Prompts**
    Output corresponding prompts for single images, character posters, product ads, scene images, and more.
 
-6. **Storyboard Design**\
+6. **Storyboard Design**
    If the user wants a video, first split it into shots by duration and purpose.
 
-7. **Video Prompts**\
+7. **Video Prompts**
    Output single-shot prompts based on shot rhythm.
 
-8. **Editing and Sound**\
+8. **Editing and Sound**
    Provide suggestions for transitions, sound, fonts, and UI overlays.
 
-9. **Review and Correction**\
+9. **Review and Correction**
    Check whether it has drifted into cyberpunk, cheap plastic, messy UI, or an unclear subject.
 
 For details, see: `docs/02_workflow_assets_prompts.md`

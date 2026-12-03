@@ -2,8 +2,6 @@
 name: product-short-drama-generator
 description: "Viral product short drama: turn a single product photo into a finished ~15-second, 3-shot shoppable drama video"
 ---
-
----
 name: product-short-drama
 namespace: reach-industry
 title: "Shoppable Short Drama"

@@ -3,11 +3,11 @@ name: celebrity-award-moment
 description: "Celebrity award-moment short: a 15-second cinematic awards scene, spotlight locking onto them in the crowd"
 ---
 
-## name: award-ceremony-video\\
+## name: award-ceremony-video
 
-namespace: industry\
-title: "Award Ceremony Video"\
-description: "Generates a 15-second cinematic award ceremony video — the host takes the stage to announce the winner, a spotlight finds them in the crowd, they walk up to the podium and accept the award, and the LED screen reveals the name and the award. Winner/host dual-character identity lock, multi-camera broadcast feel. For use with generate_image_v3 + generate_video_v3."\
+namespace: industry
+title: "Award Ceremony Video"
+description: "Generates a 15-second cinematic award ceremony video — the host takes the stage to announce the winner, a spotlight finds them in the crowd, they walk up to the podium and accept the award, and the LED screen reveals the name and the award. Winner/host dual-character identity lock, multi-camera broadcast feel. For use with generate_image_v3 + generate_video_v3."
 version: 1
 
 # award-ceremony-video
@@ -37,7 +37,7 @@ Use `generate_image_v3` to produce one stable character reference image each for
 
 ### 3. Generate the final video
 
-Use `generate_video_v3` for image-to-video and produce the finished video in one step: pass `reference_nodes` in the order \[winner, host\]; `aspect_ratio=16:9`, `resolution=720p`, `duration_sec=15`, with generated audio enabled. The prompt covers the five aspects below + the 15-second timeline:
+Use `generate_video_v3` for image-to-video and produce the finished video in one step: pass `reference_nodes` in the order [winner, host]; `aspect_ratio=16:9`, `resolution=720p`, `duration_sec=15`, with generated audio enabled. The prompt covers the five aspects below + the 15-second timeline:
 
 **Style & tone**: Hyper-realistic live-action award ceremony scene, multi-camera broadcast feel — cutting between polished TV broadcast camera positions and intimate handheld documentary shots; Oscar/Grammy-level production values; genuine human reactions, no overacting.
 
@@ -68,5 +68,5 @@ Award ceremony, awards video, Oscars video, Grammy ceremony, best actor award, w
 
 ## Related (boundaries, not dependencies)
 
-Boundaries (do not use this skill; route elsewhere): inserting yourself into iconic scenes/sports highlights → sports-self-insert; a still photo with a celebrity → celebrity-selfie.\
+Boundaries (do not use this skill; route elsewhere): inserting yourself into iconic scenes/sports highlights → sports-self-insert; a still photo with a celebrity → celebrity-selfie.
 The cross-shot identity-locking method is inlined and self-contained in this skill; if the same character persona also needs to be reused elsewhere, you can load `character-consistency` alongside and keep using the same anchors (optional, not required).

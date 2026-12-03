@@ -334,9 +334,9 @@ Output:
 
 If the user wants video, storyboard first.
 
-For 5 seconds, use 1 shot, or an edit of 2-3 shots.\
-For 15 seconds, 3 five-second shots are recommended.\
-For 30 seconds, 6 five-second shots are recommended.\
+For 5 seconds, use 1 shot, or an edit of 2-3 shots.
+For 15 seconds, 3 five-second shots are recommended.
+For 30 seconds, 6 five-second shots are recommended.
 For 60 seconds, 10-12 five-second shots are recommended.
 
 ---

@@ -174,7 +174,7 @@ Options:
 
 **Before entering storyboard image generation, first inform the user:**
 
-> "Alright, we will now begin generating the storyboard images. There are \[N\] in total; each image, once generated, will immediately be linked to the next image's reference input to continue generation, and once all are complete, they will be shown to you together for confirmation."
+> "Alright, we will now begin generating the storyboard images. There are [N] in total; each image, once generated, will immediately be linked to the next image's reference input to continue generation, and once all are complete, they will be shown to you together for confirmation."
 
 ### 3.1 Generation Strategy: Chained Image-by-Image Generation, One-Time Confirmation After All Are Complete
 
