@@ -17,3 +17,5 @@ starlette==1.10.0
 # OAuth 2.1 AS／Google OIDC（M2c）
 PyJWT==2.12.1
 cryptography==46.0.5
+# Skill 庫 frontmatter 解析（SKL-01 r1）
+PyYAML==6.0.4

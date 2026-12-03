@@ -124,5 +124,58 @@ class SkillDetailFrontmatterTest(unittest.TestCase):
         self.assertEqual(item["name"], "consistent-skill")
 
 
+# --- r1 P1：yaml.safe_load 取代手寫 parser ---
+class SafeLoadFrontmatterTest(unittest.TestCase):
+    """直接以函式層驗證 _parse_frontmatter 的 safe_load 行為。"""
+
+    @classmethod
+    def setUpClass(cls):
+        import app as appmod
+        cls.appmod = appmod
+
+    def test_safe_load_called_with_fm_body(self):
+        with mock.patch.object(self.appmod.yaml, "safe_load", return_value={"name": "mocked"}) as m:
+            fm, body = self.appmod._parse_frontmatter("---\nname: real\n---\n\n# 內文\n")
+        m.assert_called_once_with("name: real")
+        self.assertEqual(fm, {"name": "mocked"})
+        self.assertEqual(body, "# 內文\n")
+
+    def test_python_object_tag_rejected_not_executed(self):
+        probe = Path(tempfile.gettempdir()) / "skl01-safe-load-probe-should-not-exist"
+        if probe.exists():
+            probe.unlink()
+        raw = f"---\nname: x\npayload: !!python/object/apply:os.system ['touch {probe}']\n---\n\n# 內文\n"
+        fm, body = self.appmod._parse_frontmatter(raw)
+        self.assertEqual(fm, {}, "不安全的 YAML 標籤必須被拒絕，回空 dict")
+        self.assertIn("!!python/object", body, "原文回傳（不擋瀏覽）")
+        self.assertFalse(probe.exists(), "safe_load 不得執行任意 Python 物件")
+        if probe.exists():  # 保險清理
+            probe.unlink()
+
+    def test_folded_scalar_parsed(self):
+        raw = "---\ndescription: >\n  第一行\n  第二行\n---\n\n# 內文\n"
+        fm, _ = self.appmod._parse_frontmatter(raw)
+        # fm 區塊止於 ---（無尾隨換行）→ clip chomping 不產生末尾 \n
+        self.assertEqual(fm["description"], "第一行 第二行")
+
+    def test_literal_block_parsed(self):
+        raw = "---\nnotes: |\n  甲\n  乙\n---\n\n# 內文\n"
+        fm, _ = self.appmod._parse_frontmatter(raw)
+        self.assertEqual(fm["notes"], "甲\n乙")
+
+    def test_quoted_colon_parsed(self):
+        raw = '---\ndescription: "鍵: 值"\n---\n\n# 內文\n'
+        fm, _ = self.appmod._parse_frontmatter(raw)
+        self.assertEqual(fm["description"], "鍵: 值")
+
+    def test_non_dict_and_empty_fm_rejected(self):
+        fm, body = self.appmod._parse_frontmatter("---\n純字串\n---\n\n# 內文\n")
+        self.assertEqual((fm, body), ({}, "---\n純字串\n---\n\n# 內文\n"))
+        # 完全空的 fm（---\n---\n）：無內容行可供 regex 配對 → 視同無 frontmatter（與 r0 手寫版一致）
+        fm, body = self.appmod._parse_frontmatter("---\n---\n\n# 內文\n")
+        self.assertEqual(fm, {})
+        self.assertEqual(body, "---\n---\n\n# 內文\n")
+
+
 if __name__ == "__main__":
     unittest.main()

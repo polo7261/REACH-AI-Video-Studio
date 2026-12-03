@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory
+import yaml
 
 from reach_video import pipeline, providers, voices
 from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
@@ -396,46 +397,22 @@ def page_skills():
     return render_template("skills.html")
 
 
-_FM_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_\-]*):(.*)$")
-
-
-def _fm_scalar(raw: str):
-    """frontmatter 純量：剝外層雙引號＋最少轉義（\"→\"、\\\\→\\）；其餘原樣。"""
-    s = raw.strip()
-    if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
-        body = s[1:-1]
-        return body.replace('\\"', '"').replace("\\\\", "\\")
-    if len(s) >= 2 and s[0] == "'" and s[-1] == "'":
-        return s[1:-1].replace("''", "'")
-    return s
-
-
 def _parse_frontmatter(text: str) -> tuple[dict, str]:
-    """SKL-01 追加 BUG-1：解析 YAML frontmatter——LF／CRLF／BOM 都吃；回
-    (鍵值 dict, frontmatter 結束後的內文)。支援一層巢狀（metadata.category 等）；
-    無 frontmatter 或解析失敗 → ({}, 原文)（不猜、不擋瀏覽）。"""
+    """SKL-01 r1：YAML frontmatter 以 ``yaml.safe_load`` 解析——LF／CRLF／BOM 都吃；
+    支援折疊純量（``>``）、字面區塊（``|``）、引號內冒號與巢狀鍵。
+    safe_load 不執行任意 Python 物件（``!!python/object`` 等標籤直接拒絕）。
+    無 frontmatter、解析失敗或結果非 dict → ({}, 原文)（不猜、不擋瀏覽）。"""
     t = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     m = re.match(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", t, re.S)
     if not m:
         return {}, text
-    fm: dict = {}
-    cur = None  # 目前巢狀容器
-    for line in m.group(1).split("\n"):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        indented = line.startswith(("  ", "\t"))
-        km = _FM_KEY_RE.match(line.lstrip())
-        if not km:
-            continue  # 不認得的行（多行純量殘留等）略過，不炸瀏覽
-        key, val = km.group(1), km.group(2).strip()
-        if indented and cur is not None:
-            cur[key] = _fm_scalar(val)
-        elif val == "":
-            cur = fm.setdefault(key, {})
-        else:
-            cur = None
-            fm[key] = _fm_scalar(val)
-    return fm, t[m.end():].lstrip("\n")
+    try:
+        data = yaml.safe_load(m.group(1))
+    except yaml.YAMLError:
+        return {}, text
+    if not isinstance(data, dict):
+        return {}, text
+    return data, t[m.end():].lstrip("\n")
 
 
 def _skill_dirs() -> dict[str, dict]:
