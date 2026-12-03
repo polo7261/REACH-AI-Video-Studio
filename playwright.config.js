@@ -76,6 +76,15 @@ module.exports = defineConfig({
       },
     },
     {
+      // M3 UI hotfix：可見性行為斷言（列表/工作區互斥、tab pane 互斥、卡片對比、topbar 不透明）
+      name: "directorv3vis",
+      testMatch: /e2e_director_v3_visibility\.spec\.js/,
+      dependencies: ["setup"],
+      use: {
+        storageState: "tests/.auth/state.json",
+      },
+    },
+    {
       // isolationGuard auto fixture 的執行回歸（第五輪 P1-b）：不登入、不連 server，
       // 驗證 context.route 攔截真的註冊（fixture tuple 寫錯時此 project 會真連 35350 而失敗）。
       name: "fixture-probe",
