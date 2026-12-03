@@ -50,6 +50,8 @@ ALLOW_400 = {
         "分鏡 shot index fixture=0，生成影像需該 shot 有劇本上下文——資源語義 400；授權已通過",
     ("/api/providers/<pid>", "DELETE"):
         "fixture pid=prov000001 為內建 provider，不可刪——資源語義 400；system:admin 授權已通過",
+    ("/api/projects/<pid>/visibility", "PUT"):
+        "json body 無 visibility——參數語義 400；project:write 授權已通過（PUB-01 開關語義另測於 test_pub01）",
 }
 
 
@@ -353,7 +355,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 139, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 17 條）")
+        self.assertEqual(len(rules), 140, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 17 條＋PUB-01 visibility 1 條）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -770,10 +772,14 @@ class AuthzMatrixTest(unittest.TestCase):
             r = c.open(path, method=method, json=body, headers=H)
         else:
             r = c.open(path, method=method, json=body, headers=H)
+        # PUB-01：回應（尤其 /media/ 的 FileIO）須即時關閉——test_client 不會主動關，
+        # 留給 GC 的 finalizer 會被 pytest unraisable 偵測誤計到後續測試（-W error → 失敗）。
+        code = r.status_code
+        r.close()
         # 破壞性 self 路由：logout／revoke current session → 打完立刻重登，矩陣才能續掃
         if rule.rule == "/api/auth/logout" or (rule.rule == "/api/auth/sessions/<int:sid>" and method == "DELETE"):
             self._relogin(who)
-        return r.status_code
+        return code
 
     def test_matrix_hits_every_route_for_every_role(self):
         """D16c／D46 P2-1（Codex r1）：從 app.url_map 逐路由、依 REQUIREMENTS 政策對

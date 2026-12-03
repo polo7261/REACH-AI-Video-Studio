@@ -61,11 +61,13 @@
   const RECENT_N = 8;
 
   function zoneHtml(p) {
-    const href = window.REACH.projectHref(p);
+    const href = window.REACH.projectHref(p, !window.REACH.user);  // PUB-01：匿名導專案頁
     // 「專案」區（studio 來源）不需小標籤；「自由創作」區標工作台／畫布／導演／未開始；
     // workspace=unknown（§2 rule 7）加「選擇工作區」提示（title）
     const unknown = p.workspace === "unknown" ? ` title="${esc(t("home.chooseWs"))}"` : "";
     const tag = p.creation_source === "studio" ? "" : `<span class="chip warn rzone-tag">${esc(window.REACH.sourceLabel(p))}</span>`;
+    // PUB-01：非本人工作區的 public 專案（role=None，含匿名）→ 唯讀標示
+    const ro = p.visibility === "public" && !p.role ? `<span class="chip rzone-tag">${esc(t("home.tagReadonly"))}</span>` : "";
     return `
       <a class="rcard" href="${href}"${unknown}>
         <span class="rthumb">${p.cover ? `<img src="/media/${esc(p.id)}/${esc(p.cover)}" alt="" loading="lazy">`
@@ -73,7 +75,7 @@
           : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>'}</span>
         <span class="rmeta"><b>${esc(p.title)}</b>
           <span class="muted">${esc((p.created_at || "").slice(0, 10))} · ${p.shots} 鏡 · ${p.images} 圖 / ${p.videos} 片</span>
-          ${tag}</span>
+          ${tag}${ro}</span>
       </a>`;
   }
 

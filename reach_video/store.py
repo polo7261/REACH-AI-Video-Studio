@@ -292,6 +292,15 @@ def load_project(pid: str) -> dict:
 
 CREATION_SOURCES = ("studio", "workbench", "director", "canvas")
 
+# PUB-01：專案可見性。缺欄位／非法值一律視為 private（向下相容，不搬家、不惰性遷移）。
+VISIBILITIES = ("private", "public")
+
+
+def project_visibility(plan: dict) -> str:
+    """專案可見性（唯讀推斷，不寫回專案檔）：明確 visibility 優先，缺欄位＝private。"""
+    v = (plan or {}).get("visibility")
+    return v if v in VISIBILITIES else "private"
+
 
 def canvas_has_content(plan: dict) -> bool:
     """D2：畫布有實質內容（node output 或非空 prompt）；空白佔位 N1 不算。"""
@@ -526,6 +535,7 @@ def list_projects() -> list[dict]:
                 "created_at": plan.get("created_at"),
                 "updated_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
                 "creation_source": project_creation_source(plan),
+                "visibility": project_visibility(plan),  # PUB-01：唯讀標示／匿名過濾用
                 "canvas_has_content": canvas_has_content(plan),
                 "shots": unified_shots,
                 "wb": len(_wb_sessions(plan)),  # 正規化後計數（r2 finding：原始 sessions 可能非 dict）

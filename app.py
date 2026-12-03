@@ -26,6 +26,7 @@ from reach_video.config import DATA, PROJECTS, PROVIDERS, is_comfy, load_routing
 from reach_video.providers import ProviderError
 from reach_video.store import (
     CREATION_SOURCES,
+    VISIBILITIES,
     _safe,
     list_jobs,
     list_projects,
@@ -33,6 +34,7 @@ from reach_video.store import (
     load_project,
     media_dir,
     project_lock,
+    project_visibility,
     save_job,
     save_project,
 )
@@ -119,7 +121,20 @@ def _ws_enforce():
         if principal is not None and principal.workspace_allowlist is not None \
                 and wid not in principal.workspace_allowlist:  # M2-5：token 限縮工作區（I4：404 同非成員）
             raise ws.not_found()
-        ws.authorize(action, wid)
+        if not g.get("user"):
+            # PUB-01：匿名唯讀——gate 僅放行列表（無 pid，由 handler 過濾 public）與
+            # 帶 pid 的讀取路由；此處僅放行 public 專案的 read，其餘一律 404（不洩漏存在）。
+            if action == "read" and "pid" in v and _pid_is_public(v["pid"]):
+                return
+            raise ws.not_found()
+        try:
+            ws.authorize(action, wid)
+        except ws.AuthzError:
+            # PUB-01：非成員唯讀後備——public 專案的 read 動作放行（唯讀檢視；
+            # 寫入副作用由 _user_can_write 擋，write/delete 維持原分流：非成員 404、viewer 403）。
+            if action == "read" and "pid" in v and _pid_is_public(v["pid"]):
+                return
+            raise
     elif policy == "to-project" and "pid" in v:  # §4：來源 read＋目標 write（handler 鎖內重驗）
         wid = _project_ws(v["pid"])
         if wid is None:  # C1：同上，來源未標記 → fail-closed
@@ -155,6 +170,30 @@ def _project_ws(pid) -> str | None:
     except (OSError, ValueError):
         raise ws.not_found()
     return plan.get("workspace_id")
+
+
+def _pid_is_public(pid) -> bool:
+    """PUB-01：pid → 專案是否 public（唯讀檔查，不觸發惰性遷移落盤）。
+
+    fail-closed：pid 不合法／檔案缺損／未標記 workspace_id（C1 未遷移）→ False
+    （一律 404，不洩漏存在）；僅「已遷移＋visibility=public」回 True。
+    """
+    if not isinstance(pid, str):
+        return False
+    try:
+        _safe(pid)
+    except ValueError:
+        return False
+    path = DATA / "projects" / f"{pid}.json"
+    if not path.is_file():
+        return False
+    try:
+        plan = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not plan.get("workspace_id"):
+        return False
+    return project_visibility(plan) == "public"
 
 
 def _ws_target_auth(target_pid: str) -> str | None:
@@ -867,6 +906,14 @@ def _s2_audit(action: str, target: str, detail: dict | None = None) -> None:
 @app.get("/api/projects")
 @ws.requires("project:list", token_scopes=("project:read",))
 def api_projects():
+    # PUB-01：匿名（已登入牆放行的唯讀）只列 public 專案、不附 jobs（jobs 內含
+    # created_by 等內部欄位）；?workspace_id 篩選對匿名無意義，忽略不放大可見範圍。
+    if not iam_http._dev_anonymous() and not g.get("user"):
+        projects = [p for p in list_projects()
+                    if p.get("workspace_id") and project_visibility(p) == "public"]
+        for p in projects:
+            p["role"] = None
+        return jsonify(projects=projects, jobs=[])
     wids = _visible_wids()
     # D46 P2-3（Codex r1）：?workspace_id 篩選——指定本人所屬 workspace 才縮限；
     # 非成員或不存在 → 404（不得回 200 空集合）。dev anon（wids None）照套縮限。
@@ -881,8 +928,15 @@ def api_projects():
     include_jobs = principal is None or "job:read" in (principal.scopes or frozenset())
     if wids is not None:
         # §3：先過濾可見性、後排序截斷；未標記（遷移前）專案在 DB 模式一律不可見（fail-closed）
-        projects = [p for p in projects if p.get("workspace_id") in wids]
+        # PUB-01：其他工作區的 public 專案一併可見（唯讀；role=None 供前端標示）
+        projects = [p for p in projects
+                    if p.get("workspace_id") in wids or project_visibility(p) == "public"]
         jobs = list_jobs(predicate=lambda j: _project_ws_ok(j.get("project_id"), wids)) if include_jobs else []
+        # PUB-01：附請求者對各專案工作區的角色（非成員 public → None＝唯讀標示）
+        if g.get("user"):
+            roles = ws._roles_of(g.user["id"])
+            for p in projects:
+                p["role"] = roles.get(p.get("workspace_id"))
     else:
         jobs = list_jobs() if include_jobs else []
     return jsonify(projects=projects, jobs=jobs)
@@ -1051,7 +1105,32 @@ def api_project_get(pid: str):
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
-    return jsonify(plan=plan, timeline=pipeline.timeline(plan))
+    # PUB-01：can_write 供前端決定是否顯示「公開瀏覽」開關（viewer／非成員／匿名＝唯讀）
+    return jsonify(plan=plan, timeline=pipeline.timeline(plan), can_write=_user_can_write(plan))
+
+
+@app.put("/api/projects/<pid>/visibility")
+@ws.requires("project:write")
+def api_project_visibility(pid: str):
+    """PUB-01：切換專案公開瀏覽（唯讀）。擁有者定義＝對該工作區有 write 權限者
+    （owner/editor；viewer 403、非成員 404、匿名 401）。audit-first（F1）：稽核成功
+    才落盤；值未變不寫不稽核（冪等）。"""
+    body = request.get_json(silent=True) or {}
+    vis = body.get("visibility")
+    if vis not in VISIBILITIES:
+        return jsonify(error="visibility 必須是 private 或 public"), 400
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            raise ws.not_found()
+        _ws_reverify("write", plan)  # 編號13：鎖內重驗（§3.1）
+        old = project_visibility(plan)
+        if old != vis:
+            plan["visibility"] = vis
+            _s2_audit("project_visibility_change", pid, {"from": old, "to": vis})
+            save_project(plan)
+    return jsonify(plan=plan)
 
 
 @app.patch("/api/projects/<pid>/shots/<sid>")
@@ -4420,6 +4499,9 @@ def _ws_authz_error(exc: ws.AuthzError):
 
 
 ws.verify_route_declarations(app)
+
+# PUB-01：把專案可見性檢查注入 iam gate（/studio?pid 匿名唯讀頁用；避免循環匯入）
+iam_http.PUBLIC_PROJECT_CHECK = _pid_is_public
 
 
 if __name__ == "__main__":

@@ -47,7 +47,13 @@ class IamTest(unittest.TestCase):
 
     # --- gate
     def test_anonymous_api_and_page_denied(self):
-        self.assertEqual(self.c.get("/api/projects").status_code, 401)
+        # PUB-01：匿名列表放行（唯讀，僅 public 專案、無角色欄位值）；寫入仍 401
+        r = self.c.get("/api/projects")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(all(p["visibility"] == "public" and p.get("role") is None
+                            for p in r.get_json()["projects"]),
+                        "匿名列表只應含 public 專案且 role=None")
+        self.assertEqual(self.c.post("/api/projects", json={"idea": "x"}, headers=H).status_code, 401)
         r = self.c.get("/studio")
         self.assertEqual(r.status_code, 302)
         self.assertIn("/login", r.headers["Location"])
@@ -97,9 +103,10 @@ class IamTest(unittest.TestCase):
             (projects / "aaaaaaaaaa.json").write_text(
                 json.dumps({"id": "aaaaaaaaaa", "workspace_id": ws_id}), encoding="utf-8")
             with mock.patch.object(appmod, "DATA", Path(tmp)):
+                # PUB-01：匿名 /media/<pid>/<name> 進 gate 唯讀放行，但專案 private
+                # → 404（不洩漏存在、不導 /login；與 handler 404 語義一致）
                 r = self.c.get("/media/aaaaaaaaaa/x.txt")
-                self.assertEqual(r.status_code, 302)
-                self.assertIn("/login", r.headers["Location"])
+                self.assertEqual(r.status_code, 404)
                 self.login(self.c)
                 got = self.c.get("/media/aaaaaaaaaa/x.txt")
                 try:
@@ -224,7 +231,12 @@ class IamTest(unittest.TestCase):
     def test_logout_revokes_session(self):
         self.login(self.c)
         self.assertEqual(self.c.post("/api/auth/logout", headers=H).status_code, 200)
-        self.assertEqual(self.c.get("/api/projects").status_code, 401)
+        # PUB-01：匿名列表放行為 200（唯讀 public、role=None）；session 已撤銷的證據
+        # 改用「寫入 401」——登出前同一 client 寫入是 200/40x 授權層結果，登出後必 401。
+        r = self.c.get("/api/projects")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(all(p.get("role") is None for p in r.get_json()["projects"]))
+        self.assertEqual(self.c.post("/api/projects", json={"idea": "x"}, headers=H).status_code, 401)
 
     # --- S1.1 r7 finding（D23）：登入後重送路徑的伺服器端身分比對（X-Expected-User）
     def _project_count(self, client=None):
@@ -376,15 +388,18 @@ class IamTest(unittest.TestCase):
         self.assertTrue(back.headers["Location"].endswith("/studio?idea=why?"), back.headers["Location"])
 
     def test_login_redirect_preserves_encoded_path_characters(self):
-        """F3-3：路徑中已編碼字元（%23）往返後不得變成 fragment 分隔符（Codex r2 finding 4）。"""
-        r = self.c.get("/media/aaaaaaaaaa/a%23b.png?download=1")
+        """F3-3：路徑中已編碼字元（%23）往返後不得變成 fragment 分隔符（Codex r2 finding 4）。
+
+        PUB-01 起 /media/<pid>/<name> 匿名可進 gate（唯讀 public 檢查）→ 不再保證 302，
+        改以匿名恆 302 的私人頁 /canvas/… 當車輛路徑驗同一件事。"""
+        r = self.c.get("/canvas/a%23b.png?download=1")
         self.assertEqual(r.status_code, 302)
-        self.assertIn("next=/media/aaaaaaaaaa/a%2523b.png%3Fdownload%3D1", r.headers["Location"],
+        self.assertIn("next=/canvas/a%2523b.png%3Fdownload%3D1", r.headers["Location"],
                       r.headers["Location"])
         self.login(self.c)
         back = self.c.get(r.headers["Location"])
         self.assertEqual(back.status_code, 302)
-        self.assertTrue(back.headers["Location"].endswith("/media/aaaaaaaaaa/a%23b.png?download=1"),
+        self.assertTrue(back.headers["Location"].endswith("/canvas/a%23b.png?download=1"),
                         back.headers["Location"])
 
     def test_login_next_encoded_external_host_still_blocked(self):
