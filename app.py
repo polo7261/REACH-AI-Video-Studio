@@ -4356,6 +4356,26 @@ def api_director_turn_apply(dp_id: str, conv_id: str, turn_id: str):
     return jsonify(out)
 
 
+# ------------------------------------------------------------------ SKL-01：S3 分鏡匯入
+@app.post("/api/director/projects/<dp_id>/storyboard-import")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_storyboard_import(dp_id: str):
+    """chaoge-storyboard S3 逐鏡塊／分鏡表 → proposal → apply 流程匯入（SKL-01）。
+
+    body：{"proposal_text"|"proposal", "title"?, "expected_revision"?, "dry_run"?}；
+    dp_id="new" 建新導演專案（個人工作區）。解析失敗 422；revision/內容衝突 409（零寫入）。
+    """
+    body = request.get_json(silent=True) or {}
+    out = svc_director.import_storyboard(
+        _director_principal(), dp_id,
+        proposal_text=body.get("proposal_text"),
+        proposal=body.get("proposal") if isinstance(body.get("proposal"), dict) else None,
+        expected_revision=body.get("expected_revision"),
+        dry_run=bool(body.get("dry_run")),
+        title=str(body.get("title") or ""))
+    return jsonify(out)
+
+
 # ------------------------------------------------------------------ M3：歷史／diff／事實／Skill stale
 @app.get("/api/director/projects/<dp_id>/history/<entity_type>/<entity_id>")
 @ws.requires("director:read", token_scopes=("director:read",))

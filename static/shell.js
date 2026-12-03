@@ -131,6 +131,12 @@
       "dv3.applyTpl": "套用", "dv3.appliedTpl": "範本已套用", "dv3.noTemplates": "尚無範本。",
       "dv3.noWs": "專案未屬於任何 workspace。", "dv3.noVb": "尚無 Visual Bible。",
       "dv3.facts": "事實確認", "dv3.factsHint": "分鏡／角色卡上對 fact 來源按「事實已核實」。",
+      "dv3.importSb": "匯入 S3 分鏡", "dv3.sbTitle": "匯入 S3 分鏡",
+      "dv3.sbLabel": "分鏡文字（S3 逐鏡塊或分鏡表）",
+      "dv3.sbPh": "【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】\\n【場景】…\\n【畫面】…\\n【資產】@人物 @場景",
+      "dv3.sbNeedText": "請先貼上 S3 分鏡文字", "dv3.sbPreview": "解析預覽",
+      "dv3.sbApply": "套用匯入", "dv3.sbPrevIntro": "解析結果（套用前預覽）：",
+      "dv3.sbConflicts": "衝突", "dv3.sbDone": "已匯入", "dv3.sbEmpty": "沒有解析到任何鏡頭",
     },
     "zh-Hans": {
       "nav.home": "首页", "nav.projects": "项目", "nav.assets": "素材库", "nav.skills": "Skill 库", "nav.create": "创作",
@@ -262,6 +268,12 @@
       "dv3.applyTpl": "套用", "dv3.appliedTpl": "范本已套用", "dv3.noTemplates": "尚无范本。",
       "dv3.noWs": "项目未属于任何 workspace。", "dv3.noVb": "尚无 Visual Bible。",
       "dv3.facts": "事实确认", "dv3.factsHint": "分镜／角色卡上对 fact 来源按「事实已核实」。",
+      "dv3.importSb": "导入 S3 分镜", "dv3.sbTitle": "导入 S3 分镜",
+      "dv3.sbLabel": "分镜文字（S3 逐镜块或分镜表）",
+      "dv3.sbPh": "【镜头 1-01｜3.5s｜近景｜平视·缓慢推进】\\n【场景】…\\n【画面】…\\n【资产】@人物 @场景",
+      "dv3.sbNeedText": "请先贴上 S3 分镜文字", "dv3.sbPreview": "解析预览",
+      "dv3.sbApply": "套用导入", "dv3.sbPrevIntro": "解析结果（套用前预览）：",
+      "dv3.sbConflicts": "冲突", "dv3.sbDone": "已导入", "dv3.sbEmpty": "没有解析到任何镜头",
     },
     en: {
       "nav.home": "Home", "nav.projects": "Projects", "nav.assets": "Assets", "nav.skills": "Skills", "nav.create": "Create",
@@ -394,6 +406,12 @@
       "dv3.applyTpl": "Apply", "dv3.appliedTpl": "Template applied", "dv3.noTemplates": "No templates yet.",
       "dv3.noWs": "This project has no workspace.", "dv3.noVb": "No Visual Bible yet.",
       "dv3.facts": "Fact confirmation", "dv3.factsHint": "On shot/character cards, press “Fact verified” for fact-sourced items.",
+      "dv3.importSb": "Import S3 storyboard", "dv3.sbTitle": "Import S3 storyboard",
+      "dv3.sbLabel": "Storyboard text (S3 shot blocks or table)",
+      "dv3.sbPh": "【Shot 1-01|3.5s|Close-up|Eye level·Slow push in】\\n【Scene】…\\n【Action】…\\n【Assets】@character @scene",
+      "dv3.sbNeedText": "Paste S3 storyboard text first", "dv3.sbPreview": "Preview parse",
+      "dv3.sbApply": "Apply import", "dv3.sbPrevIntro": "Parsed result (preview before apply):",
+      "dv3.sbConflicts": "Conflicts", "dv3.sbDone": "Imported", "dv3.sbEmpty": "No shots parsed",
     },
   };
   const store = {

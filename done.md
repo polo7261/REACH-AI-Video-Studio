@@ -104,3 +104,58 @@ IdempotencyTest::test_failed_takeover_concurrent_one_project——並發時序 f
 test_pub01_public_browse.py＋test_tokens_iam.py＋test_iam.py：95 passed
 test_m1_package.py 全檔：52 passed
 ```
+
+---
+
+# SKL-01：外部 skill「chaoge-storyboard」納入 Skill 庫＋S3 分鏡匯入 M3 導演 — done.md
+
+2026-12-03。分支 `feat/skl-01-chaoge-storyboard`（自 main@9db8eed）。範圍：skill 庫檔案、scripts 模組化、S3→M3 proposal 轉換器與匯入（REST＋UI 入口）；不 push、不 merge。
+
+## 來源與去向（對照表）
+
+| 來源（`~/Downloads/AI 制作/…/相关Skill/chaoge-storyboard`） | 去向 |
+|---|---|
+| `SKILL.md`（frontmatter name/description/metadata author=超级AI客 v1.1.0） | `skill/短劇漫劇/chaoge-storyboard/SKILL.md`（繁中化＋「本環境接線」註記，沿 `ai-short-drama-flow` 的本環境適配慣例）＋ `SKILL.zh-Hans.md`（簡中，僅接線路徑修正，其餘保真） |
+| `references/workflow.md` | 頂層 `workflow.md`（tc）＋ `workflow.zh-Hans.md`（sc） |
+| `references/storyboard-schema.md` | 頂層 `storyboard-schema.md`（tc）＋ sc 版 |
+| `references/quality-control.md` | 頂層 `quality-control.md`（tc）＋ sc 版 |
+| `scripts/analyze_source.py` | `reach_video/services/chaoge_tools.py::analyze/classify`（邏輯原樣、純計算、無 I/O）＋單元測試 |
+| `scripts/estimate_timeline.py` | 同模組 `estimate/estimate_shot`；**加法**：>8s 拆鏡告警（`should_split`／`summary.long_shots`／`summary.warnings`；=8s 不告警）＋單元測試 |
+| `agents/openai.yaml` | `meta.json`（`cn_tc`＝超哥分鏡劇本、`desc_tc`、`default_prompt`、`author`、`version`="1.1.0"、`allow_implicit_invocation` 註記保留） |
+
+- REACH Skill 庫格式約束（`app.py:360-486`）：掃描必須 `meta.json`、slug `[a-z0-9\-]+`、extras＝頂層非 SKILL*.md（`lang=tc|sc|en` 退回）→ 參考資料放頂層 md，無 `references/` 子目錄先例。
+- 繁中化：OpenCC `s2twp`＋影視用語補刀（橫屏→橫式、豎屏→直式）；簡中版保留原文。
+- 分類掛 `短劇漫劇`（`分鏡前期` 為備選——待裁決）。
+
+## 匯入接線（S3 → M3 directorv3）
+
+- 轉換器 `reach_video/services/storyboard_import.py`（純函式）：
+  - 雙格式：S3 逐鏡塊（`【鏡頭 1-01｜3.5s｜近景｜平視·緩慢推進】`＋`【場景】【畫面】【表演】【台詞/VO】【聲音】【銜接】【資產】`；簡繁欄位名同收）與分鏡表（markdown 表，表頭欄位模糊對位；`人物/场景资产` 欄先於 `场景` 判定）。
+  - id 預簽（`sh_/chr_/scn_`＋12hex，符合 production-package pattern）；跨鏡同名資產共用同 id → shot 的 `character_ids[]`／`scene_id` 落到同批建立的角色／場景實體（名稱去重、不重複建立）。
+  - `LOCK`（行尾／獨立欄／`🔒`）→ `camera.locked=true`＋描述前綴`【LOCK】`（接力版契約：技術欄位僅建議、LOCK 不被靜默改寫——導演側重構責任既有 M3 流程）。
+  - 時長 → 有理數字串（3.5s → `"7/2"`，`Fraction`，≤32 字元）；`【場景】地點 - 時段` → scene `location`/`time_of_day`；內容簡→繁（OpenCC；未安裝時原樣、不視為錯誤）。
+  - 無結構可解析 → `StoryboardParseError`（服務層轉 422 `invalid_storyboard`）。
+- 服務層 `director.import_storyboard()`（`director.py`）：
+  - dp_id="new" → 建新導演專案（個人工作區；dry_run 預覽**不**建專案）；既有專案需 `expected_revision`（缺 400、不符 409，同 package 匯入慣例）。
+  - 套用與 chat apply 共用原語：抽出 `_apply_proposal_entities()`（apply_proposal 重構呼叫，行為不變）；schema 驗證 422（`_validate_proposal_blocks`）、衝突 409 零寫入（`_import_entity_conflicts`：提案自帶 entity `revision`＝base，不符即 `revision_conflict`；無帶 revision 以鎖內現值為 base——無競態窗）、逐實體 `_push_history` 快照（可 restore：既有 entity_history/diff）、原子 save。
+  - 順序（I4）：既有專案**授權先於解析**——非成員 404，不得先 422（矩陣實測回歸抓到後修正）。
+  - 收據記 `dp["import_receipts"]`（package 匯入同欄位；`source: "chaoge_storyboard"`）。
+- REST：`POST /api/director/projects/<dp_id>/storyboard-import`，政策 `director:write`（`app.py`）；body `{"proposal_text"|"proposal", "title"?, "expected_revision"?, "dry_run"?}`。
+- UI（`templates/director3.html`＋`static/director3.js`）：列表頁與工作區側欄各一「匯入 S3 分鏡」→ 對話框貼文 →「解析預覽」（dry_run：計數＋衝突）→「套用匯入」→ 新專案跳轉／既有專案刷新；409 以 toast 顯示訊息。i18n 三語（`shell.js` dv3.importSb/dv3.sb*）。
+- MCP 入口（盤點）：既有 `director_import_package`／`director_import_markdown`（reach_mcp/server.py:143-169）走 package 路徑；本 proposal-apply 路徑僅 REST＋UI——MCP 工具未加（待裁決）。
+
+## 測試證據（紅燈先行；隔離 DB `reach_iam_test@127.0.0.1:55440`）
+
+- 新增：`tests/test_skl01_chaoge_tools.py`（13 案：五級門禁邊界 2999/3000/12001/20001/50001、章節門禁、有效字元統計、max 不相加、0.1s 進位、轉場加總、>8s 告警、參數驗證）、`tests/test_skl01_storyboard_import.py`（14 案：雙格式解析、LOCK、資產對應去重、id pattern、schema 驗證、新專案/既有專案/expected_revision 409 零寫入/實體衝突 409 零寫入/history restore/dry_run/422/非成員 404/REST 路由）、`tests/test_skl01_skill_entry.py`（7 案：_skill_dirs 掃描、meta.json 欄位、frontmatter、繁中化抽查無殘留簡體、sc 版與三支參考檔、extras 形狀）。
+- 矩陣：`test_authz_matrix.py` 補路由 body fixture（最小合法逐鏡塊；B/A 2xx 成功分支、C 403、D 404）與路由總數 pin 139→140（M3 17→18 條）。
+- 全量：`python -W error -m unittest discover -s tests`（隔離 DB）→ **Ran 588 tests, OK (skipped=2)**。
+- pytest 全量（同 DB）：`577 passed, 2 skipped, 16 subtests`；`-W error` 下 9 档 `PytestUnraisableExceptionWarning`（mcp_stdio×3、m2c_oauth×2、cli_optional×2、m1_rest dry_run×1、authz_matrix×1）——**HEAD 基線（main worktree、無本變更）同樣重現**，屬 anyio/檔案 finalizer GC 時序 flaky，非本變更引入。
+- UI 實測（worktree dev server :35351，DIRECTOR_V3=true）：/director 列表與工作區按鈕 → 貼入 S3 逐鏡塊 → 預覽「角色 × 1 · 場景 × 1 · 分鏡 × 2」→ 套用 → 分鏡頁顯示兩鏡（`7/2`、`4/1`、LOCK 前綴、提示詞=畫面＋表演）、rev 1→2。修復過程中抓到 UI bug：dialog 外層 onOk 停用按鈕後預覽換手不恢復 → 已修（`okBtn.disabled = false`）。
+
+## 待裁決
+
+1. 分類掛 `短劇漫劇`（現行）或 `分鏡前期`。
+2. `allow_implicit_invocation`（openai.yaml）REACH 無對應欄位——REACH skill 本就經設定隱式注入 director chat prompt；值保留於 meta.json 僅作來源註記。
+3. 匯入收據記 `dp["import_receipts"]`，不建合成對話 turn（避免污染對話列表）；restore 走同套 history 快照（entity_history/entity_diff＋PUT 覆寫）。若 UI 需要「匯入歷史」操作區，另案。
+4. MCP 未加 proposal 匯入工具（既有 `director_import_package` 為 package 路徑）；需要時得以 `import_storyboard` 直加。
+5. 繁中化取 OpenCC `s2twp` 直轉＋少量影視用語補刀（橫式/直式）；「中视频→中影片」等直轄結果未逐一潤飾。
