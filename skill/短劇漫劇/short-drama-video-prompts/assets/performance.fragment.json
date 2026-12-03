@@ -1,0 +1,38 @@
+{
+  "performance_arcs": [
+    {
+      "actor_ref": {
+        "src": "characters",
+        "record_id": "CHAR-<id>"
+      },
+      "trigger_ref": {
+        "src": "screenplay-index",
+        "record_id": "BLK-<EP>-<SC>-<kind><nn>"
+      },
+      "agenda": "<本鏡需要讀出的當前策略；無增益時刪除>",
+      "receive": "<角色怎樣接收觸發；無內在處理時刪除>",
+      "mask": "<確有掩飾時才保留>",
+      "visible_leak": "<當前景別可讀的目光/尾音/手部/距離信號；沒有則刪除>",
+      "choice": "<說、做或刻意不做的方向性選擇>",
+      "landing": "<選擇怎樣落到 accepted end>"
+    }
+  ],
+  "attention_handoffs": [
+    {
+      "from_ref": {
+        "src": "<注意歸屬方產物的 sources key>",
+        "record_id": "<exact-attention-owner-record-id>"
+      },
+      "trigger_ref": {
+        "src": "screenplay-index",
+        "record_id": "BLK-<EP>-<SC>-<kind><nn>"
+      },
+      "to_ref": {
+        "src": "<注意歸屬方產物的 sources key>",
+        "record_id": "<exact-attention-owner-record-id>"
+      },
+      "signal": "<使注意轉移的可見或可聽信號>",
+      "readability": "<當前景別、遮擋和聲源為何讀得到>"
+    }
+  ]
+}

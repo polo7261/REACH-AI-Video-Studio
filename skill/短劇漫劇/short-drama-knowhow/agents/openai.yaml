@@ -1,0 +1,6 @@
+interface:
+  display_name: "短劇 Know-how 學習"
+  short_description: "從授權文本項目中學習、驗證並晉升可公開的短劇創作知識"
+  default_prompt: "使用 $short-drama-knowhow 從維護者提供的只讀文本源中提煉、盲測並審查可公開的短劇 know-how。"
+policy:
+  allow_implicit_invocation: false

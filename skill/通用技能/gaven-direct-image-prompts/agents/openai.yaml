@@ -1,0 +1,6 @@
+interface:
+  display_name: "Gaven 圖像提示詞導演"
+  short_description: "生成規範中文文生圖提示詞，支援導演語言、攝影與膠片畫風"
+  default_prompt: "使用 $gaven-direct-image-prompts，把我的畫面描述轉換為一條規範中文提示詞，並按需選擇導演語言或膠片畫風。"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇分鏡"
+  short_description: "把劇本與資產拆成完整coverage、有動機鏡頭和凍結關鍵幀"
+  default_prompt: "使用 $short-drama-storyboard 把已接受劇本和資產拆成有動機的鏡頭與凍結關鍵幀提示詞。"

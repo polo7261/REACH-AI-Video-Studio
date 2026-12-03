@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇生產"
+  short_description: "確認後安全執行圖片、影片和語音生產任務，並保留可審計執行記錄"
+  default_prompt: "Use $short-drama-produce to preview a bounded media job, request explicit confirmation, then execute it safely."

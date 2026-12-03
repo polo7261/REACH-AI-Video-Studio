@@ -1,0 +1,11 @@
+{
+ "cn_tc": "短劇分鏡與凍結關鍵幀",
+ "cn_sc": "短剧分镜与冻结关键帧",
+ "desc_tc": "把中文短劇劇本和視覺設定寫成有戲劇職責、連續性邊界與凍結關鍵幀提示詞的分鏡 Markdown。",
+ "desc_sc": "把中文短剧剧本和视觉设定写成有戏剧职责、连续性边界与冻结关键帧提示词的分镜 Markdown。",
+ "desc_en": "",
+ "version": "1.0.0",
+ "source": "Skills 整理版 2026-12-04（工單 SKL-03 匯入）",
+ "license": "MIT",
+ "content_access": "all"
+}

@@ -1,0 +1,12 @@
+{
+  "revision_lineage": {
+    "change": "split | merge | restore",
+    "predecessor_shot_ids": [
+      "SHOT-<same-file-prior-id>"
+    ],
+    "retired_shot_ids": [
+      "SHOT-<same-file-retired-id>"
+    ],
+    "reason": "<導演職責怎樣被拆開、合併或恢復>"
+  }
+}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Movie Development Skill"
+  short_description: "電影劇本開發、診斷、改寫、對白與經典案例機制檢索"
+  default_prompt: "Use $movie-development-skill to diagnose and improve this film premise, outline, scene, or dialogue."
+
+policy:
+  allow_implicit_invocation: true

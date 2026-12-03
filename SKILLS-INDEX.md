@@ -2,6 +2,8 @@
 
 共 257 個 skill。初版 112 個下載於 2026-11-25（來源平台 skill 頁，對話轉生型經 Agent 技能管理複製取出）；2026-11-25 經來源平台 API 同步擴充至 257 個，依官方標籤＋內容關鍵字歸入 `skill/<分類>/`。此表僅列初版 112 個。
 
+2026-12-04（SKL-03）自「Skills 整理版」匯入 38 個：16 個 MIT／Apache 開源（全文開放），22 個未標示授權（SKL-02 受限：僅管理員可看全文，成員只能在平台內選用）。未匯入：`short-writing-skill`（內含加密完整劇本庫）、`canghe-douyin-downloader`（去浮水印下載工具）；`chaoge-storyboard`、`topdown-blocking` 已存在。
+
 | Skill | 分類 | 版本 | SKILL.md | 附屬檔 | 資料夾 |
 |---|---|---|---|---|---|
 | 活人感女装带货视频生成 | 電商帶貨 | 1.0.2 | 42,582 B | — | `skill/電商帶貨/fashion-commerce-video-workflow` |

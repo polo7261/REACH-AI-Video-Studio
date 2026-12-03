@@ -1,0 +1,4 @@
+interface:
+  display_name: "牛來風格圖片生成"
+  short_description: "把實拍或電影畫面轉換為《牛來》式粗糲低模 3D 動畫畫面"
+  default_prompt: "Use $rn-niulai-style-image to transform this image into a deliberately rough, low-budget 3D scene matching the observed Niulai film-frame visual grammar."

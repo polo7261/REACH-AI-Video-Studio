@@ -1,0 +1,4 @@
+interface:
+  display_name: "長篇原著分析"
+  short_description: "把長篇小說拆成章節索引、劇情單元與可改編的分集候選清單"
+  default_prompt: "使用 $short-drama-novel-analyze 先給這本小說做改編價值快評，再決定要不要全量拆解。"

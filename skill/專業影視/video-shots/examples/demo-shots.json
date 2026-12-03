@@ -1,0 +1,1105 @@
+{
+  "source": "demo-video.mp4",
+  "title": "啥是AI",
+  "lang": "zh",
+  "meta": {
+    "durationSeconds": 202.9,
+    "fps": 30,
+    "width": 1680,
+    "height": 720,
+    "aspect": "7:3",
+    "codec": "h264",
+    "hasAudio": true
+  },
+  "params": {
+    "sceneThreshold": 0.15,
+    "minShotSeconds": 0.3
+  },
+  "seedCuts": [
+    0.9,
+    1.23,
+    1.4,
+    2.97,
+    7.13,
+    10.77,
+    19.27,
+    21.77,
+    33.57,
+    37.33,
+    45.63,
+    45.97,
+    46.03,
+    46.13,
+    46.2,
+    46.73,
+    48.2,
+    48.9,
+    50.37,
+    50.8,
+    51.63,
+    57.7,
+    59.6,
+    61.67,
+    69.03,
+    72.77,
+    75.93,
+    79.43,
+    83.23,
+    90.7,
+    92.33,
+    100.8,
+    105.3,
+    108.37,
+    114.03,
+    116.73,
+    121.13,
+    130.07,
+    135.1,
+    142.17,
+    145.57,
+    148.07,
+    156.47,
+    172.53,
+    176.33,
+    180.63
+  ],
+  "manualCuts": [
+    63.5,
+    127.37,
+    133.83,
+    183.23,
+    186.07,
+    190.33,
+    193.3,
+    195.87,
+    198,
+    199.73
+  ],
+  "cast": [
+    {
+      "id": "P1",
+      "name": "老太太",
+      "note": "主角，兒子在城裏的農村母親"
+    },
+    {
+      "id": "P2",
+      "name": "老中醫",
+      "note": "村裏藥鋪坐堂"
+    },
+    {
+      "id": "P3",
+      "name": "屠夫",
+      "note": "雪地肉攤"
+    },
+    {
+      "id": "P4",
+      "name": "神婆",
+      "note": "燭臺八卦圖前算命"
+    },
+    {
+      "id": "P5",
+      "name": "村裏男人",
+      "note": "幫老太太看手機的中年男人"
+    },
+    {
+      "id": "P6",
+      "name": "兒子",
+      "note": "城裏戴眼鏡的年輕人，雙屏電腦前"
+    }
+  ],
+  "shots": [
+    {
+      "id": "S01",
+      "start": 0,
+      "end": 0.9,
+      "seconds": 0.9,
+      "motion": 27.8,
+      "size": "wide",
+      "category": "subject",
+      "camera": "tracking",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "土屋門洞逆光，老太太扶着門框往外衝，門板和竈臺在前景糊成虛影",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "hook",
+      "rhythmNote": "0.9 秒的背影狂奔，連臉都不給——先讓人問她要去哪"
+    },
+    {
+      "id": "S02",
+      "start": 0.9,
+      "end": 1.23,
+      "seconds": 0.33,
+      "motion": 39.9,
+      "size": "wide",
+      "category": "subject",
+      "camera": "tracking",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "雪坡土路上老太太弓背小跑，鏡頭貼在她側後方跟着，人和雪面都拖出動態模糊",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "hook",
+      "rhythmNote": "雪地裏弓背小跑，動勢頂滿，問題從「去哪」變成「出什麼事了」"
+    },
+    {
+      "id": "S03",
+      "start": 1.23,
+      "end": 2.97,
+      "seconds": 1.74,
+      "motion": 15.5,
+      "size": "wide",
+      "category": "establishing",
+      "camera": "tracking",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1",
+        "P2"
+      ],
+      "frame": "藥鋪內景，老太太背對鏡頭跑向櫃檯，櫃檯後老中醫低頭寫方，左側爐上水壺冒白汽",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "setup",
+      "rhythmNote": "衝進藥鋪，交代她奔的是哪兒、要找的是誰"
+    },
+    {
+      "id": "S04",
+      "start": 2.97,
+      "end": 7.13,
+      "seconds": 4.16,
+      "motion": 2.2,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1",
+        "P2"
+      ],
+      "frame": "越過老中醫的肩頭拍老太太，她雙手撐在櫃檯上探身往前說話，身後是結霜的木窗",
+      "onscreenText": "",
+      "audio": "老太太：老李，給我拿最猛的藥。我兒子在城裏染上 AI 了",
+      "rhythm": "hook",
+      "rhythmNote": "「我兒子在城裏染上 AI 了」——荒誕前提砸出來，整條片子的鉤子是這句臺詞"
+    },
+    {
+      "id": "S05",
+      "start": 7.13,
+      "end": 10.77,
+      "seconds": 3.64,
+      "motion": 2.1,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P2"
+      ],
+      "frame": "老中醫坐在中藥櫃前，鋼筆停在處方紙上，抬眼從眼鏡上方看過來",
+      "onscreenText": "",
+      "audio": "老中醫：咳？還是癌？",
+      "rhythm": "beat",
+      "rhythmNote": "老中醫一句「咳？還是癌？」把誤會坐實，觀衆開始等下一句"
+    },
+    {
+      "id": "S06",
+      "start": 10.77,
+      "end": 19.27,
+      "seconds": 8.5,
+      "motion": 1.1,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太伏在櫃檯邊上，一隻手按着檯面，嘴張着還在往下說，窗外是雪地反光",
+      "onscreenText": "",
+      "audio": "老太太：他說天天餵它。／旁白：事情的起因，來自我的一通電話",
+      "rhythm": "setup",
+      "rhythmNote": "她接着說「天天餵它」，旁白把片子轉向一通電話，交代回溯"
+    },
+    {
+      "id": "S07",
+      "start": 19.27,
+      "end": 21.77,
+      "seconds": 2.5,
+      "motion": 8.55,
+      "size": "wide",
+      "category": "establishing",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "黑白畫面，村口空地上老太太舉斧劈柴，左上角壓着時間字幕",
+      "onscreenText": "十分鐘前",
+      "audio": "",
+      "rhythm": "setup",
+      "rhythmNote": "黑白加「十分鐘前」字幕，明說這是倒回去的十分鐘"
+    },
+    {
+      "id": "S08",
+      "start": 21.77,
+      "end": 33.57,
+      "seconds": 11.8,
+      "motion": 4.7,
+      "size": "medium",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "黑白畫面，老太太站在斷牆和雪地之間，手機貼着耳朵笑，肩上還扛着剛纔的柴",
+      "onscreenText": "",
+      "audio": "兒子（電話）：媽，最近換了新工作……我最近可忙",
+      "rhythm": "setup",
+      "rhythmNote": "電話裏兒子說換了新工作、最近忙——誤會的種子埋在這句敷衍裏"
+    },
+    {
+      "id": "S09",
+      "start": 33.57,
+      "end": 37.33,
+      "seconds": 3.76,
+      "motion": 1.6,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1",
+        "P2"
+      ],
+      "frame": "老太太側臉對着櫃檯，眉頭擰着，前景是老中醫虛化的手臂",
+      "onscreenText": "",
+      "audio": "老太太：你說俺兒子要是治不好，可咋辦呢",
+      "rhythm": "build",
+      "rhythmNote": "回到藥鋪，問題從「什麼病」升級成「治不好可咋辦」"
+    },
+    {
+      "id": "S10",
+      "start": 37.33,
+      "end": 45.63,
+      "seconds": 8.3,
+      "motion": 1.7,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P2"
+      ],
+      "frame": "老中醫摘下眼鏡停在半空，嘴角下撇，背景是磚牆上剝落的藍漆",
+      "onscreenText": "",
+      "audio": "老中醫：那到底啥是 AI 啊",
+      "rhythm": "build",
+      "rhythmNote": "老中醫反問「到底啥是 AI」，全片的核心問題第一次被問出口"
+    },
+    {
+      "id": "S11",
+      "start": 45.63,
+      "end": 45.97,
+      "seconds": 0.34,
+      "motion": 53.7,
+      "size": "wide",
+      "category": "subject",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P3"
+      ],
+      "frame": "雪後山村的露天肉攤，屠夫站在木架前把砍刀高高揚起，身後是灰白山坡和平房",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "build",
+      "rhythmNote": "換到雪地肉攤，她開始挨個人問，場景從室內推到山坡"
+    },
+    {
+      "id": "S12",
+      "start": 45.97,
+      "end": 46.73,
+      "seconds": 0.76,
+      "motion": 6.4,
+      "size": "close",
+      "category": "insert",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "案板上整扇豬肉被刀背壓住，刀刃切進肥膘，肉面彈了一下",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "beat",
+      "rhythmNote": "砍刀切進肥膘，肉面彈了一下——一記實音把節奏砸實"
+    },
+    {
+      "id": "S13",
+      "start": 46.73,
+      "end": 48.2,
+      "seconds": 1.47,
+      "motion": 3.4,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太站在掛滿豬肉的架子中間，兩側的肉塊把她框在中央",
+      "onscreenText": "",
+      "audio": "老太太：沒身子",
+      "rhythm": "build",
+      "rhythmNote": "她轉述兒子的話「沒身子」，線索加一條"
+    },
+    {
+      "id": "S14",
+      "start": 48.2,
+      "end": 48.9,
+      "seconds": 0.7,
+      "motion": 7.1,
+      "size": "medium-wide",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P3"
+      ],
+      "frame": "屠夫隔着肉架把刀舉過頭頂，嘴裏還在應話，遠處是雪山輪廓",
+      "onscreenText": "",
+      "audio": "屠夫：天天喂",
+      "rhythm": "beat",
+      "rhythmNote": "屠夫舉着刀接話「天天喂」，荒誕在不同人嘴裏滾雪球"
+    },
+    {
+      "id": "S15",
+      "start": 48.9,
+      "end": 50.37,
+      "seconds": 1.47,
+      "motion": 2.7,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太仰起下巴追問，視線越過鏡頭看向畫外的屠夫，身後的肉塊輕輕晃",
+      "onscreenText": "",
+      "audio": "老太太：還能替人幹活",
+      "rhythm": "build",
+      "rhythmNote": "「還能替人幹活」，傳聞又長一截"
+    },
+    {
+      "id": "S16",
+      "start": 50.37,
+      "end": 50.8,
+      "seconds": 0.43,
+      "motion": 33.9,
+      "size": "close",
+      "category": "insert",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "圓木墩上一根帶血的豬骨，砍刀從畫面右側劈下來釘在骨頭旁邊",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "beat",
+      "rhythmNote": "砍刀劈在帶血的骨頭旁，聲音和畫面一起砸下來"
+    },
+    {
+      "id": "S17",
+      "start": 50.8,
+      "end": 51.63,
+      "seconds": 0.83,
+      "motion": 5.6,
+      "size": "medium-close",
+      "category": "reaction",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太在同一機位上抿住嘴點頭，眼睛往下瞟，沒再說話",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "breath",
+      "rhythmNote": "她抿嘴點頭不出聲，讓剛纔那串傳聞落地"
+    },
+    {
+      "id": "S18",
+      "start": 51.63,
+      "end": 57.7,
+      "seconds": 6.07,
+      "motion": 0.4,
+      "size": "medium",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P3"
+      ],
+      "frame": "屠夫把刀尖朝鏡頭點了兩下，圍裙上全是血污，身後山坡上是成排的平房",
+      "onscreenText": "",
+      "audio": "屠夫：你得找人看看",
+      "rhythm": "turn",
+      "rhythmNote": "屠夫刀尖一點「你得找人看看」，把她推去求神——路線在這兒拐彎"
+    },
+    {
+      "id": "S19",
+      "start": 57.7,
+      "end": 59.6,
+      "seconds": 1.9,
+      "motion": 1,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P4"
+      ],
+      "frame": "神婆坐在昏暗屋裏，背後牆上掛着陰陽八卦圖，畫面左下角一支紅燭",
+      "onscreenText": "",
+      "audio": "神婆：你兒子說那玩意叫啥",
+      "rhythm": "build",
+      "rhythmNote": "神婆開口問「那玩意叫啥」，問題被轉了個方向"
+    },
+    {
+      "id": "S20",
+      "start": 59.6,
+      "end": 61.67,
+      "seconds": 2.07,
+      "motion": 0.9,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太在斜射的光柱裏側坐着，空氣裏全是浮塵，臉只被照亮一半",
+      "onscreenText": "",
+      "audio": "老太太：說是叫啥……哎",
+      "rhythm": "build",
+      "rhythmNote": "光柱裏她答不上來——她自己也不知道 AI 是什麼"
+    },
+    {
+      "id": "S21",
+      "start": 61.67,
+      "end": 63.5,
+      "seconds": 1.83,
+      "motion": 8.3,
+      "size": "close",
+      "category": "insert",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P4"
+      ],
+      "frame": "燭臺邊的舊書和放大鏡，神婆枯瘦的手按在紙面上一寸寸往前推",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "beat",
+      "rhythmNote": "枯瘦的手在書頁上一寸寸往前推，儀式把懸疑拉滿"
+    },
+    {
+      "id": "S22",
+      "start": 63.5,
+      "end": 69.03,
+      "seconds": 5.53,
+      "motion": 3.1,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P4"
+      ],
+      "frame": "神婆在燭火後抬起臉，眼白外翻，嘴張開停在半路",
+      "onscreenText": "",
+      "audio": "神婆：挨啊……這是被纏上了",
+      "rhythm": "turn",
+      "rhythmNote": "神婆一句「這是被纏上了」，荒誕被推到頂點"
+    },
+    {
+      "id": "S23",
+      "start": 69.03,
+      "end": 72.77,
+      "seconds": 3.74,
+      "motion": 4.1,
+      "size": "medium-close",
+      "category": "reaction",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太雙手撐在桌沿上整個人往前撲，眼睛瞪圓，額頭青筋鼓出來",
+      "onscreenText": "",
+      "audio": "老太太：啥？這可咋辦啊",
+      "rhythm": "payoff",
+      "rhythmNote": "她整個人撲上桌瞪着眼喊「這可咋辦啊」，前面攢的誤會在這兒炸開"
+    },
+    {
+      "id": "S24",
+      "start": 72.77,
+      "end": 75.93,
+      "seconds": 3.16,
+      "motion": 7.25,
+      "size": "wide",
+      "category": "subject",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "冬天的田埂小路上老太太獨自站着，手裏捏着一張折過的紙條，遠處是光禿的樹和電線杆",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "breath",
+      "rhythmNote": "田埂上她獨自捏着紙條，給剛纔那記爆發留一口氣"
+    },
+    {
+      "id": "S25",
+      "start": 75.93,
+      "end": 79.43,
+      "seconds": 3.5,
+      "motion": 0.2,
+      "size": "medium",
+      "category": "establishing",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P5"
+      ],
+      "frame": "農家堂屋裏，男人斜坐在方桌後面低頭刷手機，窗臺上擺着一隻老式檯燈和一臺舊秤",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "setup",
+      "rhythmNote": "換場到堂屋，男人低頭刷手機，新的信息源出現"
+    },
+    {
+      "id": "S26",
+      "start": 79.43,
+      "end": 83.23,
+      "seconds": 3.8,
+      "motion": 4.7,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太貼着糊滿舊報紙的木窗往外看，窗玻璃上結着厚霜",
+      "onscreenText": "",
+      "audio": "旁白：他剛剛用 AI 提示詞生成了一個身價過億的美女",
+      "rhythm": "build",
+      "rhythmNote": "旁白「他剛用 AI 生成了一個身價過億的美女」，傳聞再歪一層"
+    },
+    {
+      "id": "S27",
+      "start": 83.23,
+      "end": 90.7,
+      "seconds": 7.47,
+      "motion": 3.4,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1",
+        "P5"
+      ],
+      "frame": "老太太和男人湊在一部手機兩側，兩張臉擠進同一個畫面，手機屏幕的光打在下巴上",
+      "onscreenText": "",
+      "audio": "村裏男人：啊，人工智能嘛",
+      "rhythm": "build",
+      "rhythmNote": "兩張臉擠在一部手機兩側，她第一次真的看見 AI"
+    },
+    {
+      "id": "S28",
+      "start": 90.7,
+      "end": 92.33,
+      "seconds": 1.63,
+      "motion": 5.1,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太把手機舉到鏡頭前，屏幕正對觀衆，她的臉退到手機後面半明半暗",
+      "onscreenText": "",
+      "audio": "老太太：它靠啥活着呀",
+      "rhythm": "build",
+      "rhythmNote": "她把手機懟到鏡頭前問「它靠啥活着呀」，問題還是回到喫喝"
+    },
+    {
+      "id": "S29",
+      "start": 92.33,
+      "end": 100.8,
+      "seconds": 8.47,
+      "motion": 1.4,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P5"
+      ],
+      "frame": "男人站在斑駁的土牆前抬頭答話，棉襖領子立着，牆面的石灰大片脫落",
+      "onscreenText": "",
+      "audio": "村裏男人：靠……靠算唄。他就給你畫出來",
+      "rhythm": "build",
+      "rhythmNote": "男人答「靠算唄，他就給你畫出來」，答案給得越多她越糊塗"
+    },
+    {
+      "id": "S30",
+      "start": 100.8,
+      "end": 105.3,
+      "seconds": 4.5,
+      "motion": 1.9,
+      "size": "medium-close",
+      "category": "reaction",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太側對鏡頭盯着手邊的手機，屏幕的冷光只照亮她鼻樑一側",
+      "onscreenText": "",
+      "audio": "村裏男人（畫外）：他啥都能造",
+      "rhythm": "breath",
+      "rhythmNote": "她盯着手機不說話，冷光只照亮鼻樑一側，信息在這一鏡沉下去"
+    },
+    {
+      "id": "S31",
+      "start": 105.3,
+      "end": 108.37,
+      "seconds": 3.07,
+      "motion": 9,
+      "size": "extreme-close",
+      "category": "insert",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "手寫拼音表上一根粗糙的手指壓着字母，指甲縫裏有泥，紙面起了毛邊",
+      "onscreenText": "d a i",
+      "audio": "",
+      "rhythm": "beat",
+      "rhythmNote": "沾泥的粗手指壓在手寫拼音表上——她不再問人，開始自己學"
+    },
+    {
+      "id": "S32",
+      "start": 108.37,
+      "end": 114.03,
+      "seconds": 5.66,
+      "motion": 0.5,
+      "size": "wide",
+      "category": "establishing",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "土屋裏一束光從破瓦縫打下來，老太太的身影縮在光柱邊緣，屋裏堆着柴草",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "setup",
+      "rhythmNote": "破瓦縫漏下的光柱裏她縮成一小團，交代她一個人的處境"
+    },
+    {
+      "id": "S33",
+      "start": 114.03,
+      "end": 116.73,
+      "seconds": 2.7,
+      "motion": 0.5,
+      "size": "medium-close",
+      "category": "insert",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "老太太伏在一臺泛黃的舊鍵盤上，手指懸在按鍵上方不敢落下",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "build",
+      "rhythmNote": "她伏在泛黃的舊鍵盤上，手指懸着不敢落下"
+    },
+    {
+      "id": "S34",
+      "start": 116.73,
+      "end": 121.13,
+      "seconds": 4.4,
+      "motion": 14.4,
+      "size": "wide",
+      "category": "subject",
+      "camera": "push-in",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "夜裏的小賣部門口，老太太抱着紙箱邁進門檻，鏡頭跟着推進店內，爐火在右下角發紅",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "build",
+      "rhythmNote": "夜裏抱着紙箱邁進小賣部，她要往城裏寄東西了"
+    },
+    {
+      "id": "S35",
+      "start": 121.13,
+      "end": 127.37,
+      "seconds": 6.24,
+      "motion": 1.1,
+      "size": "medium-close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "貨架前老太太越過前景的人肩說話，身後是堆到頂的雜貨和紙箱",
+      "onscreenText": "",
+      "audio": "老太太：你跟我兒說……他就啥都不用怕了",
+      "rhythm": "turn",
+      "rhythmNote": "「你跟我兒說……他就啥都不用怕了」——動機從治病翻成護兒，片子在這兒轉身"
+    },
+    {
+      "id": "S36",
+      "start": 127.37,
+      "end": 130.07,
+      "seconds": 2.7,
+      "motion": 0.1,
+      "size": "wide",
+      "category": "establishing",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "城裏出租屋，雙屏電腦亮着代碼和遊戲畫面，兒子背對鏡頭縮在椅子裏，桌上一排飲料罐",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "setup",
+      "rhythmNote": "切到城裏出租屋，雙屏亮着，兒子背對鏡頭縮在椅子裏"
+    },
+    {
+      "id": "S37",
+      "start": 130.07,
+      "end": 133.83,
+      "seconds": 3.76,
+      "motion": 0.9,
+      "size": "wide",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "同一張電腦桌，兒子轉身朝門口，屏幕藍光把整間屋子染成青色",
+      "onscreenText": "",
+      "audio": "快遞員（畫外）：你的快遞",
+      "rhythm": "setup",
+      "rhythmNote": "門口一聲「你的快遞」，把兩地接上"
+    },
+    {
+      "id": "S38",
+      "start": 133.83,
+      "end": 135.1,
+      "seconds": 1.27,
+      "motion": 1.35,
+      "size": "none",
+      "category": "transition",
+      "camera": "static",
+      "transitionIn": "fade-out",
+      "subjects": [],
+      "frame": "整幅黑場，末尾隱約透出下一場屋內的一點暖光",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "breath",
+      "rhythmNote": "整幅黑場，兩地之間換一口氣"
+    },
+    {
+      "id": "S39",
+      "start": 135.1,
+      "end": 142.17,
+      "seconds": 7.07,
+      "motion": 9.7,
+      "size": "close",
+      "category": "insert",
+      "camera": "handheld",
+      "transitionIn": "fade-in",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "一雙手把紙箱推到桌面中央拆開，從裏面抽出一張折起來的手寫紙條",
+      "onscreenText": "你一按",
+      "audio": "",
+      "rhythm": "beat",
+      "rhythmNote": "一雙手拆開紙箱，抽出一張折起來的手寫紙條"
+    },
+    {
+      "id": "S40",
+      "start": 142.17,
+      "end": 145.57,
+      "seconds": 3.4,
+      "motion": 1.3,
+      "size": "close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "兒子戴着反光的眼鏡低頭念紙條，嘴角先揚起來又壓下去",
+      "onscreenText": "",
+      "audio": "老太太（畫外）：它就自己生出來",
+      "rhythm": "build",
+      "rhythmNote": "他念着紙條，嘴角先揚起來又壓下去"
+    },
+    {
+      "id": "S41",
+      "start": 145.57,
+      "end": 148.07,
+      "seconds": 2.5,
+      "motion": 1.6,
+      "size": "extreme-close",
+      "category": "insert",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "舊鍵盤上貼着一張手寫的紅箭頭標籤，一根手指按下箭頭指着的那顆鍵",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "beat",
+      "rhythmNote": "鍵盤上貼着手寫紅箭頭，一根手指按下那顆鍵"
+    },
+    {
+      "id": "S42",
+      "start": 148.07,
+      "end": 156.47,
+      "seconds": 8.4,
+      "motion": 0.6,
+      "size": "close",
+      "category": "reaction",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "兒子的臉被屏幕照亮，眼鏡片上映出跳動的界面，他慢慢笑了一下",
+      "onscreenText": "",
+      "audio": "老太太（畫外）：那個叫 AI 的",
+      "rhythm": "build",
+      "rhythmNote": "屏幕的光打在臉上，他慢慢笑了一下，情緒開始往上走"
+    },
+    {
+      "id": "S43",
+      "start": 156.47,
+      "end": 172.53,
+      "seconds": 16.06,
+      "motion": 0.3,
+      "size": "medium",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P1"
+      ],
+      "frame": "破屋裏老太太站在光柱中央，雙手捧着手機貼近嘴邊，塵埃在光裏翻滾，頭頂吊着一隻燈泡",
+      "onscreenText": "AI",
+      "audio": "老太太：AI……你給我聽好了",
+      "rhythm": "payoff",
+      "rhythmNote": "16 秒長鏡：她捧着手機對着光柱說「AI，你給我聽好了」——全片最重的一擊"
+    },
+    {
+      "id": "S44",
+      "start": 172.53,
+      "end": 176.33,
+      "seconds": 3.8,
+      "motion": 0.5,
+      "size": "close",
+      "category": "reaction",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "兒子的側臉貼在屏幕前，鏡片裏疊着彩色的界面光，眼眶發紅沒有出聲",
+      "onscreenText": "",
+      "audio": "",
+      "rhythm": "payoff",
+      "rhythmNote": "兒子眼眶發紅卻一聲不出，母親那句話在這張臉上兌現"
+    },
+    {
+      "id": "S45",
+      "start": 176.33,
+      "end": 180.63,
+      "seconds": 4.3,
+      "motion": 1.25,
+      "size": "wide",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "拉開看整間出租屋，兒子縮在電腦椅裏背對鏡頭，屏幕的光把他的影子投在牆上",
+      "onscreenText": "",
+      "audio": "老太太（畫外）：能懂這字嗎……要是它真那麼靈",
+      "rhythm": "build",
+      "rhythmNote": "拉開看整間屋子，畫外音「要是它真那麼靈」，請求還沒說出口"
+    },
+    {
+      "id": "S46",
+      "start": 180.63,
+      "end": 183.23,
+      "seconds": 2.6,
+      "motion": 12.3,
+      "size": "close",
+      "category": "dialogue",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "兒子俯身貼向桌面，肩膀塌下去，臉埋進屏幕的光裏",
+      "onscreenText": "",
+      "audio": "老太太（畫外）：你讓它把我給你生成過去",
+      "rhythm": "payoff",
+      "rhythmNote": "「你讓它把我給你生成過去」——她真正要的東西終於說出來"
+    },
+    {
+      "id": "S47",
+      "start": 183.23,
+      "end": 186.07,
+      "seconds": 2.84,
+      "motion": 3.1,
+      "size": "close",
+      "category": "subject",
+      "camera": "handheld",
+      "transitionIn": "cut",
+      "subjects": [
+        "P6"
+      ],
+      "frame": "兒子側躺在牀上抱着被子，屋裏只剩一盞暖光小燈，畫面大半是暗的",
+      "onscreenText": "",
+      "audio": "老太太（畫外）：媽想去看看你",
+      "rhythm": "payoff",
+      "rhythmNote": "「媽想去看看你」落在被窩裏的側臉上，情緒到底"
+    },
+    {
+      "id": "S48",
+      "start": 186.07,
+      "end": 190.33,
+      "seconds": 4.26,
+      "motion": 0,
+      "size": "none",
+      "category": "text-card",
+      "camera": "static",
+      "transitionIn": "fade-out",
+      "subjects": [],
+      "frame": "黑場上淡入兩行居中的白色宋體字，字號很小，四周留出大片黑",
+      "onscreenText": "最強悍的算力，也算不出最樸拙的牽掛",
+      "audio": "",
+      "rhythm": "close",
+      "rhythmNote": "黑場淡入兩行字：最強悍的算力，也算不出最樸拙的牽掛"
+    },
+    {
+      "id": "S49",
+      "start": 190.33,
+      "end": 193.3,
+      "seconds": 2.97,
+      "motion": 0,
+      "size": "none",
+      "category": "text-card",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "黑場正中一行加大的白字，字距被拉開，句號單獨佔一格",
+      "onscreenText": "AI 讀作愛。",
+      "audio": "",
+      "rhythm": "close",
+      "rhythmNote": "「AI 讀作愛。」——全片題眼，一行字收掉所有誤會"
+    },
+    {
+      "id": "S50",
+      "start": 193.3,
+      "end": 195.87,
+      "seconds": 2.57,
+      "motion": 0,
+      "size": "none",
+      "category": "text-card",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "黑場正中一行祝福語，字號比上一張小一號，位置仍居中",
+      "onscreenText": "祝願天下母親身體健康",
+      "audio": "",
+      "rhythm": "close",
+      "rhythmNote": "一句祝天下母親身體健康，把片子遞還給觀衆"
+    },
+    {
+      "id": "S51",
+      "start": 195.87,
+      "end": 198,
+      "seconds": 2.13,
+      "motion": 0,
+      "size": "none",
+      "category": "text-card",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "黑場偏下一行製作說明，字號最小，灰白色",
+      "onscreenText": "全片生成 seedance2.5",
+      "audio": "",
+      "rhythm": "close",
+      "rhythmNote": "製作說明字卡，節奏已經完全落平"
+    },
+    {
+      "id": "S52",
+      "start": 198,
+      "end": 199.73,
+      "seconds": 1.73,
+      "motion": 0,
+      "size": "none",
+      "category": "text-card",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "黑場偏下一行版權說明，與上一張同樣的字號和位置",
+      "onscreenText": "MUSIC:青春紀念碑（楊洪清）侵權請聯繫我",
+      "audio": "",
+      "rhythm": "close",
+      "rhythmNote": "版權聲明字卡，留給還沒划走的人"
+    },
+    {
+      "id": "S53",
+      "start": 199.73,
+      "end": 202.9,
+      "seconds": 3.17,
+      "motion": 0,
+      "size": "none",
+      "category": "text-card",
+      "camera": "static",
+      "transitionIn": "cut",
+      "subjects": [],
+      "frame": "黑場正中是加粗的片名，下面一行小字署導演名",
+      "onscreenText": "啥是AI／導演 李幻楓",
+      "audio": "",
+      "rhythm": "close",
+      "rhythmNote": "片名與導演署名壓在最後一張黑場上"
+    }
+  ]
+}
