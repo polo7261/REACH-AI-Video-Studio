@@ -1541,6 +1541,34 @@ def api_shot_image(pid: str, sid: str):
         return jsonify(shot=shot, image_url=f"/media/{pid}/{name}", provider=provider, model=model)
 
 
+# STAB-01：地端 GPU 同時生成數上限（預設 1）。超過的任務排隊等候，避免多人同時生成把顯存打爆。
+LOCAL_GPU_CONCURRENCY = max(1, int(__import__("os").environ.get("REACH_LOCAL_GPU_CONCURRENCY") or 1))
+_LOCAL_GPU_SLOTS = threading.BoundedSemaphore(LOCAL_GPU_CONCURRENCY)
+ORPHAN_LOCAL_JOB_MESSAGE = "服務重啟，地端生成已中斷，請重新生成"
+
+
+def recover_orphan_local_jobs() -> int:
+    """STAB-01：地端生成跑在服務內的背景執行緒，服務重啟後必然中斷。
+    啟動時把仍標示 queued/running 的地端 job 改為 error，避免前端永遠轉圈。
+    雲端 job（遠端 task_id）重啟後仍可輪詢，不動。回傳處理筆數。"""
+    from reach_video.store import JOBS, _atomic_write
+
+    n = 0
+    for jf in sorted(JOBS.glob("*.json")):
+        try:
+            job = json.loads(jf.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if job.get("state") not in ("queued", "running", "cancelling"):
+            continue
+        if not str(job.get("task_id") or "").startswith("local-"):
+            continue
+        job.update(state="error", message=ORPHAN_LOCAL_JOB_MESSAGE)
+        _atomic_write(jf, job)
+        n += 1
+    return n
+
+
 def _job_still_active(jid: str) -> bool:
     """§4 worker 終態協定：job 檔仍在且狀態仍是 queued/running 才繼續（取消／隨專案
     hard delete → False，編號16）。"""
@@ -1566,10 +1594,13 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
                 ) or prompt
             except ProviderError:
                 pass
-        result = providers.local_wan_generate(
-            prompt, provider=provider, duration=duration, ratio=ratio,
-            resolution="720P" if provider == "local-wan" else "720p", steps=steps,
-        )
+        with _LOCAL_GPU_SLOTS:  # STAB-01：GPU 排隊
+            if not _job_still_active(job["id"]):  # 排隊期間被取消或刪除 → 不佔 GPU
+                return
+            result = providers.local_wan_generate(
+                prompt, provider=provider, duration=duration, ratio=ratio,
+                resolution="720P" if provider == "local-wan" else "720p", steps=steps,
+            )
         # §4 worker 終態協定：download 前重讀 job 檔——已取消或隨專案 hard delete → 丟棄結果
         if not _job_still_active(job["id"]):
             return
@@ -4567,5 +4598,9 @@ if __name__ == "__main__":
         _host = _override
         if iam_http._dev_anonymous() and _host not in ("127.0.0.1", "localhost"):
             print("⚠ 免登入模式綁定 %s：同網段任何人都能存取（含使用 API 額度）" % _host, flush=True)
-    print(f"REACH AI Video Studio → http://{_host}:{_port}/", flush=True)
-    waitress.serve(app, host=_host, port=_port, threads=8)
+    _threads = max(4, int(os.environ.get("REACH_THREADS") or 16))  # STAB-01：預設 16（原 8）
+    _orphans = recover_orphan_local_jobs()
+    if _orphans:
+        print(f"⚠ 已將 {_orphans} 筆中斷的地端生成標為失敗", flush=True)
+    print(f"REACH AI Video Studio → http://{_host}:{_port}/ （threads={_threads}，GPU 並行={LOCAL_GPU_CONCURRENCY}）", flush=True)
+    waitress.serve(app, host=_host, port=_port, threads=_threads)

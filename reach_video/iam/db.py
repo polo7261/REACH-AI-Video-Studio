@@ -16,6 +16,10 @@ class DbNotConfigured(RuntimeError):
     pass
 
 
+# STAB-01：資料庫連不上時 5 秒內失敗，避免請求執行緒卡住拖垮全站
+CONNECT_TIMEOUT = int(os.environ.get("REACH_DB_CONNECT_TIMEOUT") or 5)
+
+
 def url() -> str:
     value = os.environ.get("DATABASE_URL", "").strip()
     if not value:
@@ -59,7 +63,7 @@ def holds_user_lock(reason: str):
 @contextmanager
 def tx():
     """交易：正常結束 commit，例外 rollback。"""
-    with psycopg.connect(url(), row_factory=dict_row) as conn:
+    with psycopg.connect(url(), row_factory=dict_row, connect_timeout=CONNECT_TIMEOUT) as conn:
         with conn.cursor() as cur:
             yield cur
 

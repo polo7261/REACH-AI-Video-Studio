@@ -78,6 +78,9 @@ root = build_root()
 
 
 def main() -> None:
+    from app import recover_orphan_local_jobs  # STAB-01
+
+    recover_orphan_local_jobs()
     port = int(os.environ.get("REACH_PORT", "35350"))
     uvicorn.run(root, host=os.environ.get("REACH_HOST", "127.0.0.1"), port=port, workers=1)
 
