@@ -929,8 +929,13 @@ def api_projects():
     if wids is not None:
         # §3：先過濾可見性、後排序截斷；未標記（遷移前）專案在 DB 模式一律不可見（fail-closed）
         # PUB-01：其他工作區的 public 專案一併可見（唯讀；role=None 供前端標示）
+        # r1 P1：public 過濾不得繞過 PAT workspace_allowlist（與 _ws_enforce 單筆讀取
+        # 同語意：allowlist 外的 public 專案——列表不列、單筆 404）。
+        allow = principal.workspace_allowlist if principal is not None else None
         projects = [p for p in projects
-                    if p.get("workspace_id") in wids or project_visibility(p) == "public"]
+                    if p.get("workspace_id") in wids
+                    or (project_visibility(p) == "public"
+                        and (allow is None or p.get("workspace_id") in allow))]
         jobs = list_jobs(predicate=lambda j: _project_ws_ok(j.get("project_id"), wids)) if include_jobs else []
         # PUB-01：附請求者對各專案工作區的角色（非成員 public → None＝唯讀標示）
         if g.get("user"):
@@ -1102,7 +1107,9 @@ def api_project_create():
 @ws.requires("project:read")
 def api_project_get(pid: str):
     try:
-        plan = load_project(pid)
+        # r1 P2：唯讀路由不得觸發惰性遷移落盤（匿名／非成員讀 public 寫專案檔）——
+        # 記憶體內補欄位（timeline 依賴的 *_versions／active_* 一致），寫回留給寫入路由。
+        plan = load_project(pid, persist_migration=False)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
     # PUB-01：can_write 供前端決定是否顯示「公開瀏覽」開關（viewer／非成員／匿名＝唯讀）
@@ -4146,12 +4153,13 @@ def api_project_report(pid: str):
 @ws.requires("project:read")
 def media_file(pid: str, name: str):
     # D34（編號32）：非成員與「檔案不存在」的 404 body 須完全一致 → 統一走 ws.not_found
-    if not re.fullmatch(r"[a-f0-9]{10}", pid) or "/" in name or ".." in name:
+    if not re.fullmatch(r"[a-f0-9]{10}", pid):
         raise ws.not_found()
-    directory = DATA / "media" / pid
-    if not directory.is_dir() or not (directory / name).is_file():
+    # r1 P2：與 _media_file_ok（素材驗證同一套）——_MEDIA_NAME 格式＋resolve＋symlink
+    # containment（逃逸一律 404），取代僅擋 / 與 .. 的舊寫法。
+    if not _media_file_ok(pid, name):
         raise ws.not_found()
-    return send_from_directory(directory, name)
+    return send_from_directory(media_dir(pid), name)
 
 
 def _doc_slugs() -> list[str]:

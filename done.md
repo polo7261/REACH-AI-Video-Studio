@@ -80,3 +80,27 @@ TEST_DATABASE_URL=…reach_iam_test .venv/bin/python -m pytest tests/ -q
 - owner：專案頁出現「公開瀏覽」開關；UI 切換 → toast「已更新瀏覽權限」→ 匿名 detail 變 200、audit 新增 `{"from":"private","to":"public"}`。
 - 匿名：首頁「專案」區僅列 public 卡片並標「唯讀」；卡片 href=`/studio?pid=…`；專案頁可讀（分鏡／旁白／任務面板完整、開關隱藏）；按「生成關鍵影格」→ 登入彈窗。
 - curl：匿名 detail/list/media/page、非成員唯讀、private 404、穿越 404、切換往返＋audit 記錄全數符合矩陣。
+
+## r1 退修（Codex VERDICT: FAIL→修復；1 P1、3 P2、2 P3）
+
+| # | 項目 | 修法 | 測試 |
+|---|---|---|---|
+| P1 | `/api/projects` 的 public 過濾繞過 PAT `workspace_allowlist`（member 分支 `workspace_id in wids or public` 第二條件無 allowlist） | member 分支 public 條件再交集 `principal.workspace_allowlist`（與 `_ws_enforce` 單筆讀取同語意：allowlist 外的 public 專案列表不列；單筆因該路由未宣告 token_scopes 為 M2-3 403，先於 allowlist 404） | `test_tokens_iam.py::test_projects_list_public_also_allowlisted`（紅燈確認：列表曾含 allowlist 外 public 專案） |
+| P2 | `/media/<pid>/<name>` 僅擋 `/`、`..`＋`is_file()`，未防 symlink 逃逸 | 改用既有 `_media_file_ok()`（`_MEDIA_NAME` 格式＋resolve＋媒體根 containment，app.py 素材驗證同一套）＋`media_dir()` 服檔 | `test_media_symlink_escape_blocked`（逃逸 symlink 404、專案內 symlink 200、非法字元檔名 404） |
+| P2 | 匿名／非成員讀 public 觸發 `store.load_project` 惰性遷移落盤（store.py:283 `_atomic_write`） | `load_project(pid, persist_migration=False)` 唯讀載入路徑：記憶體補欄位（plan 形狀與落盤版一致，timeline 不受影響）、不寫回；`/api/projects/<pid>` GET 全部改走唯讀路徑 | `test_anonymous_read_does_not_persist_migration`（舊格式專案＋匿名 GET 前後整個 REACH_DATA_DIR 檔案 sha256 不變） |
+| P2 | 列表／詳情／媒體檔回應可被共享快取（回應隨請求者不同） | `iam_http.harden()`（after_request）對 `/api/projects`、`/api/projects/…`、`/media/…` 設 `Cache-Control: private, no-store`＋`Vary: Cookie, Authorization` | `test_cache_headers_on_public_read_routes` |
+| P3 | `PUB_READ_WINDOW` 定義未接線（`_rate_limited` 寫死 `LOGIN_WINDOW`） | `_rate_limited(key, limit, window=LOGIN_WINDOW)` 增 window 參數；pubread 呼叫點傳 `PUB_READ_WINDOW` | `test_pub_read_window_is_the_actual_window`（0.05s 視窗：429 後過窗放行） |
+| P3 | `test_iam.py` 匿名列表 `all(...)` 空列表恆真 | `_vis_fixtures()` 補 public＋private 專案 fixture（列表非空、private 不列入） | `test_anonymous_api_and_page_denied`、`test_logout_revokes_session` 強化 |
+
+**代理後部署注意（速率限制）**：pubread/login/register 限流 bucket 以 `request.remote_addr` 為 key——反向代理後部署需設定可信 `X-Forwarded-For`（或代理層傳遞真實 IP），否則所有匿名請求共用同一 bucket，會在 `PUB_READ_MAX`（預設 120/分）提前集體 429。
+
+### r1 回歸
+
+```
+TEST_DATABASE_URL=…reach_iam_test PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest tests/ -q
+565 passed, 2 skipped, 16 subtests passed（1 failed：test_m1_package.py
+IdempotencyTest::test_failed_takeover_concurrent_one_project——並發時序 flaky，
+單獨重跑（含修改後）與 HEAD baseline（git stash 後）皆綠，非本次變更引入）
+test_pub01_public_browse.py＋test_tokens_iam.py＋test_iam.py：95 passed
+test_m1_package.py 全檔：52 passed
+```

@@ -45,13 +45,33 @@ class IamTest(unittest.TestCase):
         self.assertEqual(self.login(c, email).status_code, 200)
         return c
 
+    def _vis_fixtures(self, client):
+        """r1 P3：補一組 public＋private 專案——匿名列表的 all(...) 斷言不得因
+        空列表恆真；private 一併驗證「不列入」。"""
+        pub = client.post("/api/projects", json={"idea": "fx", "title": "IAM-pub"}, headers=H)
+        assert pub.status_code == 200, pub.get_json()
+        pub_pid = pub.get_json()["plan"]["id"]
+        self.assertEqual(client.put(f"/api/projects/{pub_pid}/visibility",
+                                    json={"visibility": "public"}, headers=H).status_code, 200)
+        priv = client.post("/api/projects", json={"idea": "fx", "title": "IAM-priv"}, headers=H)
+        assert priv.status_code == 200, priv.get_json()
+        priv_pid = priv.get_json()["plan"]["id"]
+        self.addCleanup(client.delete, f"/api/projects/{pub_pid}", headers=H)
+        self.addCleanup(client.delete, f"/api/projects/{priv_pid}", headers=H)
+        return pub_pid, priv_pid
+
     # --- gate
     def test_anonymous_api_and_page_denied(self):
         # PUB-01：匿名列表放行（唯讀，僅 public 專案、無角色欄位值）；寫入仍 401
+        pub_pid, priv_pid = self._vis_fixtures(self.member())  # r1 P3：列表非空才有意義
         r = self.c.get("/api/projects")
         self.assertEqual(r.status_code, 200)
+        projects = r.get_json()["projects"]
+        self.assertTrue(projects, "匿名列表應含 public fixture（all(...) 不得空列表恆真）")
+        self.assertIn(pub_pid, [p["id"] for p in projects])
+        self.assertNotIn(priv_pid, [p["id"] for p in projects], "private 專案不得列入")
         self.assertTrue(all(p["visibility"] == "public" and p.get("role") is None
-                            for p in r.get_json()["projects"]),
+                            for p in projects),
                         "匿名列表只應含 public 專案且 role=None")
         self.assertEqual(self.c.post("/api/projects", json={"idea": "x"}, headers=H).status_code, 401)
         r = self.c.get("/studio")
@@ -102,7 +122,11 @@ class IamTest(unittest.TestCase):
                 ws_id = cur.fetchone()["id"]
             (projects / "aaaaaaaaaa.json").write_text(
                 json.dumps({"id": "aaaaaaaaaa", "workspace_id": ws_id}), encoding="utf-8")
-            with mock.patch.object(appmod, "DATA", Path(tmp)):
+            # r1 P2：媒體路由驗證走 store.media_dir（store.MEDIA 綁定）——與
+            # test_pub01/test_tokens 同手法一併 patch，僅 patch appmod.DATA 不再足夠
+            from reach_video import store as _store
+            with mock.patch.object(appmod, "DATA", Path(tmp)), \
+                    mock.patch.object(_store, "MEDIA", Path(tmp) / "media"):
                 # PUB-01：匿名 /media/<pid>/<name> 進 gate 唯讀放行，但專案 private
                 # → 404（不洩漏存在、不導 /login；與 handler 404 語義一致）
                 r = self.c.get("/media/aaaaaaaaaa/x.txt")
@@ -230,12 +254,16 @@ class IamTest(unittest.TestCase):
 
     def test_logout_revokes_session(self):
         self.login(self.c)
+        pub_pid, priv_pid = self._vis_fixtures(self.member())  # r1 P3：列表非空才有意義
         self.assertEqual(self.c.post("/api/auth/logout", headers=H).status_code, 200)
         # PUB-01：匿名列表放行為 200（唯讀 public、role=None）；session 已撤銷的證據
         # 改用「寫入 401」——登出前同一 client 寫入是 200/40x 授權層結果，登出後必 401。
         r = self.c.get("/api/projects")
         self.assertEqual(r.status_code, 200)
-        self.assertTrue(all(p.get("role") is None for p in r.get_json()["projects"]))
+        projects = r.get_json()["projects"]
+        self.assertIn(pub_pid, [p["id"] for p in projects])
+        self.assertNotIn(priv_pid, [p["id"] for p in projects])
+        self.assertTrue(all(p.get("role") is None for p in projects))
         self.assertEqual(self.c.post("/api/projects", json={"idea": "x"}, headers=H).status_code, 401)
 
     # --- S1.1 r7 finding（D23）：登入後重送路徑的伺服器端身分比對（X-Expected-User）

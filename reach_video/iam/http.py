@@ -119,13 +119,13 @@ def _admin_only(path: str, method: str) -> bool:
     return False
 
 
-def _rate_limited(key: str, limit: int = LOGIN_MAX) -> bool:
+def _rate_limited(key: str, limit: int = LOGIN_MAX, window: float = LOGIN_WINDOW) -> bool:
     now = time.monotonic()
     if len(_attempts) > 10000:  # 避免大量來源位址緩慢吃記憶體
-        for k in [k for k, v in _attempts.items() if not v or now - v[-1] > LOGIN_WINDOW]:
+        for k in [k for k, v in _attempts.items() if not v or now - v[-1] > window]:
             del _attempts[k]
     q = _attempts[key]
-    while q and now - q[0] > LOGIN_WINDOW:
+    while q and now - q[0] > window:
         q.popleft()
     if len(q) >= limit:
         return True
@@ -272,7 +272,7 @@ def gate():
         # 每 IP 每分鐘 PUB_READ_MAX 次速率限制（超量 429）。可見性由 _ws_enforce／handler
         # 以專案現值驗（非 public 一律 404，不洩漏存在）。
         if request.method in SAFE_METHODS and _anon_read_allowed(path, request.method):
-            if _rate_limited(f"pubread:{_ip()}", PUB_READ_MAX):
+            if _rate_limited(f"pubread:{_ip()}", PUB_READ_MAX, PUB_READ_WINDOW):
                 return _deny(429, "嘗試次數過多，請稍後再試")
             return None
         if path.startswith("/api/"):
@@ -313,6 +313,12 @@ def harden(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     if request.path == "/login" or request.path.startswith("/api/auth/"):
         resp.headers["Cache-Control"] = "no-store"
+    # r1 P2：專案列表／詳情／媒體檔——回應隨請求者（成員角色／allowlist／可見性）不同，
+    # 不得被瀏覽器或中間層共享快取。
+    if request.path == "/api/projects" or request.path.startswith("/api/projects/") \
+            or request.path.startswith("/media/"):
+        resp.headers["Cache-Control"] = "private, no-store"
+        resp.headers["Vary"] = "Cookie, Authorization"
     return resp
 
 

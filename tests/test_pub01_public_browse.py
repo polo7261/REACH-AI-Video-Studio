@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -325,6 +326,77 @@ class Pub01PublicBrowseTest(unittest.TestCase):
             x = self.anon()
             self.assertEqual(self.get_media(x, plan["id"], "cover.png"), 200)
             self.assertEqual(x.get("/api/projects").status_code, 429, "同 IP 限額應跨路由共用")
+
+    # ------------------------------------------------------------- r1 退修
+    def _sha_all(self):
+        import hashlib
+        return {str(p.relative_to(self._data)): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in sorted(self._data.rglob("*")) if p.is_file()}
+
+    def test_anonymous_read_does_not_persist_migration(self):
+        """r1 P2：匿名讀 public 不得觸發惰性遷移落盤（store.load_project 的升級寫回）。
+
+        舊檔缺 rev／shot_id／versions → _migrate_plan 必改；匿名 GET 前後整個
+        REACH_DATA_DIR 的檔案 mtime/sha256 不得變動。"""
+        plan = self.mk_project("PUB-legacy")
+        pid = plan["id"]
+        raw = json.loads((self._data / "projects" / f"{pid}.json").read_text(encoding="utf-8"))
+        raw["visibility"] = "public"
+        raw.pop("rev", None)
+        raw["workbench"] = {"sessions": {"s1": {"sid": "s1", "shots": [
+            {"shot_id": "", "image": "a.png", "video": None, "audio": None}]}}}
+        (self._data / "projects" / f"{pid}.json").write_text(
+            json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+        before = self._sha_all()
+        # 列表（唯讀讀檔，本就不寫）＋詳情（走 load_project——修前會落盤）
+        self.assertEqual(self.anon().get("/api/projects").status_code, 200)
+        self.assertEqual(self.anon().get(f"/api/projects/{pid}").status_code, 200)
+        self.assertEqual(self._sha_all(), before, "匿名 GET 前後資料目錄不得有任何檔案變動")
+
+    def test_media_symlink_escape_blocked(self):
+        """r1 P2：媒體路由用既有 _MEDIA_NAME＋resolve＋symlink containment（_media_file_ok 同套）。"""
+        pub = self.mk_project("PUB-media")
+        pid = pub["id"]
+        self.set_vis(pid, "public")
+        d = self._data / "media" / pid
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "cover.png").write_bytes(b"\x89PNG\r\n\x1a\nok")
+        (d / "alias.png").symlink_to(d / "cover.png")  # 專案內 symlink：合法
+        secret = self._data / "providers.json"
+        secret.write_text('{"secret": true}', encoding="utf-8")
+        (d / "evil.png").symlink_to(secret)  # 逃逸：媒體根外
+        x = self.anon()
+        self.assertEqual(self.get_media(x, pid, "cover.png"), 200)
+        self.assertEqual(self.get_media(x, pid, "alias.png"), 200)
+        self.assertEqual(self.get_media(x, pid, "evil.png"), 404, "symlink 逃逸必須 404")
+        # _MEDIA_NAME 以外的檔名字元一律 404（原路由只擋 / 與 ..）
+        self.assertEqual(self.get_media(x, pid, "a%3Bb.png"), 404)
+
+    def test_cache_headers_on_public_read_routes(self):
+        """r1 P2：列表／詳情／媒體檔——private, no-store＋Vary: Cookie, Authorization。"""
+        plan = self.mk_project()
+        self.add_media(plan["id"], "cover.png")
+        self.set_vis(plan["id"], "public")
+        x = self.anon()
+        for r in (x.get("/api/projects"), x.get(f"/api/projects/{plan['id']}")):
+            self.assertEqual(r.headers.get("Cache-Control"), "private, no-store", r.request.path)
+            self.assertEqual(r.headers.get("Vary"), "Cookie, Authorization", r.request.path)
+        with x.get(f"/media/{plan['id']}/cover.png") as r:
+            self.assertEqual(r.headers.get("Cache-Control"), "private, no-store")
+            self.assertEqual(r.headers.get("Vary"), "Cookie, Authorization")
+
+    def test_pub_read_window_is_the_actual_window(self):
+        """r1 P3：PUB_READ_WINDOW 必須接進 _rate_limited（pubread bucket 的實際視窗）。"""
+        plan = self.mk_project()
+        self.set_vis(plan["id"], "public")
+        with mock.patch.object(self.appmod.iam_http, "PUB_READ_MAX", 1), \
+                mock.patch.object(self.appmod.iam_http, "PUB_READ_WINDOW", 0.05):
+            x = self.anon()
+            self.assertEqual(x.get(f"/api/projects/{plan['id']}").status_code, 200)
+            self.assertEqual(x.get(f"/api/projects/{plan['id']}").status_code, 429)
+            time.sleep(0.08)
+            self.assertEqual(x.get(f"/api/projects/{plan['id']}").status_code, 200,
+                             "PUB_READ_WINDOW 過後應放行（不得沿用 60 秒登入視窗）")
 
 
 if __name__ == "__main__":

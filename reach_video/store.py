@@ -275,12 +275,17 @@ def save_project(plan: dict, ownership: bool = False, create: bool = False) -> d
     return plan
 
 
-def load_project(pid: str) -> dict:
+def load_project(pid: str, persist_migration: bool = True) -> dict:
+    """r1 P2：``persist_migration=False`` 為唯讀載入路徑——記憶體內補齊遷移欄位
+    （呼叫端拿到的 plan 形狀與落盤版一致），但不寫回專案檔（匿名／非成員唯讀、
+    其他無寫入意圖的讀取路徑用）。"""
     path = PROJECTS / f"{_safe(pid)}.json"
     if not path.is_file():
         raise FileNotFoundError(pid)
     plan = json.loads(path.read_text(encoding="utf-8"))
     if _migrate_plan(plan):
+        if not persist_migration:
+            return plan
         # 需要遷移：在寫入鎖內重新讀取再遷移，避免並發遷移互相覆寫、shot_id 漂移。
         with project_lock(plan.get("id") or pid):
             fresh = json.loads(path.read_text(encoding="utf-8"))
