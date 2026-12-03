@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇審查"
+  short_description: "審查短劇故事、資產、連續性、分鏡與提示詞並給出證據"
+  default_prompt: "使用 $short-drama-review 對短劇項目產物做獨立、帶證據的校驗與審查。"

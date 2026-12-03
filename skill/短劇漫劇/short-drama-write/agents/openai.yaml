@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇寫作"
+  short_description: "創作因果清楚、人物聲音鮮明、動作可表演的中文短劇劇本"
+  default_prompt: "使用 $short-drama-write 創作或修訂我的單集卡、因果節拍和中文 Markdown 短劇劇本。"

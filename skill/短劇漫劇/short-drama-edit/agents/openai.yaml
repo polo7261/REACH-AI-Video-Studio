@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇剪輯"
+  short_description: "把逐鏡生成的素材按分鏡裝配成有節奏、臺詞完整、可交付的短劇成片"
+  default_prompt: "使用 $short-drama-edit 把 EP001 已生產的鏡頭素材剪成成片。"

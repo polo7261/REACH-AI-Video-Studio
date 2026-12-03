@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇開發"
+  short_description: "把原創想法或長篇小說發展為故事引擎、系列弧線和逐集交接結構"
+  default_prompt: "使用 $short-drama-develop 把我的短劇想法或長篇小說發展成故事引擎和分集地圖；方向不清時再給少量可選擇方案。"

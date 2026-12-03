@@ -1,0 +1,10 @@
+{
+ "cn_tc": "Seedance 影片生成",
+ "cn_sc": "Seedance 影片生成",
+ "desc_tc": "使用字節跳動 Seedance 模型生成影片。",
+ "desc_sc": "使用字节跳动 Seedance 模型生成影片。",
+ "desc_en": "",
+ "version": "1.0.0",
+ "source": "Skills 整理版 2026-12-04（工單 SKL-03 匯入）",
+ "license": "未標示——僅限 REACH 平台內使用，不得下載或對外散布（SKL-02 受限）"
+}

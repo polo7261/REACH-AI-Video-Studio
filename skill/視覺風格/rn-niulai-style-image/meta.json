@@ -1,0 +1,10 @@
+{
+ "cn_tc": "牛來風格圖片生成",
+ "cn_sc": "牛来风格图片生成",
+ "desc_tc": "把照片、劇照或場景描述轉成牛來風格圖像",
+ "desc_sc": "把照片、剧照或场景描述转成牛来风格图像",
+ "desc_en": "Transform photos, film stills, or new scene descriptions into the observed visua",
+ "version": "1.0.0",
+ "source": "Skills 整理版 2026-12-04（工單 SKL-03 匯入）",
+ "license": "未標示——僅限 REACH 平台內使用，不得下載或對外散布（SKL-02 受限）"
+}

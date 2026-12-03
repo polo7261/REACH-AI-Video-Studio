@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇創作"
+  short_description: "基於文件系統初始化、恢復、路由、可視化管理並交付短劇項目"
+  default_prompt: "使用 $short-drama 初始化、查看、繼續、恢復或打開 Dashboard 管理我的文件系統短劇項目。"

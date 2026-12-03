@@ -1,0 +1,10 @@
+{
+ "cn_tc": "3D 站位全景白模預演",
+ "cn_sc": "3D 站位全景白模预演",
+ "desc_tc": "把場景站位、人物位置、移動路徑與機位轉成 3D 白模全景預演圖",
+ "desc_sc": "把场景站位、人物位置、移动路径与机位转成 3D 白模全景预演图",
+ "desc_en": "Convert scene blocking, character positions, movement paths, and camera placemen",
+ "version": "1.0",
+ "source": "Skills 整理版 2026-12-04（工單 SKL-03 匯入）",
+ "license": "未標示——僅限 REACH 平台內使用，不得下載或對外散布（SKL-02 受限）"
+}

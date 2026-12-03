@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gaven 劇本轉影片提示詞"
+  short_description: "把定稿劇本轉成Seedance 2.5逐鏡影片提示詞"
+  default_prompt: "使用 $gaven-script-to-video-prompts，根據我已準備好的人物、場景和道具素材，把劇本拆成最長30秒的逐鏡影片提示詞，只輸出最終結果。"

@@ -1,0 +1,11 @@
+{
+ "cn_tc": "短劇創作路由",
+ "cn_sc": "短剧创作路由",
+ "desc_tc": "基於檔案系統初始化和繼續短劇或漫劇專案，提供 creator-first 五文件路由、本地 Dashboard、製作形態與 Look Development 決",
+ "desc_sc": "基于档案系统初始化和继续短剧或漫剧专案，提供 creator-first 五文件路由、本地 Dashboard、制作形态与 Look Development 决",
+ "desc_en": "",
+ "version": "1.0.0",
+ "source": "Skills 整理版 2026-12-04（工單 SKL-03 匯入）",
+ "license": "MIT",
+ "content_access": "all"
+}

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<title>__TITLE__ · panel</title>
+<style>
+/* 頁面本身的復位：面板的樣式全在 panel.css 裏，那份文件一條規則都不碰 body */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#12160f;overflow:hidden}
+</style>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div class="panel" id="panel">
+  <div class="listhead" id="listhead"></div>
+
+  <section class="list" id="list">
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <footer class="strip" id="strip"></footer>
+</div>
+
+<script>
+const DATA = "__DATA__";
+const LAYOUT = "__LAYOUT__";
+const W = DATA.words;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/*
+ * 三種模式，靠 hash 切（導出時各截一張，合成時由 ffmpeg 拼起來）：
+ *   #tall     只出鏡頭表、全部壓暗，頁面高 = 整張表的高——滾動用的底圖
+ *   #tall-lit 同上，但每行都按「當前鏡頭」的樣子渲——高亮條就是從它上面裁一條
+ *   #static 只出表頭與進度條，中間留空——這是不動的底板
+ *   #measure 正常渲染，另外把每行的位置量出來吐進 #measure，供合成算表達式
+ *   其它（含 #S07）  正常渲染，給人預覽
+ */
+const MODE = (location.hash.slice(1).match(/^(tall|tall-lit|static|measure)$/) || [])[1] || '';
+
+/* 版式與字號：面板多大，字就多大——導出的是視頻，字小了等於沒有 */
+document.getElementById('panel').classList.add(LAYOUT.portrait ? 'portrait' : 'landscape');
+const base = Math.max(12, Math.min(26, Math.min(LAYOUT.panel.width / 38, LAYOUT.panel.height / 26)));
+document.documentElement.style.fontSize = base + 'px';
+document.body.style.width = LAYOUT.panel.width + 'px';
+if (!MODE.startsWith('tall')) document.body.style.height = LAYOUT.panel.height + 'px';
+document.getElementById('panel').classList.add(...(MODE ? MODE.split('-') : ['live']));
+
+const shots = DATA.shots;
+const current = () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  return shots.find((s) => s.id === id) ?? shots[0];
+};
+
+/* 鏡頭表：整張都渲出來，再把當前那行滾到固定位置——截圖時滾動位置就是「滾動」 */
+$('listhead').innerHTML = [W.headShot, W.headFrame, W.headDesc, W.rhythm]
+  .map((h) => `<span>${esc(h)}</span>`).join('');
+
+$('rows').innerHTML = shots.map((s) => `
+  <div class="row" data-id="${esc(s.id)}">
+    <span class="rno mono">${esc(s.id)}</span>
+    <span class="rinfo">
+      <span class="rtime mono">${esc(s.startText)}<i>${esc(s.seconds)}s</i></span>
+      <span class="rtags"><i class="dot" style="background:${DATA.colors[s.sizeKey] || '#c4cfaa'}"></i>${esc(s.size)} · ${esc(s.camera)}</span>
+    </span>
+    ${s.thumb ? `<img class="thumb" src="file://${esc(s.thumb)}" alt="">` : '<span class="thumb blank"></span>'}
+    <span class="rdesc">${esc(s.frame)}</span>
+    <span class="rbeat">${s.rhythm
+      ? `<i class="beat-tag" style="color:${DATA.rhythmColors[s.rhythmKey] || '#9fb488'}">[${esc(s.rhythm)}]</i>${esc(s.rhythmNote)}`
+      : ''}</span>
+  </div>`).join('');
+
+$('strip').innerHTML = shots.map((s) => `
+  <span class="seg" data-id="${esc(s.id)}"
+        style="width:${(s.seconds / DATA.total * 100).toFixed(3)}%;background:${DATA.colors[s.sizeKey] || '#c4cfaa'}"></span>`).join('');
+
+function paint() {
+  const s = current();
+  const index = shots.indexOf(s);
+
+  for (const row of document.querySelectorAll('.row')) {
+    const i = shots.findIndex((x) => x.id === row.dataset.id);
+    row.classList.toggle('on', row.dataset.id === s.id);
+    row.classList.toggle('done', i < index);
+  }
+  for (const seg of document.querySelectorAll('.seg')) {
+    const i = shots.findIndex((x) => x.id === seg.dataset.id);
+    seg.classList.toggle('on', seg.dataset.id === s.id);
+    seg.classList.toggle('done', i < index);
+  }
+
+  // 當前行釘在列表的固定位置（默認第二行），前後不夠就貼邊——不留空白
+  const row = document.querySelector('.row.on');
+  const list = $('list');
+  const rows = $('rows');
+  if (row) {
+    const anchor = list.clientHeight * 0.28;
+    const max = Math.max(0, rows.scrollHeight - list.clientHeight);
+    const offset = Math.min(max, Math.max(0, row.offsetTop - anchor));
+    rows.style.transform = `translateY(${-offset}px)`;
+  }
+  document.title = s.id;
+}
+
+if (MODE === 'measure') {
+  // 位置由瀏覽器量，合成端不猜：行高是 CSS 排出來的，腳本沒法推
+  const list = $('list');
+  const rows = [...document.querySelectorAll('#rows .row')].map((r) => ({
+    id: r.dataset.id, top: Math.round(r.offsetTop), height: Math.round(r.offsetHeight),
+  }));
+  const box = list.getBoundingClientRect();
+  const pre = document.createElement('pre');
+  pre.id = 'measure';
+  pre.textContent = JSON.stringify({
+    panel: LAYOUT.panel,
+    view: {
+      x: Math.round(box.left), y: Math.round(box.top),
+      width: Math.round(box.width), height: Math.round(box.height),
+    },
+    content: Math.round($('rows').scrollHeight),
+    rows,
+  });
+  document.body.appendChild(pre);
+} else if (MODE.startsWith('tall')) {
+  // 長圖：整張表鋪開，行不做明暗區分——明暗與高亮由 ffmpeg 畫
+  document.documentElement.style.height = 'auto';
+  $('rows').style.transform = 'none';
+} else {
+  paint();
+  window.addEventListener('hashchange', paint);
+}
+</script>
+</body>
+</html>

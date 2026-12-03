@@ -1,0 +1,11 @@
+{
+ "cn_tc": "短劇資產圖片提示詞",
+ "cn_sc": "短剧资产图片提示词",
+ "desc_tc": "為短劇人物、造型、地點、道具和狀態編寫或修改可直接複製的圖片提示詞 Markdown。",
+ "desc_sc": "为短剧人物、造型、地点、道具和状态编写或修改可直接复制的图片提示词 Markdown。",
+ "desc_en": "",
+ "version": "1.0.0",
+ "source": "Skills 整理版 2026-12-04（工單 SKL-03 匯入）",
+ "license": "MIT",
+ "content_access": "all"
+}

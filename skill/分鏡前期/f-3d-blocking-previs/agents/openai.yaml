@@ -1,0 +1,4 @@
+interface:
+  display_name: "F站位全景白模"
+  short_description: "3D人物站位、走位、機位白模參考圖提示詞"
+  default_prompt: "使用 $f-3d-blocking-previs，把我的場景調度需求整理成 16:9 3D 白模站位參考圖 Prompt。"

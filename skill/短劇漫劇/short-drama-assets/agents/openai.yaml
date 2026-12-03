@@ -1,0 +1,4 @@
+interface:
+  display_name: "短劇資產拆解"
+  short_description: "從劇本拆解角色場景道具、身份變體、狀態變化與跨場連續性"
+  default_prompt: "使用 $short-drama-assets 從已接受劇本拆解並核對角色、場景、道具、變體和連續性。"
