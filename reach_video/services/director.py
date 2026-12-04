@@ -482,6 +482,46 @@ def _strip_attachment(text: str, attachment: str, attachment_name: str) -> str:
     return f"{text}\n\n---\n{head}{attachment[:12000]}"
 
 
+# ============================================================ M3-10：stale worker 回收
+STALE_TURN_MESSAGE = "背景 worker 已中斷（服務重啟或寫回失敗），此回合未完成，請重新送出"
+
+
+def recover_stale_turns() -> int:
+    """M3-10：turn 的模型呼叫跑在 daemon thread——服務重啟後 thread 消失，
+    running turn 永遠停在 running，前端輪詢 get_turn 無限等待。
+    啟動時掃描全部 director 文件，把仍標 running 的 turn 標 failed
+    （error="stale_worker" 語義，訊息對人類可讀）。比照 recover_orphan_local_jobs：
+    不看時限（啟動當下程序內不可能有活的 turn worker）、單一文件損毀不擋啟動。
+    回傳處理筆數。"""
+    n = 0
+    for f in sorted(store.DIRECTOR.glob("*.json")):
+        dp_id = f.stem
+        try:
+            with store.document_lock(NS, dp_id):
+                dp = store.load_document(NS, dp_id)
+                changed = False
+                now = _now()
+                for conv in (dp.get("conversations") or {}).values():
+                    conv_changed = False
+                    for turn in (conv.get("turns") or {}).values():
+                        if turn.get("status") != "running":
+                            continue
+                        turn["status"] = "failed"
+                        turn["error"] = STALE_TURN_MESSAGE
+                        turn["finished_at"] = now
+                        conv_changed = True
+                        n += 1
+                    if conv_changed:
+                        conv["updated_at"] = now
+                        changed = True
+                if changed:
+                    dp["updated_at"] = now
+                    store.save_document(NS, dp_id, dp)
+        except Exception:
+            continue  # 損毀文件略過，不擋啟動
+    return n
+
+
 def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: str,
                mode: str = "original", provider: Optional[str] = None,
                model: Optional[str] = None, attachment: str = "",
@@ -523,7 +563,17 @@ def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: st
         store.save_document(NS, dp_id, dp)
     thread = threading.Thread(target=_run_turn,
                               args=(principal, dp_id, conv_id, turn_id), daemon=True)
-    thread.start()
+    try:
+        thread.start()
+    except Exception as exc:  # M3-10：thread 起不來（如資源耗盡）→ turn 立刻標 failed，不留 running
+        with store.document_lock(NS, dp_id):
+            dp = _load(dp_id)
+            conv = _get_conv(dp, conv_id)
+            turn = conv["turns"][turn_id]
+            turn.update({"status": "failed", "error": str(exc)[:300], "finished_at": _now()})
+            dp["updated_at"] = _now()
+            store.save_document(NS, dp_id, dp)
+        raise
     return {"turn_id": turn_id}
 
 
@@ -573,15 +623,20 @@ def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str
             dp["updated_at"] = now
             store.save_document(NS, dp_id, dp)
     except Exception as exc:  # noqa: BLE001——背景執行緒必須把錯誤寫回 turn
-        with store.document_lock(NS, dp_id):
-            dp = _load(dp_id)
-            conv = _get_conv(dp, conv_id)
-            turn = conv["turns"][turn_id]
-            turn["status"] = "failed"
-            turn["error"] = str(exc)[:300]
-            turn["finished_at"] = _now()
-            dp["updated_at"] = _now()
-            store.save_document(NS, dp_id, dp)
+        try:
+            with store.document_lock(NS, dp_id):
+                dp = _load(dp_id)
+                conv = _get_conv(dp, conv_id)
+                turn = conv["turns"][turn_id]
+                turn["status"] = "failed"
+                turn["error"] = str(exc)[:300]
+                turn["finished_at"] = _now()
+                dp["updated_at"] = _now()
+                store.save_document(NS, dp_id, dp)
+        except Exception as inner:  # M3-10：連失敗寫回都失敗（文件損毀／磁碟）→ 留 log，
+            # 啟動時由 recover_stale_turns 收尾；不留靜默的 running
+            print(f"[director] turn {turn_id} 失敗狀態寫回失敗（模型錯誤：{str(exc)[:200]}）：{inner}",
+                  flush=True)
 
 
 # ============================================================ M3-2b：envelope

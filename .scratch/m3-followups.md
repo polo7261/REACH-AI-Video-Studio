@@ -8,10 +8,13 @@
   或套用完成後將 turn 標記為 `applied` 並拒絕再套。
 
 ## M3-10：daemon worker 中斷 → turn 永遠停在 running
-- 現況：`start_turn` 以 `threading.Thread` 跑 turn；進程重啟／worker 未捕捉的例外漏改狀態時，
-  turn 永遠 `running`，UI 會無限輪詢（openConv 續接輪詢）。
-- 建議：啟動時掃描 `running` 且超過時限（如 10 分鐘）的 turn → 標記 `failed`（error="stale_worker"）；
-  worker try/except 兜底已存在者，補足讓「未捕捉例外」也落入 failed。
+- ✅ 已完成（2026-12-05）：
+  - `director.recover_stale_turns()`：啟動時掃 `data/director/*.json`，仍 `running` 的 turn
+    一律標 `failed`（`error=STALE_TURN_MESSAGE`、補 `finished_at`）；壞檔略過不擋啟動。
+    `app.py` 啟動區接在 `recover_orphan_local_jobs()` 之後（模式相同：啟動當下不可能有活 worker，故不看時限）。
+  - `start_turn`：`thread.start()` 失敗 → turn 當場標 failed 後再 raise。
+  - `_run_turn`：失敗寫回包 try/except，連寫回都失敗時留 log（由下次啟動回收收尾）。
+  - 測試：`tests/test_m1_director.py` `RecoverStaleTurnsTest` 5 例。
 
 ## r2 追蹤（2026-12-03，Codex r2 4×P2 完成後新增；不修）
 - 跨檔 $ref 內層 reference context 錯誤：proposal 內容若為跨檔 $ref，套用階段的
