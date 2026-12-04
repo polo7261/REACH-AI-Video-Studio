@@ -856,6 +856,50 @@ def _apply_proposal_entities(principal: authz.Principal, dp: dict, proposal: dic
     return applied
 
 
+# ============================================================ M3-r2 M3-05：捨棄 proposal
+def discard_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
+                     types: Optional[tuple] = None) -> dict:
+    """捨棄 turn 的 proposal（部分或全部）——狀態持久化在 turn 上（discarded_receipts，
+    與 applied_receipts 同構），UI 重新開啟對話依此還原「已捨棄」狀態，不再呈現操作按鈕
+    （M3-05：原捨棄只在前端記憶，重新整理又出現）。
+
+    - 幂等：重複捨棄同型別不再記收據、回 discarded=[]（與 apply 的 409 不同——
+      捨棄無副作用，重送無需拒絕）。
+    - ``types`` 指定型別須存在於 proposal（否則 422）；未指定 → 全部。"""
+    get_turn(principal, dp_id, conv_id, turn_id)  # 鎖外先擋 404
+    with store.document_lock(NS, dp_id):
+        dp = _load(dp_id)
+        _require(principal, "write", dp)
+        turn = (_get_conv(dp, conv_id).get("turns") or {}).get(turn_id)
+        if turn is None:
+            raise DirectorError(404, "not_found", f"turn {turn_id} 不存在")
+        if turn.get("status") != "done":
+            raise DirectorError(422, "invalid_turn", "此 turn 尚未完成，無法捨棄提案")
+        proposal = turn.get("proposal")
+        if not isinstance(proposal, dict) or not proposal:
+            raise DirectorError(422, "invalid_proposal", "此 turn 沒有 proposal 可捨棄")
+        present = [t for t in _PROPOSAL_TYPES if proposal.get(t) not in (None, [], {}, "")]
+        if types is None:
+            targets = present
+        else:
+            wanted = [t for t in _PROPOSAL_TYPES if t in types]
+            missing = sorted(set(wanted) - set(present))
+            if missing:
+                raise DirectorError(422, "invalid_types",
+                                    f"proposal 沒有這些型別：{', '.join(missing)}")
+            targets = wanted
+        discarded = {t for r in (turn.get("discarded_receipts") or [])
+                     for t in (r.get("types") or [])}
+        newly = [t for t in targets if t not in discarded]
+        out = dp
+        if newly:
+            turn.setdefault("discarded_receipts", []).append({"at": _now(), "types": newly})
+            turn["updated_at"] = _now()
+            dp["updated_at"] = _now()
+            out = store.save_document(NS, dp_id, dp)
+    return {"discarded": newly, "rev": out["rev"]}
+
+
 def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
                    types: Optional[tuple] = None) -> dict:
     """把 turn 的 proposal 部分套用到專案（AI_DIRECTOR_V3.md：部分套用、產生新 revision）。

@@ -785,3 +785,85 @@ class M3R2FactConfirmedStripTest(unittest.TestCase):
                                     expected_revision=shot["revision"])
         self.assertEqual(e2["provenance"]["fact_confirmed"]["kind"], "fact")
         self.assertTrue(e2["provenance"]["fact_confirmed"]["at"])
+
+
+class M3P05DiscardTest(unittest.TestCase):
+    """M3-05：proposal 捨棄狀態持久化在 turn（discarded_receipts）——原只在前端記憶，
+    重新開啟對話又呈現操作按鈕。捨棄冪等（無副作用，重送不拒絕）。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m3pd_"))
+        self.p = _patch(self.tmp)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.principal = authz.Principal(user_id=None)
+        self.dp = director.create_project(self.principal, title="捨棄測試")
+        self.conv = director.create_conversation(self.principal, self.dp["id"])
+
+    def _proposal_turn(self, proposal: dict) -> str:
+        envelope = {"response_type": "proposal", "text": "", "proposal": proposal}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, self.dp["id"], self.conv["id"],
+                                      text="提案", mode="adapt")
+            t = _wait_turn(self.dp["id"], self.conv["id"], out["turn_id"])
+            self.assertEqual(t["status"], "done", t.get("error"))
+        return out["turn_id"]
+
+    def _turn(self, turn_id: str) -> dict:
+        return director.get_turn(self.principal, self.dp["id"], self.conv["id"], turn_id)
+
+    def test_discard_persists_receipt(self):
+        turn_id = self._proposal_turn({"shots": [{"title": "開場", "duration_estimate": "5/1"}],
+                                       "characters": [{"name": "小方"}]})
+        r = director.discard_proposal(self.principal, self.dp["id"], self.conv["id"], turn_id)
+        # present 順序依 _PROPOSAL_TYPES：shots 在 characters 前
+        self.assertEqual(r["discarded"], ["shots", "characters"])
+        turn = self._turn(turn_id)
+        self.assertEqual([rc["types"] for rc in turn["discarded_receipts"]],
+                         [["shots", "characters"]])
+        self.assertIn("at", turn["discarded_receipts"][0])
+        self.assertIn("rev", r)
+
+    def test_discard_idempotent_and_partial(self):
+        turn_id = self._proposal_turn({"shots": [{"title": "開場", "duration_estimate": "5/1"}],
+                                       "characters": [{"name": "小方"}]})
+        r1 = director.discard_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                       turn_id, types=("shots",))
+        self.assertEqual(r1["discarded"], ["shots"])
+        r2 = director.discard_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                       turn_id, types=("shots",))  # 重複捨棄：冪等
+        self.assertEqual(r2["discarded"], [])
+        turn = self._turn(turn_id)
+        self.assertEqual([rc["types"] for rc in turn["discarded_receipts"]], [["shots"]])
+        # 未捨棄的型別仍可套用（部分套用語義不變）
+        r3 = director.apply_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                     turn_id, types=("characters",))
+        self.assertEqual(r3["applied"], ["characters"])
+
+    def test_discard_validation(self):
+        # turn 尚未完成（text turn 完成但無 proposal）→ 422 invalid_proposal
+        with mock.patch("reach_video.providers.chat",
+                        return_value='{"response_type":"text","text":"ok"}'):
+            out = director.start_turn(self.principal, self.dp["id"], self.conv["id"],
+                                      text="純文字", mode="original")
+            _wait_turn(self.dp["id"], self.conv["id"], out["turn_id"])
+        with self.assertRaises(DirectorError) as ctx:
+            director.discard_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                      out["turn_id"])
+        self.assertEqual((ctx.exception.status, ctx.exception.code),
+                         (422, "invalid_proposal"))
+        # 指定型別不存在於 proposal → 422
+        turn_id = self._proposal_turn({"shots": [{"title": "開場", "duration_estimate": "5/1"}]})
+        with self.assertRaises(DirectorError) as ctx2:
+            director.discard_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                      turn_id, types=("characters",))
+        self.assertEqual((ctx2.exception.status, ctx2.exception.code), (422, "invalid_types"))
+        # 不存在的 turn → 404
+        with self.assertRaises(DirectorError) as ctx3:
+            director.discard_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                      "turn_ffffffffffff")
+        self.assertEqual(ctx3.exception.status, 404)

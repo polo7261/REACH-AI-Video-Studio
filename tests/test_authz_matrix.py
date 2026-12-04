@@ -361,7 +361,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 143, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview））")
+        self.assertEqual(len(rules), 144, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條）")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)

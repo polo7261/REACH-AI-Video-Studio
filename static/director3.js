@@ -199,13 +199,20 @@
     if (last.response_type === "question") { renderTurnExtras(last.id, last); return; }
     const receipts = last.applied_receipts || [];
     const doneTypes = new Set(receipts.flatMap((r) => r.types || []));
+    const discardedTypes = new Set((last.discarded_receipts || []).flatMap((r) => r.types || []));
     const rest = Object.keys(last.proposal || {})
-      .filter((k) => last.proposal[k] && !doneTypes.has(k));
+      .filter((k) => last.proposal[k] && !doneTypes.has(k) && !discardedTypes.has(k));
     const box = $("dv3-msgs");
     if (receipts.length) {
       const p = document.createElement("p");
       p.className = "muted dv3-warn";
       p.textContent = `${T("dv3.applied")}: ${(receipts[receipts.length - 1].types || []).join(", ") || "—"}`;
+      box.appendChild(p);
+    }
+    if (discardedTypes.size) {
+      const p = document.createElement("p");
+      p.className = "muted dv3-warn";
+      p.textContent = `${T("dv3.discarded")}: ${[...discardedTypes].join(", ")}`;
       box.appendChild(p);
     }
     if (!rest.length) { box.scrollTop = box.scrollHeight; return; }
@@ -214,6 +221,10 @@
     all.textContent = `${T("dv3.applyAll")}（${rest.join(" · ")}）`;
     all.onclick = () => applyProposal(last.id, rest);
     row.appendChild(all);
+    const drop = document.createElement("button"); drop.type = "button"; drop.className = "ghost small";
+    drop.textContent = T("dv3.discard");
+    drop.onclick = () => discardProposal(last.id, rest);
+    row.appendChild(drop);
     for (const t of rest) {
       const b = document.createElement("button"); b.type = "button"; b.className = "ghost small";
       b.textContent = T(`dv3.type.${t}`) === `dv3.type.${t}` ? t : T(`dv3.type.${t}`);
@@ -319,6 +330,16 @@
         + (skipped.length ? ` · ${T("dv3.skipped")}: ${skipped.length}` : ""), skipped.length > 0);
       await openProject(S.dp.id);
       switchTab("shots");
+    } catch (e) { toast(e.message, true); }
+  }
+
+  // M3-05：捨棄 proposal——狀態持久化在 turn（discarded_receipts），重開對話不再出現操作按鈕
+  async function discardProposal(turnId, types) {
+    try {
+      await api(`/api/director/projects/${S.dp.id}/conversations/${S.activeConv}/turns/${turnId}/discard`,
+        { method: "POST", body: JSON.stringify({ types }) });
+      toast(`${T("dv3.discarded")}: ${types.join(", ") || "—"}`);
+      await openConv(S.activeConv);
     } catch (e) { toast(e.message, true); }
   }
 
