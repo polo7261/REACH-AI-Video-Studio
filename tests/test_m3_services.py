@@ -662,3 +662,73 @@ class M3TemplatesTest(unittest.TestCase):
             self.svc.list(po, "w_tpl0000001")
         with self.assertRaises(Exception):
             self.svc.save(po, "w_tpl0000001", "character", "x", {"name": "y"})
+
+
+class M3P09ReapplyTest(unittest.TestCase):
+    """M3-09：無 ID proposal 重送 → 重複實體；內容與收據分兩次寫入 → 中間崩潰失去收據。
+
+    - 同 turn 已套型別重送 → 409 already_applied（新建實體無 revision 可擋）
+    - 部分套用（其餘型別）仍允許
+    - 內容＋收據單次 save：receipt.rev == 最終 rev，一次 apply 只 +1
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m3p09_"))
+        self.p = _patch(self.tmp)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.principal = authz.Principal(user_id=None)
+        self.dp = director.create_project(self.principal, title="M3-09 測試")
+        self.conv = director.create_conversation(self.principal, self.dp["id"])
+
+    def _proposal_turn(self, proposal: dict, text: str = "提案") -> str:
+        envelope = {"response_type": "proposal", "text": "", "proposal": proposal}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, self.dp["id"], self.conv["id"],
+                                      text=text, mode="adapt")
+            _wait_turn(self.dp["id"], self.conv["id"], out["turn_id"])
+        return out["turn_id"]
+
+    def test_reapply_same_turn_rejected_no_duplicate_entities(self):
+        turn_id = self._proposal_turn({"shots": [{"title": "開場", "duration_estimate": "5/1"}]})
+        r1 = director.apply_proposal(self.principal, self.dp["id"], self.conv["id"], turn_id)
+        self.assertEqual(r1["applied"], ["shots"])
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, self.dp["id"], self.conv["id"], turn_id)
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertEqual(ctx.exception.code, "already_applied")
+        # 重送不得再建一批重複實體
+        dp2 = director.get_project(self.principal, self.dp["id"])
+        self.assertEqual([s["title"] for s in dp2["shots"]], ["開場"])
+
+    def test_partial_reapply_remaining_types_allowed(self):
+        turn_id = self._proposal_turn({"shots": [{"title": "開場", "duration_estimate": "5/1"}],
+                                       "characters": [{"name": "小方"}]})
+        r1 = director.apply_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                     turn_id, types=("shots",))
+        self.assertEqual(r1["applied"], ["shots"])
+        r2 = director.apply_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                     turn_id, types=("characters",))
+        self.assertEqual(r2["applied"], ["characters"])
+        dp2 = director.get_project(self.principal, self.dp["id"])
+        self.assertEqual(len(dp2["shots"]), 1)
+        self.assertEqual([c["name"] for c in dp2["characters"]], ["小方"])
+        # 全部套完後整批重送 → 409
+        with self.assertRaises(DirectorError) as ctx:
+            director.apply_proposal(self.principal, self.dp["id"], self.conv["id"], turn_id)
+        self.assertEqual(ctx.exception.code, "already_applied")
+
+    def test_receipt_single_write_rev_is_final(self):
+        turn_id = self._proposal_turn({"shots": [{"title": "開場", "duration_estimate": "5/1"}]})
+        rev0 = director.get_project(self.principal, self.dp["id"])["rev"]
+        r1 = director.apply_proposal(self.principal, self.dp["id"], self.conv["id"], turn_id)
+        dp2 = director.get_project(self.principal, self.dp["id"])
+        self.assertEqual(dp2["rev"], rev0 + 1, "一次 apply 只 bump 一次 rev")
+        self.assertEqual(r1["rev"], dp2["rev"])
+        turn = director.get_turn(self.principal, self.dp["id"], self.conv["id"], turn_id)
+        self.assertEqual(turn["applied_receipts"][0]["rev"], dp2["rev"],
+                         "收據 rev 必須等於內容落盤後的最終 rev")
