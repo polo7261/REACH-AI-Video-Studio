@@ -389,3 +389,72 @@ class R2High2LockReauthzImportTest(unittest.TestCase):
         self.assertEqual(d["workspace_id"], "w_personal")
         # step-2 與鎖內都對 w_personal 授權
         self.assertTrue(all(w == "w_personal" for _, w in seen), seen)
+
+
+class RecoverStaleTurnsTest(unittest.TestCase):
+    """M3-10：turn worker 是 daemon thread——服務重啟即消失，running turn 永遠 running、
+    前端無限輪詢。啟動掃描（recover_stale_turns）＋thread 起不來當場標 failed。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m3p10_"))
+        self.p = _patch(self.tmp)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.principal = authz.Principal(user_id=None)
+        self.dp = director.create_project(self.principal, title="回收測試")
+        self.conv = director.create_conversation(self.principal, self.dp["id"], title="c")
+
+    def _inject_turns(self, turns: dict) -> None:
+        with store.document_lock(director.NS, self.dp["id"]):
+            doc = store.load_document(director.NS, self.dp["id"])
+            doc["conversations"][self.conv["id"]]["turns"] = turns
+            store.save_document(director.NS, self.dp["id"], doc)
+
+    def _turns(self) -> dict:
+        doc = store.load_document(director.NS, self.dp["id"])
+        return doc["conversations"][self.conv["id"]]["turns"]
+
+    def test_only_running_turns_marked_failed(self):
+        now = director._now()
+        self._inject_turns({
+            "turn_running": {"id": "turn_running", "status": "running", "started_at": now},
+            "turn_done": {"id": "turn_done", "status": "done", "started_at": now},
+            "turn_failed": {"id": "turn_failed", "status": "failed", "error": "x", "started_at": now},
+        })
+        self.assertEqual(director.recover_stale_turns(), 1)
+        turns = self._turns()
+        self.assertEqual(turns["turn_running"]["status"], "failed")
+        self.assertEqual(turns["turn_running"]["error"], director.STALE_TURN_MESSAGE)
+        self.assertIn("finished_at", turns["turn_running"])
+        self.assertEqual(turns["turn_done"]["status"], "done")  # 終態不動
+        self.assertEqual(turns["turn_failed"]["error"], "x")    # 既有失敗訊息不覆寫
+
+    def test_recover_is_idempotent_and_zero_when_clean(self):
+        self.assertEqual(director.recover_stale_turns(), 0)
+        self.assertEqual(director.recover_stale_turns(), 0)
+        self._inject_turns({"turn_x": {"id": "turn_x", "status": "running",
+                                       "started_at": director._now()}})
+        self.assertEqual(director.recover_stale_turns(), 1)
+        self.assertEqual(director.recover_stale_turns(), 0)  # 第二輪不再處理
+
+    def test_broken_document_skipped(self):
+        (self.tmp / "director" / "broken.json").write_text("{", encoding="utf-8")
+        self.assertEqual(director.recover_stale_turns(), 0)  # 壞檔不擋掃描、不拋錯
+
+    def test_start_turn_thread_failure_marks_failed_immediately(self):
+        class BoomThread:
+            def __init__(self, *a, **k):
+                pass
+
+            def start(self):
+                raise RuntimeError("can't start new thread")
+
+        with mock.patch.object(director.threading, "Thread", BoomThread):
+            with self.assertRaises(RuntimeError):
+                director.start_turn(self.principal, self.dp["id"], self.conv["id"], text="你好")
+        (turn,) = self._turns().values()
+        self.assertEqual(turn["status"], "failed")
+        self.assertEqual(turn["error"], "can't start new thread")

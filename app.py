@@ -4632,5 +4632,8 @@ if __name__ == "__main__":
     _orphans = recover_orphan_local_jobs()
     if _orphans:
         print(f"⚠ 已將 {_orphans} 筆中斷的地端生成標為失敗", flush=True)
+    _stale = svc_director.recover_stale_turns()  # M3-10：daemon thread 隨重啟消失的 running turn
+    if _stale:
+        print(f"⚠ 已將 {_stale} 筆中斷的 Director 回合標為失敗", flush=True)
     print(f"REACH AI Video Studio → http://{_host}:{_port}/ （threads={_threads}，GPU 並行={LOCAL_GPU_CONCURRENCY}）", flush=True)
     waitress.serve(app, host=_host, port=_port, threads=_threads)
