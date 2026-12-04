@@ -1,7 +1,13 @@
 # M3 追蹤（本輪不修）
 
 ## M3-09：無 ID proposal 重送 → 重複實體
-- 現況：`apply_proposal` 對無 `shot_id` 等欄位的提案實體一律視為新建立（`new_id(prefix)`）。
+- ✅ 已完成（2026-12-05）：
+  - `apply_proposal` 鎖內重讀 turn 收據：以「proposal 實際含內容的型別」為準，
+    全部已套 → 409 `already_applied`（新建實體無 revision 可擋）；部分套用（其餘型別）仍允許。
+  - 內容＋收據合併為同一次 `save_document`（原兩次：中間崩潰會「內容已套但無收據」，
+    且一次 apply rev 跳兩級）；receipt.rev 即本次落盤後的最終 rev。
+  - 測試：`tests/test_m3_services.py` `M3P09ReapplyTest` 3 例。
+- 現況（原記錄）：`apply_proposal` 對無 `shot_id` 等欄位的提案實體一律視為新建立（`new_id(prefix)`）。
   同一 turn 重複套用（或 UI 重送）會再新增一批重複實體。
 - 影響：低（套用鈕套用後依收據隱藏），但 API 層重送無防護。
 - 建議：turn 上記錄已簽發 id（proposal → 實際 id 對照），重複套用帶同 turn 提案時比對去重，

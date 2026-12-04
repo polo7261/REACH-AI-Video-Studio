@@ -850,12 +850,19 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
 
     M3-r1 M3-03：整批原子——同一把 document 鎖內先驗證全部（schema、base_revision），
     全部通過才在記憶體套用並一次 save_document；任一衝突 → 409（payload.conflicts 逐項、
-    零寫入）。"""
-    turn = get_turn(principal, dp_id, conv_id, turn_id)
+    零寫入）。
+    M3-09：鎖內重讀 turn 與收據——同 turn 的已套型別重送 → 409 already_applied
+    （新建實體無 revision 可擋，重送會再建一批重複實體）；部分套用（其餘型別）仍允許。
+    內容與收據合併為同一次 save_document（原兩次：中間崩潰會「內容已套但無收據」，
+    且 rev 一次 apply 跳兩級）。"""
+    get_turn(principal, dp_id, conv_id, turn_id)  # 鎖外先擋 404（訊息語義同 get_turn）
     wanted = list(_PROPOSAL_TYPES) if types is None else [t for t in _PROPOSAL_TYPES if t in types]
     with store.document_lock(NS, dp_id):
         dp = _load(dp_id)
         _require(principal, "write", dp)  # 授權先於驗證（I4）
+        turn = (_get_conv(dp, conv_id).get("turns") or {}).get(turn_id)
+        if turn is None:
+            raise DirectorError(404, "not_found", f"turn {turn_id} 不存在")
         proposal = turn.get("proposal")
         if not isinstance(proposal, dict) or not proposal:
             raise DirectorError(422, "invalid_proposal", "此 turn 沒有可套用的 proposal")
@@ -864,21 +871,26 @@ def apply_proposal(principal: authz.Principal, dp_id: str, conv_id: str, turn_id
         if "proposal_base" not in turn or turn.get("proposal_base") is None:
             raise DirectorError(409, "stale_proposal",
                                 "此提案缺少 base_revision 快照（舊資料），請重新產生")
-        pbase = turn["proposal_base"]
-        _validate_proposal_blocks(proposal, wanted)  # M3-02：不合法 → 422（尚未寫入）
-        conflicts = _proposal_conflicts(dp, proposal, pbase, wanted)  # M3-01
+        # M3-09：收據在鎖內重讀（並行重送的第二個請求會看到第一個請求剛寫入的收據）。
+        # 去重以「proposal 實際含內容的型別」為準（wanted 可能含 proposal 沒有的型別）。
+        present = [t for t in wanted if proposal.get(t) not in (None, [], {}, "")]
+        applied_types = {t for r in (turn.get("applied_receipts") or [])
+                         for t in (r.get("types") or [])}
+        newly = [t for t in present if t not in applied_types]
+        if present and not newly:
+            raise DirectorError(409, "already_applied",
+                                "此提案所選類型已全部套用，不可重複套用")
+        _validate_proposal_blocks(proposal, newly)  # M3-02：不合法 → 422（尚未寫入）
+        conflicts = _proposal_conflicts(dp, proposal, turn["proposal_base"], newly)  # M3-01
         if conflicts:
             raise DirectorError(409, "conflict", "proposal 與現值衝突",
                                 payload={"conflicts": conflicts})
-        applied = _apply_proposal_entities(principal, dp, proposal, wanted)
+        applied = _apply_proposal_entities(principal, dp, proposal, newly)
+        # M3-r1 M3-05 / M3-09：套用收據記在 turn 上（UI 依此還原操作區狀態），
+        # 與內容同一次 save——rev 為本次寫入後的最終 revision。
+        turn.setdefault("applied_receipts", []).append(
+            {"at": _now(), "types": list(applied), "rev": int(dp.get("rev") or 0) + 1})
         out = store.save_document(NS, dp_id, dp)
-        # M3-r1 M3-05：套用收據記在 turn 上——UI 重新開啟對話依此還原操作區狀態
-        conv = _get_conv(out, conv_id)
-        turn_doc = (conv.get("turns") or {}).get(turn_id)
-        if turn_doc is not None:
-            turn_doc.setdefault("applied_receipts", []).append(
-                {"at": _now(), "types": list(applied), "rev": out["rev"]})
-            out = store.save_document(NS, dp_id, out)
     return {"applied": applied, "skipped": [], "rev": out["rev"], "conflicts": []}
 
 
