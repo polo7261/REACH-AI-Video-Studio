@@ -24,5 +24,7 @@
 - 內容與收據分兩次寫入：`apply_proposal` 先存內容再存收據（兩次 save_document）；
   中間崩潰會有內容已套但無收據——併入 M3-09 一併處理（單一寫入或補償）。
 - M3-10（同上）。
-- 邀請兌換前端頁面不存在：寄信功能（M3-r1 G）會把兌換連結寄給受邀者，但前端尚無
-  兌換頁（/invite/accept 之類），受邀者點連結會 404——需補前端頁面。
+- ✅ 已完成（2026-12-05）：新增公開兌換頁 `/redeem`＋`GET /api/auth/redeem/preview`
+  （`http.py`、`service.preview_redeem`、`templates/redeem.html`、`static/redeem.js`）；
+  邀請／重設信改附 `{base}/redeem?token=…` 連結（POST 說明保留）。D16a 宣告已補
+  （`EXACT_PUBLIC`）。測試：`test_iam.py` 5 例＋`test_mail.py` 信內連結斷言。

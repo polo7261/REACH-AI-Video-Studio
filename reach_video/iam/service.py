@@ -529,6 +529,23 @@ def clear_reset_notice(user: dict, notice_id: str) -> None:
             raise IamError("notice_superseded", 409)
 
 
+def preview_redeem(token: str) -> dict:
+    """兌換頁預覽：token 對應的用途（invite／reset）與 email，供前端顯示表單型態。
+
+    不消費 token、不回傳任何敏感欄位；無效／已用／過期一律與 redeem 同文案 400
+    （不洩漏存在性差異）。"""
+    bad = IamError("連結無效或已過期", 400)
+    if not isinstance(token, str) or not token:
+        raise bad
+    with db.tx() as cur:
+        cur.execute("SELECT purpose, email, expires_at, used_at FROM invitations WHERE token_hash = %s",
+                    (digest(token),))
+        inv = cur.fetchone()
+    if not inv or inv["used_at"] or inv["expires_at"] <= _now():
+        raise bad
+    return {"purpose": inv["purpose"], "email": inv["email"]}
+
+
 @db.retriable_tx
 def redeem(token: str, password: str, display_name: str = "", ip: str = "") -> dict:
     """invite → 建立帳號；reset → 設定新密碼。Token 單次使用且有期限。

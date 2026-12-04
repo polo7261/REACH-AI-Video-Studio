@@ -247,6 +247,8 @@ class MailRestTest(unittest.TestCase):
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0]["To"], "new@example.com")
         self.assertIn(body["token"], sent[0].get_content())
+        # 兌換頁落地連結（M3-r1 G follow-up）：token 直接可點，受邀者不再需要手動 POST
+        self.assertIn(f"/redeem?token={body['token']}", sent[0].get_content())
         self.assertIn(str(body["expires_in_days"]), sent[0].get_content())
         rows = self._audits()
         self.assertEqual([x["action"] for x in rows][-1], "mail.sent")
@@ -362,6 +364,7 @@ class MailRestTest(unittest.TestCase):
         content = sent[0].get_content()
         self.assertIn("1 小時", content, "重設信須註明 1 小時有效")
         self.assertIn(body["token"], content)
+        self.assertIn(f"/redeem?token={body['token']}", content, "重設信須含兌換頁連結")
         rows = self._audits()
         self.assertEqual(rows[-1]["action"], "mail.sent")
         self.assertEqual(rows[-1]["detail"].get("purpose"), "reset")
