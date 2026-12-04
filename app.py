@@ -4439,6 +4439,17 @@ def api_director_turn_apply(dp_id: str, conv_id: str, turn_id: str):
     return jsonify(out)
 
 
+@app.post("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>/discard")
+@ws.requires("director:write", token_scopes=("director:write",))
+def api_director_turn_discard(dp_id: str, conv_id: str, turn_id: str):
+    """M3-05：捨棄 proposal（部分套用 types；冪等，重複捨棄回 discarded=[]）。"""
+    body = request.get_json(silent=True) or {}
+    types = body.get("types")
+    out = svc_director.discard_proposal(_director_principal(), dp_id, conv_id, turn_id,
+                                        types=tuple(types) if isinstance(types, list) else None)
+    return jsonify(out)
+
+
 # ------------------------------------------------------------------ SKL-01：S3 分鏡匯入
 @app.post("/api/director/projects/<dp_id>/storyboard-import")
 @ws.requires("director:write", token_scopes=("director:write",))

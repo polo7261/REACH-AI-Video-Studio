@@ -31,8 +31,13 @@
   `_apply_proposal_entities` 套用前經 `_strip_fact_confirmed` 剝除（chat apply 與 SKL-01
   匯入共用路徑）；確認 API（confirm_facts → upsert_entity）不受影響。
   測試：`tests/test_m3_services.py` `M3R2FactConfirmedStripTest` 2 例。
-- M3-05 捨棄狀態未持久化：proposal 捨棄只在前端記憶，重新開啟對話會再次呈現操作按鈕
-  （收據還原不含「已捨棄」狀態）。
+- ✅ M3-05 捨棄狀態未持久化：proposal 捨棄只在前端記憶，重新開啟對話會再次呈現操作按鈕
+  （收據還原不含「已捨棄」狀態）→ 已完成（2026-12-05）：
+  - 新增 `discard_proposal`（service）＋ `POST .../turns/<turn_id>/discard`（route）：
+    捨棄狀態記在 turn `discarded_receipts`（與 applied_receipts 同構）；冪等（重複捨棄回 discarded=[]）。
+  - director3.js 還原邏輯過濾已捨棄型別、顯示「已捨棄」提示、rest 加「捨棄提案」按鈕；
+    shell.js 三語系新增 `dv3.discard`／`dv3.discarded`。
+  - 測試：`tests/test_m3_services.py` `M3P05DiscardTest` 3 例；矩陣路由 pin 143→144。
 - 內容與收據分兩次寫入：`apply_proposal` 先存內容再存收據（兩次 save_document）；
   中間崩潰會有內容已套但無收據——併入 M3-09 一併處理（單一寫入或補償）。
 - M3-10（同上）。
