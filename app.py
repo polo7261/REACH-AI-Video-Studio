@@ -4580,6 +4580,7 @@ ws.EXACT_PUBLIC.update({
     "/director", "/plugins", "/plugin", "/libtv", "/api-page",
     "/director/legacy", "/director/<dp_id>",
     "/login", "/api/auth/login", "/api/auth/register", "/api/auth/redeem",
+    "/redeem", "/api/auth/redeem/preview",  # M3-r1 G follow-up：兌換頁＋preview（匿名公開）
     # M2c：OAuth 2.1 AS（gate 的 /oauth/ 公開前綴；登入導向由端點自處）
     "/.well-known/oauth-authorization-server",
     "/oauth/authorize", "/oauth/token", "/oauth/revoke",

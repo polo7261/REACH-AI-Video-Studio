@@ -345,6 +345,44 @@ class IamTest(unittest.TestCase):
             self.service.update_user(self.owner | {"system_role": "owner"}, self.owner["id"], "disabled", None, None)
 
     # --- invitation / reset / password
+    def test_redeem_page_renders_publicly(self):
+        """M3-r1 G follow-up：兌換頁匿名可達、含表單與腳本；不做 token 驗證（那是 preview/redeem 的事）。"""
+        r = self.c.get("/redeem")
+        self.assertEqual(r.status_code, 200)
+        html = r.get_data(as_text=True)
+        self.assertIn('id="redeem-form"', html)
+        self.assertIn("redeem.js", html)
+
+    def test_redeem_preview_purpose_and_email(self):
+        inv = self.service.create_invitation(self.owner | {"system_role": "owner"}, "n@example.com", "member")
+        r = self.c.get("/api/auth/redeem/preview?token=" + inv["token"])
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json(), {"purpose": "invite", "email": "n@example.com"})
+
+        self.member("m@example.com")  # 建號（reset 需既有使用者）
+        uid = self.service.list_users()[-1]["id"]
+        reset = self.service.create_reset(self.owner | {"system_role": "owner"}, uid)
+        r = self.c.get("/api/auth/redeem/preview?token=" + reset["token"])
+        self.assertEqual(r.get_json(), {"purpose": "reset", "email": "m@example.com"})
+
+    def test_redeem_preview_invalid_used_expired(self):
+        self.assertEqual(self.c.get("/api/auth/redeem/preview?token=bad").status_code, 400)
+        self.assertEqual(self.c.get("/api/auth/redeem/preview").status_code, 400)
+        inv = self.service.create_invitation(self.owner | {"system_role": "owner"}, "u@example.com", "member")
+        self.service.redeem(inv["token"], PW)
+        self.assertEqual(self.c.get("/api/auth/redeem/preview?token=" + inv["token"]).status_code, 400)
+
+    def test_redeem_page_flow_preview_then_redeem_then_login(self):
+        """端到端：preview → 頁面 API 兌換 → 新帳號可登入。"""
+        inv = self.service.create_invitation(self.owner | {"system_role": "owner"}, "flow@example.com", "member")
+        self.assertEqual(self.c.get("/api/auth/redeem/preview?token=" + inv["token"]).status_code, 200)
+        r = self.c.post("/api/auth/redeem",
+                        json={"token": inv["token"], "password": PW, "display_name": "Flow"},
+                        headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["user"]["email"], "flow@example.com")
+        self.assertEqual(self.login(self.client_factory(), "flow@example.com").status_code, 200)
+
     def test_invite_single_use_and_expiry(self):
         inv = self.service.create_invitation(self.owner | {"system_role": "owner"}, "n@example.com", "member")
         self.service.redeem(inv["token"], PW)

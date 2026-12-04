@@ -25,8 +25,9 @@ def _mail_invite(email: str, token: str, days: int) -> str:
     base = mailer.base_url()
     if base:
         text = (f"您受邀使用 REACH。\n\n"
-                f"邀請 token（{days} 天內有效）：\n{token}\n\n"
-                f"兌換方式：POST {base}/api/auth/redeem\n"
+                f"兌換網頁（{days} 天內有效，點開即可設定密碼）：\n"
+                f"{base}/redeem?token={quote(token)}\n\n"
+                f"或以 API 兌換：POST {base}/api/auth/redeem\n"
                 f"（JSON 內容：token、password、display_name）\n\n"
                 f"若非您本人操作請忽略此信。")
         note = ""
@@ -43,8 +44,9 @@ def _mail_reset(email: str, token: str) -> str:
     base = mailer.base_url()
     if base:
         text = (f"您的 REACH 密碼已由管理員重設。\n\n"
-                f"重設 token（1 小時內有效）：\n{token}\n\n"
-                f"兌換方式：POST {base}/api/auth/redeem\n"
+                f"設定新密碼網頁（1 小時內有效）：\n"
+                f"{base}/redeem?token={quote(token)}\n\n"
+                f"或以 API 兌換：POST {base}/api/auth/redeem\n"
                 f"（JSON 內容：token、password）\n\n"
                 f"若非您本人操作請立即聯絡管理員。")
         note = ""
@@ -73,6 +75,7 @@ PUBLIC_PATHS = {
     "/api/auth/login",
     "/api/auth/register",
     "/api/auth/redeem",
+    "/api/auth/redeem/preview",
     "/api/config",           # 公開設定（key_mask 由 redact 移除）
     "/api/voices",           # 公開聲音目錄
     "/api/comfy/models",     # 本機 ComfyUI 模型清單
@@ -311,7 +314,7 @@ def harden(resp):
     """防 clickjacking；認證相關回應不得被快取。"""
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-    if request.path == "/login" or request.path.startswith("/api/auth/"):
+    if request.path in ("/login", "/redeem") or request.path.startswith("/api/auth/"):
         resp.headers["Cache-Control"] = "no-store"
     # r1 P2：專案列表／詳情／媒體檔——回應隨請求者（成員角色／allowlist／可見性）不同，
     # 不得被瀏覽器或中間層共享快取。
@@ -470,6 +473,25 @@ def revoke(sid: int):
     if not g.user:
         return jsonify({"error": "請先登入"}), 401
     return jsonify({"ok": service.revoke_session(g.user["id"], sid)})
+
+
+@bp.get("/redeem")
+def redeem_page():
+    """M3-r1 G follow-up：邀請／密碼重設的兌換網頁——信中連結的落地頁（匿名公開）。
+
+    token 由 query 帶入、僅供表單預填；實際兌換仍走 POST /api/auth/redeem（既有端點不變）。"""
+    return render_template("redeem.html")
+
+
+@bp.get("/api/auth/redeem/preview")
+def redeem_preview():
+    """兌換頁預覽：回傳 purpose/email 供表單切換（invite 顯示名稱欄；reset 隱藏）。"""
+    if _rate_limited("redeem-preview:" + _ip()):
+        return jsonify({"error": "嘗試次數過多，請稍後再試"}), 429
+    try:
+        return jsonify(service.preview_redeem(request.args.get("token", "")))
+    except service.IamError as exc:
+        return jsonify({"error": exc.message}), exc.status
 
 
 @bp.post("/api/auth/redeem")
