@@ -792,6 +792,18 @@ def _base_exp(block_type: str, entity: dict, pbase: Optional[dict]) -> Optional[
     return None if exp is None else int(exp)
 
 
+def _strip_fact_confirmed(entity: dict) -> dict:
+    """M3-r2：`provenance.fact_confirmed` 只能由 `confirm_facts`（確認 API）產生——
+    模型輸出若自帶該欄位，於套用前剝除（避免模型偽造「已核實」狀態）。"""
+    prov = entity.get("provenance")
+    if isinstance(prov, dict) and "fact_confirmed" in prov:
+        entity = dict(entity)
+        prov = dict(prov)
+        prov.pop("fact_confirmed", None)
+        entity["provenance"] = prov
+    return entity
+
+
 def _apply_proposal_entities(principal: authz.Principal, dp: dict, proposal: dict,
                              wanted: list) -> list[str]:
     """鎖內套用 proposal 區塊（chat apply 與 SKL-01 匯入共用）。
@@ -805,7 +817,7 @@ def _apply_proposal_entities(principal: authz.Principal, dp: dict, proposal: dic
         if payload in (None, [], {}, ""):
             continue
         if block_type in ("script", "visual_bible"):
-            value = dict(payload or {})
+            value = _strip_fact_confirmed(dict(payload or {}))
             prov = value.get("provenance") or {}
             if not prov.get("origin"):
                 prov["origin"] = "ai_chat"
@@ -820,7 +832,7 @@ def _apply_proposal_entities(principal: authz.Principal, dp: dict, proposal: dic
             prefix = LIST_ENTITIES[block_type][2]
             container = dp.setdefault(block_type, [])
             for entity in (payload if isinstance(payload, list) else []):
-                entity = dict(entity)
+                entity = _strip_fact_confirmed(dict(entity))
                 prov = entity.get("provenance") or {}
                 if not prov.get("origin"):
                     prov["origin"] = "ai_chat"

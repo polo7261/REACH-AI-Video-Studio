@@ -732,3 +732,56 @@ class M3P09ReapplyTest(unittest.TestCase):
         turn = director.get_turn(self.principal, self.dp["id"], self.conv["id"], turn_id)
         self.assertEqual(turn["applied_receipts"][0]["rev"], dp2["rev"],
                          "收據 rev 必須等於內容落盤後的最終 rev")
+
+
+class M3R2FactConfirmedStripTest(unittest.TestCase):
+    """M3-r2：`provenance.fact_confirmed` 只能由確認 API（confirm_facts）產生——
+    模型輸出若自帶該欄位（schema 過寬允許通過驗證），套用前剝除，不得偽造已核實狀態。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="reach_m3fc_"))
+        self.p = _patch(self.tmp)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.env = mock.patch.dict("os.environ", {"DATABASE_URL": "", "APP_ENV": "development"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.principal = authz.Principal(user_id=None)
+        self.dp = director.create_project(self.principal, title="剝除測試")
+        self.conv = director.create_conversation(self.principal, self.dp["id"])
+
+    def _apply(self, proposal: dict) -> dict:
+        envelope = {"response_type": "proposal", "text": "", "proposal": proposal}
+        with mock.patch("reach_video.providers.chat",
+                        return_value=json.dumps(envelope, ensure_ascii=False)):
+            out = director.start_turn(self.principal, self.dp["id"], self.conv["id"],
+                                      text="提案", mode="adapt")
+            t = _wait_turn(self.dp["id"], self.conv["id"], out["turn_id"])
+            self.assertEqual(t["status"], "done", t.get("error"))
+        return director.apply_proposal(self.principal, self.dp["id"], self.conv["id"],
+                                       out["turn_id"])
+
+    def test_apply_strips_fact_confirmed_list_and_singleton(self):
+        fake = {"at": "x", "by": "model", "kind": "fact"}
+        self._apply({
+            "shots": [{"title": "開場", "duration_estimate": "5/1",
+                       "provenance": {"kind": "fact", "fact_confirmed": fake}}],
+            "script": {"format": "script_v1", "body": "FADE IN",
+                       "provenance": {"kind": "fact", "fact_confirmed": fake}},
+        })
+        dp2 = director.get_project(self.principal, self.dp["id"])
+        for ent in (dp2["shots"][0], dp2["script"]):
+            self.assertNotIn("fact_confirmed", ent["provenance"],
+                             "模型不得自帶 fact_confirmed 落盤")
+            self.assertEqual(ent["provenance"]["kind"], "fact")   # 其餘 provenance 保留
+            self.assertEqual(ent["provenance"]["origin"], "ai_chat")
+
+    def test_confirm_api_still_grants_fact_confirmed_after_strip(self):
+        self._apply({"shots": [{"title": "開場", "duration_estimate": "5/1",
+                                "provenance": {"kind": "fact"}}]})
+        dp2 = director.get_project(self.principal, self.dp["id"])
+        shot = dp2["shots"][0]
+        e2 = director.confirm_facts(self.principal, self.dp["id"], "shots", shot["shot_id"],
+                                    expected_revision=shot["revision"])
+        self.assertEqual(e2["provenance"]["fact_confirmed"]["kind"], "fact")
+        self.assertTrue(e2["provenance"]["fact_confirmed"]["at"])
