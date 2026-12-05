@@ -36,7 +36,7 @@ if [[ "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
 fi
 export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
-EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E")
+EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E" "REACH-AI-Video-Studio-SKL04E-R4")
 PG_IMAGE="postgres:17-alpine"
 
 # ---- R2-ENV-02 憑證清單（reach_video/config.py key_env＋外部供應商常見名稱；
@@ -97,7 +97,7 @@ GIT_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 TREE_SHA="$(git write-tree 2>/dev/null || git rev-parse 'HEAD^{tree}' 2>/dev/null || echo unknown)"
 if git diff-index --quiet HEAD -- 2>/dev/null; then DIRTY=clean; else DIRTY=dirty; fi
 
-RUN_TAG="skl04e-$(date +%Y%m%d%H%M%S)-$$"
+RUN_TAG="${SKL04_RUN_ID:-skl04e-$(date +%Y%m%d%H%M%S)-$$}"   # N4/N8：可由電池 runner 以 SKL04_RUN_ID 綁定同一 Run ID
 PG_CONTAINER="skl04e-pg-${RUN_TAG}"
 PG_USER="skl04e_runner"
 PG_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 22)"
@@ -108,6 +108,48 @@ PG_CID=""
 
 DATA_DIR="$(mktemp -d -t skl04-data-XXXXXXXX)"
 CHILD_ERRLOG="$(mktemp -t skl04-child-XXXXXXXX)"
+
+# ---- N1：隔離目錄初始化 fail-closed ----
+# mktemp 失敗/空路徑/目錄不存在/非本輪專屬/權限不足 → 立即中止；
+# 不得回退 ROOT/data 或任何非隔離資料目錄。
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+require_data_dir() {
+  local dir="$1" what="$2"
+  if [[ -z "$dir" ]]; then
+    echo "❌ N1 fail-closed：$what 路徑為空（mktemp 失敗）" >&2; exit 1
+  fi
+  if [[ ! -d "$dir" ]]; then
+    echo "❌ N1 fail-closed：$what 不存在: $dir" >&2; exit 1
+  fi
+  if [[ "$dir" != "$REPO_ROOT"/data* && "$dir" == "$REPO_ROOT"* ]]; then
+    echo "❌ N1 fail-closed：$what 落在 repo 內（不得回退 repo 資料目錄）: $dir" >&2; exit 1
+  fi
+  local owner
+  owner="$(stat -f '%u' "$dir" 2>/dev/null || stat -c '%u' "$dir" 2>/dev/null || echo "?")"
+  if [[ "$owner" != "$(id -u)" ]]; then
+    echo "❌ N1 fail-closed：$what 非本輪使用者擁有（owner=$owner）: $dir" >&2; exit 1
+  fi
+  if [[ ! -w "$dir" ]]; then
+    echo "❌ N1 fail-closed：$what 不可寫: $dir" >&2; exit 1
+  fi
+  if [[ "$dir" == "$HOME" || "$dir" == "$HOME"/* ]]; then
+    echo "❌ N1 fail-closed：$what 不得位於正式 HOME 下: $dir" >&2; exit 1
+  fi
+}
+require_data_dir "$DATA_DIR" "DATA_DIR"
+# CHILD_ERRLOG 是檔案（mktemp 無 -d）：存在、非空路徑、本輪使用者、可寫
+if [[ -z "$CHILD_ERRLOG" || ! -e "$CHILD_ERRLOG" ]]; then
+  echo "❌ N1 fail-closed：CHILD_ERRLOG 未建立（mktemp 失敗）: ${CHILD_ERRLOG:-<空>}" >&2; exit 1
+fi
+case "$CHILD_ERRLOG" in */skl04-child-*) : ;; *) echo "❌ N1 fail-closed：CHILD_ERRLOG 非本輪專屬命名: $CHILD_ERRLOG" >&2; exit 1 ;; esac
+_errlog_owner="$(stat -f '%u' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
+[[ "$_errlog_owner" == "$(id -u)" && -w "$CHILD_ERRLOG" ]] \
+  || { echo "❌ N1 fail-closed：CHILD_ERRLOG 權限驗證失敗: $CHILD_ERRLOG" >&2; exit 1; }
+
+# ---- N2：本輪專屬隔離 HOME（.netrc／SDK 設定／XDG 全部不繼承正式使用者）----
+RUN_HOME="$DATA_DIR/home"
+mkdir -p "$RUN_HOME/.config" "$RUN_HOME/.local/share" "$RUN_HOME/.cache" \
+  || { echo "❌ N2 fail-closed：無法建立隔離 HOME $RUN_HOME" >&2; exit 1; }
 
 child_env=()   # env -i 之後的顯式賦值（陣列）
 env_kv() { child_env+=("$1=$2"); }
@@ -129,6 +171,12 @@ build_child_env() {
   env_kv "REACH_DATA_DIR" "$DATA_DIR"
   env_kv "REACH_PORT" "${REACH_PORT:-35404}"
   env_kv "PYTHONDONTWRITEBYTECODE" "1"
+  # N2：HOME 與 XDG_* 一律指向本輪專屬隔離目錄——
+  # 不得繼承正式 .netrc／Provider 憑證／SDK 預設認證／正式服務設定
+  env_kv "HOME" "$RUN_HOME"
+  env_kv "XDG_CONFIG_HOME" "$RUN_HOME/.config"
+  env_kv "XDG_DATA_HOME" "$RUN_HOME/.local/share"
+  env_kv "XDG_CACHE_HOME" "$RUN_HOME/.cache"
   if [[ $WITH_DB -eq 1 ]]; then
     env_kv "TEST_DATABASE_URL" "$CHILD_DB_URL"
     env_kv "DATABASE_URL" "$CHILD_DB_URL"
@@ -148,6 +196,22 @@ verify_no_credentials() {
     echo "❌ 憑證隔離驗證失敗：子程序環境仍含 ${bad[*]}（值不印出）" >&2
     return 1
   fi
+  # N2：HOME 必須指向本輪隔離目錄；NETRC 不得繼承；XDG_* 不得指向正式路徑
+  if ! grep -qE "^HOME=${RUN_HOME}(/.*)?$" <<<"$probe"; then
+    echo "❌ N2 隔離驗證失敗：子程序 HOME 未指向本輪隔離目錄（值不印出）" >&2
+    return 1
+  fi
+  if grep -qE "^NETRC=" <<<"$probe"; then
+    echo "❌ N2 隔離驗證失敗：NETRC 繼承進子程序" >&2
+    return 1
+  fi
+  for xdg in XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME; do
+    if grep -qE "^${xdg}=" <<<"$probe" && ! grep -qE "^${xdg}=${RUN_HOME%/}" <<<"$probe"; then
+      echo "❌ N2 隔離驗證失敗：${xdg} 未指向本輪隔離目錄" >&2
+      return 1
+    fi
+  done
+  echo "▶ N2 HOME/XDG : 探針通過（隔離 HOME＋XDG 三目錄；NETRC 未繼承）"
   # 有 DB 模式：子程序的 DB URL 必須指向本輪隔離實例，不得殘留正式 DB 位址
   if [[ $WITH_DB -eq 1 ]]; then
     if grep -qE "^(DATABASE_URL|TEST_DATABASE_URL)=(.*)(55440|reach_iam)" <<<"$probe"; then
@@ -166,8 +230,9 @@ cleanup() {
     wait "$CHILD_PID" 2>/dev/null
   fi
   if [[ -n "$PG_CID" ]]; then
-    if ! docker rm -f "$PG_CONTAINER" >/dev/null 2>&1; then
-      echo "❌ cleanup 失敗：無法移除容器 ${PG_CONTAINER}（請手動：docker rm -f ${PG_CONTAINER}）" >&2
+    # N8：以精確 Container ID 清理，不掃描名稱前綴；找不到 → 明確報錯
+    if ! docker rm -f "$PG_CID" >/dev/null 2>&1; then
+      echo "❌ cleanup 失敗：無法移除本輪容器 ${PG_CID}（${PG_CONTAINER}；請手動確認）" >&2
     fi
   fi
   if ! rm -rf "$DATA_DIR" "$CHILD_ERRLOG" 2>/dev/null; then
@@ -181,8 +246,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "=========== SKL-04E r3 隔離執行器 ==========="
+echo "=========== SKL-04E r4 隔離執行器 ==========="
 echo "▶ 執行開始   : $START_TS"
+echo "▶ run_id     : ${RUN_TAG}"
 echo "▶ worktree   : $(pwd)"
 echo "▶ candidate  : git ${GIT_SHA}（tree ${TREE_SHA}，${DIRTY}）"
 echo "▶ 執行器     : ${0}（sha256 ${EXEC_SHA}）"
@@ -195,10 +261,14 @@ if [[ $WITH_DB -eq 1 ]]; then
   docker image inspect "$PG_IMAGE" >/dev/null 2>&1 || docker pull "$PG_IMAGE" >/dev/null
   PG_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
   PG_CID="$(docker run -d --rm --name "$PG_CONTAINER" \
+    --label "skl04e.owned=true" \
+    --label "skl04e.host=$(uname -n)" \
+    --label "skl04e.run_id=${RUN_TAG}" \
     -e POSTGRES_USER="$PG_USER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB="$PG_DB" \
     -e POSTGRES_INITDB_ARGS="--auth=md5" \
     -p "127.0.0.1:${PG_PORT}:5432" -m "${DB_MEM_MB}m" "$PG_IMAGE")" \
     || { echo "❌ 隔離 DB 容器建立失敗（fail-closed，不 fallback 到任何現存 DB）" >&2; exit 1; }
+  # N8：以精確 Container ID 清理（名稱前綴僅供人讀）
   CHILD_DB_URL="postgresql://${PG_USER}:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/${PG_DB}"
 
   # 等 ready（最多 60 秒）
@@ -223,7 +293,7 @@ if [[ $WITH_DB -eq 1 ]]; then
   [[ "$formal_cnt" == "0" ]] \
     || { echo "❌ 隔離實例可見正式 DB（count=${formal_cnt}，fail-closed）" >&2; exit 1; }
   # 子程序的 DB URL 不得含正式實例位址（正式憑證不進子程序——env 探針另行驗證）
-  echo "▶ 隔離 DB    : 容器 ${PG_CONTAINER}（127.0.0.1:$PG_PORT/${PG_DB}，user ${PG_USER}）"
+  echo "▶ 隔離 DB    : 容器 ${PG_CONTAINER}（cid ${PG_CID}，labels skl04e.run_id=${RUN_TAG}）（127.0.0.1:$PG_PORT/${PG_DB}，user ${PG_USER}）"
   echo "▶ DB 身分    : 驗證通過（db/user/port 一致；正式 DB 不可見）"
 else
   echo "▶ DB 模式    : 無 DB（連線變數不繼承）"

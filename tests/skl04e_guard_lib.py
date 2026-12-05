@@ -51,8 +51,17 @@ def load_patch_manifest() -> dict:
 
 # ---------- git 基礎 ----------
 
+def _unquote_path(p: str) -> str:
+    """git 對非 ASCII 路徑的 C-style quoting 防禦（N2 隔離 HOME 後全域設定不可依賴）。"""
+    if p.startswith('"') and p.endswith('"'):
+        return p[1:-1].encode("utf-8").decode("unicode_escape").encode("latin-1").decode("utf-8", errors="replace")
+    return p
+
+
 def git_bytes(*args: str) -> bytes:
-    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    # N2/N3：core.quotepath 明確關閉——執行器 env -i 隔離 HOME 後讀不到全域
+    # ~/.gitconfig，git 會退回預設 quoting 非 ASCII 路徑；不讓環境差異影響守衛行為
+    r = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=ROOT, capture_output=True)
     if r.returncode != 0:
         raise AssertionError(f"git {' '.join(args)} 失敗：{r.stderr.decode()[:200]}")
     return r.stdout
@@ -169,9 +178,9 @@ def verify_full_tree() -> list[str]:
 
     # 74 個變更檔必須全部在 manifest 覆蓋內
     changed = subprocess.run(
-        ["git", "diff", "--numstat", f"{BASE_COMMIT}..HEAD", "--", "skill/"],
+        ["git", "-c", "core.quotepath=false", "diff", "--numstat", f"{BASE_COMMIT}..HEAD", "--", "skill/"],
         cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
-    changed_paths = {l.split("\t")[2] for l in changed if l.strip()}
+    changed_paths = {_unquote_path(l.split("\t")[2]) for l in changed if l.strip()}
     for p in sorted(changed_paths - set(span_by_path)):
         errs.append(f"檔案有差異但不在 Approved Patch Manifest：{p}")
     for p in sorted(set(span_by_path) - changed_paths):

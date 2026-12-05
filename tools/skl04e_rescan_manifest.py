@@ -35,7 +35,7 @@ LIB_BRANDS = {"Lib Image", "Lib navo / Lib nano2"}
 
 
 def git(*args: str) -> str:
-    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, errors="replace")
+    r = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=ROOT, capture_output=True, text=True, errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()[:200]}")
     return r.stdout
@@ -49,7 +49,7 @@ def base_files() -> list[str]:
 def base_line(path: str, lineno: int) -> str | None:
     """基準 blob 的單行內容（1-based）；不存在回 None。"""
     blob = git("rev-parse", f"{BASE}:{path}").strip()
-    r = subprocess.run(["git", "cat-file", "blob", blob], cwd=ROOT,
+    r = subprocess.run(["git", "-c", "core.quotepath=false", "cat-file", "blob", blob], cwd=ROOT,
                        capture_output=True, text=True, errors="replace")
     lines = r.stdout.splitlines()
     return lines[lineno - 1] if 0 < lineno <= len(lines) else None
@@ -76,12 +76,12 @@ def scan_base_lines() -> dict[str, str]:
 
 def diff_e5_summary() -> dict:
     """從 git diff 重算 E5 替換統計（行對／非重疊替換次數／檔案數）。"""
-    r = subprocess.run(["git", "diff", "--numstat", f"{BASE}..HEAD", "--", "skill/"],
+    r = subprocess.run(["git", "-c", "core.quotepath=false", "diff", "--numstat", f"{BASE}..HEAD", "--", "skill/"],
                        cwd=ROOT, capture_output=True, text=True, errors="replace")
     files_changed = sum(1 for l in r.stdout.splitlines() if l.strip())
     pairs = 0
     replacements = 0
-    r2 = subprocess.run(["git", "diff", "-U0", f"{BASE}..HEAD", "--", "skill/"],
+    r2 = subprocess.run(["git", "-c", "core.quotepath=false", "diff", "-U0", f"{BASE}..HEAD", "--", "skill/"],
                         cwd=ROOT, capture_output=True, text=True, errors="replace")
     cur_path = None
     old_lines: list[str] = []
@@ -166,9 +166,10 @@ def main() -> int:
         print(f"  {loc} [{brand}]: {line[:80]!r}")
 
     # ---- 修正：錯位行號 → 附近最近 token 行；遺漏 → 新 finding 續號 ----
+    # N11：by_loc 必須無條件初始化——下方 r3_recount 無論是否有修正都會引用
+    by_loc: dict[str, str] = {}
     if wrong_loc or missing:
         max_id = max(int(f["finding_id"].rsplit("-", 1)[-1]) for f in findings)
-        by_loc = {}
         for loc, near in wrong_loc:
             path, _ = loc.rsplit(":", 1)
             idx = next(i for i, f in enumerate(findings) if f["file_line"] == loc)

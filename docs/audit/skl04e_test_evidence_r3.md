@@ -16,9 +16,9 @@
 
 | 套件 | 命令 | passed | failed | skipped | exit code | 日誌 |
 |---|---|---|---|---|---|---|
-| 無 DB 全套件 | `bash tools/skl04_test_env.sh -- pytest tests/ -q` | **527** | **0** | 222（DB-gated） | 0 | [skl04e_r3_full_suite_nodb.log](skl04e_r3_full_suite_nodb.log) |
-| 安全專項 | `… -- pytest tests/test_skl04e_env_guard.py tests/test_skl04e_patch_guard.py tests/test_skl04a_name_alignment.py -q` | **36** | **0** | 0 | 0 | [skl04e_r3_security_suite.log](skl04e_r3_security_suite.log) |
-| `--with-db` 全量 | `bash tools/skl04_test_env.sh --with-db -- pytest tests/ -q -rs` | **747** | **0** | 2 | 0 | [skl04e_r3_full_suite_withdb.log](skl04e_r3_full_suite_withdb.log) |
+| 無 DB 全套件 | `bash tools/skl04_test_env.sh -- pytest tests/ -q` | **527** | **0** | 222（DB-gated） | 0 | [skl04e_r3_full_suite_nodb.log](evidence/skl04e_r3_full_suite_nodb.log) |
+| 安全專項 | `… -- pytest tests/test_skl04e_env_guard.py tests/test_skl04e_patch_guard.py tests/test_skl04a_name_alignment.py -q` | **36** | **0** | 0 | 0 | [skl04e_r3_security_suite.log](evidence/skl04e_r3_security_suite.log) |
+| `--with-db` 全量 | `bash tools/skl04_test_env.sh --with-db -- pytest tests/ -q -rs` | **747** | **0** | 2 | 0 | [skl04e_r3_full_suite_withdb.log](evidence/skl04e_r3_full_suite_withdb.log) |
 
 ### skipped 明細（with-db，2 項）
 
@@ -26,11 +26,12 @@
 - `tests/test_router_contract.py:59`：R3 路由未實作（S2）——契約先行
 - 即裁決 §10 所列「2 項既有 R3 Router Contract skips」。**未為零 skipped 連正式服務、未修改原有測試。**
 
-### DB-gated 測試（原 222 skipped → with-db 全數執行）
+### DB-gated 測試（原 222 skipped → with-db 全數執行）——N10 分類更正
 
-222 項 DB-gated 整合測試（含裁決 §10 的 28 項 REQUIRED_BEFORE_MERGE 所在之整合範圍）
-在一次性隔離容器上**全部執行且通過**（747 = 527 + 220 DB-gated 通過數）。逐項對照
-Codex 的 28 項清單需該分類文件（不在本 repo）；本輪以「全量 DB-gated 執行通過」涵蓋。
+正確分類：無 DB 全套件的 222 個 skipped 中，**220 項為 DB-gated 整合測試**（with-db 全數
+執行且通過：747 = 527 + 220），**另 2 項為既有 R3 Router Contract skips**（S2 未實作，
+非 DB-gated，with-db 仍 skipped）。28 項 REQUIRED_BEFORE_MERGE 逐項 Test ID 於 r4 電池
+（G2 階段）重建並逐項驗證，不以總數推定。
 
 ## 3. 隔離證據（日誌 header 實錄，非文件聲明）
 
@@ -60,7 +61,11 @@ Codex 的 28 項清單需該分類文件（不在本 repo）；本輪以「全�
 
 ## 5. 剩餘風險與未驗證事項
 
-- Codex r2 的 28 項 REQUIRED_BEFORE_MERGE 逐項對照：分類文件不在 repo，以全量執行涵蓋；交 Codex r3 複審確認
-- 網路隔離（限制測試網路）未實作——以憑證剔除＋mock＋未宣告憑證擋付費呼叫；macOS 本機無 firewall 原則可用
-- SIGKILL 不可攔截（裁決已知）；異常殘留容器以 `docker rm -f` 事後清理（容器名 `skl04e-pg-` 前綴、`--rm` 掛載即棄）
+- Codex r2 的 28 項 REQUIRED_BEFORE_MERGE：r4 依裁決分類重建（AuthzMatrixTest 11、
+  M3RestTest 6、McpToolsSdkTest 5、R2Auth03IdemReplayReauthzTest 6），電池 G2 階段
+  逐項 Test ID 驗證（tools/skl04e_run_battery.sh；r3 時僅以全量執行涵蓋）
+- 網路隔離：r4 已以 transport 層 NetGuard 負向測試覆蓋（tests/test_skl04e_network_guard.py）；
+  執行器本身仍不設 OS 層 firewall（macOS 本機限制），以憑證剔除＋mock＋阻擋測試組成防線
+- SIGKILL 不可攔截（裁決已知）；異常殘留容器以 `tools/skl04e_gc_orphans.sh` 清理
+  （N11：skl04e.owned/host/run_id labels＋狀態與年齡條件，無法辨識即拒刪並給診斷）
 - MCP skill_read 走 ToolCtx 直呼工具函式＋SDK 欄位 `is_error`（.venv 的 mcp SDK 版本欄位為 snake_case）

@@ -14,6 +14,7 @@
 import hashlib
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,18 +65,30 @@ class SkillReadAdaptedTest(unittest.TestCase):
         self.assertNotIn(skill_access_hint().NO_REVEAL, out, "管理員不應加保密規則")
 
     def test_restricted_skill_prompt_has_no_reveal(self):
-        """受限 Skill（content_access 未標 all）→ 一般成員注入時加保密規則。"""
+        """受限 Skill（content_access 未標 all）→ 一般成員注入時加保密規則。
+
+        N9：不寫入真實 Skill Tree——以臨時 fixture 目錄（測試專用副本）＋
+        appmod.SKILLS 資料來源依賴注入驗證；真實 meta.json 全程唯讀。
+        """
+        import shutil
+        import tempfile
         import app as appmod
         member = {"id": "u-member", "system_role": "member", "email": "m@x"}
         slug = ADAPTED_SLUG
-        meta = (ROOT / "skill" / "MV音樂" / slug / "meta.json")
-        orig = meta.read_text(encoding="utf-8")
-        data = json.loads(orig)
-        if str(data.get("content_access", "")).lower() == "all":
-            data.pop("content_access", None)
-            meta.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                            encoding="utf-8")
-            self.addCleanup(lambda: meta.write_text(orig, encoding="utf-8"))
+        real_meta = ROOT / "skill" / "MV音樂" / slug / "meta.json"
+        real_meta_bytes = real_meta.read_bytes()  # 真實檔指紋（驗證不被修改）
+        # 臨時 fixture：只含這一個 Skill 的測試副本（content_access 未標 all）
+        fx_root = Path(tempfile.mkdtemp(prefix="skl04e-skillfx-"))
+        self.addCleanup(lambda: shutil.rmtree(fx_root, ignore_errors=True))
+        fx_skill = fx_root / "MV音樂" / slug
+        fx_skill.mkdir(parents=True)
+        meta = json.loads(real_meta.read_text(encoding="utf-8"))
+        meta.pop("content_access", None)
+        shutil.copy2(ROOT / "skill" / "MV音樂" / slug / "SKILL.md", fx_skill / "SKILL.md")
+        (fx_skill / "meta.json").write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        orig_skills = appmod.SKILLS
+        appmod.SKILLS = fx_root
         try:
             with appmod.app.test_request_context("/"):
                 from flask import g
@@ -84,7 +97,41 @@ class SkillReadAdaptedTest(unittest.TestCase):
             self.assertIn(skill_access_hint().NO_REVEAL, out)
             self.assertIn("【本次指定 Skill：", out)  # 正文仍注入（僅加保密規則）
         finally:
-            meta.write_text(orig, encoding="utf-8")
+            appmod.SKILLS = orig_skills
+        # N9：真實 Skill Tree 全程未被修改（正常路徑）
+        self.assertEqual(real_meta.read_bytes(), real_meta_bytes, "真實 meta.json 被測試修改")
+
+    def test_skill_prompt_failure_leaves_real_tree_untouched(self):
+        """N9 失敗路徑：fixture 損壞（壞 meta.json／缺 SKILL.md）→ 呼叫失敗或降級，
+        真實 Skill Tree 一律不被修改。"""
+        import shutil
+        import tempfile
+        import app as appmod
+        slug = ADAPTED_SLUG
+        tree_before = subprocess.run(
+            ["git", "status", "--porcelain", "skill/"], cwd=ROOT,
+            capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        fx_root = Path(tempfile.mkdtemp(prefix="skl04e-skillfx-bad-"))
+        self.addCleanup(lambda: shutil.rmtree(fx_root, ignore_errors=True))
+        fx_skill = fx_root / "MV音樂" / slug
+        fx_skill.mkdir(parents=True)
+        (fx_skill / "meta.json").write_text("{broken json", encoding="utf-8")
+        orig_skills = appmod.SKILLS
+        appmod.SKILLS = fx_root
+        try:
+            with appmod.app.test_request_context("/"):
+                from flask import g
+                g.user = {"id": "u-member", "system_role": "member", "email": "m@x"}
+                out = appmod._skill_prompt(slug)  # 壞 meta → 應優雅降級或丟錯，皆不寫真實樹
+            self.assertIsInstance(out, (str, type(None)))
+        except Exception:
+            pass  # 失敗也是合法結果——重點是真實樹不變
+        finally:
+            appmod.SKILLS = orig_skills
+        tree_after = subprocess.run(
+            ["git", "status", "--porcelain", "skill/"], cwd=ROOT,
+            capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        self.assertEqual(tree_after, tree_before, "真實 Skill Tree 在失敗路徑被修改")
 
     def test_workbench_canvas_endpoints_intact(self):
         """Workbench／Canvas 原有行為：/api/config、/api/skills 正常回應。"""
@@ -257,6 +304,130 @@ class SkillReferenceLifecycleTest(unittest.TestCase):
             svc_director.skill_stale(pb, dp["id"])
         self.assertIn(str(getattr(cm.exception, "status", 403)),
                       ("403", "404"), str(cm.exception))
+
+
+class N6RealChatRouteTest(unittest.TestCase):
+    """N6：VERIFY-07 必須經過既有 AI Director 的實際 Skill 選擇與 Chat Route。
+
+    - 走 POST /api/projects/<pid>/director/<conv_id>/chat（真實路由＋選擇流程）；
+    - 只 Mock 模型網路 transport（providers.chat），不 Mock 業務邏輯；
+    - 驗證：正確 slug、完整正文進入正確 prompt（非前 500 字元）、REACH 品牌適配、
+      未選 Skill 不注入、受限 content_access 加保密規則（N9 fixture 注入，不寫真實樹）、
+      Director 草稿跨專案隔離。
+    """
+
+    H = {"X-Requested-With": "fetch", "Content-Type": "application/json"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.env = mock.patch.dict(os.environ, {"DATABASE_URL": "", "APP_ENV": "development"})
+        cls.env.start()
+        import app as appmod
+        from reach_video import store
+        cls.appmod = appmod
+        cls.store = store
+        cls.client = appmod.app.test_client()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.stop()
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="reach_n6_test_")
+        self.p = mock.patch.multiple(self.store,
+                                     PROJECTS=self.store.Path(self.tmp, "projects"),
+                                     MEDIA=self.store.Path(self.tmp, "media"),
+                                     JOBS=self.store.Path(self.tmp, "jobs"))
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        self.captured = []
+        real_chat = self.appmod.providers.chat
+
+        def capturing_chat(provider, model, messages, **kw):
+            self.captured.append({"provider": provider, "model": model, "messages": messages})
+            return real_chat(provider, model, messages, **kw) if False else \
+                "```script\n片名：N6\n```\n```shots\n{\"shots\": []}\n```"
+        self.chat_patch = mock.patch.object(self.appmod.providers, "chat", side_effect=capturing_chat)
+        self.chat_patch.start()
+        self.addCleanup(self.chat_patch.stop)
+
+    def _project(self, title):
+        r = self.client.post("/api/projects", json={"idea": "N6", "title": title}, headers=self.H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        return r.get_json()["plan"]
+
+    def _director(self, pid):
+        r = self.client.post(f"/api/projects/{pid}/director", json={"title": "N6"}, headers=self.H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        return r.get_json()["conversation"]
+
+    def _chat(self, pid, conv_id, **body):
+        return self.client.post(f"/api/projects/{pid}/director/{conv_id}/chat",
+                                json=body, headers=self.H)
+
+    def test_skill_injected_via_real_route_full_body(self):
+        """實際 chat 流程：slug → _skill_dirs 選擇 → 完整正文（含最後一行）＋REACH 品牌進 system prompt。"""
+        pid = self._project("N6全正文")["id"]
+        conv = self._director(pid)
+        r = self._chat(pid, conv["id"], text="寫一個偶像MV故事", skill=ADAPTED_SLUG)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        sys_msg = self.captured[0]["messages"][0]["content"]
+        body = (ROOT / "skill" / "MV音樂" / ADAPTED_SLUG / "SKILL.md").read_text(encoding="utf-8")
+        import re as _re
+        m = _re.match(r"^---\n(.*?)\n---\n\n", body, _re.S)
+        pure = body[m.end():] if m else body
+        # N6：不是只驗前 500 字——正文「最後一段」也必須在 prompt 內
+        tail = pure.strip()[-200:]
+        self.assertIn(tail, sys_msg, "正文尾段未進 prompt——可能只注入了截斷內容")
+        self.assertIn("REACH", sys_msg, "品牌適配內容未進 prompt")
+        self.assertNotRegex(sys_msg, r"Lib[\s_-]?[Ii]mage|LibNavo|LibNano")
+        self.assertIn(ADAPTED_SLUG, sys_msg)
+
+    def test_no_skill_selected_not_injected(self):
+        """未選 Skill：真實流程不得注入任何 Skill 正文。"""
+        pid = self._project("N6未選")["id"]
+        conv = self._director(pid)
+        r = self._chat(pid, conv["id"], text="隨便聊聊")
+        self.assertEqual(r.status_code, 200)
+        sys_msg = self.captured[0]["messages"][0]["content"]
+        self.assertNotIn("【本次指定 Skill：", sys_msg)
+
+    def test_unknown_skill_rejected_before_injection(self):
+        """未批准／不存在的 slug：選擇流程直接剝除（settings.skill=""），不注入。"""
+        pid = self._project("N6未知")["id"]
+        conv = self._director(pid)
+        r = self._chat(pid, conv["id"], text="寫故事", skill="nonexistent-skill-xyz")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["settings"]["skill"], "", "未知 slug 應被剝除")
+        self.assertNotIn("【本次指定 Skill：", self.captured[0]["messages"][0]["content"])
+
+    def test_unrestricted_skill_via_route_no_reveal(self):
+        """非受限 Skill 經真實路由：管理者流程注入正文但不加保密尾巴（正向互補；
+        受限＋成員的精確案例在 _skill_prompt 層：test_restricted_skill_prompt_has_no_reveal）。"""
+        pid = self._project("N6非受限")["id"]
+        conv = self._director(pid)
+        r = self._chat(pid, conv["id"], text="寫故事", skill=ADAPTED_SLUG)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        sys_msg = self.captured[0]["messages"][0]["content"]
+        self.assertIn(ADAPTED_SLUG, sys_msg)
+        self.assertNotIn(skill_access_hint().NO_REVEAL, sys_msg)
+
+    def test_draft_isolated_across_projects(self):
+        """N6：Director 草稿與其他專案隔離——A 專案草稿不出現在 B 專案訊息。"""
+        pid_a = self._project("N6A")["id"]
+        pid_b = self._project("N6B")["id"]
+        conv_a = self._director(pid_a)
+        conv_b = self._director(pid_b)
+        r = self._chat(pid_a, conv_a["id"], text="A 專案獨有的故事：星星燈塔")
+        self.assertEqual(r.status_code, 200)
+        ra = self.client.get(f"/api/projects/{pid_a}/director/{conv_a['id']}", headers=self.H)
+        rb = self.client.get(f"/api/projects/{pid_b}/director/{conv_b['id']}", headers=self.H)
+        self.assertEqual(ra.status_code, 200)
+        self.assertEqual(rb.status_code, 200)
+        msgs_a = json.dumps(ra.get_json().get("conversation", {}).get("messages", []), ensure_ascii=False)
+        msgs_b = json.dumps(rb.get_json().get("conversation", {}).get("messages", []), ensure_ascii=False)
+        self.assertIn("星星燈塔", msgs_a)
+        self.assertNotIn("星星燈塔", msgs_b, "A 專案草稿洩漏到 B 專案")
 
 
 if __name__ == "__main__":

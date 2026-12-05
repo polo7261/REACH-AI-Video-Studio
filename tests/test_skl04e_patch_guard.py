@@ -87,7 +87,9 @@ class GuardNegativeTest(unittest.TestCase):
     def test_param_value_rewritten_rejected(self):
         """--model libimage 被改寫（參數值跨品牌）→ 拒。"""
         base = "--model libimage --quality high".encode()
-        spans = [{"byte_offset": 8, "byte_length": 8,
+        # N7：以實際原始 bytes 定位，不用固定 offset
+        off = base.index(b"libimage")
+        spans = [{"byte_offset": off, "byte_length": len(b"libimage"),
                   "original": "libimage", "replacement": "REACH Image"}]
         wrong = "--model REACH Nano2 --quality high".encode()
         self.assertTrue(verify_bytes(base, spans, wrong), "參數值跨品牌必須被拒")
@@ -153,7 +155,8 @@ class GuardNegativeTest(unittest.TestCase):
         """`REACHImage`（漏空格）不是批准映射的輸出 → 拒。"""
         base = "透過 LibImage 生成".encode()
         wrong = "透過 REACHImage 生成".encode()
-        spans = [{"byte_offset": 9, "byte_length": 8,
+        off = base.index(b"LibImage")
+        spans = [{"byte_offset": off, "byte_length": len(b"LibImage"),
                   "original": "LibImage", "replacement": "REACH Image"}]
         self.assertTrue(verify_bytes(base, spans, wrong), "漏空格變體必須被拒")
 
@@ -167,7 +170,8 @@ class GuardNegativeTest(unittest.TestCase):
         """frontmatter 未批准修改 → 拒。"""
         base = "---\nname: foo\n---\n用 Lib Image 生成。".encode()
         target = "---\nname: bar\n---\n用 REACH Image 生成。".encode()
-        spans = [{"byte_offset": 22, "byte_length": 9,
+        off = base.index(b"Lib Image")
+        spans = [{"byte_offset": off, "byte_length": len(b"Lib Image"),
                   "original": "Lib Image", "replacement": "REACH Image"}]
         errs = verify_bytes(base, spans, target)
         self.assertTrue(errs, "frontmatter 未批准修改必須被拒")
@@ -176,9 +180,42 @@ class GuardNegativeTest(unittest.TestCase):
         """翻譯檔未批准修改 → 拒（非 span 位置）。"""
         base = "Generate with Lib Image (zh-Hans: 生成)".encode()
         target = "Generate with REACH Image (zh-Hans: 產生)".encode()
-        spans = [{"byte_offset": 14, "byte_length": 9,
+        off = base.index(b"Lib Image")
+        spans = [{"byte_offset": off, "byte_length": len(b"Lib Image"),
                   "original": "Lib Image", "replacement": "REACH Image"}]
         self.assertTrue(verify_bytes(base, spans, target), "翻譯檔未批准修改必須被拒")
+
+
+class N7PositiveControlTest(unittest.TestCase):
+    """N7 正向控制：負向測試失敗的原因必須是待驗證缺陷，不是測試資料無效。
+
+    - 正確 span ＋ 正確替換值 → 必須接受（errs == []）
+    - 正確 span ＋ 漏空格替換值 → 必須拒
+    - 錯誤 span（位置偏移）→ 必須拒
+    """
+
+    BASE = "用 `Lib Image` 生成草圖。".encode()
+
+    def _span(self, base: bytes) -> dict:
+        off = base.index(b"Lib Image")
+        return {"byte_offset": off, "byte_length": len(b"Lib Image"),
+                "original": "Lib Image", "replacement": "REACH Image"}
+
+    def test_correct_span_correct_value_accepted(self):
+        target = self.BASE.replace(b"Lib Image", b"REACH Image")
+        self.assertEqual(verify_bytes(self.BASE, [self._span(self.BASE)], target), [])
+
+    def test_correct_span_missing_space_rejected(self):
+        target = self.BASE.replace(b"Lib Image", b"REACHImage")
+        self.assertTrue(verify_bytes(self.BASE, [self._span(self.BASE)], target),
+                        "漏空格替換必須被拒")
+
+    def test_wrong_span_offset_rejected(self):
+        target = self.BASE.replace(b"Lib Image", b"REACH Image")
+        span = self._span(self.BASE)
+        span["byte_offset"] += 1  # 錯誤 span（偏移 1 byte）
+        self.assertTrue(verify_bytes(self.BASE, [span], target),
+                        "錯誤 span 位置必須被拒")
 
 
 if __name__ == "__main__":
