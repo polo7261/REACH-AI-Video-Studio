@@ -1,6 +1,7 @@
 ---
 name: cinematic-travel-vlog-maker
-description: "把旅行地點、人物參考、場景參考和文案，做成有真實場景錨點、人物連續性、原生音效、BGM 與旁白節奏的電影感旅拍短片。" version: 2"
+description: "把旅行地點、人物參考、場景參考和文案，做成有真實場景錨點、人物連續性、原生音效、BGM 與旁白節奏的電影感旅拍短片。"
+version: 2
 ---
 
 # 電影感旅拍大師

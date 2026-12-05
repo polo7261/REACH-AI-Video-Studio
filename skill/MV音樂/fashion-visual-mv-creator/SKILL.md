@@ -1,6 +1,7 @@
 ---
 name: fashion-visual-mv-creator
-description: "用於音樂 MV、視覺專輯、女團風舞臺片、時尚影像、概念短片等 AIGC 影片場景。圍繞高顏值人物 IP、多版人物候選、妝造穿搭設計、純場景藝術圖、音樂生成、人物與場景融合生影片、剪輯成片建立工作流。優先使用 Lib image 和 Lib nano2 生成人物與造型，使用 Lib image、Lib nano2、悠船 v7/Midjourney v7 生成場景藝術圖，使用 seedance 2.0、seedance 2.0 fast、kling O3 生成影片。" version: 1"
+description: "用於音樂 MV、視覺專輯、女團風舞臺片、時尚影像、概念短片等 AIGC 影片場景。圍繞高顏值人物 IP、多版人物候選、妝造穿搭設計、純場景藝術圖、音樂生成、人物與場景融合生影片、剪輯成片建立工作流。優先使用 Lib image 和 Lib nano2 生成人物與造型，使用 Lib image、Lib nano2、悠船 v7/Midjourney v7 生成場景藝術圖，使用 seedance 2.0、seedance 2.0 fast、kling O3 生成影片。"
+version: 1
 ---
 
 # 時尚視覺 MV 生成

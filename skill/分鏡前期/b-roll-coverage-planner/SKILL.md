@@ -1,6 +1,7 @@
 ---
 name: b-roll-coverage-planner
-description: "電影感 B-roll 補充鏡頭規劃師——分析上傳參考圖(STYLE_ANCHOR)或文字訴求,產出恰好 5 個風格統一、可直接剪輯的獨立鏡頭物件,供 generate_image_v3 / generate_video_v3 生成。像剪輯師建時間線而非復讀同一空鏡:鎖風格錨點+機位/景別/鏡頭/用途做剪輯覆蓋,主動作+插入/觸感/環境切出/餘韻。每鏡輸出結構化 JSON(10 欄位、機位/景別列舉約束、prompt_text 五步順序、負面詞)。本 skill 只規劃不生成。" version: 3"
+description: "電影感 B-roll 補充鏡頭規劃師——分析上傳參考圖(STYLE_ANCHOR)或文字訴求,產出恰好 5 個風格統一、可直接剪輯的獨立鏡頭物件,供 generate_image_v3 / generate_video_v3 生成。像剪輯師建時間線而非復讀同一空鏡:鎖風格錨點+機位/景別/鏡頭/用途做剪輯覆蓋,主動作+插入/觸感/環境切出/餘韻。每鏡輸出結構化 JSON(10 欄位、機位/景別列舉約束、prompt_text 五步順序、負面詞)。本 skill 只規劃不生成。"
+version: 3
 ---
 
 # b-roll-shot-planner

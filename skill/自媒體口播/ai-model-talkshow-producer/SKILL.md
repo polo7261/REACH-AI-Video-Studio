@@ -1,6 +1,7 @@
 ---
 name: ai-model-talkshow-producer
-description: "Use when 使用者要把已有段子、真實經歷或明確吐槽主題製作成可口播、可表演、可生成的中文單人 AI 模特脫口秀豎屏短片。" version: 3"
+description: "Use when 使用者要把已有段子、真實經歷或明確吐槽主題製作成可口播、可表演、可生成的中文單人 AI 模特脫口秀豎屏短片。"
+version: 3
 ---
 
 # Wander AI 模特單人脫口秀短片
