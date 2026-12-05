@@ -82,10 +82,72 @@
 
 ---
 
+## SKL-COMPAT-001：image-prompt-optimizer-reverse 頂層 category 相容性例外
+
+- **分類**：`KNOWN_COMPATIBILITY_EXCEPTION`
+- **處理狀態**：`DEFERRED_TO_SKL05`
+- **是否阻擋本輪合併**：**否**（前提：既有行為完整保留）
+- **發現日期**：2026-12-05
+- **裁決**：社長 2026-12-05 採用選項 1；暫時保留原位，不遷移、不刪除、不改值
+
+### 記錄資訊
+
+| 項目 | 內容 |
+|---|---|
+| Skill | `image-prompt-optimizer-reverse` |
+| 原始欄位 | `category: processor.image`（頂層） |
+| 相容性依賴 | `app.py:449` `fm.get("metadata").get("category")` |
+| 現行 UI 分類 | `廣告TVC`（目錄分類） |
+| 遷移後風險 | `processor.image` 不屬於現有 14 個 UI 分類 |
+| 可能影響 | API 分類結果與 UI 分類行為 |
+| 處理狀態 | `DEFERRED_TO_SKL05` |
+
+### 現況與風險
+
+`app.py:463` 的分類邏輯為 `"category": meta_cat or info["category"]`——`metadata.category`
+優先於目錄分類。頂層 `category` 目前**未被任何程式消費**。
+
+若將頂層 `category: processor.image` 遷移至 `metadata.category`：
+
+- API 的 `category` 會由 `廣告TVC` 變為 `processor.image`。
+- `processor.image` 不在 14 個 UI 分類中（MV音樂／動畫動漫／旅拍生活／自媒體口播／
+  電商帶貨／分鏡前期／專業影視／短劇漫劇／通用技能／電影美學／劇本喜劇／廣告TVC／
+  視覺風格／遊戲運動）。
+- UI 分類篩選將對該 Skill 失效。
+
+### 本輪處置
+
+- **不遷移、不刪除、不改值**：`category: processor.image` 保留於頂層。
+- 該 Skill 的 `author` 已依裁決遷移至 `metadata.author`（非本 Finding 範圍）。
+- 實測 API 分類仍為 `廣告TVC`，UI 分類行為不變。
+- 最終非標準頂層欄位允許存在此 1 筆已知相容性例外；**不得為追求歸零而破壞既有行為**。
+
+### SKL-05 候選架構設計（登記，本輪不實作）
+
+**UI Category 與 Capability Category 的職責分離**：
+
+| 層級 | 用途 | 現況 |
+|---|---|---|
+| UI Category | 使用者瀏覽與篩選（14 個分類） | 目錄名稱；`metadata.category` 可覆蓋 |
+| Capability Category | 能力語意標籤（如 `processor.image`） | 無對應欄位；`processor.image` 被誤置於頂層 `category` |
+
+兩者職責不同，不應共用同一個 `category` 欄位。SKL-05 應評估：
+
+- 新增 `metadata.capability_category` 承載能力語意標籤。
+- `metadata.category` 與頂層 `category` 專用於 UI 分類。
+- 遷移策略與既有 14 個分類的相容性。
+
+**本輪不實作**，不得提前執行 SKL-05。
+
+---
+
 ## SKL04C-F01：image-prompt-optimizer-reverse 頂層 category 遷移會造成分類失效
 
+> 本 Finding 已被 `SKL-COMPAT-001` 取代（社長 2026-12-05 裁決採用正式 ID 並定為
+> `DEFERRED_TO_SKL05`）。以下為原始分析記錄，保留供追溯。
+
 - **分類**：`COMPATIBILITY_DEPENDENCY` / `NON_BLOCKING`
-- **狀態**：`RECORDED_NOT_MIGRATED`（依裁決不得直接搬移）
+- **狀態**：`SUPERSEDED_BY_SKL-COMPAT-001`
 - **發現日期**：2026-12-05
 
 ### 現象
