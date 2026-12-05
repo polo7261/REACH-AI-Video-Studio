@@ -36,7 +36,7 @@ if [[ "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
 fi
 export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
-EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E" "REACH-AI-Video-Studio-SKL04E-R4" "REACH-AI-Video-Studio-SKL04E-R6")
+EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E" "REACH-AI-Video-Studio-SKL04E-R4" "REACH-AI-Video-Studio-SKL04E-R6" "REACH-AI-Video-Studio-SKL04E-R7")
 PG_IMAGE="postgres:17-alpine"
 
 # ---- R2-ENV-02 憑證清單（reach_video/config.py key_env＋外部供應商常見名稱；
