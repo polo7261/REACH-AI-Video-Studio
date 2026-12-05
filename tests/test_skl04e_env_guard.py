@@ -140,10 +140,28 @@ class EnvGuardWithDbTest(unittest.TestCase):
         self.assertIn("DB 身分    : 驗證通過", r.stdout)
         self.assertIn("憑證隔離   : 探針通過", r.stdout)
         self.assertNotIn("55440", r.stdout.split("隔離 DB")[1].splitlines()[0] if "隔離 DB" in r.stdout else "")
-        # 清理：不留 skl04e 容器
-        left = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}"],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
-        self.assertEqual([n for n in left.splitlines() if n.startswith("skl04e-pg-")], [])
+        # 清理：不留 skl04e 容器——本輪套件自身的容器（port == DATABASE_URL 的 port）
+        # 執行中是預期的；其他 skl04e-pg- 容器才是殘留
+        import re as _re
+        m = _re.search(r"@127\.0\.0\.1:(\d+)/", os.environ.get("DATABASE_URL", ""))
+        own_port = m.group(1) if m else None
+        left = subprocess.run(["docker", "ps", "--format", "{{.Names}}"],
+                              capture_output=True, text=True,
+                              encoding="utf-8", errors="replace").stdout
+        stale = []
+        for n in left.splitlines():
+            if not n.startswith("skl04e-pg-"):
+                continue
+            if own_port:
+                port_out = subprocess.run(["docker", "port", n, "5432"],
+                                          capture_output=True, text=True,
+                                          encoding="utf-8", errors="replace").stdout
+                ports = {_re.search(r":(\d+)$", l).group(1)
+                         for l in port_out.splitlines() if _re.search(r":(\d+)$", l)}
+                if own_port in ports:
+                    continue  # 本輪容器
+            stale.append(n)
+        self.assertEqual(stale, [], f"殘留 skl04e 容器：{stale}")
 
 
 class EnvGuardExitTest(unittest.TestCase):
