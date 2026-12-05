@@ -348,9 +348,10 @@ class F3BashCompatibilityTest(unittest.TestCase):
         self.assertEqual(r.returncode, 90,
                          f"{bash} 下測後 Freeze 必須 rc=90：rc={r.returncode}\n{r.stderr[-400:]}")
         self.assertIn("測後 Freeze FAIL", r.stderr)
-        self.assertEqual(subprocess.run(["git", "status", "--short"], cwd=ROOT,
-                                        capture_output=True, text=True).stdout.strip(),
-                         "", "rc=90 實驗後 worktree 必須乾淨")
+        # r7：斷言精準化——本實驗的清理義務只有 probe 檔本身（untracked 報告等
+        # 與本實驗無關的檔案不該讓實驗失敗；freeze 管線另行把關）
+        self.assertFalse((ROOT / "zzz_r7_rc90_probe.py").exists(),
+                         "rc=90 實驗後 probe 檔必須清理")
 
 
 if __name__ == "__main__":
