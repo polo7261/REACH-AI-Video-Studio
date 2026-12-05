@@ -39,6 +39,10 @@ sys.path.insert(0, str(ROOT))
 
 FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", re.S)
 
+# manga 相容性封裝前的 commit（正文 byte-identical 的驗證基準）。
+# 封裝 commit 為 33303c1，其 parent 為 d0924c5。不可用 HEAD~N——會隨 commit 移動。
+MANGA_WRAPPER_BASE = "d0924c5"
+
 # 4 筆 semantic_change（社長批准以正文為準修正能力範圍）
 SEMANTIC_CHANGE = {
     "surrealist-spatial-cinema": {
@@ -264,13 +268,18 @@ class ManualSelectionRegressionTest(unittest.TestCase):
         self.assertIn("guidance_scale: 3.5", body)
 
     def test_manga_body_byte_identical_vs_head(self):
-        """新增 frontmatter 後，原始正文必須 byte-identical。"""
+        """新增 frontmatter 後，原始正文必須 byte-identical。
+
+        基準固定為封裝前的 commit（MANGA_WRAPPER_BASE），不用 HEAD~N——
+        後者會隨後續 commit 移動，造成假失敗。
+        """
         import subprocess
         import hashlib
         slug = "manga-male-lead-profiler"
         rel = _skill_path(slug).relative_to(ROOT).as_posix()
-        old = subprocess.run(["git", "show", f"HEAD~1:{rel}"], cwd=ROOT,
+        old = subprocess.run(["git", "show", f"{MANGA_WRAPPER_BASE}:{rel}"], cwd=ROOT,
                              capture_output=True, text=True).stdout
+        self.assertTrue(old, f"取不到 {MANGA_WRAPPER_BASE} 的 {rel}")
         new = _skill_path(slug).read_text(encoding="utf-8")
         old_n = old.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
         new_n = new.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")

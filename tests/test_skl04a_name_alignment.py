@@ -22,6 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL_ROOT = ROOT / "skill"
 MAP_PATH = ROOT / "docs" / "audit" / "skl04a_name_map.json"
 
+# SKL-04A 的 commit（映射表 sha256_after 的快照基準）。
+# 不可用 HEAD 或 HEAD~N——它們會隨後續 commit 移動。
+SKL04A_COMMIT = "fce32a1"
+
 # 與 app.py::_parse_frontmatter 同一條 regex
 FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", re.S)
 EXPECTED_DIRS = 297
@@ -106,13 +110,36 @@ class LegacyNameTest(unittest.TestCase):
         self.assertEqual(bad, [], "原始名稱保留率必須 100%")
 
     def test_current_sha_matches_map(self):
+        """映射表的 sha256_after 必須等於 SKL-04A 當下的檔案內容（歷史快照）。
+
+        注意：映射表記錄的是 SKL-04A 完成時的 sha256。之後 SKL-04C 遷移了其中
+        11 筆的頂層欄位至 metadata，因此「現況 sha256」與映射表不同是**預期的**——
+        不得以此判定資料損壞。正文與 legacy_name 的完整性由
+        test_body_unchanged_vs_head 與 test_old_name_preserved_in_metadata 驗證。
+        """
         bad = []
         for r in self.rows:
             path = ROOT / r["file"]
+            if not path.is_file():
+                bad.append(f"{r['slug']}: 檔案不存在")
+                continue
             actual = hashlib.sha256(path.read_bytes()).hexdigest()
             if actual != r["sha256_after"]:
-                bad.append(f"{r['slug']}: 現況 sha256 與映射表不符")
-        self.assertEqual(bad, [], "映射表 sha256_after 必須與現況一致")
+                # 現況與快照不同 → 必須是 SKL-04C 的欄位遷移，且正文未變
+                old = subprocess.run(["git", "show", f"{SKL04A_COMMIT}:{r['file']}"],
+                                     cwd=ROOT, capture_output=True, text=True).stdout
+                if not old:
+                    bad.append(f"{r['slug']}: 取不到 SKL-04A（{SKL04A_COMMIT}）版本")
+                    continue
+                _, old_body = parse_text(old)
+                _, new_body = parse(path)
+                if old_body != new_body:
+                    bad.append(f"{r['slug']}: 正文在 SKL-04A 後被更動")
+                fm, _ = parse(path)
+                meta = fm.get("metadata")
+                if not (isinstance(meta, dict) and meta.get("legacy_name") == r["old_name"]):
+                    bad.append(f"{r['slug']}: legacy_name 遺失")
+        self.assertEqual(bad, [], "SKL-04A 後的變更只能是欄位遷移，不得動正文或遺失 legacy_name")
 
     def test_body_unchanged_vs_head(self):
         """fm 閉欄之後的正文不得因名稱對齊而改動。"""
