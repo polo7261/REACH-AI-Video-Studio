@@ -170,8 +170,9 @@ class N1DataDirFailClosedTest(unittest.TestCase):
         (stub / "mktemp").write_text(
             "#!/bin/sh\n"
             "case \"$*\" in\n"
-            "  *skl04-run-*) p=\"$(/usr/bin/mktemp -d \"${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX\")\"; echo \"$p\" > \"$tmpd/privroot\"; echo \"$p\" ;;\n"
             "  *data-*) p=\"$(cat \"$tmpd/privroot\")\"; d=\"$p/data-$$\"; mkdir -p \"$d\"; echo \"$d\" ;;\n"
+            "  *child-*) p=\"$(cat \"$tmpd/privroot\" 2>/dev/null)\"; if [ -n \"$p\" ]; then exec /usr/bin/mktemp \"$p/child-XXXXXXXX\"; else exec /usr/bin/mktemp \"$@\"; fi ;;\n"
+            "  *skl04-run-*) p=\"$(/usr/bin/mktemp -d \"${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX\")\"; echo \"$p\" > \"$tmpd/privroot\"; echo \"$p\" ;;\n"
             "  *) exec /usr/bin/mktemp \"$@\" ;;\n"
             "esac\n",
             encoding="utf-8")
