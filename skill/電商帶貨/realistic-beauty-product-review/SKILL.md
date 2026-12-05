@@ -1,7 +1,8 @@
 ---
 name: realistic-beauty-product-review
 description: "面向美妝、護膚、彩妝、香氛、個護和電商投放場景的15秒UGC測評廣告製作Skill。用於把使用者上傳的產品圖或產品描述，轉成規範電商白底產品圖、一張完整故事板參考圖和一條可在畫布中生成的15秒Seedance 2.0美妝測評廣告。支援豎屏或橫屏、中文或英文、歐美市場或中國/亞洲市場模特選擇，並預設加入字幕和低音量BGM。"
-version: 1
+metadata:
+  version: 1
 ---
 
 # Seedance 15秒美妝UGC測評廣告Studio

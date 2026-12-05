@@ -82,6 +82,42 @@
 
 ---
 
+## SKL04C-F01：image-prompt-optimizer-reverse 頂層 category 遷移會造成分類失效
+
+- **分類**：`COMPATIBILITY_DEPENDENCY` / `NON_BLOCKING`
+- **狀態**：`RECORDED_NOT_MIGRATED`（依裁決不得直接搬移）
+- **發現日期**：2026-12-05
+
+### 現象
+
+`skill/廣告TVC/image-prompt-optimizer-reverse/SKILL.md` 頂層有 `category: processor.image`。
+
+`app.py:449` 只讀 `fm["metadata"]["category"]`（巢狀），頂層 `category` 目前**未被任何程式消費**。
+
+### 為何不遷移
+
+若將頂層 `category` 搬入 `metadata.category`：
+
+- `app.py:463` 的 `"category": meta_cat or info["category"]` 會改為 `processor.image`。
+- `processor.image` 不在 14 個既有分類中（MV音樂／動畫動漫／旅拍生活／自媒體口播／電商帶貨／分鏡前期／專業影視／短劇漫劇／通用技能／電影美學／劇本喜劇／廣告TVC／視覺風格／遊戲運動）。
+- 該 Skill 的分類會由「廣告TVC」變為無效值，UI 分類篩選失效。
+
+屬**行為變更**（產品契約變更），依裁決「如有相容性依賴，先建立 Finding ID，提出相容性方案，不得直接搬移」。
+
+### 相容性方案（待裁決）
+
+- 選項 A：遷移並將值改為合法分類（`廣告TVC`）——但會丟失原始值 `processor.image`。
+- 選項 B：遷移並保留原值，另增 `metadata.category_legacy: processor.image`。
+- 選項 C：不遷移，維持現狀（目前無程式消費，不影響功能）。
+- 選項 D：待 Cangjie 重新蒸餾時以新的分類體系處理。
+
+### 目前處置
+
+保留頂層 `category: processor.image` 不動。已驗證：遷移後 API 的 `category` 仍為「廣告TVC」，
+26 筆遷移對 API 行為零變更。
+
+---
+
 ## SKL04B2-F01：manga-male-lead-profiler 原始正文含 HTML 實體殘骸
 
 - **分類**：`DATA_QUALITY` / `NON_BLOCKING`

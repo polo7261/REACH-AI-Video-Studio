@@ -1,7 +1,8 @@
 ---
 name: koreeda-film-aesthetic
 description: "是枝裕和電影美學。生活肌理包裹剋制情感。"
-version: 1.5.2
+metadata:
+  version: 1.5.2
 ---
 
 # 是枝裕和電影美學

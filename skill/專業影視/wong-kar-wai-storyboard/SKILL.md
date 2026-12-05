@@ -1,10 +1,10 @@
 ---
 name: wong-kar-wai-storyboard
 description: "Midjourney v8.2 繁花/王家衛風格轉譯層——把影視劇組語言（曖昧、窺探感、冷暖對撞、名媛與老錢風）翻譯成 MJ 真正接得住的名詞化提示詞。MJ 對「有哪些概念」敏感、對「概念之間是什麼關係」不敏感，必須有這一層轉譯。專精：七類轉譯對照表、前 1/3 權重前置、正向禁否定句、九十年代滬港精英造型錨定、950 字元嚴格限制與極簡引數尾。本 skill 負責把使用者想法翻譯成 MJ 聽得懂的純英文名詞集合。"
-version: 3.3.1
 product: SZDSAI
 metadata:
   legacy_name: "midjourney-wong-kar-wai-shanghai-elite-prompt"
+  version: 3.3.1
 ---
 
 # Midjourney 繁花/王家衛光影生圖 Skill

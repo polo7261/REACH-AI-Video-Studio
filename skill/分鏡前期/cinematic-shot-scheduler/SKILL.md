@@ -1,7 +1,8 @@
 ---
 name: cinematic-shot-scheduler
 description: "用於影視、短片、廣告、MV、劇情片段等場景的 AIGC 分鏡影片工作流。使用者可上傳一張參考圖，或先生成一張影視場景圖，再使用 Lib image 生成 16:9 十二宮格黑白電影故事板，最後僅使用 seedance 2.0 fast 或 seedance 2.0 根據原圖和故事板生成影片。專門解決分鏡圖耗時、鏡頭規劃不穩定、圖生影片缺少電影排程的問題。"
-version: 1
+metadata:
+  version: 1
 ---
 
 # 影視分鏡到影片生成公式
