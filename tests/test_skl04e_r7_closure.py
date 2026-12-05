@@ -192,7 +192,7 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         script = ('#!/bin/sh\ncase "$*" in\n'
                   '  *skl04-run-*) p="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX")";'
                   ' echo "$p" > "$tmpd/privroot"; echo "$p" ;;\n'
-                  f'  *data-*) p="$(cat "$tmpd/privroot")"; {data_branch} ;;\n'
+                  f'  *data-*) p="$(cat "$tmpd/privroot")"; {data_branch}\n   ;;\n'
                   '  *) exec /usr/bin/mktemp "$@" ;;\n'
                   'esac\n')
         (stub / "mktemp").write_text(script, encoding="utf-8")
@@ -216,7 +216,7 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         pre = tmp / "preexisting-empty"
         pre.mkdir()
         (pre / "sentinel.txt").write_text("DO-NOT-DELETE", encoding="utf-8")
-        mt = self._stub_mktemp(tmp, f'echo "{pre}" ;;')
+        mt = self._stub_mktemp(tmp, f'echo "{pre}"')
         r = self._run(tmp, {"SKL04_MKTEMP_BIN": mt})
         self.assertEqual(r.returncode, 1, "既有空目錄必須拒絕")
         self.assertIn("不在本輪私有暫存根內", r.stderr, f"須帶 F2 拒因：{r.stderr[-300:]}")
@@ -254,7 +254,7 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         (tgt / "sentinel.txt").write_text("KEEP", encoding="utf-8")
         lnk = tmp / "symlink-data"
         lnk.symlink_to(tgt)
-        mt = self._stub_mktemp(tmp, f'echo "{lnk}" ;;')
+        mt = self._stub_mktemp(tmp, f'echo "{lnk}"')
         r = self._run(tmp, {"SKL04_MKTEMP_BIN": mt})
         self.assertEqual(r.returncode, 1)
         self.assertIn("不在本輪私有暫存根內", r.stderr)
@@ -265,7 +265,7 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         → 替換後內容存活＋執行器 rc 非零（r7：cleanup 拒刪不得回報 rc=0）。"""
         tmp = Path(tempfile.mkdtemp(prefix="skl04e-f2swap-"))
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(tmp)]))
-        mt = self._stub_mktemp(tmp, 'd="$p/data-swap"; mkdir -p "$d"; echo flag5 > "$tmpd/flag5"; echo "$d" ;;')
+        mt = self._stub_mktemp(tmp, 'd="$p/data-swap"; mkdir -p "$d"; echo flag5 > "$tmpd/flag5"; echo "$d"')
         # watcher（測試端進程樹外）：見 flag5 → 替換 DATA_DIR（inode 變）
         watch = subprocess.Popen(
             ["bash", "-c",
