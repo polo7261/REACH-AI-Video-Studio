@@ -343,7 +343,9 @@ class EnvGuardExitTest(unittest.TestCase):
         p = subprocess.Popen(["bash", str(EXEC), *EXPECT_ARGS, "--", "-c", "import time; time.sleep(60)"],
                              cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, encoding="utf-8", errors="replace", start_new_session=True)
-        time.sleep(3)  # 等子程序啟動
+        # r7：等子程序啟動（含沙箱內 git 探針等啟動段）——3 秒會在啟動早期（trap 剛設妥）
+        # 擊中造成時序 flake；6 秒確保已進入 wait 子程序階段
+        time.sleep(6)
         try:
             os.killpg(os.getpgid(p.pid), signal.SIGINT)
         except ProcessLookupError:
