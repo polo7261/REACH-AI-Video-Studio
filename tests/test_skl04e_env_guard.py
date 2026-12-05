@@ -79,7 +79,12 @@ class N1DataDirFailClosedTest(unittest.TestCase):
     """
 
     def _run_with_mktemp(self, data_behavior):
-        """data_behavior：failure｜empty｜repo_data｜existing_dir｜nonexistent｜existing_nonempty"""
+        """data_behavior：failure｜empty｜repo_data｜existing_dir｜nonexistent｜existing_nonempty
+
+        r7（F2）適配：執行器改用絕對路徑 mktemp（PATH 污染免疫），stub 改以
+        SKL04_MKTEMP_BIN（絕對路徑）注入，並依 template 區分：skl04-run-*（PRIVROOT）
+        走真 mktemp 原子建立；data-*（DATA_DIR）套負向行為；child-*（ERRLOG）走真 mktemp。
+        """
         tmp = Path(tempfile.mkdtemp(prefix="skl04e-n1neg-"))
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(tmp)]))
         stub = tmp / "bin"
@@ -89,7 +94,7 @@ class N1DataDirFailClosedTest(unittest.TestCase):
         preexisting.mkdir()
         (preexisting / "someone-elses-file.txt").write_text("do not delete", encoding="utf-8")
         data_scripts = {
-            # 僅 `-d`（DATA_DIR）呼叫套用；其餘呼叫走真 mktemp（ERRLOG 保持合法）
+            # 僅 data-* template（DATA_DIR）呼叫套用；PRIVROOT／ERRLOG 走真 mktemp
             "failure": "echo 'mktemp: No space left on device' >&2; exit 1",
             "empty": "exit 0",
             "repo_data": f"echo '{ROOT}/data'",
@@ -97,22 +102,26 @@ class N1DataDirFailClosedTest(unittest.TestCase):
             "nonexistent": "echo '/nonexistent/skl04-data-xyz'",
         }
         body = data_scripts.get(data_behavior)
-        script = "#!/bin/sh\n"
         if body is None:
             raise AssertionError(f"未知情境 {data_behavior}")
-        script += f'if [ "$1" = "-d" ]; then {body}\n'
-        script += 'else exec /usr/bin/mktemp "$@"\nfi\n'
+        script = "#!/bin/sh\n"
+        script += 'case "$*" in\n'
+        script += '  *skl04-run-*) exec /usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX" ;;\n'
+        script += f'  *data-*) {body}\n ;;\n'
+        script += '  *) exec /usr/bin/mktemp "$@" ;;\n'
+        script += "esac\n"
         (stub / "mktemp").write_text(script, encoding="utf-8")
         (stub / "mktemp").chmod(0o755)
         env = dict(os.environ)
-        env["PATH"] = f"{stub}:{env['PATH']}"
+        # r7（F2）：以 SKL04_MKTEMP_BIN（絕對路徑）注入 stub——PATH stub 不再被信任
+        env["SKL04_MKTEMP_BIN"] = str(stub / "mktemp")
         return subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, "--", *PROBE],
                               cwd=ROOT, env=env, capture_output=True,
                               text=True, timeout=120, encoding="utf-8", errors="replace"), preexisting
 
     def _assert_aborted(self, r, why, reason):
         self.assertEqual(r.returncode, 1, f"{why}：必須中止（rc={r.returncode}）\n{r.stdout[-300:]}")
-        self.assertIn("N1 fail-closed", r.stderr, f"{why}：須帶 N1 訊息\n{r.stderr[-300:]}")
+        self.assertIn("fail-closed", r.stderr, f"{why}：須帶 fail-closed 訊息\n{r.stderr[-300:]}")
         # r6：斷言具體拒絕原因（不得因其他資源的錯誤而假綠）
         self.assertIn(reason, r.stderr, f"{why}：拒絕原因不符（期望含 {reason!r}）\n{r.stderr[-400:]}")
         self.assertNotIn("▶ 執行       :", r.stdout, f"{why}：不得啟動測試程序")
@@ -133,7 +142,7 @@ class N1DataDirFailClosedTest(unittest.TestCase):
     def test_existing_dir_rejected_and_not_deleted(self):
         """r6：既有目錄（即使同 UID、可寫）必須拒絕，且 cleanup 不得刪除它。"""
         r, preexisting = self._run_with_mktemp("existing_dir")
-        self._assert_aborted(r, "既有目錄", "非本輪新建")
+        self._assert_aborted(r, "既有目錄", "不在本輪私有暫存根內")  # r7 F2 守衛先攔
         self.assertTrue(preexisting.is_dir(), "既有目錄被刪——違反所有權保護")
         self.assertTrue((preexisting / "someone-elses-file.txt").exists(),
                         "他人檔案被刪——違反所有權保護")
@@ -142,26 +151,30 @@ class N1DataDirFailClosedTest(unittest.TestCase):
         """路徑存在但不屬於本輪（非 skl04-data- 命名）→ 中止。"""
         r, _ = self._run_with_mktemp("existing_dir")
         self.assertEqual(r.returncode, 1, "非本輪專屬路徑必須中止")
-        self.assertIn("N1 fail-closed", r.stderr)
+        self.assertIn("fail-closed", r.stderr)
 
     def test_nonexistent_path_aborts(self):
         r, _ = self._run_with_mktemp("nonexistent")
         self._assert_aborted(r, "目錄不存在", "DATA_DIR 不存在")
 
     def test_good_mktemp_passes_and_runs(self):
-        """正向控制：stub mktemp 回傳合法專屬空目錄 → 正常執行測試程序。"""
+        """正向控制：stub mktemp（SKL04_MKTEMP_BIN 注入）模擬合法 mktemp 語意
+        （PRIVROOT 原子建立＋DATA_DIR 於其內新建空目錄）→ 正常執行測試程序。"""
         tmp = Path(tempfile.mkdtemp(prefix="skl04e-n1pos-"))
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(tmp)]))
         stub = tmp / "bin"
         stub.mkdir()
         (stub / "mktemp").write_text(
             "#!/bin/sh\n"
-            "if [ \"$1\" = \"-d\" ]; then d=\"$tmpd/skl04-data-$$\"; mkdir -p \"$d\"; echo \"$d\";\n"
-            "else exec /usr/bin/mktemp \"$@\"\nfi\n",
+            "case \"$*\" in\n"
+            "  *skl04-run-*) p=\"$(/usr/bin/mktemp -d \"${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX\")\"; echo \"$p\" > \"$tmpd/privroot\"; echo \"$p\" ;;\n"
+            "  *data-*) p=\"$(cat \"$tmpd/privroot\")\"; d=\"$p/data-$$\"; mkdir -p \"$d\"; echo \"$d\" ;;\n"
+            "  *) exec /usr/bin/mktemp \"$@\" ;;\n"
+            "esac\n",
             encoding="utf-8")
         (stub / "mktemp").chmod(0o755)
         env = dict(os.environ)
-        env["PATH"] = f"{stub}:{env['PATH']}"
+        env["SKL04_MKTEMP_BIN"] = str(stub / "mktemp")
         env["tmpd"] = str(tmp)
         r = subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, "--", *PROBE],
                            cwd=ROOT, env=env, capture_output=True,

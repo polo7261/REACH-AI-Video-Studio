@@ -95,3 +95,21 @@ sentinel／baseline 對照（例如 GC 前的 owned 容器數 baseline、外部�
 ## 記錄者與時間
 - 記錄於 r6 修復輪（2026-12-06）；依 r5 裁決「FOLLOW_UP 不擋 merge，但必須成文」。
 - 驗收電池與證據見 `skl04e_test_evidence_r6.md`。
+
+---
+
+## F4 — Prompt 完整性驗證邊界（r7 記載；未來工作項）
+
+### 驗證邊界（現有 `test_skl04e_verify07_usage.py::_assert_full_skill_block`）
+- **可驗證**：完整 expected 區塊存在於系統訊息（逐字比對，expected 來自業務函式 `_skill_prompt`）。
+- **可拒絕**：中段缺失、區塊內順序錯誤／截斷（負向控制 `test_middle_truncated_prompt_rejected`）。
+- **不能證明**：區塊只出現一次（整塊重複會通過）。
+- **不能證明**：區塊之外沒有額外注入（`assertIn` 語意＝「包含」；系統訊息本就含 AI Director 等非 Skill 內容，完全相等比較不可行；注入點固定 `system += "\n\n" + _skill_prompt(...)`，實際加料只可能發生在區塊外）。
+
+### 後續最小修復（未來 QA 工作項，未實作）
+1. 區塊唯一性：斷言 `sys_msg.count(expected) == 1`。
+2. 區塊邊界：斷言區塊以固定分隔符（`\n\n`）注入且其後內容不屬於 Skill 區塊。
+
+### 狀態
+- **未修復**（僅文件記載）；不影響本輪 Merge Gate。
+- 不得宣稱現有測試已證明完整 Prompt 無任何附加內容。

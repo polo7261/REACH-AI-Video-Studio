@@ -384,6 +384,16 @@ class N6RealChatRouteTest(unittest.TestCase):
 
         r5 指控：舊斷言只比前 500／尾 200 字，控制探針（9,880 字正文縮成
         732 字假 Prompt）能通過。此 helper 比對**完整區塊**（header＋全文）。
+
+        F4（r7）驗證邊界（明確契約，不得誇稱）：
+        - 可驗證：完整 expected 區塊存在於 sys_msg（逐字）。
+        - 可拒絕：中段缺失、區塊內順序錯誤／截斷。
+        - 不能證明：區塊只出現一次（整塊重複會通過）。
+        - 不能證明：區塊之外沒有額外注入（assertIn 語意＝「包含」；系統訊息
+          本就含 AI Director 等非 Skill 內容，完全相等比較不可行）。
+        若未來需要「完整 Prompt 唯一性／完整輸出一致性」，另列後續 QA 工作項目
+        （見 docs/audit/skl04e_qa_infra_followup.md F4 條目），不得宣稱現有測試
+        已證明完整 Prompt 無任何附加內容。
         """
         expected = expected_override if expected_override is not None else self._expected_block(slug)
         self.assertTrue(expected, "Skill prompt 不得為空")

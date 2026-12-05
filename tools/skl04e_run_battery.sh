@@ -12,7 +12,7 @@
 #   H. Cleanup 驗證（本 run_id 容器零殘留）
 #   I. 最終證據報告（JSON＋Markdown；verbose Test ID／skipped ID＋原因）
 #
-# 證據寫入 $SKL04_BATTERY_OUT（預設 /tmp/skl04e-r4-battery-<runid>），
+# 證據寫入 ${SKL04_BATTERY_OUT}（預設 /tmp/skl04e-r4-battery-<runid>），
 # 不寫入 repo —— 不污染 Candidate（N3）。
 set -u
 export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
@@ -76,7 +76,7 @@ if ! run_stage "C_security" -- bash "$TESTENV" \
     tests/test_skl04e_env_guard.py tests/test_skl04e_patch_guard.py \
     tests/test_skl04a_name_alignment.py tests/test_skl04e_verify07_usage.py \
     tests/test_skl04e_network_guard.py tests/test_skl04e_freeze_check.py \
-    tests/test_skl04e_gc_orphans.py -v; then
+    tests/test_skl04e_gc_orphans.py tests/test_skl04e_r7_closure.py -v; then
   fail "D: 安全專項未通過——依裁決不進入 DB 階段"
 fi
 log "✅ D PASS Gate：安全專項通過（rc=0）"

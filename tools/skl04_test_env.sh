@@ -26,8 +26,9 @@
 #   SIGKILL 無法攔截——異常殘留容器可用 tools/skl04e_gc_orphans.sh 事後清理
 #   （只刪 skl04e-pg- 前綴且屬本人的容器）。
 set -uo pipefail
-# bash 3.2（macOS /bin/bash）在 C locale 下對 multibyte 字串解析異常（誤報 unbound
-# variable）——偵測到舊 bash 就 re-exec 到新版（此時尚未設 trap，安全）。
+# bash 3.2（macOS /bin/bash）對「裸 $var 緊跟多位元組字元」解析異常（誤報 unbound
+# variable）——r7（F3）已將所有此類位置改為 ${var} 形式；偵測到舊 bash 仍先嘗試
+# re-exec 到新版（此時尚未設 trap，安全），找不到新版則以 3.2 繼續（r7 已驗證可完整執行）。
 if [[ "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
   for _nb in /opt/homebrew/bin/bash /usr/local/bin/bash; do
     if [[ -x "$_nb" ]]; then exec "$_nb" "$0" "$@"; fi
@@ -140,16 +141,37 @@ PG_PORT=""
 CHILD_DB_URL=""
 PG_CID=""
 
-# ---- N1（r6）：隔離目錄初始化 fail-closed ----
-# r6 加強：1) 檢查 mktemp 實際退出碼；2) 目錄必須由本輪新建（mktemp 之前不存在）；
-#          3) 清理前再次驗證資源身分；無法證明所有權 → 拒絕使用及刪除。
+# ---- N1（r6）/ F2（r7）：隔離目錄初始化 fail-closed ----
+# r7 加強（F2）：1) mktemp 以「驗證過的絕對路徑」呼叫（PATH stub 無法攔截）；
+#   2) 所有本輪資源建在「本輪私有暫存根 PRIVROOT」內（該根本身由同一 mktemp
+#      原子建立）——DATA_DIR 必須位於 PRIVROOT 之下，既有空目錄不可能被誤認；
+#   3) 保留 inode／birth／canonical path 守衛為縱深驗證；建立時間僅輔助資訊，
+#      不作為所有權證據；4) 無法證明歸屬 → 拒絕使用及刪除。
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+MKTEMP_BIN="${SKL04_MKTEMP_BIN:-/usr/bin/mktemp}"
+case "$MKTEMP_BIN" in
+  /usr/bin/mktemp|/bin/mktemp|/usr/local/bin/mktemp|/opt/homebrew/bin/mktemp) : ;;
+  /*) # env override（測試鉤）：必須是絕對路徑且可執行；PATH 解析值一律不採用
+      [[ -x "$MKTEMP_BIN" ]] || { echo "❌ F2 fail-closed：SKL04_MKTEMP_BIN 不可執行：${MKTEMP_BIN}" >&2; exit 1; }
+      echo "▶ F2 警告   : 使用非預設 mktemp（${MKTEMP_BIN}；僅限測試環境）" >&2 ;;
+  "")  echo "❌ F2 fail-closed：找不到 mktemp（/usr/bin/mktemp 不存在）" >&2; exit 1 ;;
+  *)   echo "❌ F2 fail-closed：mktemp 必須以絕對路徑指定（不得信任 PATH 解析）：${MKTEMP_BIN}" >&2; exit 1 ;;
+esac
+
+_tmpbase="${TMPDIR:-/tmp}"
+[[ "$_tmpbase" == */ ]] || _tmpbase="${_tmpbase}/"
+PRIVROOT=""
+PRIVROOT="$("$MKTEMP_BIN" -d "${_tmpbase}skl04-run-XXXXXXXXXX")" || _PRIV_RC=$?
+if [[ "${_PRIV_RC:-0}" -ne 0 || -z "$PRIVROOT" ]]; then
+  echo "❌ F2 fail-closed：私有暫存根建立失敗（rc=${_PRIV_RC:-?}）" >&2; exit 1
+fi
 
 # 以獨立呼叫取得 rc——命令替換會吞掉 mktemp 的退出狀態
 DATA_DIR=""; _DATA_RC=0
-DATA_DIR="$(mktemp -d -t skl04-data-XXXXXXXX)" || _DATA_RC=$?
+DATA_DIR="$("$MKTEMP_BIN" -d "$PRIVROOT/data-XXXXXXXX")" || _DATA_RC=$?
 CHILD_ERRLOG=""; _ERR_RC=0
-CHILD_ERRLOG="$(mktemp -t skl04-child-XXXXXXXX)" || _ERR_RC=$?
+CHILD_ERRLOG="$("$MKTEMP_BIN" "$PRIVROOT/child-XXXXXXXX")" || _ERR_RC=$?
 
 # 本輪新建證據：mktemp 之前該路徑必須不存在。
 # 實作：mktemp 成功後立即記錄 inode＋建立時戳；清理前比對同一組值。
@@ -162,13 +184,19 @@ if [[ $_DATA_RC -ne 0 ]]; then
 fi
 if [[ $_ERR_RC -ne 0 ]]; then
   echo "❌ N1 fail-closed：CHILD_ERRLOG mktemp 失敗（rc=${_ERR_RC}）" >&2
-  rm -rf "$DATA_DIR" 2>/dev/null; exit 1
+  [[ -n "$DATA_DIR" && "$DATA_DIR" == "$PRIVROOT"/* ]] && rm -rf "$DATA_DIR" 2>/dev/null
+  exit 1
 fi
 
 require_data_dir() {
   local dir="$1" what="$2"
   if [[ -z "$dir" ]]; then
     echo "❌ N1 fail-closed：$what 路徑為空（mktemp 失敗）" >&2; exit 1
+  fi
+  # F2（r7）：資源必須位於本輪私有暫存根內——任何 PRIVROOT 之外的路徑
+  #（含 stub／PATH 污染回傳的既有目錄）一律拒絕。
+  if [[ "$dir" != "$PRIVROOT"/* ]]; then
+    echo "❌ F2 fail-closed：$what 不在本輪私有暫存根內（拒絕任何既有／外部路徑）: $dir" >&2; exit 1
   fi
   if [[ ! -d "$dir" ]]; then
     echo "❌ N1 fail-closed：$what 不存在: $dir" >&2; exit 1
@@ -179,7 +207,7 @@ require_data_dir() {
   local owner
   owner="$(stat -f '%u' "$dir" 2>/dev/null || stat -c '%u' "$dir" 2>/dev/null || echo "?")"
   if [[ "$owner" != "$(id -u)" ]]; then
-    echo "❌ N1 fail-closed：$what 非本輪使用者擁有（owner=$owner）: $dir" >&2; exit 1
+    echo "❌ N1 fail-closed：$what 非本輪使用者擁有（owner=${owner}）: $dir" >&2; exit 1
   fi
   if [[ ! -w "$dir" ]]; then
     echo "❌ N1 fail-closed：$what 不可寫: $dir" >&2; exit 1
@@ -207,7 +235,7 @@ _data_birth="$(stat -f '%B' "$DATA_DIR" 2>/dev/null || echo "?")"
 if [[ -z "$CHILD_ERRLOG" || ! -e "$CHILD_ERRLOG" ]]; then
   echo "❌ N1 fail-closed：CHILD_ERRLOG 未建立（mktemp 失敗）: ${CHILD_ERRLOG:-<空>}" >&2; exit 1
 fi
-case "$CHILD_ERRLOG" in */skl04-child-*) : ;; *) echo "❌ N1 fail-closed：CHILD_ERRLOG 非本輪專屬命名: $CHILD_ERRLOG" >&2; exit 1 ;; esac
+case "$CHILD_ERRLOG" in "$PRIVROOT"/child-*) : ;; *) echo "❌ N1 fail-closed：CHILD_ERRLOG 非本輪私有根內專屬命名: $CHILD_ERRLOG" >&2; exit 1 ;; esac
 _errlog_owner="$(stat -f '%u' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
 [[ "$_errlog_owner" == "$(id -u)" && -w "$CHILD_ERRLOG" ]] \
   || { echo "❌ N1 fail-closed：CHILD_ERRLOG 權限驗證失敗: $CHILD_ERRLOG" >&2; exit 1; }
@@ -307,7 +335,7 @@ cleanup() {
     _post_badut="$(git -c core.quotepath=false status --porcelain --untracked-files=all 2>/dev/null | grep -E '^\?\?' | cut -c4- |
       grep -E '(^|/)(conftest\.py|sitecustomize\.py|pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|\.env)$|\.pth$|\.py$' || true)"
     if [[ "$_post_sha" != "$EXPECT_COMMIT" || "$_post_tree" != "$EXPECT_TREE" || $_post_dirty -ne 0 || -n "$_post_badut" ]]; then
-      echo "❌ N3 測後 Freeze FAIL：Candidate 在測試期間被竄改（sha=$_post_sha tree=$_post_tree dirty=$_post_dirty）" >&2
+      echo "❌ N3 測後 Freeze FAIL：Candidate 在測試期間被竄改（sha=$_post_sha tree=$_post_tree dirty=${_post_dirty}）" >&2
       [[ -n "$_post_badut" ]] && echo "$_post_badut" | sed 's/^/    untracked: /' >&2
       rc=90
     else
@@ -324,6 +352,8 @@ cleanup() {
     done
     if [[ $_rm_ok -ne 1 ]]; then
       echo "❌ cleanup 失敗：無法移除本輪容器 ${PG_CID}（${PG_CONTAINER}；請手動確認）" >&2
+      # F3（r7）：cleanup 失敗不得被吞——保留 freeze rc（90），否則至少回報非零
+      [[ "$rc" -eq 0 ]] && rc=1
     fi
   fi
   # N1（r6）：清理前再次驗證資源身分——inode／建立時戳必須與本輪記錄完全相符；
@@ -333,7 +363,7 @@ cleanup() {
     _now_ino="$(stat -f '%i' "$DATA_DIR" 2>/dev/null || echo "?")"
     _now_birth="$(stat -f '%B' "$DATA_DIR" 2>/dev/null || echo "?")"
     if [[ "$_now_ino" != "$_data_ino" || "$_now_birth" != "$_data_birth" ]]; then
-      echo "❌ cleanup 拒絕：DATA_DIR 身分與本輪記錄不符（inode $_data_ino→$_now_ino / birth $_data_birth→$_now_birth）：$DATA_DIR" >&2
+      echo "❌ cleanup 拒絕：DATA_DIR 身分與本輪記錄不符（inode ${_data_ino}→${_now_ino} / birth ${_data_birth}→${_now_birth}）：${DATA_DIR}" >&2
       _still_ours_dir=0
     fi
   fi
@@ -347,11 +377,15 @@ cleanup() {
     fi
   fi
   if [[ $_still_ours_dir -eq 1 && $_still_ours_err -eq 1 ]]; then
-    if ! rm -rf "$DATA_DIR" "$CHILD_ERRLOG" 2>/dev/null; then
-      echo "❌ cleanup 失敗：無法移除 $DATA_DIR / $CHILD_ERRLOG" >&2
+    # F2（r7）：DATA_DIR 與 CHILD_ERRLOG 皆位於本輪 PRIVROOT 內且身分相符——
+    # 以 PRIVROOT 為單位一次清理（涵蓋隔離 HOME／探針暫存等）；任一失敗 → 錯誤碼不吞
+    if ! rm -rf "$PRIVROOT" 2>/dev/null; then
+      echo "❌ cleanup 失敗：無法移除私有暫存根 $PRIVROOT" >&2
+      [[ "$rc" -eq 0 ]] && rc=1
     fi
   else
-    echo "⚠️ cleanup 保留：無法證明所有權的資源未刪除（請人工確認）" >&2
+    echo "⚠️ cleanup 保留：無法證明所有權的資源未刪除（請人工確認）: PRIVROOT=$PRIVROOT" >&2
+    [[ "$rc" -eq 0 ]] && rc=1
   fi
   echo "▶ cleanup    : 完成（rc=${rc}）"
   exit "$rc"
@@ -472,23 +506,46 @@ for _ep in "${NET_ALLOW[@]}"; do
   fi
 done
 
-# N2 洩漏探針（fail-closed）：對 TEST-NET-3 位址 connect_ex 必須被擋；
-# 故意用文件保留位址（203.0.113.7），即使隔離失效也不會碰到任何正式服務。
-_leak_probe='import socket
-rc = socket.socket().connect_ex(("203.0.113.7", 9))
-raise SystemExit(0 if rc != 0 else 3)'
+# N2/F1（r7）洩漏探針（fail-closed）：對 TEST-NET-3 位址（203.0.113.7:9，文件保留
+# 位址——即使隔離失效也不會碰到任何正式服務）的 TCP connect **只有 EPERM（errno 1）
+# 才能證明 OS 層隔離生效**。r6 舊判準「rc != 0 即 blocked」無法區分
+# ETIMEDOUT／ECONNREFUSED／其他錯誤——r7 修復：
+#   rc=0 → EPERM，隔離證明（PASS）
+#   rc=3 → 連線成功（LEAK）
+#   rc=4 → ETIMEDOUT（探針逾時——逾時必須 FAIL）
+#   rc=5 → ECONNREFUSED（無法證明隔離）
+#   rc=6 → 其他錯誤（無法證明隔離）
+# 探針具明確逾時上限（settimeout(8)）；DNS 解析結果僅作分類輸出，不作為 PASS 證據。
+_probe_host="${SKL04_PROBE_HOST:-203.0.113.7}"   # r7 測試鉤：預設 TEST-NET-3；覆寫值仍須 TEST-NET／本機
+_leak_probe="import socket, errno, sys
+def out(tag): print(tag, flush=True)
+try:
+    socket.getaddrinfo('example.com', 443); out('DNS:RESOLVED(leak-evidence)')
+except OSError: out('DNS:FAIL(blocked-or-offline)')
+s = socket.socket(); s.settimeout(8)
+try:
+    s.connect(('${_probe_host}', 9)); out('TCP:CONNECTED_LEAK'); sys.exit(3)
+except socket.timeout: out('TCP:ETIMEDOUT(timeout)'); sys.exit(4)
+except ConnectionRefusedError: out('TCP:ECONNREFUSED'); sys.exit(5)
+except OSError as e:
+    if e.errno == errno.EPERM: out('TCP:EPERM_BLOCKED'); sys.exit(0)
+    if e.errno == errno.ETIMEDOUT: out('TCP:ETIMEDOUT'); sys.exit(4)
+    if e.errno == errno.ECONNREFUSED: out('TCP:ECONNREFUSED'); sys.exit(5)
+    out(f'TCP:OTHER errno={e.errno}'); sys.exit(6)
+"
 _probe_err="$DATA_DIR/netprobe.err"
 
 # 巢狀執行器：外層已套用 seatbelt（macOS 不允許巢狀 sandbox-exec）→
-# 沿用外層的 deny network*，不重複包裹；仍以洩漏探針驗證隔離已繼承。
+# 沿用外層規則，但**必須以探針實證 OS-level 隔離已繼承**（只有 EPERM 算證明）；
+# SKL04_NET_SANDBOX 僅為流程識別，不是授權憑據——無法證明 → 禁止執行後續測試。
 if [[ "${SKL04_NET_SANDBOX:-0}" == "1" ]]; then
   child_env+=("SKL04_NET_SANDBOX=1")
   if env -i "${child_env[@]}" "$PY" -c "$_leak_probe" 2>"$_probe_err"; then
-    echo "▶ 網路沙箱   : 沿用外層 seatbelt（洩漏探針 PASS）"
+    echo "▶ 網路沙箱   : 沿用外層 seatbelt（洩漏探針 EPERM 實證 PASS）"
     rm -f "$_probe_err"
   else
     _lrc=$?
-    echo "❌ N2 fail-closed：外層沙箱未繼承（洩漏探針 rc=${_lrc}）" >&2
+    echo "❌ N2 fail-closed：外層沙箱無法實證（探針 rc=${_lrc}；僅 EPERM 可證明隔離）" >&2
     sed 's/^/    probe: /' "$_probe_err" >&2 2>/dev/null || true
     exit 1
   fi
@@ -500,11 +557,11 @@ if [[ "${SKL04_NET_SANDBOX:-0}" == "1" ]]; then
 else
   child_env+=("SKL04_NET_SANDBOX=1")
   if env -i "${child_env[@]}" "$SBEXEC" -p "$SB_PROFILE" "$PY" -c "$_leak_probe" 2>"$_probe_err"; then
-    echo "▶ 網路沙箱   : 啟用（deny network*；放行 ${#NET_ALLOW[@]} 項登記端點；洩漏探針 PASS）"
+    echo "▶ 網路沙箱   : 啟用（deny network*；放行 ${#NET_ALLOW[@]} 項登記端點；洩漏探針 EPERM 實證 PASS）"
     rm -f "$_probe_err"
   else
     _lrc=$?
-    echo "❌ N2 fail-closed：網路洩漏探針失敗（rc=${_lrc}）——sandbox 未生效" >&2
+    echo "❌ N2 fail-closed：隔離無法實證（探針 rc=${_lrc}；3=LEAK 4=ETIMEDOUT 5=ECONNREFUSED 6=OTHER）——sandbox 未生效" >&2
     sed 's/^/    probe: /' "$_probe_err" >&2 2>/dev/null || true
     exit 1
   fi
