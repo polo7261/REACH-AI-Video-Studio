@@ -78,8 +78,10 @@ PROVIDERS: dict[str, dict] = {
         "key_env": "MINIMAX_API_KEY",
         "models": [
             {"id": "MiniMax-M2.5", "kind": "text", "status": "ok", "note": "實測 status_code=0"},
-            {"id": "image-01", "kind": "image", "status": "ok", "note": "實測 200，回 data[].url"},
-            {"id": "image-01-live", "kind": "image", "status": "ok"},
+            {"id": "image-01", "kind": "image", "status": "ok", "note": "實測 200，回 data[].url",
+             "capabilities": {"sizes": ["1280x720", "720x1280", "1024x1024", "1024x768"]}},
+            {"id": "image-01-live", "kind": "image", "status": "ok",
+             "capabilities": {"sizes": ["1280x720", "720x1280", "1024x1024", "1024x768"]}},
             {"id": "speech-2.5-hd-preview", "kind": "tts", "status": "ok", "note": "實測回傳 27KB mp3"},
             {"id": "MiniMax-H3", "kind": "video", "status": "ok", "note": "v2 介面；5s 768P 約 91 秒、含音軌、支援首尾影格"},
             {"id": "MiniMax-H3-Highspeed", "kind": "video", "status": "untested"},
@@ -379,6 +381,27 @@ def find_model(provider_id: str, model_id: str) -> dict | None:
     if not p:
         return None
     return next((m for m in p["models"] if m["id"] == model_id), None)
+
+
+# ---- M4-1：Model Registry capabilities ----
+# models[] 每項可選 "capabilities" dict，描述本系統能正確驅動的參數範圍：
+#   image.sizes（wire 參數，如 "1280x720"）、image.max_refs；
+#   video.durations、video.i2v；tts.speakers（需求出現再擴充）。
+# 未宣告＝寬鬆不擋（自訂 provider、未實測模型預設寬鬆），避免過度宣告擋掉既有流程。
+def model_capability(provider_id: str, model_id: str, key: str):
+    """查模型能力宣告值；模型未註冊或鍵未宣告 → None（呼叫端視為寬鬆不擋）。"""
+    m = find_model(provider_id, model_id)
+    caps = (m or {}).get("capabilities")
+    return caps.get(key) if isinstance(caps, dict) else None
+
+
+def image_size_allowed(provider_id: str, model_id: str, size: str) -> str | None:
+    """M4-1：依 capabilities.sizes 驗證圖片 size（providers.image 前預檢）。
+    未宣告 → None（通過）；不支援 → 人類可讀錯誤（呼叫端轉 422 unsupported_capability）。"""
+    allowed = model_capability(provider_id, model_id, "sizes")
+    if not isinstance(allowed, (list, tuple)) or size in allowed:
+        return None
+    return f"{provider_id}/{model_id} 不支援 size={size}（支援：{', '.join(map(str, allowed))}）"
 
 
 def valid_choice(step: str, provider_id: str, model_id: str) -> bool:

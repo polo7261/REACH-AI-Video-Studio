@@ -23,7 +23,7 @@ import yaml
 
 from reach_video import pipeline, providers, voices
 from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
-from reach_video.config import DATA, PROJECTS, PROVIDERS, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
+from reach_video.config import DATA, PROJECTS, PROVIDERS, image_size_allowed, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
 from reach_video.store import (
     CREATION_SOURCES,
@@ -557,7 +557,11 @@ def api_skill_cover(slug: str):
 @app.get("/api/config")
 @ws.requires("page", token_scopes=("model:read",))
 def api_config():
-    return jsonify(public_config())
+    body = public_config()
+    # M4-1：UI 改讀 Registry——比例清單與 ratio→size 對照由 server 提供，前端不再寫死
+    body["ratios"] = list(CANVAS_RATIOS)
+    body["ratio_sizes"] = dict(CANVAS_RATIOS)
+    return jsonify(body)
 
 
 @app.post("/api/providers")
@@ -1240,6 +1244,9 @@ def api_character_add(pid: str):
         f"consistent proportions, {desc}, {plan.get('style', '')}, clean lighting, no text"
     )
     provider, model = resolve("character", plan, body)
+    cap_err = image_size_allowed(provider, model, "1024x1024")  # M4-1：預設 size 一併預檢
+    if cap_err:
+        return jsonify(error=cap_err, code="unsupported_capability"), 422
     try:
         data, url = _image_bytes(provider, model, prompt)
     except ProviderError as exc:
@@ -1292,6 +1299,10 @@ def api_character_regenerate(pid: str, cid: str):
         "character design sheet, full body, front / three-quarter / side / back views on a neutral grey background, "
         f"consistent proportions, {target['description']}, {plan.get('style', '')}, clean lighting, no text"
     )
+    cap_err = image_size_allowed(target.get("provider", "volcano-plan"),
+                                 target.get("model", "doubao-seedream-5.5"), "1024x1024")
+    if cap_err:
+        return jsonify(error=cap_err, code="unsupported_capability"), 422
     try:
         data, url = _image_bytes(target.get("provider", "volcano-plan"),
                                  target.get("model", "doubao-seedream-5.5"), prompt)
@@ -1515,6 +1526,9 @@ def api_shot_image(pid: str, sid: str):
                     if chain_path.is_file():
                         refs.insert(0, f"data:image/jpeg;base64,{_b64i.b64encode(chain_path.read_bytes()).decode()}")
 
+    cap_err = image_size_allowed(provider, model, size)  # M4-1：不支援的 size 不呼叫 Provider
+    if cap_err:
+        return jsonify(error=cap_err, code="unsupported_capability"), 422
     try:
         result = providers.image(provider, model, prompt, size=size, references=refs or None)
         if result.get("b64"):
@@ -2573,6 +2587,9 @@ def api_canvas_run(pid: str):
         if node["kind"] == "image":
             refs = ([_data_uri(media_dir(pid) / f) for f in images[:4]]
                     if (provider in ("volcano", "volcano-plan") or is_comfy(provider)) else None)
+            cap_err = image_size_allowed(provider, model, CANVAS_RATIOS[ratio])  # M4-1
+            if cap_err:
+                return jsonify(error=cap_err, code="unsupported_capability"), 422
             result = providers.image(provider, model, prompt, size=CANVAS_RATIOS[ratio], references=refs)
             url = result.get("url") or ""
             if result.get("b64"):
@@ -3579,6 +3596,9 @@ def api_wb_shot_image(pid: str, sid: str, index: int):
 
     provider, model = _canvas_model({"kind": "image", "model": (ss.get("models") or {}).get("image") or ""}, plan)
     size = CANVAS_RATIOS.get(ratio, "1280x720")
+    cap_err = image_size_allowed(provider, model, size)  # M4-1：不支援的 size 不呼叫 Provider
+    if cap_err:
+        return jsonify(error=cap_err, code="unsupported_capability"), 422
     try:
         result = providers.image(provider, model, prompt, size=size)
         if result.get("b64"):

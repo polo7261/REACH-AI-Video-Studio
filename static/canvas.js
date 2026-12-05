@@ -519,9 +519,17 @@
     const p = n.params || (n.params = {});
     let html = "";
     if (n.kind === "video" || n.kind === "image") {
-      html += `<div class="pop-title">比例</div><div class="ratio-grid">${RATIOS.map((r) => {
+      // M4-1：比例清單由 /api/config 提供（原寫死）；模型 capabilities.sizes 不支援的比例停用
+      const ratios = (state.cfg && state.cfg.ratios) || RATIOS;
+      const sizes = state.cfg && state.cfg.ratio_sizes;
+      const cv = String(currentModel(n)).split("|");
+      const pm = (state.cfg.providers.find((x) => x.id === cv[0]) || {}).models;
+      const mm = (pm || []).find((x) => x.id === cv[1]);
+      const capSizes = mm && mm.capabilities && Array.isArray(mm.capabilities.sizes) ? mm.capabilities.sizes : null;
+      html += `<div class="pop-title">比例</div><div class="ratio-grid">${ratios.map((r) => {
         const [a, b] = r.split(":").map(Number), w = a >= b ? 18 : Math.round(18 * a / b), h = a >= b ? Math.round(18 * b / a) : 18;
-        return `<button type="button" data-v="ratio:${r}" class="${(p.ratio || "16:9") === r ? "on" : ""}"><i style="width:${w}px;height:${h}px"></i>${r}</button>`;
+        const off = capSizes && sizes && sizes[r] && !capSizes.includes(sizes[r]);
+        return `<button type="button" data-v="ratio:${r}" ${off ? `disabled title="此模型不支援該比例"` : ""} class="${(p.ratio || "16:9") === r ? "on" : ""}"><i style="width:${w}px;height:${h}px"></i>${r}</button>`;
       }).join("")}</div>`;
     }
     if (n.kind === "video") {

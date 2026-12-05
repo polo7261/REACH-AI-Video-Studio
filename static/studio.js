@@ -237,6 +237,12 @@
     try {
       if (!state.cfg) state.cfg = await api("/api/config");
     } catch (err) { box.innerHTML = `<div class="muted">模型清單讀取失敗：${esc(err.message)}</div>`; return; }
+    // M4-1：比例選單由 /api/config 提供（原寫死於 studio.html）；建立表單在開頁時就要填
+    const rsel = $("#f-ratio");
+    if (rsel && Array.isArray(state.cfg.ratios) && state.cfg.ratios.length) {
+      const cur = rsel.value || "16:9";
+      rsel.innerHTML = state.cfg.ratios.map((r) => `<option value="${esc(r)}" ${r === cur ? "selected" : ""}>${esc(r)}</option>`).join("");
+    }
     const cfg = state.cfg;
     const own = plan.models || {};
     const scopeName = { cloud: "雲端", local: "地端" };
@@ -528,6 +534,15 @@
 
   loadProjects()
     .then(async () => {
+      // M4-1：建立表單的比例選單由 /api/config 提供（原寫死於 studio.html）
+      try {
+        state.cfg = state.cfg || await api("/api/config");
+        const rsel = $("#f-ratio");
+        if (rsel && Array.isArray(state.cfg.ratios) && state.cfg.ratios.length) {
+          rsel.innerHTML = state.cfg.ratios
+            .map((r) => `<option value="${esc(r)}" ${r === "16:9" ? "selected" : ""}>${esc(r)}</option>`).join("");
+        }
+      } catch { /* 讀不到沿用 HTML 預設選項 */ }
       // 深連結：?pid= 直接進入工作區；否則停留在專案總覽
       const want = new URLSearchParams(location.search).get("pid");
       if (want) await openProject(want, { push: false });
