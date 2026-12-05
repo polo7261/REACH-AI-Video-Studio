@@ -88,7 +88,7 @@ When MAXDUR changes, return to step 2 and re-split the segments; never force 30s
 
 - Defaults: moodboard 16:9, character split-screen 16:9, scene images and video 21:9; optional 21:9/16:9/9:16/3:4, user specification takes priority. 🔴 Generate images directly at the target ratio to fill the frame; black-bar padding to fake a ratio is forbidden.
 - Resolution: video 480p / **720p (default)** / 1080p (only these three tiers); images 2K. User specification takes priority; if unspecified, use 720p. 🔴 Choosing 1080p requires invoking the high-resolution backlash clause.
-- Models: images use lib image (alternates Seedream 5.0 Pro / Nano Banana Pro / Nano Banana 2); video **Seedance 2.5**.
+- Models: images use REACH Image (alternates Seedream 5.0 Pro / Nano Banana Pro / Nano Banana 2); video **Seedance 2.5**.
 - 🔴 **Model gate (silent downgrades forbidden)**: Every video task explicitly passes **the model the user selected at entry ⓪** and checks the model actually used in the returned result. If that model is not in the tool list or the call falls back → **stop and tell the user "Not found [⓪ selection]; actually available is X; switch?"**, list the available models and ask them to choose, **never switch to another model on your own and keep generating**; after switching, reset MAXDUR per the table below and return to step 2 to re-segment the passages. Fully automatic mode (②) is not exempt from this confirmation.
 - 🔴 **Switching models switches the capability tier; recalculate the whole pipeline under the new tier** (if MAXDUR changes, return to step 2 to re-segment the passages):
 

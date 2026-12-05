@@ -5,7 +5,7 @@ description: "3D-to-live-action video converter (comic drama): converts footage 
 
 ## Purpose Introduction
 
-This Skill focuses on precisely restyling 3D character videos into live-action photography, Japanese anime, oil painting, and various other artistic styles. Through deep integration of Lib image with Seedance 2.0, it preserves the original video's actions and camera movements while achieving extremely high costume consistency, and effectively eliminates the plastic look of 3D modeling as well as limb clipping issues.
+This Skill focuses on precisely restyling 3D character videos into live-action photography, Japanese anime, oil painting, and various other artistic styles. Through deep integration of REACH Image with Seedance 2.0, it preserves the original video's actions and camera movements while achieving extremely high costume consistency, and effectively eliminates the plastic look of 3D modeling as well as limb clipping issues.
 
 ## Applicable Inputs
 

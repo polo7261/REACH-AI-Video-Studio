@@ -52,7 +52,7 @@ description: "Kore-eda film aesthetic: wrap restrained, light emotion in the rea
 
 ## Aspect Ratio and Quality (Hardcoded)
 
-The selectable ratios are limited to three: 4:3 / 16:9 / 21:9; the user may also enter a custom value, and their choice is preserved. By default, 16:9 is the top recommendation for everything: moodboard 16:9; scene images 16:9; character model sheets 16:9; video defaults to 16:9 (changeable). Images default to the libimage model, 2K resolution, standard quality (user-changeable). Video defaults to 720p resolution (user-changeable).
+The selectable ratios are limited to three: 4:3 / 16:9 / 21:9; the user may also enter a custom value, and their choice is preserved. By default, 16:9 is the top recommendation for everything: moodboard 16:9; scene images 16:9; character model sheets 16:9; video defaults to 16:9 (changeable). Images default to the REACH Image model, 2K resolution, standard quality (user-changeable). Video defaults to 720p resolution (user-changeable).
 
 ## Image Prompt Language
 

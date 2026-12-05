@@ -1,6 +1,6 @@
 ---
 name: fashion-visual-mv-creator
-description: "用于音乐 MV、视觉专辑、女团风舞台片、时尚影像、概念短片等 AIGC 视频场景。围绕高颜值人物 IP、多版人物候选、妆造穿搭设计、纯场景艺术图、音乐生成、人物与场景融合生视频、剪辑成片建立工作流。优先使用 Lib image 和 Lib nano2 生成人物与造型，使用 Lib image、Lib nano2、悠船 v7/Midjourney v7 生成场景艺术图，使用 seedance 2.0、seedance 2.0 fast、kling O3 生成视频。" version: 1"
+description: "用于音乐 MV、视觉专辑、女团风舞台片、时尚影像、概念短片等 AIGC 视频场景。围绕高颜值人物 IP、多版人物候选、妆造穿搭设计、纯场景艺术图、音乐生成、人物与场景融合生视频、剪辑成片建立工作流。优先使用 REACH Image 和 REACH Nano2 生成人物与造型，使用 REACH Image、REACH Nano2、悠船 v7/Midjourney v7 生成场景艺术图，使用 seedance 2.0、seedance 2.0 fast、kling O3 生成视频。" version: 1"
 ---
 
 # 时尚视觉 MV 生成
@@ -25,8 +25,8 @@ description: "用于音乐 MV、视觉专辑、女团风舞台片、时尚影像
 
 ```json
 {
-  "portrait_and_styling_image_models": ["Lib image", "Lib nano2"],
-  "scene_art_models": ["Lib image", "Lib nano2", "悠船 v7 / Midjourney v7"],
+  "portrait_and_styling_image_models": ["REACH Image", "REACH Nano2"],
+  "scene_art_models": ["REACH Image", "REACH Nano2", "悠船 v7 / Midjourney v7"],
   "video_models": ["seedance 2.0", "seedance 2.0 fast", "kling O3"],
   "music_models": ["any available music model"],
   "text_models": ["any available text model"]
@@ -35,8 +35,8 @@ description: "用于音乐 MV、视觉专辑、女团风舞台片、时尚影像
 
 模型使用规则：
 
-- 人物候选、人物定稿、妆造穿搭图：优先 `Lib image`，其次 `Lib nano2`。
-- 纯场景艺术图：可使用 `Lib image`、`Lib nano2`、`悠船 v7 / Midjourney v7`。
+- 人物候选、人物定稿、妆造穿搭图：优先 `REACH Image`，其次 `REACH Nano2`。
+- 纯场景艺术图：可使用 `REACH Image`、`REACH Nano2`、`悠船 v7 / Midjourney v7`。
 - 视频生成：优先 `seedance 2.0`，其次 `seedance 2.0 fast`，最后 `kling O3`。
 - 音乐生成：使用当前可用音乐模型，重点贴合用户的音乐类型和 MV 氛围。
 - 默认画幅为 `16:9 横屏`；用户指定时可改为 `9:16`、`1:1`、`4:5`、`21:9` 等。
@@ -87,7 +87,7 @@ description: "用于音乐 MV、视觉专辑、女团风舞台片、时尚影像
 图片模型切换顺序：
 
 ```text
-Lib Image -> Lib Nano2 -> 悠船 V7 / Midjourney v7
+REACH Image -> REACH Nano2 -> 悠船 V7 / Midjourney v7
 ```
 
 视频模型切换顺序：

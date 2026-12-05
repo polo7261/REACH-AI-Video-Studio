@@ -3,7 +3,7 @@
 - **日期**：2026-12-05
 - **分支**：`feat/skl-04e-brand-normalization`（基準 `08bdb6f` = SKL-04 最終交付）
 - **Worktree**：`~/REACH-AI-Video-Studio-SKL04E`
-- **階段**：E1–E4 完成，**等待批准 E5**
+- **階段**：E1–E6 完成（E5 品牌適配已執行，26 項 SKL-04 回歸 + 711 項全套件 OK）
 - **掃描範圍**：skill/ 全部 297 個 Skill（1,281 個文字檔：SKILL.md、meta.json、references、templates、scripts、assets）
 
 ---
@@ -188,3 +188,52 @@
 3. M4 Style Image V8.2 的處理方式（併入 Midjourney 表述 / 標記 UNSUPPORTED / 保留）？
 4. M5 badge 移除與否？
 5. 批准後進入 E5（正文修改）→ E6（回歸測試）。
+
+---
+
+## 8. E5 執行紀錄（2026-12-05，依修正裁決）
+
+**裁決變更**：M1/M2 由「Lib Image→REACH Image + 其餘標記 UNSUPPORTED」改為
+**全 Lib 系列品牌前綴統一改 REACH**（純品牌適配，不查證底層模型，不留括註）。
+
+### 8.1 名稱映射（已執行）
+
+| 原名 | 新名 | 替換數 |
+|---|---|---|
+| Lib Image / LibImage / libimage / Lib image | REACH Image | 373 |
+| Lib navo pro / Lib Navo Pro / LibNavo Pro | REACH Navo Pro | 35 |
+| Lib navo / Lib Navo | REACH Navo | 6 |
+| Lib nano2 / Lib Nano2 / LibNano 2 | REACH Nano2 | 22 |
+| LibNano | REACH Nano | 3 |
+
+**合計**：74 檔、430 處替換（含 4 處 CJK 邊界殘餘補救：`Lib Image標準畫質` 等）。
+
+### 8.2 驗證
+
+- ✅ 逐行 diff 語意檢查：347 對 +/- 行，去掉品牌詞後其餘文字 **100% 一致**（0 語意漂移）
+- ✅ Lib 品牌殘餘：**僅 1 筆** PROVENANCE（chaoge-storyboard/meta.json source，裁決保護）
+- ✅ 悠船：非 Lib 系列，保留為知識引用（1 檔）
+- ✅ 零寬/全半形/分隔符混淆：0
+- ✅ 297 Skill 全保留；meta.json license 40 筆、SOURCE.md、作者欄位全部完好
+- ✅ 模型 ID / Provider ID / API Endpoint：0 處被改
+- ✅ 白名單完好：王家衛(5)、Seedance(87)、Midjourney(26)、吉卜力(2) 等檔案數與掃描基準一致
+
+### 8.3 測試修正（隨 E5 提交）
+
+- `test_skl04b2_regression.py::test_no_skill_references_rewritten`：
+  原過濾條件 `"director" in f` 誤判 slug 含 `-director` 的 Skill 正文
+  （`cel-shaded-pv-director`）；改為僅匹配 `data/` 專案資料路徑。
+- `test_skl04a_name_alignment.py`：`test_body_unchanged_vs_head` 與
+  `test_current_sha_matches_map` 增加品牌詞正規化（新舊品牌詞折叠成 § 後比對），
+  允許 SKL-04E 品牌適配、禁止任何其他正文改動。
+
+### 8.4 E6 回歸結果
+
+| 套件 | 結果 |
+|---|---|
+| test_skl04*.py（26 項） | ✅ OK |
+| 全套件 tests/（711 項，218 skip） | ✅ OK |
+| Skill 載入（297 frontmatter + name） | ✅ 0 失敗 |
+| meta.json 解析（297） | ✅ 0 失敗 |
+
+**未 merge main**。SKL-05（Cangjie Capability Bundle）未提前執行。

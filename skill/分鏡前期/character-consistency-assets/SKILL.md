@@ -9,11 +9,11 @@ description: "為寫實角色建立可複用的資產：Mode 0 定臉與身份�
 
 ## 五類主模式與模型路線
 
-- **Mode 0 定臉：** Lib navo pro 直出，或 Lib Image／Style Image V8.2 候選後由 Lib navo pro 建卡。
-- **Mode 1 服裝定妝：** 使用 Lib navo pro 建立單張全身服裝基準；必要時用 Lib Image 製作 Mode 1B 造型細節卡。
-- **Mode 2 角色表：** Lib navo pro 三格：無頭正面、帶頭背面、唯一正臉錨點。
-- **Mode 3 高精度面部特寫：** 使用 Lib Image 製作臉部、肩上或胸像細節參考。
-- **Mode 4 兩參考圖換裝：** 使用 Lib navo pro；第一張圖提供服裝與姿勢，第二張圖提供人物身份。
+- **Mode 0 定臉：** REACH Navo Pro 直出，或 REACH Image／Style Image V8.2 候選後由 REACH Navo Pro 建卡。
+- **Mode 1 服裝定妝：** 使用 REACH Navo Pro 建立單張全身服裝基準；必要時用 REACH Image 製作 Mode 1B 造型細節卡。
+- **Mode 2 角色表：** REACH Navo Pro 三格：無頭正面、帶頭背面、唯一正臉錨點。
+- **Mode 3 高精度面部特寫：** 使用 REACH Image 製作臉部、肩上或胸像細節參考。
+- **Mode 4 兩參考圖換裝：** 使用 REACH Navo Pro；第一張圖提供服裝與姿勢，第二張圖提供人物身份。
 
 ## 權威預設值
 
@@ -58,7 +58,7 @@ description: "為寫實角色建立可複用的資產：Mode 0 定臉與身份�
 
 不能繫結或核對模型時停止自動執行，只交付 Prompt，並寫“尚未呼叫模型”。
 
-Mode 0 的選項 2、3 必須分步執行：先用所選模型生成候選，等待使用者選定唯一一張，再建立 Lib navo pro 標準身份卡節點。不得同時建立兩步或自動替使用者選擇。候選圖不能進入 Mode 1／2；只有使用者批准的唯一權威身份卡可以繼續。
+Mode 0 的選項 2、3 必須分步執行：先用所選模型生成候選，等待使用者選定唯一一張，再建立 REACH Navo Pro 標準身份卡節點。不得同時建立兩步或自動替使用者選擇。候選圖不能進入 Mode 1／2；只有使用者批准的唯一權威身份卡可以繼續。
 
 每次只推進已確認步驟，不預建後續節點；只有出現結果資產才能說“已生成”。
 
@@ -101,15 +101,15 @@ Background is an even 18% neutral gray seamless, one completely flat uniform val
 
 完成中文文字規格的回述與確認後，主動展示三個選項並等待使用者選擇：
 
-1. **Lib navo pro 標準定臉：** 純文字直接建立標準身份卡。
-2. **Lib Image 網感試臉後鎖定：** 探索候選，選一張後由 Lib navo pro 標準化。
-3. **Style Image V8.2 高階感試臉後鎖定：** 探索候選，選一張後由 Lib navo pro 標準化。
+1. **REACH Navo Pro 標準定臉：** 純文字直接建立標準身份卡。
+2. **REACH Image 網感試臉後鎖定：** 探索候選，選一張後由 REACH Navo Pro 標準化。
+3. **Style Image V8.2 高階感試臉後鎖定：** 探索候選，選一張後由 REACH Navo Pro 標準化。
 
 若使用者已明確指定，不重複詢問。不得把“網感／高階感”當成承諾；它們只是探索方向，最終以實際候選結果和使用者選擇為準。
 
 確認：
 
-- **路線與模型：** 選項 1 為 Lib navo pro；選項 2 為 Lib Image → Lib navo pro；選項 3 為 Style Image V8.2 → Lib navo pro
+- **路線與模型：** 選項 1 為 REACH Navo Pro；選項 2 為 REACH Image → REACH Navo Pro；選項 3 為 Style Image V8.2 → REACH Navo Pro
 - **參考圖：** 第一步無參考；候選路線第二步列唯一獲選圖
 - **角色身份：** 骨相、膚色、頭髮、眼睛與全部已確認身份標記
 - **服裝與構圖：** 正式卡用指定黑色基礎上衣；候選用黑色圓領上衣；均為臉佔主體的胸像
@@ -125,15 +125,15 @@ A clean high-fidelity character identity reference, framed from just above the h
 High face fidelity: soft fine even pores, fine peach fuzz along the jaw and upper lip, subtle subsurface scattering at the cheeks, ear edges, nostrils and eye sockets, individual lash separation, real iris moisture and pattern, natural lip lines, and strand-level hair with baby hairs and flyaways. Keep every feature flattering and natural, with no harsh clinical texture.
 ```
 
-### Lib Image 網感試臉後鎖定
+### REACH Image 網感試臉後鎖定
 
-第一步須核對節點為 `Lib Image`。它讀取已確認規格，只出非權威候選，不用標準身份卡長模板或 Flat Grade。公眾人物／偶像參照先轉成使用者確認的可見五官、妝發與氣質，不寫姓名。
+第一步須核對節點為 `REACH Image`。它讀取已確認規格，只出非權威候選，不用標準身份卡長模板或 Flat Grade。公眾人物／偶像參照先轉成使用者確認的可見五官、妝發與氣質，不寫姓名。
 
 ```text
 Contemporary photorealistic casting portrait of one adult [CONFIRMED HERITAGE APPEARANCE] [woman / man / person] with [CONFIRMED NATURAL SKIN TONE AND UNDERTONE], [CONFIRMED FACE SHAPE AND MODERATE BONE STRUCTURE], [CONFIRMED EYE SHAPE AND COLOR], [CONFIRMED BROWS, NOSE AND LIPS], and [CONFIRMED HAIR COLOR, LENGTH AND TEXTURE]. [LARGE VISIBLE IDENTITY MARKERS ONLY]. [CONFIRMED CONTEMPORARY BEAUTY DIRECTION AS VISIBLE MAKEUP AND GROOMING]. One person only, centered head-and-shoulders framing, face dominant, body square to camera, head level, direct gaze, calm closed-lip expression, plain black crew-neck top. Seamless neutral mid-gray background, soft even frontal studio light, low contrast, natural flattering skin and hair texture, polished contemporary portrait photography.
 ```
 
-選中唯一候選後切換 Lib navo pro，以獲選圖為唯一探索參考建立標準卡；批准後才成為權威資產。必要時再用 Lib Image 精修一次，批准結果替代前卡。
+選中唯一候選後切換 REACH Navo Pro，以獲選圖為唯一探索參考建立標準卡；批准後才成為權威資產。必要時再用 REACH Image 精修一次，批准結果替代前卡。
 
 ### Style Image V8.2 試臉後鎖定
 
@@ -174,9 +174,9 @@ Studio portrait of one adult [CONFIRMED SUBJECT TERM] with [CONFIRMED SKIN TONE,
 - 權威狀態來源明確顯示服務異常：停止並報告，不改 Prompt、不重試、不切模型。
 - 任一分支在一次經使用者確認的重試後仍失敗：停止並回報介面原始錯誤、實際模型節點名稱和已執行的檢查；不得靜默切換模型。
 
-使用者選中唯一探索結果後，第二步必須顯式切換到 Lib navo pro，並把獲選圖作為唯一探索參考。回到標準身份卡模板，補齊精確眼色、臉型和當前裁切可見標記，並回歸中性基礎修飾。第二步經批准後才成為唯一權威身份卡，其他候選不得繼續引用。
+使用者選中唯一探索結果後，第二步必須顯式切換到 REACH Navo Pro，並把獲選圖作為唯一探索參考。回到標準身份卡模板，補齊精確眼色、臉型和當前裁切可見標記，並回歸中性基礎修飾。第二步經批准後才成為唯一權威身份卡，其他候選不得繼續引用。
 
-如果第二步完成後，眼色、穿孔、美人痣、細小疤痕、唇紋或髮際線仍未達到使用者要求，可詢問是否使用 Lib Image 進行一次按需精修。精修必須以上一步標準身份卡為唯一身份參考，不得重新發明人物；使用者批准精修結果後，它替代上一步成為唯一權威身份卡。
+如果第二步完成後，眼色、穿孔、美人痣、細小疤痕、唇紋或髮際線仍未達到使用者要求，可詢問是否使用 REACH Image 進行一次按需精修。精修必須以上一步標準身份卡為唯一身份參考，不得重新發明人物；使用者批准精修結果後，它替代上一步成為唯一權威身份卡。
 
 ---
 
@@ -188,12 +188,12 @@ Studio portrait of one adult [CONFIRMED SUBJECT TERM] with [CONFIRMED SKIN TONE,
 
 先鎖定完整 Look：服裝、鞋、首飾、配件、妝面、髮型／髮飾、美甲和可見永久標記。身份卡登記永久標記的位置，Mode 1 決定是否可見；標誌性常戴配飾須與身份登記一致。
 
-- **Lib navo pro 單步定妝：** 預設路線，直接用角色參考和文字規格完成。
-- **Lib navo pro 兩步合成：** 僅限複雜服裝且介面支援雙參考；先做普通模特 Look，再替換為鎖定角色。
+- **REACH Navo Pro 單步定妝：** 預設路線，直接用角色參考和文字規格完成。
+- **REACH Navo Pro 兩步合成：** 僅限複雜服裝且介面支援雙參考；先做普通模特 Look，再替換為鎖定角色。
 
 確認：
 
-- **模型：** Lib navo pro
+- **模型：** REACH Navo Pro
 - **角色參考與路線：** 已批准身份卡；單步或兩步
 - **完整 Look：** 服裝、鞋、首飾、配件、妝面、髮型／髮飾、美甲、可見永久標記
 - **姿勢與構圖：** 預設全身，手與鞋完整可見
@@ -211,13 +211,13 @@ The same character shown in the attached identity reference. Preserve the face, 
 
 ### 兩步合成
 
-僅在雙參考可用時提供。第一步用 Lib navo pro 製作普通修長模特 Look；頭髮須與獲批發型相容，人物正面中性站立。
+僅在雙參考可用時提供。第一步用 REACH Navo Pro 製作普通修長模特 Look；頭髮須與獲批發型相容，人物正面中性站立。
 
 ```text
 A slim [woman / man] stands straight-on to camera in a relaxed neutral stance, weight even across both feet, arms relaxed at the sides, shoulders level, eyes to camera, lips closed. [SIMPLE NEUTRAL HAIR COMPATIBLE WITH THE APPROVED STYLING], clean even features, neutral natural skin tone. The figure wears [COMPLETE APPROVED OUTFIT, FOOTWEAR, JEWELRY AND ACCESSORIES] with [APPROVED MAKEUP, COMPATIBLE HAIR STYLING, HAIR ACCESSORIES AND NAILS]. Full-body framing with all footwear visible. Background is an even 18% neutral gray seamless with no seam line, gradient, hotspot, or vignette. Soft broad frontal studio illumination keeps the complete look clean, matte, evenly readable, and true in color. No dramatic shadow, rim light, or background cast shadow. Real fabric weave, weight and drape; natural skin texture; soft film grain. Photographed, not generated.
 ```
 
-第二步繼續用 Lib navo pro，參考順序與 Mode 4 相同：
+第二步繼續用 REACH Navo Pro，參考順序與 Mode 4 相同：
 
 - **reference image 1：** 第一步生成的普通模特服裝圖，提供完整 Look 與姿勢。
 - **reference image 2：** 鎖定角色身份參考，提供臉、骨相、比例、膚色、基礎頭髮身份和永久標記。
@@ -232,7 +232,7 @@ Replace the person in reference image 1 with the person from reference image 2. 
 
 ## Mode 1B：造型細節卡（可選）
 
-使用 Lib Image，以批准的 Mode 1 服裝基準圖為主參考；支援雙參考時再附權威身份卡。僅在全身圖看不清或使用者要求時進入。每張只放大一個區域：美甲／戒指／手鍊、紋身、耳飾、項鍊、鞋或服裝工藝；多區域分開生成。臉為主體用 Mode 3，飾品或身體部位為主體用 Mode 1B。
+使用 REACH Image，以批准的 Mode 1 服裝基準圖為主參考；支援雙參考時再附權威身份卡。僅在全身圖看不清或使用者要求時進入。每張只放大一個區域：美甲／戒指／手鍊、紋身、耳飾、項鍊、鞋或服裝工藝；多區域分開生成。臉為主體用 Mode 3，飾品或身體部位為主體用 Mode 1B。
 
 若細節在 Mode 1 中錯誤或缺失，先回 Mode 1 修正並重新批准；Mode 1B 只放大已批准但尺寸太小的細節。
 
@@ -248,7 +248,7 @@ A high-fidelity styling detail reference of the same character and look shown in
 
 ### 進入條件與佈局
 
-使用 Lib navo pro，必須已有批准的 Mode 1 單張定妝圖。左格去掉低解析度小臉，右格是唯一高解析度人臉錨點；不得把頭加回左格。
+使用 REACH Navo Pro，必須已有批准的 Mode 1 單張定妝圖。左格去掉低解析度小臉，右格是唯一高解析度人臉錨點；不得把頭加回左格。
 
 固定一張橫圖、三個等寬豎格：
 
@@ -260,7 +260,7 @@ A high-fidelity styling detail reference of the same character and look shown in
 
 確認：
 
-- **模型：** Lib navo pro
+- **模型：** REACH Navo Pro
 - **參考圖：** 批准的服裝基準圖與所需身份參考
 - **三格：** 左格領口變體、中格背面全身、右格緊胸像
 - **Look：** 三格完全一致
@@ -301,11 +301,11 @@ Apply the authority flat grade identically across all three panels. Keep the sam
 
 ## Mode 3：高精度面部特寫
 
-使用 Lib Image，僅在使用者要求臉部、肩上或胸像細節時進入。它不重建身份；權威身份卡回 Mode 0，非臉部細節用 Mode 1B。構圖可選 chest-up、shoulders-up、forehead-to-collarbone。
+使用 REACH Image，僅在使用者要求臉部、肩上或胸像細節時進入。它不重建身份；權威身份卡回 Mode 0，非臉部細節用 Mode 1B。構圖可選 chest-up、shoulders-up、forehead-to-collarbone。
 
 確認：
 
-- **模型：** Lib Image
+- **模型：** REACH Image
 - **身份參考：** 已批准的角色身份圖
 - **裁切：** chest-up、shoulders-up 或 forehead-to-collarbone
 - **細節：** 眼色、妝面、唇部、耳飾、服裝上緣、身份標記、視線和微表情
@@ -327,7 +327,7 @@ Mode 3 不追加角色資產 Flat Grade；上面的背景、燈光和細節段�
 
 ## Mode 4：兩參考圖換裝
 
-使用 Lib navo pro。只有當前介面確認可以同時附加兩張參考圖時才進入；若只能附加一張圖，明確說明能力不足，不假裝完成身份與服裝的雙重鎖定。
+使用 REACH Navo Pro。只有當前介面確認可以同時附加兩張參考圖時才進入；若只能附加一張圖，明確說明能力不足，不假裝完成身份與服裝的雙重鎖定。
 
 ### 固定參考圖語義
 
@@ -344,7 +344,7 @@ Mode 4 只換裝；不重寫長描述或追加 Flat Grade，兩張參考圖承�
 
 ## 交付前檢查
 
-- 依賴與節點顯示名正確；候選先選唯一圖，再由 Lib navo pro 建標準卡。
+- 依賴與節點顯示名正確；候選先選唯一圖，再由 REACH Navo Pro 建標準卡。
 - Style Image V8.2 Prompt 已透過人像安全編譯器：欄位可追溯、最多三句與 100 個英文詞、無開放審美措辭或未填槽位；建立節點後實際 Prompt 與批准文字逐字一致。
 - Mode 1 鎖定完整 Look；Mode 1B 一卡一區；參考圖已確認。
 - Mode 2 只輸出三格；左格領口變體、手腳、重心、頭頂留白正確，右格是唯一正臉錨點。

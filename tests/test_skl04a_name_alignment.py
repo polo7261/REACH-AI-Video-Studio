@@ -24,7 +24,9 @@ MAP_PATH = ROOT / "docs" / "audit" / "skl04a_name_map.json"
 
 # SKL-04A 的 commit（映射表 sha256_after 的快照基準）。
 # 不可用 HEAD 或 HEAD~N——它們會隨後續 commit 移動。
+# SKL-04E 之後：正文可比對 HEAD（brand 適配前的最新 commit）。
 SKL04A_COMMIT = "fce32a1"
+SKL04E_BASE_COMMIT = "08bdb6f"  # SKL-04E 品牌適配前的基準
 
 # 與 app.py::_parse_frontmatter 同一條 regex
 FM_RE = re.compile(r"^---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", re.S)
@@ -134,15 +136,35 @@ class LegacyNameTest(unittest.TestCase):
                 _, old_body = parse_text(old)
                 _, new_body = parse(path)
                 if old_body != new_body:
-                    bad.append(f"{r['slug']}: 正文在 SKL-04A 後被更動")
+                    # SKL-04E 品牌適配後正文可比對：除品牌詞替換外不得有其他差異
+                    old_lines = old_body.splitlines()
+                    new_lines = new_body.splitlines()
+                    if len(old_lines) != len(new_lines) or not all(
+                            self._normalize_brand(o) == self._normalize_brand(n)
+                            for o, n in zip(old_lines, new_lines)):
+                        bad.append(f"{r['slug']}: 正文在 SKL-04A 後被非品牌適配方式更動")
                 fm, _ = parse(path)
                 meta = fm.get("metadata")
                 if not (isinstance(meta, dict) and meta.get("legacy_name") == r["old_name"]):
                     bad.append(f"{r['slug']}: legacy_name 遺失")
         self.assertEqual(bad, [], "SKL-04A 後的變更只能是欄位遷移，不得動正文或遺失 legacy_name")
 
+    # 品牌詞正規化：新（REACH *）與舊（Lib *）品牌詞都折叠成 §，比對其餘文字
+    NEW_BRAND_RE = re.compile(
+        r"REACH[ ]?(Image|Navo( Pro)?|Nano(2| Pro)?)", re.I)
+    OLD_BRAND_RE = re.compile(
+        r"lib[\s_-]?(image|navo( pro)?|nano(2| pro)?|tv)|libimage|libnano|libnavo", re.I)
+
+    @classmethod
+    def _normalize_brand(cls, s: str) -> str:
+        return cls.OLD_BRAND_RE.sub("§", cls.NEW_BRAND_RE.sub("§", s))
+
     def test_body_unchanged_vs_head(self):
-        """fm 閉欄之後的正文不得因名稱對齊而改動。"""
+        """fm 閉欄之後的正文自 SKL-04E 基準（08bdb6f）後不得改動——除品牌適配。
+
+        SKL-04E（品牌適配）改動正文屬預期：僅限 Lib→REACH 品牌詞替換。
+        除品牌詞外有任何其他差異則失敗。
+        """
         bad = []
         for r in self.rows:
             path = ROOT / r["file"]
@@ -152,8 +174,17 @@ class LegacyNameTest(unittest.TestCase):
             _, old_body = parse_text(old)
             _, new_body = parse(path)
             if old_body != new_body:
-                bad.append(r["slug"])
-        self.assertEqual(bad, [], "SKILL.md 正文必須保持不變")
+                old_lines = old_body.splitlines()
+                new_lines = new_body.splitlines()
+                if len(old_lines) != len(new_lines):
+                    bad.append(r["slug"])
+                    continue
+                diff_ok = all(
+                    self._normalize_brand(o) == self._normalize_brand(n)
+                    for o, n in zip(old_lines, new_lines))
+                if not diff_ok:
+                    bad.append(r["slug"])
+        self.assertEqual(bad, [], "SKILL.md 正文除 SKL-04E 品牌適配外必須保持不變")
 
 
 def parse_text(text: str):

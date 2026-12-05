@@ -9,7 +9,7 @@ metadata:
 
 ## 適用場景
 
-應用於轉繪影片，利用Lib image強大能力結合seedance模型使用。
+應用於轉繪影片，利用REACH Image強大能力結合seedance模型使用。
 
 ## 輸出
 

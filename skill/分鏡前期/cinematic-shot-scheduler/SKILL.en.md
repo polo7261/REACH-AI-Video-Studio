@@ -23,14 +23,14 @@ This skill may only use the following models:
 
 ```json
 {
-  "image_model": "Lib image",
+  "image_model": "REACH Image",
   "video_models": ["seedance 2.0 fast", "seedance 2.0"]
 }
 ```
 
 Model selection rules:
 
-- Image generation, storyboard, and reference-image completion: use only `Lib image`.
+- Image generation, storyboard, and reference-image completion: use only `REACH Image`.
 - Video generation: prefer `seedance 2.0 fast`; if unavailable, fall back to `seedance 2.0`.
 - Do not use any other image models.
 - Do not use any other video models.
@@ -91,7 +91,7 @@ First determine which case the user's input falls into:
 
 If the user provides only text and no image:
 
-1. First use `Lib image` to generate an original film scene image.
+1. First use `REACH Image` to generate an original film scene image.
 2. Use this image as the subsequent `Mixed 1` original image reference.
 3. Then proceed to storyboard generation.
 
@@ -103,9 +103,9 @@ If the user has already uploaded an image:
 
 ### 2. base_image_prompt
 
-Used only when the user has not uploaded a reference image. Use `Lib image` to generate an original film scene image.
+Used only when the user has not uploaded a reference image. Use `REACH Image` to generate an original film scene image.
 
-Output an image-generation prompt for a film scene suitable for Lib image. It must include:
+Output an image-generation prompt for a film scene suitable for REACH Image. It must include:
 
 - The main character or main event.
 - The scene space.
@@ -119,7 +119,7 @@ Avoid generating a complex plot in one pass; generate only a single keyframe tha
 
 ### 3. storyboard_prompt_builder
 
-Based on the `Mixed 1` original image and the user's scene, rewrite a storyboard image-generation prompt for use with `Lib image`.
+Based on the `Mixed 1` original image and the user's scene, rewrite a storyboard image-generation prompt for use with `REACH Image`.
 
 The fixed system prompt must be preserved:
 
@@ -171,7 +171,7 @@ No timestamps.
 
 ### 4. storyboard_generation
 
-Use `Lib image` to generate the `Mixed 2` storyboard.
+Use `REACH Image` to generate the `Mixed 2` storyboard.
 
 The storyboard must meet the following requirements:
 
@@ -260,7 +260,7 @@ If the generation results are unstable:
 
 ## Prompt Guide
 
-### Lib image Storyboard Prompt Evaluation Criteria
+### REACH Image Storyboard Prompt Evaluation Criteria
 
 A good prompt should:
 
@@ -315,7 +315,7 @@ After each execution, output:
 - Core emotion:
 - Visual style:
 
-## Lib image Storyboard Prompt
+## REACH Image Storyboard Prompt
 Output the full storyboard image-generation prompt.
 
 ## 12-Panel Storyboard Shot Plan
@@ -335,7 +335,7 @@ Output the full video prompt.
 
 Before outputting, check:
 
-- Whether only `Lib image`, `seedance 2.0 fast`, and `seedance 2.0` are used.
+- Whether only `REACH Image`, `seedance 2.0 fast`, and `seedance 2.0` are used.
 - Whether no other models are recommended or invoked.
 - Whether the storyboard is explicitly 16:9, a 12-panel grid, with black-and-white pencil lines.
 - Whether the storyboard keeps the color annotation system while the main drawings remain black and white.

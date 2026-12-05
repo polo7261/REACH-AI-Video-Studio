@@ -88,7 +88,7 @@ Maintain character identity across all outputs through layered reference system:
 - Character face reference image(s)
 - Total duration selection (15s/30s/60s)
 - Aspect ratio selection (16:9 horizontal / 9:16 vertical)
-- Video model selection (LibNano 2 / Seedance 2.0 Fast / Kling O3)
+- Video model selection (REACH Nano2 / Seedance 2.0 Fast / Kling O3)
 - Resolution selection (720P / 1080P)
 
 **Pre-Production Checklist:**
@@ -270,7 +270,7 @@ Composite Video:
 
 ## Recommended Tools & Models
 
-Use **LibNano 2** for character-driven narrative scenes requiring high facial consistency and smooth motion. Alternatively, use **Seedance 2.0 Fast** for faster iteration cycles with good quality, or **Kling O3** for experimental stylistic rendering.
+Use **REACH Nano2** for character-driven narrative scenes requiring high facial consistency and smooth motion. Alternatively, use **Seedance 2.0 Fast** for faster iteration cycles with good quality, or **Kling O3** for experimental stylistic rendering.
 
 ## Example
 
@@ -278,7 +278,7 @@ Use **LibNano 2** for character-driven narrative scenes requiring high facial co
 
 - Script: 30s short film with museum→ancient street→museum structure
 - Character reference: Modern professional woman portrait
-- Requirements: 16:9 horizontal, LibNano 2, 720P
+- Requirements: 16:9 horizontal, REACH Nano2, 720P
 
 **Execution:**
 

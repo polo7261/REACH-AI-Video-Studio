@@ -318,7 +318,10 @@ class ManualSelectionRegressionTest(unittest.TestCase):
         import subprocess
         r = subprocess.run(["git", "diff", "--name-only", "HEAD"], cwd=ROOT,
                            capture_output=True, text=True)
-        changed = [f for f in r.stdout.split() if "director" in f or "data/" in f]
+        # 只限 data/director 與 data/ 專案資料；slug 含 "-director" 的 skill 正文
+        # 屬 Skill 正文，不在本測試範圍（SKL-04E 品牌適配動的正是正文）。
+        changed = [f for f in r.stdout.split()
+                   if f.startswith("data/") or "data/director" in f]
         self.assertEqual(changed, [], f"不得改動專案資料或引用：{changed}")
 
 

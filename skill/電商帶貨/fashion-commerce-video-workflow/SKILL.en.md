@@ -249,7 +249,7 @@ In the first round, ask only for the product images.
 An analysis of the product image type and garment structure.
 Whether the product images pass the entry threshold.
 The white-background product-image extraction prompt or extraction plan.
-The fallback plan for image-node failures: a neutralized rewrite of the prompt, a Lib Image retry, and trying Lib Navo Pro / Lib Navo 2 in parallel or in sequence.
+The fallback plan for image-node failures: a neutralized rewrite of the prompt, a REACH Image retry, and trying REACH Navo Pro / REACH Navo 2 in parallel or in sequence.
 The retention checklist for sellable outfits/accessories, specifically checking whether stockings, socks, shoes, bags, belts, jewelry, etc. need to be kept.
 Asking about model/scene requirements.
 The white-background landscape model-reference-image prompt or reference-image analysis.
@@ -275,7 +275,7 @@ Did the first round ask only about product images?
 Are the product images sufficient to support a complete women's-wear structure?
 Was the sellable-outfit and accessory inventory completed, with stockings, socks, shoes, bags, belts, jewelry, etc. not accidentally removed?
 Were clean white-background product images extracted first?
-When image generation or image editing failed, was the failed prompt not repeated verbatim — instead first rewritten neutrally, then retried with image models such as Lib Navo Pro / Lib Navo 2?
+When image generation or image editing failed, was the failed prompt not repeated verbatim — instead first rewritten neutrally, then retried with image models such as REACH Navo Pro / REACH Navo 2?
 Do the white-background product images, model reference images, scene candidate images, and try-on master images all have failure fallback strategies?
 During product-image extraction, did you ask about model/scene photos or preferences?
 If the user has no scene images, did you first generate 2-3 completely different real-scene candidates and have the client choose?

@@ -13,7 +13,7 @@ Turn a product into a native-feeling UGC ad that fits the target market and plac
 video_model: Seedance 2.5
 video_model_fallback: forbidden
 image_model_priority:
-  - Lib Image
+  - REACH Image
   - Seedream
   - other capable image model
 max_single_video_duration_seconds: 30
@@ -21,7 +21,7 @@ default_aspect_ratio: "9:16"
 ```
 
 - All videos use only `Seedance 2.5`. If the model is unavailable, stop video generation, report the blocker, and never silently switch models.
-- For images, prefer `Lib Image`, then `Seedream`; choose another image model only when both are unavailable or the task is clearly unsuited to them, and log the reason.
+- For images, prefer `REACH Image`, then `Seedream`; choose another image model only when both are unavailable or the task is clearly unsuited to them, and log the reason.
 - Treat 30 seconds as the hard cap for this Skill. If the platform or the current model entry point imposes a shorter limit, follow the shorter limit.
 - By default, produce one 15–25 second, 9:16, portrait, mobile-first ad; extend to 30 seconds only when the content genuinely requires it.
 

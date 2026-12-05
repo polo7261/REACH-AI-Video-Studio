@@ -1,6 +1,6 @@
 ---
 name: cinematic-shot-scheduler
-description: "用於影視、短片、廣告、MV、劇情片段等場景的 AIGC 分鏡影片工作流。使用者可上傳一張參考圖，或先生成一張影視場景圖，再使用 Lib image 生成 16:9 十二宮格黑白電影故事板，最後僅使用 seedance 2.0 fast 或 seedance 2.0 根據原圖和故事板生成影片。專門解決分鏡圖耗時、鏡頭規劃不穩定、圖生影片缺少電影排程的問題。"
+description: "用於影視、短片、廣告、MV、劇情片段等場景的 AIGC 分鏡影片工作流。使用者可上傳一張參考圖，或先生成一張影視場景圖，再使用 REACH Image 生成 16:9 十二宮格黑白電影故事板，最後僅使用 seedance 2.0 fast 或 seedance 2.0 根據原圖和故事板生成影片。專門解決分鏡圖耗時、鏡頭規劃不穩定、圖生影片缺少電影排程的問題。"
 metadata:
   version: 1
 ---
@@ -25,14 +25,14 @@ metadata:
 
 ```json
 {
-  "image_model": "Lib image",
+  "image_model": "REACH Image",
   "video_models": ["seedance 2.0 fast", "seedance 2.0"]
 }
 ```
 
 模型選擇規則：
 
-- 生圖、故事板、參考圖補全：只使用 `Lib image`。
+- 生圖、故事板、參考圖補全：只使用 `REACH Image`。
 - 生影片：優先使用 `seedance 2.0 fast`；如果不可用，再使用 `seedance 2.0`。
 - 不使用其他圖片模型。
 - 不使用其他影片模型。
@@ -93,7 +93,7 @@ metadata:
 
 如果使用者只給文字，沒有給圖：
 
-1. 先用 `Lib image` 生成一張影視場景原圖。
+1. 先用 `REACH Image` 生成一張影視場景原圖。
 2. 把這張圖作為後續的 `Mixed 1` 原圖參考。
 3. 再進入故事板生成。
 
@@ -105,9 +105,9 @@ metadata:
 
 ### 2. base_image_prompt
 
-僅在使用者沒有上傳參考圖時使用。用 `Lib image` 生成一張原始影視場景圖。
+僅在使用者沒有上傳參考圖時使用。用 `REACH Image` 生成一張原始影視場景圖。
 
-輸出一段適合 Lib image 的影視場景生圖提示詞，必須包含：
+輸出一段適合 REACH Image 的影視場景生圖提示詞，必須包含：
 
 - 主體人物或主體事件。
 - 場景空間。
@@ -121,7 +121,7 @@ metadata:
 
 ### 3. storyboard_prompt_builder
 
-根據 `Mixed 1` 原圖和使用者場景，重寫一段給 `Lib image` 使用的故事板生圖提示詞。
+根據 `Mixed 1` 原圖和使用者場景，重寫一段給 `REACH Image` 使用的故事板生圖提示詞。
 
 固定系統提示必須保留：
 
@@ -173,7 +173,7 @@ metadata:
 
 ### 4. storyboard_generation
 
-使用 `Lib image` 生成 `Mixed 2` 故事板。
+使用 `REACH Image` 生成 `Mixed 2` 故事板。
 
 故事板必須符合：
 
@@ -262,7 +262,7 @@ do not change character identity, do not change costume, do not change location,
 
 ## Prompt Guide
 
-### Lib image 故事板 prompt 判斷標準
+### REACH Image 故事板 prompt 判斷標準
 
 好 prompt 應該：
 
@@ -317,7 +317,7 @@ do not change character identity, do not change costume, do not change location,
 - 核心情緒：
 - 視覺風格：
 
-## Lib image 故事板提示詞
+## REACH Image 故事板提示詞
 輸出完整故事板生圖 prompt。
 
 ## 12 宮格故事板鏡頭計劃
@@ -337,7 +337,7 @@ do not change character identity, do not change costume, do not change location,
 
 輸出前檢查：
 
-- 是否只使用 `Lib image`、`seedance 2.0 fast`、`seedance 2.0`。
+- 是否只使用 `REACH Image`、`seedance 2.0 fast`、`seedance 2.0`。
 - 是否沒有推薦或呼叫其他模型。
 - 故事板是否明確為 16:9、12 宮格、黑白鉛筆線條。
 - 故事板是否保留彩色標註系統，但主體繪圖仍為黑白。

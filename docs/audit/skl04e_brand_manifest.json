@@ -44,7 +44,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0002",
@@ -58,7 +58,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0003",
@@ -72,7 +72,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0004",
@@ -86,7 +86,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0005",
@@ -100,7 +100,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": true,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0006",
@@ -114,7 +114,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0007",
@@ -128,7 +128,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0008",
@@ -142,7 +142,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0009",
@@ -156,7 +156,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0010",
@@ -170,7 +170,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0011",
@@ -184,7 +184,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0012",
@@ -198,7 +198,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0013",
@@ -212,7 +212,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
-   "sha256_after": null
+   "sha256_after": "3ac7120d9f8954dd176f922c1c199352bf5650f43a6a62406b3200881bf9b0ba"
   },
   {
    "finding_id": "SKL04E-0014",
@@ -226,7 +226,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0015",
@@ -240,7 +240,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0016",
@@ -254,7 +254,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0017",
@@ -268,7 +268,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0018",
@@ -282,7 +282,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0019",
@@ -296,7 +296,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0020",
@@ -310,7 +310,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0021",
@@ -324,7 +324,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": true,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0022",
@@ -338,7 +338,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0023",
@@ -352,7 +352,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0024",
@@ -366,7 +366,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0025",
@@ -380,7 +380,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0026",
@@ -394,7 +394,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0027",
@@ -408,7 +408,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0028",
@@ -422,7 +422,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0029",
@@ -436,7 +436,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
-   "sha256_after": null
+   "sha256_after": "9fc4775dd52a4e0dc06c6f8458cf53d6115dbbe9f4568c6e35f674fec1234d85"
   },
   {
    "finding_id": "SKL04E-0030",
@@ -450,7 +450,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0031",
@@ -464,7 +464,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0032",
@@ -478,7 +478,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0033",
@@ -492,7 +492,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0034",
@@ -506,7 +506,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0035",
@@ -520,7 +520,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0036",
@@ -534,7 +534,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0037",
@@ -548,7 +548,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": true,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0038",
@@ -562,7 +562,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0039",
@@ -576,7 +576,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0040",
@@ -590,7 +590,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0041",
@@ -604,7 +604,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0042",
@@ -618,7 +618,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0043",
@@ -632,7 +632,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0044",
@@ -646,7 +646,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0045",
@@ -660,7 +660,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY",
    "affects_execution": false,
    "sha256_before": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
-   "sha256_after": null
+   "sha256_after": "ffef31b1b8e455b27737ecf72a1496689949016cc0a3c27127fb8fa616d1b6eb"
   },
   {
    "finding_id": "SKL04E-0046",
@@ -674,7 +674,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0047",
@@ -688,7 +688,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0048",
@@ -702,7 +702,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0049",
@@ -716,7 +716,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0050",
@@ -730,7 +730,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0051",
@@ -744,7 +744,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0052",
@@ -758,7 +758,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0053",
@@ -772,7 +772,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0054",
@@ -786,7 +786,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0055",
@@ -800,7 +800,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0056",
@@ -814,7 +814,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0057",
@@ -828,7 +828,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
-   "sha256_after": null
+   "sha256_after": "93146960ef2507c278aec8d8a022ba127eda982656bb640a179d45f1f705e847"
   },
   {
    "finding_id": "SKL04E-0058",
@@ -842,7 +842,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0059",
@@ -856,7 +856,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0060",
@@ -870,7 +870,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0061",
@@ -884,7 +884,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0062",
@@ -898,7 +898,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0063",
@@ -912,7 +912,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0064",
@@ -926,7 +926,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0065",
@@ -940,7 +940,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0066",
@@ -954,7 +954,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0067",
@@ -968,7 +968,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0068",
@@ -982,7 +982,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0069",
@@ -996,7 +996,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
-   "sha256_after": null
+   "sha256_after": "524590d506b4afb06dd16010f6c0476370f948e2e48bd2a9e1fa8af6517fb4cc"
   },
   {
    "finding_id": "SKL04E-0070",
@@ -1010,7 +1010,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0071",
@@ -1024,7 +1024,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0072",
@@ -1038,7 +1038,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0073",
@@ -1052,7 +1052,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0074",
@@ -1066,7 +1066,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0075",
@@ -1080,7 +1080,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0076",
@@ -1094,7 +1094,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0077",
@@ -1108,7 +1108,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0078",
@@ -1122,7 +1122,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0079",
@@ -1136,7 +1136,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0080",
@@ -1150,7 +1150,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0081",
@@ -1164,7 +1164,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
-   "sha256_after": null
+   "sha256_after": "04f63e2684ada9fa5d9657d5942a241f9ec4afec9de066f6b6fe415dd8938d8a"
   },
   {
    "finding_id": "SKL04E-0082",
@@ -1178,7 +1178,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0083",
@@ -1192,7 +1192,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0084",
@@ -1206,7 +1206,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0085",
@@ -1220,7 +1220,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0086",
@@ -1234,7 +1234,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0087",
@@ -1248,7 +1248,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0088",
@@ -1262,7 +1262,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0089",
@@ -1276,7 +1276,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0090",
@@ -1290,7 +1290,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0091",
@@ -1304,7 +1304,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0092",
@@ -1318,7 +1318,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0093",
@@ -1332,7 +1332,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0094",
@@ -1346,7 +1346,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0095",
@@ -1360,7 +1360,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0096",
@@ -1374,7 +1374,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0097",
@@ -1388,7 +1388,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0098",
@@ -1402,7 +1402,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0099",
@@ -1416,7 +1416,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0100",
@@ -1430,7 +1430,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0101",
@@ -1444,7 +1444,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0102",
@@ -1458,7 +1458,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0103",
@@ -1472,7 +1472,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0104",
@@ -1486,7 +1486,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0105",
@@ -1500,7 +1500,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0106",
@@ -1514,7 +1514,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0107",
@@ -1528,7 +1528,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0108",
@@ -1542,7 +1542,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0109",
@@ -1556,7 +1556,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0110",
@@ -1570,7 +1570,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0111",
@@ -1584,7 +1584,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0112",
@@ -1598,7 +1598,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0113",
@@ -1612,7 +1612,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0114",
@@ -1626,7 +1626,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0115",
@@ -1640,7 +1640,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0116",
@@ -1654,7 +1654,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0117",
@@ -1668,7 +1668,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0118",
@@ -1682,7 +1682,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0119",
@@ -1696,7 +1696,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0120",
@@ -1710,7 +1710,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0121",
@@ -1724,7 +1724,7 @@
    "suggested_action": "NEEDS_REVIEW：疑似 Midjourney sref 的平台化說法",
    "affects_execution": true,
    "sha256_before": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
-   "sha256_after": null
+   "sha256_after": "db60b3df98cfad8493137deeb63a0dd7b6866d320637508327ea566329e57361"
   },
   {
    "finding_id": "SKL04E-0122",
@@ -1738,7 +1738,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0123",
@@ -1752,7 +1752,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0124",
@@ -1766,7 +1766,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0125",
@@ -1780,7 +1780,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0126",
@@ -1794,7 +1794,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0127",
@@ -1808,7 +1808,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0128",
@@ -1822,7 +1822,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0129",
@@ -1836,7 +1836,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0130",
@@ -1850,7 +1850,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0131",
@@ -1864,7 +1864,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
-   "sha256_after": null
+   "sha256_after": "d3b9be7360f4512d8d4469dabd3ddfb6c4152b23b83fcbc24dc3bf838e77c104"
   },
   {
    "finding_id": "SKL04E-0132",
@@ -1878,7 +1878,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0133",
@@ -1892,7 +1892,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0134",
@@ -1906,7 +1906,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0135",
@@ -1920,7 +1920,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0136",
@@ -1934,7 +1934,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0137",
@@ -1948,7 +1948,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0138",
@@ -1962,7 +1962,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0139",
@@ -1976,7 +1976,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0140",
@@ -1990,7 +1990,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0141",
@@ -2004,7 +2004,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0142",
@@ -2018,7 +2018,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
-   "sha256_after": null
+   "sha256_after": "be5203e1f2fd6cfeaa0c92c7aa461844bc2922e08b93add8ff86df5000d937e1"
   },
   {
    "finding_id": "SKL04E-0143",
@@ -2032,7 +2032,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0144",
@@ -2046,7 +2046,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0145",
@@ -2060,7 +2060,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0146",
@@ -2074,7 +2074,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0147",
@@ -2088,7 +2088,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0148",
@@ -2102,7 +2102,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0149",
@@ -2116,7 +2116,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0150",
@@ -2130,7 +2130,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0151",
@@ -2144,7 +2144,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0152",
@@ -2158,7 +2158,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0153",
@@ -2172,7 +2172,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
-   "sha256_after": null
+   "sha256_after": "13bfe1e9964c89932e3c2310c5ca176acde2135145e0ab6bec0ff00c485c52b3"
   },
   {
    "finding_id": "SKL04E-0154",
@@ -2186,7 +2186,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd",
-   "sha256_after": null
+   "sha256_after": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd"
   },
   {
    "finding_id": "SKL04E-0155",
@@ -2200,7 +2200,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd",
-   "sha256_after": null
+   "sha256_after": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd"
   },
   {
    "finding_id": "SKL04E-0156",
@@ -2214,7 +2214,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd",
-   "sha256_after": null
+   "sha256_after": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd"
   },
   {
    "finding_id": "SKL04E-0157",
@@ -2228,7 +2228,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd",
-   "sha256_after": null
+   "sha256_after": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd"
   },
   {
    "finding_id": "SKL04E-0158",
@@ -2242,7 +2242,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd",
-   "sha256_after": null
+   "sha256_after": "8b36d3a65a6e01b204ea1317bddca68404b33dbe4c0b73d1ec7c53e7907739bd"
   },
   {
    "finding_id": "SKL04E-0159",
@@ -2256,7 +2256,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "d43211b2310ad2341437a004ebb6c8b2ac3c2f8ee915b25cbb550a0056a378e7",
-   "sha256_after": null
+   "sha256_after": "57db2dfb245c2134829f987d31f97dc5a1838ffc255e6679e5d745cabd40c786"
   },
   {
    "finding_id": "SKL04E-0160",
@@ -2270,7 +2270,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "d43211b2310ad2341437a004ebb6c8b2ac3c2f8ee915b25cbb550a0056a378e7",
-   "sha256_after": null
+   "sha256_after": "57db2dfb245c2134829f987d31f97dc5a1838ffc255e6679e5d745cabd40c786"
   },
   {
    "finding_id": "SKL04E-0161",
@@ -2284,7 +2284,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2df7519f5b091c6c9e4d0c237af64bb5f16e18bba58843d64f0496dd9f97c993",
-   "sha256_after": null
+   "sha256_after": "6f93bde4c393b98aff410c51e3c5a74a9117fada5097e67c54a01c735c09e8fa"
   },
   {
    "finding_id": "SKL04E-0162",
@@ -2298,7 +2298,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2df7519f5b091c6c9e4d0c237af64bb5f16e18bba58843d64f0496dd9f97c993",
-   "sha256_after": null
+   "sha256_after": "6f93bde4c393b98aff410c51e3c5a74a9117fada5097e67c54a01c735c09e8fa"
   },
   {
    "finding_id": "SKL04E-0163",
@@ -2312,7 +2312,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "2df7519f5b091c6c9e4d0c237af64bb5f16e18bba58843d64f0496dd9f97c993",
-   "sha256_after": null
+   "sha256_after": "6f93bde4c393b98aff410c51e3c5a74a9117fada5097e67c54a01c735c09e8fa"
   },
   {
    "finding_id": "SKL04E-0164",
@@ -2326,7 +2326,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "2df7519f5b091c6c9e4d0c237af64bb5f16e18bba58843d64f0496dd9f97c993",
-   "sha256_after": null
+   "sha256_after": "6f93bde4c393b98aff410c51e3c5a74a9117fada5097e67c54a01c735c09e8fa"
   },
   {
    "finding_id": "SKL04E-0165",
@@ -2340,7 +2340,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3",
-   "sha256_after": null
+   "sha256_after": "cac9a6997f0a85a4d14d02358dc913a061a3277d5920e35b28455ea47a830bc0"
   },
   {
    "finding_id": "SKL04E-0166",
@@ -2354,7 +2354,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3",
-   "sha256_after": null
+   "sha256_after": "cac9a6997f0a85a4d14d02358dc913a061a3277d5920e35b28455ea47a830bc0"
   },
   {
    "finding_id": "SKL04E-0167",
@@ -2368,7 +2368,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3",
-   "sha256_after": null
+   "sha256_after": "cac9a6997f0a85a4d14d02358dc913a061a3277d5920e35b28455ea47a830bc0"
   },
   {
    "finding_id": "SKL04E-0168",
@@ -2382,7 +2382,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3",
-   "sha256_after": null
+   "sha256_after": "cac9a6997f0a85a4d14d02358dc913a061a3277d5920e35b28455ea47a830bc0"
   },
   {
    "finding_id": "SKL04E-0169",
@@ -2396,7 +2396,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "ea979bb282cf5b657d85700e6336a610a2692888e94865ebcc93cc8778aa3573",
-   "sha256_after": null
+   "sha256_after": "b485ef9a2c40903123a6c86d85c1c0f93b0f480a18df4758b19249bcfd8ced93"
   },
   {
    "finding_id": "SKL04E-0170",
@@ -2410,7 +2410,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "ea979bb282cf5b657d85700e6336a610a2692888e94865ebcc93cc8778aa3573",
-   "sha256_after": null
+   "sha256_after": "b485ef9a2c40903123a6c86d85c1c0f93b0f480a18df4758b19249bcfd8ced93"
   },
   {
    "finding_id": "SKL04E-0171",
@@ -2424,7 +2424,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ea979bb282cf5b657d85700e6336a610a2692888e94865ebcc93cc8778aa3573",
-   "sha256_after": null
+   "sha256_after": "b485ef9a2c40903123a6c86d85c1c0f93b0f480a18df4758b19249bcfd8ced93"
   },
   {
    "finding_id": "SKL04E-0172",
@@ -2438,7 +2438,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "ea979bb282cf5b657d85700e6336a610a2692888e94865ebcc93cc8778aa3573",
-   "sha256_after": null
+   "sha256_after": "b485ef9a2c40903123a6c86d85c1c0f93b0f480a18df4758b19249bcfd8ced93"
   },
   {
    "finding_id": "SKL04E-0173",
@@ -2452,7 +2452,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "f30776c843dcb0520a5d88a1c56a79cfa9ab3fad10b8f65975dd6f385096cc35",
-   "sha256_after": null
+   "sha256_after": "3d36ae5a189bc0bfd0a8395ea66ffa4727a439845346d6446d003853392383bd"
   },
   {
    "finding_id": "SKL04E-0174",
@@ -2466,7 +2466,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "f30776c843dcb0520a5d88a1c56a79cfa9ab3fad10b8f65975dd6f385096cc35",
-   "sha256_after": null
+   "sha256_after": "3d36ae5a189bc0bfd0a8395ea66ffa4727a439845346d6446d003853392383bd"
   },
   {
    "finding_id": "SKL04E-0175",
@@ -2480,7 +2480,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "f30776c843dcb0520a5d88a1c56a79cfa9ab3fad10b8f65975dd6f385096cc35",
-   "sha256_after": null
+   "sha256_after": "3d36ae5a189bc0bfd0a8395ea66ffa4727a439845346d6446d003853392383bd"
   },
   {
    "finding_id": "SKL04E-0176",
@@ -2494,7 +2494,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "f30776c843dcb0520a5d88a1c56a79cfa9ab3fad10b8f65975dd6f385096cc35",
-   "sha256_after": null
+   "sha256_after": "3d36ae5a189bc0bfd0a8395ea66ffa4727a439845346d6446d003853392383bd"
   },
   {
    "finding_id": "SKL04E-0177",
@@ -2508,7 +2508,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69",
-   "sha256_after": null
+   "sha256_after": "ad49b46662739664533d5e2fcd4aaee29bbce130156fbac62b636d1412ee1d2f"
   },
   {
    "finding_id": "SKL04E-0178",
@@ -2522,7 +2522,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69",
-   "sha256_after": null
+   "sha256_after": "ad49b46662739664533d5e2fcd4aaee29bbce130156fbac62b636d1412ee1d2f"
   },
   {
    "finding_id": "SKL04E-0179",
@@ -2536,7 +2536,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69",
-   "sha256_after": null
+   "sha256_after": "ad49b46662739664533d5e2fcd4aaee29bbce130156fbac62b636d1412ee1d2f"
   },
   {
    "finding_id": "SKL04E-0180",
@@ -2550,7 +2550,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69",
-   "sha256_after": null
+   "sha256_after": "ad49b46662739664533d5e2fcd4aaee29bbce130156fbac62b636d1412ee1d2f"
   },
   {
    "finding_id": "SKL04E-0181",
@@ -2564,7 +2564,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "086e01a606c6fccb8b76c9b2b4092e0f95045b926f3e91965291f7a1b90a5486",
-   "sha256_after": null
+   "sha256_after": "c6975cdcb99ecfab4c63ca0ebf4f7c7dfc5d77015f47e182b26aaf4055108c10"
   },
   {
    "finding_id": "SKL04E-0182",
@@ -2578,7 +2578,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "086e01a606c6fccb8b76c9b2b4092e0f95045b926f3e91965291f7a1b90a5486",
-   "sha256_after": null
+   "sha256_after": "c6975cdcb99ecfab4c63ca0ebf4f7c7dfc5d77015f47e182b26aaf4055108c10"
   },
   {
    "finding_id": "SKL04E-0183",
@@ -2592,7 +2592,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "086e01a606c6fccb8b76c9b2b4092e0f95045b926f3e91965291f7a1b90a5486",
-   "sha256_after": null
+   "sha256_after": "c6975cdcb99ecfab4c63ca0ebf4f7c7dfc5d77015f47e182b26aaf4055108c10"
   },
   {
    "finding_id": "SKL04E-0184",
@@ -2606,7 +2606,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "086e01a606c6fccb8b76c9b2b4092e0f95045b926f3e91965291f7a1b90a5486",
-   "sha256_after": null
+   "sha256_after": "c6975cdcb99ecfab4c63ca0ebf4f7c7dfc5d77015f47e182b26aaf4055108c10"
   },
   {
    "finding_id": "SKL04E-0185",
@@ -2620,7 +2620,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "d6a25813f01b04203d2dff88a2db5319ef5da47a35d502e81b3cea04f84ed3de",
-   "sha256_after": null
+   "sha256_after": "921ce28baddc0a371c5894232a52499168ebf2f0d11f687c7143a2246041700a"
   },
   {
    "finding_id": "SKL04E-0186",
@@ -2634,7 +2634,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c8a379847ede8d9ed77e173122dc60dbf36e86a9cea42bd50141528c13d504ca",
-   "sha256_after": null
+   "sha256_after": "82d58288d8d1ed2fb660bd05210c00c5127c5619861db5be9afff84b9592fd26"
   },
   {
    "finding_id": "SKL04E-0187",
@@ -2648,7 +2648,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "d3dc6bc33c364eb85e468e1498fa1d6af3026727720a63399d0ec75e91fd589d",
-   "sha256_after": null
+   "sha256_after": "0ab6506cbfe982f61d214f5482346c42a483c3aa1e51df8c43da4efaf6203b7e"
   },
   {
    "finding_id": "SKL04E-0188",
@@ -2662,7 +2662,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "e03836c73678f9107c566b8bb9c4ac7550e4431279bcc6d92bd63da6a1ac86f2",
-   "sha256_after": null
+   "sha256_after": "e03836c73678f9107c566b8bb9c4ac7550e4431279bcc6d92bd63da6a1ac86f2"
   },
   {
    "finding_id": "SKL04E-0189",
@@ -2676,7 +2676,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "e03836c73678f9107c566b8bb9c4ac7550e4431279bcc6d92bd63da6a1ac86f2",
-   "sha256_after": null
+   "sha256_after": "e03836c73678f9107c566b8bb9c4ac7550e4431279bcc6d92bd63da6a1ac86f2"
   },
   {
    "finding_id": "SKL04E-0190",
@@ -2690,7 +2690,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "a645aef5808b9fcdaab767f7b59293fef474ecbb43188519fd2f21a56caefc83",
-   "sha256_after": null
+   "sha256_after": "a645aef5808b9fcdaab767f7b59293fef474ecbb43188519fd2f21a56caefc83"
   },
   {
    "finding_id": "SKL04E-0191",
@@ -2704,7 +2704,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "a645aef5808b9fcdaab767f7b59293fef474ecbb43188519fd2f21a56caefc83",
-   "sha256_after": null
+   "sha256_after": "a645aef5808b9fcdaab767f7b59293fef474ecbb43188519fd2f21a56caefc83"
   },
   {
    "finding_id": "SKL04E-0192",
@@ -2718,7 +2718,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "3647fda23ecc1fe4e7c9f3861e36438d34749e4917b620e33a1490282165ba75",
-   "sha256_after": null
+   "sha256_after": "3647fda23ecc1fe4e7c9f3861e36438d34749e4917b620e33a1490282165ba75"
   },
   {
    "finding_id": "SKL04E-0193",
@@ -2732,7 +2732,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "3647fda23ecc1fe4e7c9f3861e36438d34749e4917b620e33a1490282165ba75",
-   "sha256_after": null
+   "sha256_after": "3647fda23ecc1fe4e7c9f3861e36438d34749e4917b620e33a1490282165ba75"
   },
   {
    "finding_id": "SKL04E-0194",
@@ -2746,7 +2746,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "06d8ef9191f106efc90dbfe4a34954f1e6d9991973c1b8aad346cdc84b3d5d35",
-   "sha256_after": null
+   "sha256_after": "06d8ef9191f106efc90dbfe4a34954f1e6d9991973c1b8aad346cdc84b3d5d35"
   },
   {
    "finding_id": "SKL04E-0195",
@@ -2760,7 +2760,7 @@
    "suggested_action": "E5: 移除 badge 或保留（不影響執行）",
    "affects_execution": false,
    "sha256_before": "06d8ef9191f106efc90dbfe4a34954f1e6d9991973c1b8aad346cdc84b3d5d35",
-   "sha256_after": null
+   "sha256_after": "06d8ef9191f106efc90dbfe4a34954f1e6d9991973c1b8aad346cdc84b3d5d35"
   },
   {
    "finding_id": "SKL04E-0196",
@@ -2774,7 +2774,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "76bac4ca8ba1aa48c0565e180bfbad5d8082a570a54bf1358697d1ba43148a6d",
-   "sha256_after": null
+   "sha256_after": "61f012b9b57d73315a995ba620a525782c326db83db6d71246bdf07817d2955c"
   },
   {
    "finding_id": "SKL04E-0197",
@@ -2788,7 +2788,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "76bac4ca8ba1aa48c0565e180bfbad5d8082a570a54bf1358697d1ba43148a6d",
-   "sha256_after": null
+   "sha256_after": "61f012b9b57d73315a995ba620a525782c326db83db6d71246bdf07817d2955c"
   },
   {
    "finding_id": "SKL04E-0198",
@@ -2802,7 +2802,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "76bac4ca8ba1aa48c0565e180bfbad5d8082a570a54bf1358697d1ba43148a6d",
-   "sha256_after": null
+   "sha256_after": "61f012b9b57d73315a995ba620a525782c326db83db6d71246bdf07817d2955c"
   },
   {
    "finding_id": "SKL04E-0199",
@@ -2816,7 +2816,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2c5075207e53c587f6aca17460d40aae9b297b3d3abb95a0dd7a59e4cc3cdf24",
-   "sha256_after": null
+   "sha256_after": "50fe8a93fdebb1acf95c0d8a9c40319f7cd66eec32660d38189269fe1702bbb3"
   },
   {
    "finding_id": "SKL04E-0200",
@@ -2830,7 +2830,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2c5075207e53c587f6aca17460d40aae9b297b3d3abb95a0dd7a59e4cc3cdf24",
-   "sha256_after": null
+   "sha256_after": "50fe8a93fdebb1acf95c0d8a9c40319f7cd66eec32660d38189269fe1702bbb3"
   },
   {
    "finding_id": "SKL04E-0201",
@@ -2844,7 +2844,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2c5075207e53c587f6aca17460d40aae9b297b3d3abb95a0dd7a59e4cc3cdf24",
-   "sha256_after": null
+   "sha256_after": "50fe8a93fdebb1acf95c0d8a9c40319f7cd66eec32660d38189269fe1702bbb3"
   },
   {
    "finding_id": "SKL04E-0202",
@@ -2858,7 +2858,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ad74d2960e6225bfe35610bfbd4a7849526df5c272b34f09b80e36b03d530363",
-   "sha256_after": null
+   "sha256_after": "f9752abdcd379ba9d4050178cdac1955350f5dfcbc3026b0e780704ba2a2bfff"
   },
   {
    "finding_id": "SKL04E-0203",
@@ -2872,7 +2872,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ad74d2960e6225bfe35610bfbd4a7849526df5c272b34f09b80e36b03d530363",
-   "sha256_after": null
+   "sha256_after": "f9752abdcd379ba9d4050178cdac1955350f5dfcbc3026b0e780704ba2a2bfff"
   },
   {
    "finding_id": "SKL04E-0204",
@@ -2886,7 +2886,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ad74d2960e6225bfe35610bfbd4a7849526df5c272b34f09b80e36b03d530363",
-   "sha256_after": null
+   "sha256_after": "f9752abdcd379ba9d4050178cdac1955350f5dfcbc3026b0e780704ba2a2bfff"
   },
   {
    "finding_id": "SKL04E-0205",
@@ -2900,7 +2900,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": true,
    "sha256_before": "31ac566f553bd3d47dede25918030b294c6bcd6c5301b3454499474cffd5e8d7",
-   "sha256_after": null
+   "sha256_after": "034b0ef7b625195d24a44bf9f79a545d4c3dfddecb3560aaf2a8316186e4794d"
   },
   {
    "finding_id": "SKL04E-0206",
@@ -2914,7 +2914,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "31ac566f553bd3d47dede25918030b294c6bcd6c5301b3454499474cffd5e8d7",
-   "sha256_after": null
+   "sha256_after": "034b0ef7b625195d24a44bf9f79a545d4c3dfddecb3560aaf2a8316186e4794d"
   },
   {
    "finding_id": "SKL04E-0207",
@@ -2928,7 +2928,7 @@
    "suggested_action": "E5: 標記 UNSUPPORTED_CAPABILITY 或映射至 seedream-5.0-pro（需批准）",
    "affects_execution": false,
    "sha256_before": "31ac566f553bd3d47dede25918030b294c6bcd6c5301b3454499474cffd5e8d7",
-   "sha256_after": null
+   "sha256_after": "034b0ef7b625195d24a44bf9f79a545d4c3dfddecb3560aaf2a8316186e4794d"
   },
   {
    "finding_id": "SKL04E-0208",
@@ -2942,7 +2942,7 @@
    "suggested_action": "provenance 保留；provider 已存在",
    "affects_execution": false,
    "sha256_before": "1f965f31ce9734638392a1e9ac8d6ddc78f053cf367f9406da3ae8608d7a7d9c",
-   "sha256_after": null
+   "sha256_after": "1f965f31ce9734638392a1e9ac8d6ddc78f053cf367f9406da3ae8608d7a7d9c"
   },
   {
    "finding_id": "SKL04E-0209",
@@ -2956,7 +2956,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "92738020833245136ad5f836583221e702330e66b8fc7f60376565b65b8083cb",
-   "sha256_after": null
+   "sha256_after": "4ebe879b8bb7562c4da1832bf7b28dbe854f57931c2189f563e329a307599a59"
   },
   {
    "finding_id": "SKL04E-0210",
@@ -2970,7 +2970,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "92738020833245136ad5f836583221e702330e66b8fc7f60376565b65b8083cb",
-   "sha256_after": null
+   "sha256_after": "4ebe879b8bb7562c4da1832bf7b28dbe854f57931c2189f563e329a307599a59"
   },
   {
    "finding_id": "SKL04E-0211",
@@ -2984,7 +2984,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "a905044019142f913664f02ec202603c2b452d5904ae2a059bfb5b247235c721",
-   "sha256_after": null
+   "sha256_after": "ca2aded0b235276ad07239b66cb2cb49fa910989465847a561c98833e403f912"
   },
   {
    "finding_id": "SKL04E-0212",
@@ -2998,7 +2998,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73",
-   "sha256_after": null
+   "sha256_after": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73"
   },
   {
    "finding_id": "SKL04E-0213",
@@ -3012,7 +3012,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73",
-   "sha256_after": null
+   "sha256_after": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73"
   },
   {
    "finding_id": "SKL04E-0214",
@@ -3026,7 +3026,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73",
-   "sha256_after": null
+   "sha256_after": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73"
   },
   {
    "finding_id": "SKL04E-0215",
@@ -3040,7 +3040,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73",
-   "sha256_after": null
+   "sha256_after": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73"
   },
   {
    "finding_id": "SKL04E-0216",
@@ -3054,7 +3054,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73",
-   "sha256_after": null
+   "sha256_after": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73"
   },
   {
    "finding_id": "SKL04E-0217",
@@ -3068,7 +3068,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0218",
@@ -3082,7 +3082,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0219",
@@ -3096,7 +3096,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0220",
@@ -3110,7 +3110,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0221",
@@ -3124,7 +3124,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0222",
@@ -3138,7 +3138,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0223",
@@ -3152,7 +3152,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0224",
@@ -3166,7 +3166,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0225",
@@ -3180,7 +3180,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0226",
@@ -3194,7 +3194,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b",
-   "sha256_after": null
+   "sha256_after": "297a284b2746fc11ad580ed398df461695987aa0ac8ceffe4d29231f86058f3b"
   },
   {
    "finding_id": "SKL04E-0227",
@@ -3208,7 +3208,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031",
-   "sha256_after": null
+   "sha256_after": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031"
   },
   {
    "finding_id": "SKL04E-0228",
@@ -3222,7 +3222,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031",
-   "sha256_after": null
+   "sha256_after": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031"
   },
   {
    "finding_id": "SKL04E-0229",
@@ -3236,7 +3236,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031",
-   "sha256_after": null
+   "sha256_after": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031"
   },
   {
    "finding_id": "SKL04E-0230",
@@ -3250,7 +3250,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031",
-   "sha256_after": null
+   "sha256_after": "437058ea7afd499fcc03f57f2f5b2470254826ebbe092d1c515b26bd01db1031"
   },
   {
    "finding_id": "SKL04E-0231",
@@ -3264,7 +3264,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "11dc275c8d0cf6a884d96fc578fa0dcb4a90ba4bd0cfe1b1e91c4e23a2ee7404",
-   "sha256_after": null
+   "sha256_after": "11dc275c8d0cf6a884d96fc578fa0dcb4a90ba4bd0cfe1b1e91c4e23a2ee7404"
   },
   {
    "finding_id": "SKL04E-0232",
@@ -3278,7 +3278,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "11dc275c8d0cf6a884d96fc578fa0dcb4a90ba4bd0cfe1b1e91c4e23a2ee7404",
-   "sha256_after": null
+   "sha256_after": "11dc275c8d0cf6a884d96fc578fa0dcb4a90ba4bd0cfe1b1e91c4e23a2ee7404"
   },
   {
    "finding_id": "SKL04E-0233",
@@ -3292,7 +3292,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "11dc275c8d0cf6a884d96fc578fa0dcb4a90ba4bd0cfe1b1e91c4e23a2ee7404",
-   "sha256_after": null
+   "sha256_after": "11dc275c8d0cf6a884d96fc578fa0dcb4a90ba4bd0cfe1b1e91c4e23a2ee7404"
   },
   {
    "finding_id": "SKL04E-0234",
@@ -3306,7 +3306,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": true,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0235",
@@ -3320,7 +3320,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0236",
@@ -3334,7 +3334,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0237",
@@ -3348,7 +3348,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0238",
@@ -3362,7 +3362,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0239",
@@ -3376,7 +3376,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0240",
@@ -3390,7 +3390,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0241",
@@ -3404,7 +3404,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0242",
@@ -3418,7 +3418,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0243",
@@ -3432,7 +3432,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0244",
@@ -3446,7 +3446,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0245",
@@ -3460,7 +3460,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0246",
@@ -3474,7 +3474,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0247",
@@ -3488,7 +3488,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0248",
@@ -3502,7 +3502,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0249",
@@ -3516,7 +3516,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0250",
@@ -3530,7 +3530,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0251",
@@ -3544,7 +3544,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0252",
@@ -3558,7 +3558,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0253",
@@ -3572,7 +3572,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0254",
@@ -3586,7 +3586,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0255",
@@ -3600,7 +3600,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0256",
@@ -3614,7 +3614,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0257",
@@ -3628,7 +3628,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0258",
@@ -3642,7 +3642,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0259",
@@ -3656,7 +3656,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0260",
@@ -3670,7 +3670,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0261",
@@ -3684,7 +3684,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0262",
@@ -3698,7 +3698,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0263",
@@ -3712,7 +3712,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0264",
@@ -3726,7 +3726,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f",
-   "sha256_after": null
+   "sha256_after": "ff7416a5d6d9f236817b7d2f6996de339aafadd0b74037738a74e9a90b80371f"
   },
   {
    "finding_id": "SKL04E-0265",
@@ -3740,7 +3740,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0266",
@@ -3754,7 +3754,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0267",
@@ -3768,7 +3768,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0268",
@@ -3782,7 +3782,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0269",
@@ -3796,7 +3796,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0270",
@@ -3810,7 +3810,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0271",
@@ -3824,7 +3824,7 @@
    "suggested_action": "保留：runtime asset 已內建，僅名稱引用",
    "affects_execution": false,
    "sha256_before": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741",
-   "sha256_after": null
+   "sha256_after": "378de60d37bc6422dfd3a298eeb7f0d73d7e97b314a78ab5ad67237d73ff8741"
   },
   {
    "finding_id": "SKL04E-0272",
@@ -3838,7 +3838,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "0f8a7b72313dc3f9cb17b06437d12bbc143e7f36742f4ba77fed5c937bf2e39e",
-   "sha256_after": null
+   "sha256_after": "e5b06bff993aab4341e5876fd61d06d2e1958d2bb2ad516fd7836ec5f899537b"
   },
   {
    "finding_id": "SKL04E-0273",
@@ -3852,7 +3852,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4e433c2df1b16b9acdb4e5de99dac96353418ac55f63db3456fd89fa9e9a1300",
-   "sha256_after": null
+   "sha256_after": "99b5f911126df550bc5f965ad765c1b298f3588d1e6889f30f109e7a5baf2d0d"
   },
   {
    "finding_id": "SKL04E-0274",
@@ -3866,7 +3866,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4e433c2df1b16b9acdb4e5de99dac96353418ac55f63db3456fd89fa9e9a1300",
-   "sha256_after": null
+   "sha256_after": "99b5f911126df550bc5f965ad765c1b298f3588d1e6889f30f109e7a5baf2d0d"
   },
   {
    "finding_id": "SKL04E-0275",
@@ -3880,7 +3880,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "4e433c2df1b16b9acdb4e5de99dac96353418ac55f63db3456fd89fa9e9a1300",
-   "sha256_after": null
+   "sha256_after": "99b5f911126df550bc5f965ad765c1b298f3588d1e6889f30f109e7a5baf2d0d"
   },
   {
    "finding_id": "SKL04E-0276",
@@ -3894,7 +3894,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "994238e51422c396d478bb02016bec22ca83cb065f487db3079b94e01c5f13a6",
-   "sha256_after": null
+   "sha256_after": "3bd1274b7c666b817e49bbaefb0e2df56aa9f20cb452742d95882c0085095b5d"
   },
   {
    "finding_id": "SKL04E-0277",
@@ -3908,7 +3908,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "994238e51422c396d478bb02016bec22ca83cb065f487db3079b94e01c5f13a6",
-   "sha256_after": null
+   "sha256_after": "3bd1274b7c666b817e49bbaefb0e2df56aa9f20cb452742d95882c0085095b5d"
   },
   {
    "finding_id": "SKL04E-0278",
@@ -3922,7 +3922,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "994238e51422c396d478bb02016bec22ca83cb065f487db3079b94e01c5f13a6",
-   "sha256_after": null
+   "sha256_after": "3bd1274b7c666b817e49bbaefb0e2df56aa9f20cb452742d95882c0085095b5d"
   },
   {
    "finding_id": "SKL04E-0279",
@@ -3936,7 +3936,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ced4f580be707ac7d00e317b43889cc06609d7ee7d75f61f79842c7ee22e9a33",
-   "sha256_after": null
+   "sha256_after": "44d6ee42998d1d982f55353c6c0cf1f6eb3be74d476dddf82ff8e32dad8da781"
   },
   {
    "finding_id": "SKL04E-0280",
@@ -3950,7 +3950,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ced4f580be707ac7d00e317b43889cc06609d7ee7d75f61f79842c7ee22e9a33",
-   "sha256_after": null
+   "sha256_after": "44d6ee42998d1d982f55353c6c0cf1f6eb3be74d476dddf82ff8e32dad8da781"
   },
   {
    "finding_id": "SKL04E-0281",
@@ -3964,7 +3964,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "ced4f580be707ac7d00e317b43889cc06609d7ee7d75f61f79842c7ee22e9a33",
-   "sha256_after": null
+   "sha256_after": "44d6ee42998d1d982f55353c6c0cf1f6eb3be74d476dddf82ff8e32dad8da781"
   },
   {
    "finding_id": "SKL04E-0282",
@@ -3978,7 +3978,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "98a8ad23cb6b78859b43aa97214311e613f9feb82bbbc13621c8544938186079",
-   "sha256_after": null
+   "sha256_after": "57140d68d74139e6a8dbaebc837df3766f19781badc9417381dba94884814fee"
   },
   {
    "finding_id": "SKL04E-0283",
@@ -3992,7 +3992,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "98a8ad23cb6b78859b43aa97214311e613f9feb82bbbc13621c8544938186079",
-   "sha256_after": null
+   "sha256_after": "57140d68d74139e6a8dbaebc837df3766f19781badc9417381dba94884814fee"
   },
   {
    "finding_id": "SKL04E-0284",
@@ -4006,7 +4006,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "98a8ad23cb6b78859b43aa97214311e613f9feb82bbbc13621c8544938186079",
-   "sha256_after": null
+   "sha256_after": "57140d68d74139e6a8dbaebc837df3766f19781badc9417381dba94884814fee"
   },
   {
    "finding_id": "SKL04E-0285",
@@ -4020,7 +4020,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "1b8285e5ef471c7c4ceb4199b0b9d655cdf19ee062f9d7b8f4f685832bea8816",
-   "sha256_after": null
+   "sha256_after": "fe0420d1ea555e3ed19a3cae19945ff6632901cd2f62f5d57af5d75a04cc0b77"
   },
   {
    "finding_id": "SKL04E-0286",
@@ -4034,7 +4034,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "1b8285e5ef471c7c4ceb4199b0b9d655cdf19ee062f9d7b8f4f685832bea8816",
-   "sha256_after": null
+   "sha256_after": "fe0420d1ea555e3ed19a3cae19945ff6632901cd2f62f5d57af5d75a04cc0b77"
   },
   {
    "finding_id": "SKL04E-0287",
@@ -4048,7 +4048,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "1b8285e5ef471c7c4ceb4199b0b9d655cdf19ee062f9d7b8f4f685832bea8816",
-   "sha256_after": null
+   "sha256_after": "fe0420d1ea555e3ed19a3cae19945ff6632901cd2f62f5d57af5d75a04cc0b77"
   },
   {
    "finding_id": "SKL04E-0288",
@@ -4062,7 +4062,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "e50c379e0408e148d52e26438365d4e6b2ae0bf11706022d5ce3c63075d45154",
-   "sha256_after": null
+   "sha256_after": "2d1d46ab54b26308dec9ce27ebac12e9b3da0890792b0b2f014284c1f605a98f"
   },
   {
    "finding_id": "SKL04E-0289",
@@ -4076,7 +4076,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e50c379e0408e148d52e26438365d4e6b2ae0bf11706022d5ce3c63075d45154",
-   "sha256_after": null
+   "sha256_after": "2d1d46ab54b26308dec9ce27ebac12e9b3da0890792b0b2f014284c1f605a98f"
   },
   {
    "finding_id": "SKL04E-0290",
@@ -4090,7 +4090,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "e50c379e0408e148d52e26438365d4e6b2ae0bf11706022d5ce3c63075d45154",
-   "sha256_after": null
+   "sha256_after": "2d1d46ab54b26308dec9ce27ebac12e9b3da0890792b0b2f014284c1f605a98f"
   },
   {
    "finding_id": "SKL04E-0291",
@@ -4104,7 +4104,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "1b83de49bd83f4e90c9f84295f0c0e0e69a7a701110f939603df8eeec4ca17cb",
-   "sha256_after": null
+   "sha256_after": "fc09c2db887651cac2567ef6e2d0c3ef22ecfa8f7babc74db182f4031183a95f"
   },
   {
    "finding_id": "SKL04E-0292",
@@ -4118,7 +4118,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "1b83de49bd83f4e90c9f84295f0c0e0e69a7a701110f939603df8eeec4ca17cb",
-   "sha256_after": null
+   "sha256_after": "fc09c2db887651cac2567ef6e2d0c3ef22ecfa8f7babc74db182f4031183a95f"
   },
   {
    "finding_id": "SKL04E-0293",
@@ -4132,7 +4132,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "1b83de49bd83f4e90c9f84295f0c0e0e69a7a701110f939603df8eeec4ca17cb",
-   "sha256_after": null
+   "sha256_after": "fc09c2db887651cac2567ef6e2d0c3ef22ecfa8f7babc74db182f4031183a95f"
   },
   {
    "finding_id": "SKL04E-0294",
@@ -4146,7 +4146,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0295",
@@ -4160,7 +4160,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0296",
@@ -4174,7 +4174,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0297",
@@ -4188,7 +4188,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0298",
@@ -4202,7 +4202,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0299",
@@ -4216,7 +4216,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0300",
@@ -4230,7 +4230,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0301",
@@ -4244,7 +4244,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0302",
@@ -4258,7 +4258,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0303",
@@ -4272,7 +4272,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0304",
@@ -4286,7 +4286,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0305",
@@ -4300,7 +4300,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0306",
@@ -4314,7 +4314,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0307",
@@ -4328,7 +4328,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0308",
@@ -4342,7 +4342,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0309",
@@ -4356,7 +4356,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0310",
@@ -4370,7 +4370,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0311",
@@ -4384,7 +4384,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
-   "sha256_after": null
+   "sha256_after": "b30e8e63672f7f2b471cf4674391f90cc75758620827a87c6be16d66e6671bbf"
   },
   {
    "finding_id": "SKL04E-0312",
@@ -4398,7 +4398,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0313",
@@ -4412,7 +4412,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0314",
@@ -4426,7 +4426,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0315",
@@ -4440,7 +4440,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0316",
@@ -4454,7 +4454,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0317",
@@ -4468,7 +4468,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0318",
@@ -4482,7 +4482,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0319",
@@ -4496,7 +4496,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0320",
@@ -4510,7 +4510,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0321",
@@ -4524,7 +4524,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0322",
@@ -4538,7 +4538,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
-   "sha256_after": null
+   "sha256_after": "ea84c616ddfe2febb6283193f1a193bb954650f6b6dd67e449c6ea6b39931bfb"
   },
   {
    "finding_id": "SKL04E-0323",
@@ -4552,7 +4552,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0324",
@@ -4566,7 +4566,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0325",
@@ -4580,7 +4580,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0326",
@@ -4594,7 +4594,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0327",
@@ -4608,7 +4608,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0328",
@@ -4622,7 +4622,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0329",
@@ -4636,7 +4636,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0330",
@@ -4650,7 +4650,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0331",
@@ -4664,7 +4664,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0332",
@@ -4678,7 +4678,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0333",
@@ -4692,7 +4692,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
-   "sha256_after": null
+   "sha256_after": "8df7f34daff113db6f84e7e1f616b04a4616eaa8db49e738a3ec3aaf04dcaac0"
   },
   {
    "finding_id": "SKL04E-0334",
@@ -4706,7 +4706,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0335",
@@ -4720,7 +4720,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0336",
@@ -4734,7 +4734,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0337",
@@ -4748,7 +4748,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0338",
@@ -4762,7 +4762,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0339",
@@ -4776,7 +4776,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0340",
@@ -4790,7 +4790,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0341",
@@ -4804,7 +4804,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0342",
@@ -4818,7 +4818,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
-   "sha256_after": null
+   "sha256_after": "29bd64c460e0d90a0120d4c819196317c8870c7086174b4f11197f24da5e9c2b"
   },
   {
    "finding_id": "SKL04E-0343",
@@ -4832,7 +4832,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0344",
@@ -4846,7 +4846,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0345",
@@ -4860,7 +4860,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0346",
@@ -4874,7 +4874,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0347",
@@ -4888,7 +4888,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0348",
@@ -4902,7 +4902,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0349",
@@ -4916,7 +4916,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0350",
@@ -4930,7 +4930,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0351",
@@ -4944,7 +4944,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
-   "sha256_after": null
+   "sha256_after": "eadc270cd85e693391f3d0a2c55487ac2de9b1e593e3a160fb6865fece922ca8"
   },
   {
    "finding_id": "SKL04E-0352",
@@ -4958,7 +4958,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0353",
@@ -4972,7 +4972,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0354",
@@ -4986,7 +4986,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0355",
@@ -5000,7 +5000,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0356",
@@ -5014,7 +5014,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0357",
@@ -5028,7 +5028,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0358",
@@ -5042,7 +5042,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0359",
@@ -5056,7 +5056,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0360",
@@ -5070,7 +5070,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
-   "sha256_after": null
+   "sha256_after": "8e509518c1b1a41defb041794f083f3417a88d7052ca9caa40d9310f3378f615"
   },
   {
    "finding_id": "SKL04E-0361",
@@ -5084,7 +5084,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "83529cffa55d4d8ba1fde1baa1f1ffdc3bb9708bbafa901044870cfbe4aa60d9",
-   "sha256_after": null
+   "sha256_after": "76d7e39462822fd8d27f284f495efc5def491f6b3693e730db07af2f14bad133"
   },
   {
    "finding_id": "SKL04E-0362",
@@ -5098,7 +5098,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "83529cffa55d4d8ba1fde1baa1f1ffdc3bb9708bbafa901044870cfbe4aa60d9",
-   "sha256_after": null
+   "sha256_after": "76d7e39462822fd8d27f284f495efc5def491f6b3693e730db07af2f14bad133"
   },
   {
    "finding_id": "SKL04E-0363",
@@ -5112,7 +5112,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "83529cffa55d4d8ba1fde1baa1f1ffdc3bb9708bbafa901044870cfbe4aa60d9",
-   "sha256_after": null
+   "sha256_after": "76d7e39462822fd8d27f284f495efc5def491f6b3693e730db07af2f14bad133"
   },
   {
    "finding_id": "SKL04E-0364",
@@ -5126,7 +5126,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "83529cffa55d4d8ba1fde1baa1f1ffdc3bb9708bbafa901044870cfbe4aa60d9",
-   "sha256_after": null
+   "sha256_after": "76d7e39462822fd8d27f284f495efc5def491f6b3693e730db07af2f14bad133"
   },
   {
    "finding_id": "SKL04E-0365",
@@ -5140,7 +5140,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2e128ccb0a7a8e4bec68d86f54a046d5f25898c4516004e1855459dcc30ad1e6",
-   "sha256_after": null
+   "sha256_after": "a62a312ce8e0e68b1f15c88e5fb25dfc0409ad1d16e94ff3e6b10a0752d4fd17"
   },
   {
    "finding_id": "SKL04E-0366",
@@ -5154,7 +5154,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2e128ccb0a7a8e4bec68d86f54a046d5f25898c4516004e1855459dcc30ad1e6",
-   "sha256_after": null
+   "sha256_after": "a62a312ce8e0e68b1f15c88e5fb25dfc0409ad1d16e94ff3e6b10a0752d4fd17"
   },
   {
    "finding_id": "SKL04E-0367",
@@ -5168,7 +5168,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "2e128ccb0a7a8e4bec68d86f54a046d5f25898c4516004e1855459dcc30ad1e6",
-   "sha256_after": null
+   "sha256_after": "a62a312ce8e0e68b1f15c88e5fb25dfc0409ad1d16e94ff3e6b10a0752d4fd17"
   },
   {
    "finding_id": "SKL04E-0368",
@@ -5182,7 +5182,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "54bad4cf59b943ad16ecfbb3751fbcd14c22c8c60b446885da2069b223d1d9be",
-   "sha256_after": null
+   "sha256_after": "be6ee5c02e2667deb8583870a511575bff99e586ca1bf5d309a72845775a3c07"
   },
   {
    "finding_id": "SKL04E-0369",
@@ -5196,7 +5196,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "54bad4cf59b943ad16ecfbb3751fbcd14c22c8c60b446885da2069b223d1d9be",
-   "sha256_after": null
+   "sha256_after": "be6ee5c02e2667deb8583870a511575bff99e586ca1bf5d309a72845775a3c07"
   },
   {
    "finding_id": "SKL04E-0370",
@@ -5210,7 +5210,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "54bad4cf59b943ad16ecfbb3751fbcd14c22c8c60b446885da2069b223d1d9be",
-   "sha256_after": null
+   "sha256_after": "be6ee5c02e2667deb8583870a511575bff99e586ca1bf5d309a72845775a3c07"
   },
   {
    "finding_id": "SKL04E-0371",
@@ -5224,7 +5224,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "b80f7ac9030e2637424a383e63d3b42fb3925058a3a83b119f4096c15e37a9e5",
-   "sha256_after": null
+   "sha256_after": "2cad2e3943ed77a9157f32ad80391365a7cc2a9310a918c174445651ac981691"
   },
   {
    "finding_id": "SKL04E-0372",
@@ -5238,7 +5238,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b80f7ac9030e2637424a383e63d3b42fb3925058a3a83b119f4096c15e37a9e5",
-   "sha256_after": null
+   "sha256_after": "2cad2e3943ed77a9157f32ad80391365a7cc2a9310a918c174445651ac981691"
   },
   {
    "finding_id": "SKL04E-0373",
@@ -5252,7 +5252,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b80f7ac9030e2637424a383e63d3b42fb3925058a3a83b119f4096c15e37a9e5",
-   "sha256_after": null
+   "sha256_after": "2cad2e3943ed77a9157f32ad80391365a7cc2a9310a918c174445651ac981691"
   },
   {
    "finding_id": "SKL04E-0374",
@@ -5266,7 +5266,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "13b6bcf6ca17d460bc9e8edd050b4692b4b79648e366c83ff7ef6534d6f843c8",
-   "sha256_after": null
+   "sha256_after": "a67d8816a80f3cd6b016fe82209f274fedfb09c42152657481115e68b048fff2"
   },
   {
    "finding_id": "SKL04E-0375",
@@ -5280,7 +5280,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "b160143c685cbf51006232a3dae256f4c1d50ce7a6e3420b654179304364a1af",
-   "sha256_after": null
+   "sha256_after": "de6cf203dd6e6bf224d5add51040925cce1a91b7ee2933951c5fba277113c61f"
   },
   {
    "finding_id": "SKL04E-0376",
@@ -5294,7 +5294,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "7877dd4908c4e2828f84f40f19845be11e52eca0e482aa6a00399aeabbf08f75",
-   "sha256_after": null
+   "sha256_after": "5751f7dd8f4cddcd80fc8a51cbf3d4fd090f5797190cd7b2d1cbd1c80431eb4f"
   },
   {
    "finding_id": "SKL04E-0377",
@@ -5308,7 +5308,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "683e2145e3e5a6315323e3c742cc806db5694bac4948fd5ac908ae007fb3d807",
-   "sha256_after": null
+   "sha256_after": "cbe76362970f87c6332559f62d1a681684fb589546f62d2a47d17a873677ac79"
   },
   {
    "finding_id": "SKL04E-0378",
@@ -5322,7 +5322,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "683e2145e3e5a6315323e3c742cc806db5694bac4948fd5ac908ae007fb3d807",
-   "sha256_after": null
+   "sha256_after": "cbe76362970f87c6332559f62d1a681684fb589546f62d2a47d17a873677ac79"
   },
   {
    "finding_id": "SKL04E-0379",
@@ -5336,7 +5336,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "880afb9d9de5f92ca83f179e2ad4253fdbb81e6b6775c213e24e38e84acc23ff",
-   "sha256_after": null
+   "sha256_after": "78231a1a86a2a6463852657fce6c6d1e41b070583b14485bc0b4ffa5b9675b6e"
   },
   {
    "finding_id": "SKL04E-0380",
@@ -5350,7 +5350,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "880afb9d9de5f92ca83f179e2ad4253fdbb81e6b6775c213e24e38e84acc23ff",
-   "sha256_after": null
+   "sha256_after": "78231a1a86a2a6463852657fce6c6d1e41b070583b14485bc0b4ffa5b9675b6e"
   },
   {
    "finding_id": "SKL04E-0381",
@@ -5364,7 +5364,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "228428df57c0ccbcd7c22f718af300cb03d8076b2daea716bdff54db03d5c124",
-   "sha256_after": null
+   "sha256_after": "f5857878fa586c84a471e1e97a67db5fad821e2830de14cc5324232e23755d58"
   },
   {
    "finding_id": "SKL04E-0382",
@@ -5378,7 +5378,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "228428df57c0ccbcd7c22f718af300cb03d8076b2daea716bdff54db03d5c124",
-   "sha256_after": null
+   "sha256_after": "f5857878fa586c84a471e1e97a67db5fad821e2830de14cc5324232e23755d58"
   },
   {
    "finding_id": "SKL04E-0383",
@@ -5392,7 +5392,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "0fda910cba615d594f638a348b228b5e1ba8c27f65894f589341ffe15b2e8cfb",
-   "sha256_after": null
+   "sha256_after": "893ff3aa40387034cbc6df2d2f7f04365b5357b69b65ec3c8b14f51504b3c9dc"
   },
   {
    "finding_id": "SKL04E-0384",
@@ -5406,7 +5406,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "6b94bc4b7dfa5e37ab20367d469315a99c2a47e0cb7cba9d79359d7f1d36749d",
-   "sha256_after": null
+   "sha256_after": "dd50a2b32b4ee51e73530f7eb6de51ad1cca8cefddd2a226440424011371960d"
   },
   {
    "finding_id": "SKL04E-0385",
@@ -5420,7 +5420,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "c2dcdf1d43f548ffc12e61264f4f0ceb251b0ea113e2e801ab6bf82ee7e25bd9",
-   "sha256_after": null
+   "sha256_after": "c6e9ecd538eeb4a0f588c9bd95d853bed2766f6de5e4fa02af2ec002ad85b857"
   },
   {
    "finding_id": "SKL04E-0386",
@@ -5434,7 +5434,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "8efc8132db9c795710b3dcb1e2371844c227dffbc933c4a380df009c0a89bf3c",
-   "sha256_after": null
+   "sha256_after": "23e3e828ceee363a9e747a5d666fa6e4dfe5b63c5ae08022527821f3b27e8548"
   },
   {
    "finding_id": "SKL04E-0387",
@@ -5448,7 +5448,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "eaf08db77eb9192cd24e2376551b1982999c3f061af11c7d56158778e7dc460a",
-   "sha256_after": null
+   "sha256_after": "81964c312e3f6762c28a55e931da09b056ee0b8ed68f95132bd9f741841c9202"
   },
   {
    "finding_id": "SKL04E-0388",
@@ -5462,7 +5462,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "35df2da77d33282c02637cd6b60f7641cdd4cb92d0795a730eadde7035adb03c",
-   "sha256_after": null
+   "sha256_after": "5daa5ba948e553add017ba67949d72b93af8e533cf8d6a182b56a4870db4fb91"
   },
   {
    "finding_id": "SKL04E-0389",
@@ -5476,7 +5476,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "941323c4450a4601a329baaedc4794cb4aae1f7fbae2d5eef60f9c5aec4c66bd",
-   "sha256_after": null
+   "sha256_after": "e6ded90e971ae439462e9446d8d6e7e9e61928b69b562de9516bccce9ecdb7eb"
   },
   {
    "finding_id": "SKL04E-0390",
@@ -5490,7 +5490,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "820f564482bd497f47d45d2c2583a669aeec2867a34fdde82a51c7e6acb953c8",
-   "sha256_after": null
+   "sha256_after": "72d7ae62b2e4685959e0b1485c2e3b03005c5a4abf142f6f3096fab6b28e0638"
   },
   {
    "finding_id": "SKL04E-0391",
@@ -5504,7 +5504,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "cefee4ff900b1fb9e1470f0fa7f2c6b830357cbb0d945101a335e850bb57c228",
-   "sha256_after": null
+   "sha256_after": "b8eb84f2a7a27700d7b6eb3deb10503b17034fd15f260efd64de8dab5ae95ad9"
   },
   {
    "finding_id": "SKL04E-0392",
@@ -5518,7 +5518,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "2373e12f42265df9d526b47d2d3369c08cfd81de372bc8ca5a8e3519a66665ff",
-   "sha256_after": null
+   "sha256_after": "d1dcdde8a3dc1e2dbfde2b0c48a9fe2b7b5025b1ace942c4b33bd8ac0e4371b6"
   },
   {
    "finding_id": "SKL04E-0393",
@@ -5532,7 +5532,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "ac231ad4923d669142245a914ebbffcf39dfa7e7b016d3daf01296d427f413e4",
-   "sha256_after": null
+   "sha256_after": "c29184343fc0d8f4bed0dcbfa3d217b4fa2918666ebb3726b99cf1d093def431"
   },
   {
    "finding_id": "SKL04E-0394",
@@ -5546,7 +5546,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "af0e1441306b0d5a38adffe52ddd3d619b8bbba8f8164ddd59e6d73ceff101ea",
-   "sha256_after": null
+   "sha256_after": "a45519ed9bf2a2cf117cc856ae7458a115aaeee74b8b555a76b8757ee2f2acb5"
   },
   {
    "finding_id": "SKL04E-0395",
@@ -5560,7 +5560,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "92b6246f5995209806a8b0b13e456e63189c2e5ed1d027eea570e7d8f650b278",
-   "sha256_after": null
+   "sha256_after": "2c9af27a62b3a02bde89c4a5c886d106409704e7234951e4a167133889b062a7"
   },
   {
    "finding_id": "SKL04E-0396",
@@ -5574,7 +5574,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "6bb358240a22234c089e147690df2849837620411c9944fe3a57730977365958",
-   "sha256_after": null
+   "sha256_after": "b9b2f44655d51f9390c668af0e05ca503bbdcee329e18a1e4854310402578a8f"
   },
   {
    "finding_id": "SKL04E-0397",
@@ -5588,7 +5588,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "a250c0cdb2967068652bb882cee41fafa5d2c18d6d71de4272a517620986b7f1",
-   "sha256_after": null
+   "sha256_after": "0415a05fdfea9ddb9768858a03761b4f1c58030a82afe2a833b483a081d39879"
   },
   {
    "finding_id": "SKL04E-0398",
@@ -5602,7 +5602,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0399",
@@ -5616,7 +5616,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0400",
@@ -5630,7 +5630,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0401",
@@ -5644,7 +5644,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0402",
@@ -5658,7 +5658,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0403",
@@ -5672,7 +5672,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0404",
@@ -5686,7 +5686,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0405",
@@ -5700,7 +5700,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0406",
@@ -5714,7 +5714,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0407",
@@ -5728,7 +5728,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
-   "sha256_after": null
+   "sha256_after": "4515cab095d0b02881aa123fd7ac900858c287aa44782744c5e51b7abb4415c8"
   },
   {
    "finding_id": "SKL04E-0408",
@@ -5742,7 +5742,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0409",
@@ -5756,7 +5756,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0410",
@@ -5770,7 +5770,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0411",
@@ -5784,7 +5784,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0412",
@@ -5798,7 +5798,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0413",
@@ -5812,7 +5812,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0414",
@@ -5826,7 +5826,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0415",
@@ -5840,7 +5840,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0416",
@@ -5854,7 +5854,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0417",
@@ -5868,7 +5868,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
-   "sha256_after": null
+   "sha256_after": "655f268af53eaa5c59ad113a4c8e68a648476ce072ebe1322cbd111bf324dec0"
   },
   {
    "finding_id": "SKL04E-0418",
@@ -5882,7 +5882,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0419",
@@ -5896,7 +5896,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0420",
@@ -5910,7 +5910,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0421",
@@ -5924,7 +5924,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0422",
@@ -5938,7 +5938,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0423",
@@ -5952,7 +5952,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0424",
@@ -5966,7 +5966,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0425",
@@ -5980,7 +5980,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0426",
@@ -5994,7 +5994,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0427",
@@ -6008,7 +6008,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
-   "sha256_after": null
+   "sha256_after": "744cea55fee9b264fdba02eba9c5bb9103d225833bb5783d9d066aed183e6fa7"
   },
   {
    "finding_id": "SKL04E-0428",
@@ -6022,7 +6022,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0429",
@@ -6036,7 +6036,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0430",
@@ -6050,7 +6050,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0431",
@@ -6064,7 +6064,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0432",
@@ -6078,7 +6078,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0433",
@@ -6092,7 +6092,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0434",
@@ -6106,7 +6106,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0435",
@@ -6120,7 +6120,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0436",
@@ -6134,7 +6134,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": true,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0437",
@@ -6148,7 +6148,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0438",
@@ -6162,7 +6162,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0439",
@@ -6176,7 +6176,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
-   "sha256_after": null
+   "sha256_after": "ae1df9a3b7da1dba92a1cad62783f7eed3fe1046a2c3c145004382f8fadef27c"
   },
   {
    "finding_id": "SKL04E-0440",
@@ -6190,7 +6190,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0441",
@@ -6204,7 +6204,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0442",
@@ -6218,7 +6218,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0443",
@@ -6232,7 +6232,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0444",
@@ -6246,7 +6246,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0445",
@@ -6260,7 +6260,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0446",
@@ -6274,7 +6274,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0447",
@@ -6288,7 +6288,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0448",
@@ -6302,7 +6302,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0449",
@@ -6316,7 +6316,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0450",
@@ -6330,7 +6330,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0451",
@@ -6344,7 +6344,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
-   "sha256_after": null
+   "sha256_after": "64f2cdc0dba1724b52952865f3a319b1592218dcd9b59e457fe19ffc2da7cef1"
   },
   {
    "finding_id": "SKL04E-0452",
@@ -6358,7 +6358,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0453",
@@ -6372,7 +6372,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0454",
@@ -6386,7 +6386,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0455",
@@ -6400,7 +6400,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0456",
@@ -6414,7 +6414,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0457",
@@ -6428,7 +6428,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0458",
@@ -6442,7 +6442,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0459",
@@ -6456,7 +6456,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0460",
@@ -6470,7 +6470,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0461",
@@ -6484,7 +6484,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0462",
@@ -6498,7 +6498,7 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   },
   {
    "finding_id": "SKL04E-0463",
@@ -6512,7 +6512,40 @@
    "suggested_action": "E5: 改為 REACH Image（保留首次出現處括註原稱 Lib Image）",
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
-   "sha256_after": null
+   "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
   }
- ]
+ ],
+ "e5_executed": true,
+ "e5_date": "2026-12-05",
+ "e5_summary": {
+  "files_changed": 74,
+  "replacements": 430,
+  "rules": {
+   "Lib Image / LibImage / libimage": "REACH Image",
+   "Lib navo (pro)": "REACH Navo (Pro)",
+   "Lib nano2 / LibNano 2": "REACH Nano2",
+   "LibNano (Pro)": "REACH Nano (Pro)"
+  },
+  "provenance_preserved": [
+   "skill/短劇漫劇/chaoge-storyboard/meta.json source 欄位"
+  ],
+  "residual_lib_brand": 1
+ },
+ "brand_mapping_registry": {
+  "Lib Image": "REACH Image",
+  "LibImage": "REACH Image",
+  "libimage": "REACH Image",
+  "Lib image": "REACH Image",
+  "Lib navo": "REACH Navo",
+  "Lib navo pro": "REACH Navo Pro",
+  "Lib Navo Pro": "REACH Navo Pro",
+  "LibNavo Pro": "REACH Navo Pro",
+  "Lib nano2": "REACH Nano2",
+  "Lib Nano2": "REACH Nano2",
+  "LibNano 2": "REACH Nano2",
+  "LibNano": "REACH Nano",
+  "Lib Image標準畫質 (CJK-boundary)": "REACH Image標準畫質",
+  "悠船 (非 Lib 系列)": "保留（UNSUPPORTED_CAPABILITY 知識引用）",
+  "LibTV (chaoge provenance)": "保留（PROVENANCE）"
+ }
 }
