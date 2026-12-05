@@ -328,7 +328,15 @@ cleanup() {
   # N3（r6）：測後 Freeze——驗證 Candidate 在整輪測試期間未被竄改
   if [[ -n "$EXPECT_COMMIT" && -n "$EXPECT_TREE" ]]; then
     _post_sha="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
-    _post_tree="$(git write-tree 2>/dev/null || echo unknown)"
+    # r7（F3）：並行執行器實例（N8 雙 Run）可能同時觸發 git 操作——write-tree
+    # 偶發失敗（unknown）造成 freeze 誤報——有限重試後仍失敗才判定
+    _post_tree=""
+    for _tw in 1 2 3 4 5; do
+      if _post_tree="$(git write-tree 2>/dev/null)" && [[ -n "$_post_tree" ]]; then break; fi
+      _post_tree=""
+      sleep 0.3
+    done
+    [[ -n "$_post_tree" ]] || _post_tree="unknown"
     _post_dirty=0
     git diff-index --quiet HEAD -- 2>/dev/null || _post_dirty=1
     git diff --cached --quiet 2>/dev/null || _post_dirty=1
