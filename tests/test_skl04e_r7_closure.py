@@ -340,6 +340,7 @@ class F3BashCompatibilityTest(unittest.TestCase):
                                encoding="utf-8", errors="replace")
         finally:
             watch.kill()
+            watch.wait()  # 等 echo 完成或進程死透，避免 unlink 後殘留（觸發他測的 N3 rc=90）
             try:
                 (ROOT / "zzz_r7_rc90_probe.py").unlink()
             except FileNotFoundError:
