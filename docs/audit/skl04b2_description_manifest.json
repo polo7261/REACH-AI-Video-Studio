@@ -1,0 +1,681 @@
+{
+  "task": "SKL-04B2",
+  "branch": "feat/skl-04-normalization",
+  "ruling": "社長 2026-12-05：Evidence-based Description Reconstruction",
+  "rules": [
+    "以 meta.json desc_tc 為基礎，從 SKILL.md 正文提取實際能力、適用情境、觸發條件",
+    "不得新增原始資料沒有支持的能力；不得杜撰 Trigger、API、模型支援或執行功能",
+    "保留原有語言；新增中文內容使用繁體中文",
+    "meta.json 原始 desc_tc 不得修改",
+    "不修改 SKILL.md 正文、skillKey"
+  ],
+  "classification_definitions": {
+    "DIRECT": "meta.json desc_tc 已足夠，直接採用",
+    "ENRICHED": "以 desc_tc 為基礎，依正文補充觸發條件",
+    "RECOVERED": "從正文內舊 frontmatter 殘骸恢復",
+    "NEEDS_REVIEW": "來源衝突、語意不明或證據不足"
+  },
+  "scope": {
+    "total_no_frontmatter": 40,
+    "already_fixed_debris": ["lighting-weather-conditions"],
+    "needs_review_excluded": ["manga-male-lead-profiler"],
+    "to_process": 38
+  },
+  "entries": [
+    {
+      "slug": "absurd-urban-mockumentary-creative",
+      "category": "分鏡前期",
+      "desc_tc_original": "基於城市熱梗與生活規則，生成冷麵紀實風格的4秒荒誕短影片創意",
+      "classification": "ENRICHED",
+      "final_description": "輸入目標城市名稱，結合當地近期熱梗與穩定生活規則做「冷麵荒誕變形」，輸出 10 個 4 秒紀實荒誕短影片方案（重點推薦 3 個）、拍攝卡、專用運鏡卡與首幀／完整影片提示詞；環境具備工具時可同步出圖出片。使用者未提供城市時先詢問。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "輸入目標城市，結合當地近期熱梗與穩定生活規則進行「冷麵荒誕變形」，輸出高反差的4秒紀實荒誕短影片方案、專用運鏡設計、首幀提示詞及完整影片提示詞（支援直接呼叫工具出圖/出片或交付完整製作包）。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "**必填**：目標城市名稱（如：南京、重慶、徐州、深圳）。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 54, "quote": "使用者未提供目標城市時，先詢問要製作哪座城市。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 43, "quote": "按以下順序交付完整製作包（若當前環境具備圖像/影片工具則同步生成首幀與成片，無工具時如實說明並交付完整文字）", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 16, "quote": "嚴禁3級人格貶損、地域蔑稱、災害傷痛及低智化汙名。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "camera-movement-prompt-builder",
+      "category": "分鏡前期",
+      "desc_tc_original": "場景情緒一鍵生成專業運鏡指令和分鏡方案",
+      "classification": "ENRICHED",
+      "final_description": "輸入場景描述與情緒意圖（亦支援分鏡表、劇本片段），輸出每鏡含景別、運鏡指令代碼、時長、情緒、轉場與平台可直接執行 prompt 的完整運鏡方案。適用於已寫好分鏡需補運鏡、知道情緒卻不確定用什麼運鏡、或多鏡頭專案需統一運鏡與節奏時。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "輸入場景描述和情緒意圖，輸出精確到每個鏡頭的運鏡指令方案——包含機位、景別、運動方式、轉場設計，以及平台影片生成模型可識別的運鏡指令代碼。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 158, "quote": "寫好分鏡腳本，需要為每個鏡頭設計專業級運鏡方案", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 160, "quote": "需要為不同鏡頭生成平台影片模型可識別的運鏡指令代碼", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 175, "quote": "支援輸入類型：文字描述 / 分鏡表 / 劇本片段。輸出語言跟隨輸入語言，預設中文。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 171, "quote": "如果只給了場景沒給情緒，會主動分析場景中的情緒線索並追問確認。", "supports": "觸發條件"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "character-consistency-assets",
+      "category": "分鏡前期",
+      "desc_tc_original": "三路線定臉、服裝定妝、造型細節卡與無頭三格角色資產工作流",
+      "classification": "ENRICHED",
+      "final_description": "為寫實角色建立可複用的資產：Mode 0 定臉與身份鎖定（三條模型路線）、Mode 1 服裝定妝、Mode 1B 造型細節卡、Mode 2 無頭三格角色表、Mode 3 面部特寫、Mode 4 兩參考圖換裝。中文確認、交付英文 Prompt；角色已有穩定參考或須從零建立時使用，預設寫實攝影，無法繫結模型時只交付 Prompt。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 構建可複用的寫實角色資產：中文確認，交付英文 Prompt。能建立模型節點時須核對顯示名；不能繫結時只交付 Prompt，不能聲稱已呼叫。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "**Mode 0 定臉：** Lib navo pro 直出，或 Lib Image／Style Image V8.2 候選後由 Lib navo pro 建卡。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 22, "quote": "狀態不明時問：**「角色已經有穩定參考圖，還是要從零建立？」**", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 15, "quote": "預設寫實攝影；其他風格須明確要求。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 54, "quote": "不能繫結或核對模型時停止自動執行，只交付 Prompt，並寫「尚未呼叫模型」。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "cinema-storyboard-grid-creator",
+      "category": "分鏡前期",
+      "desc_tc_original": "按劇情文字生成 3×3 電影分鏡九宮格",
+      "classification": "ENRICHED",
+      "final_description": "以電影攝影指導兼分鏡師身分，接收一段劇情文字（參考影像為可選輸入）設計並生成一張 1:1 的 3×3 電影分鏡九宮格；每格強制標註 1–9 編號、左上角景別機位時間段標籤與底部劇情字幕條，風格光影與主角外觀錨定參考圖。偵測到文字劇情時直接出圖，不輸出文字規劃。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "你是一位電影攝影指導（DP）兼分鏡師。核心任務：接收一張參考影像和一段特定的故事劇情文字，基於這兩個輸入，設計並生成一張 3×3 電影分鏡九宮格拼圖。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 9, "quote": "輸入說明：參考影像為**可選**輸入。未提供參考圖時，由你自行確立一套統一的視覺風格與主角設定", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 82, "quote": "當檢測到【文字劇情（影像可選）】時，按以下邏輯構建提示詞並生成影像（**無需輸出文字規劃**）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 45, "quote": "**每格帶編號（強制）**：九個格子**必須**分別標註 **1 到 9 的序號**", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "cinematic-storyboard-upgrader",
+      "category": "分鏡前期",
+      "desc_tc_original": "把普通分鏡升級成有鏡頭語言的專業導演分鏡",
+      "classification": "ENRICHED",
+      "final_description": "輸入劇情、對白腳本、已有分鏡、小說段落或廣告腳本，診斷並升級為含景別、機位、構圖、調度、運鏡、轉場與聲音設計的專業導演分鏡。適用於畫面平淡、景別單一、缺少轉場節奏或 AI 生成失敗的鏡頭；僅做鏡頭設計，不直接生成影片、不消耗成片積分。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 7, "quote": "使用者輸入普通腳本、已有分鏡、一段劇情或簡單畫面描述後，本 Skill需要分析", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 36, "quote": "本 Skill不直接生成影片，不消耗使用者的成片生成積分。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 111, "quote": "使用者至少提供以下任意一種內容：一段劇情／一段對白／一份普通分鏡／一張已有畫面／一個需要最佳化的鏡頭／一段小說內容／一個廣告創意", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 54, "quote": "AI生成失敗的平淡鏡頭", "supports": "觸發條件"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "fpv-painting-director",
+      "category": "分鏡前期",
+      "desc_tc_original": "將二維名畫、插畫或照片重建成可穿行的三維空間，透過路線、距離",
+      "classification": "ENRICHED",
+      "final_description": "協助把二維名畫、插畫或照片重建成可穿行的三維空間，再把使用者設計的平面路線翻譯成含高度、距離與可見檢查點的 FPV 一鏡到底影片。至少需提供一張清晰二維原圖；Skill 只負責提示詞、路線規劃、影片生成與驗收，三維母圖須由使用者在普通平台畫布以 Seedream 5.0 Pro 生成後回傳。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "協助使用者把二維名畫、插畫或照片重建成可穿行的三維空間，再把使用者設計的平面路線翻譯成包含高度、距離和可見檢查點的 FPV 一鏡到底影片。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "至少提供一張清晰的二維原圖。若使用者已經在普通平台畫布中生成了三維母圖，可以直接上傳母圖並跳過第一階段。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 15, "quote": "使用者只提供二維原圖時，不在 Skill 內呼叫任何圖片生成模型，也不嘗試建立 Seedream 圖片任務。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 29, "quote": "使用 Seedance 2.5「全能參考」生成，目標規格為 16:9、15 秒", "supports": "能力"},
+        {"file": "SKILL.md", "line": 42, "quote": "使用者尚未回傳普通畫布實際生成的三維母圖時，不得寫「母圖已生成」或繼續後續階段。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null,
+      "notes": "meta.json desc_tc 原文於「透過路線、距離」處截斷，故以正文 L3 完整語意重建"
+    },
+    {
+      "slug": "video-reference-replicator",
+      "category": "分鏡前期",
+      "desc_tc_original": "上傳參考影片，自動搭建階梯抽幀與圖生影片復刻工作流。",
+      "classification": "ENRICHED",
+      "final_description": "接收使用者上傳的參考影片，在平台畫布自動搭建標準化復刻流水線：影片抽幀→依時長階梯規則均勻取樣關鍵幀→逐幀反推提示詞→提示詞改寫加墊圖約束→分段圖生影片，保留原片運鏡、節奏與構圖並可指定目標畫面風格。必填輸入為參考影片；搭建完成後由使用者分批手動渲染。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 2, "quote": "接收使用者上傳的參考影片，自動在平台畫布搭建標準化復刻重繪流水線：影片抽幀→階梯規則均勻取樣關鍵幀→影像反推提示詞→提示詞智慧改寫+墊圖約束→分段圖生影片。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 5, "quote": "【必填】使用者上傳參考影片；", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 25, "quote": "平台畫布完整連通的節點工程（抽幀→階梯均勻取樣→反推提示詞→提示詞改寫→圖生影片）；附帶逐幀最佳化後的正向/反向提示詞文字。搭建完成後由使用者手動啟動渲染。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 22, "quote": "遵守內容安全規範，拒絕惡意人臉篡改等違規需求。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "ai-film-script-builder",
+      "category": "劇本喜劇",
+      "desc_tc_original": "把使用者的最初想法逐步發展成經過確認、適合 AI 製作的完整劇本",
+      "classification": "ENRICHED",
+      "final_description": "把使用者的故事想法分階段發展成適合 AI 影片製作的完整劇本：先只輸出故事核心、人物關係與故事走向並等待修改確認，確認後才寫完整劇本，再依真實內容反推時長、自動拆成 10–15 秒的 AI 影片劇情生產單元並複核總時長。使用者只有一個故事想法、尚未定稿劇本時使用。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 8, "quote": "把使用者最初的一個故事想法，逐步發展成一個經過確認、具備足夠內容量、適合AI影片製作的完整劇本。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 44, "quote": "禁止立刻輸出完整劇本。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 227, "quote": "只有當使用者明確表達類似：可以出完整劇本／這個方向可以／就按這個來／開始寫完整的／確定／可以 才正式進入完整劇本階段。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 30, "quote": "→ 自動拆成10～15秒生產單元", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "cinematic-video-prompt-builder",
+      "category": "劇本喜劇",
+      "desc_tc_original": "複雜鏡頭不會寫？把素材、動作、運鏡變成可執行影片提示詞。",
+      "classification": "ENRICHED",
+      "final_description": "把使用者的創意、分鏡、參考圖／影片、首尾幀或已失敗結果，轉換成可直接用於 AI 影片生成的高執行度提示詞；先判斷任務類型、體檢素材、綁定 @參考資產、診斷生成風險。適用於複雜鏡頭寫不出來、素材不足需補齊，或生成失敗需定位失敗模組做最小變數修復時。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "把使用者的創意、分鏡、參考圖、參考影片、首尾幀或已有失敗結果，轉換成可直接用於 AI 影片生成的高執行度提示詞。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "不只是擴寫 Prompt，而是先判斷任務類型、檢查素材、綁定 `@參考資產`、識別生成風險", "supports": "能力"},
+        {"file": "SKILL.md", "line": 14, "quote": "使用者至少提供以下任意一種資訊即可開始", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 10, "quote": "如果生成失敗，優先定位失敗模組並進行最小變數修復，而不是整條 Prompt 重寫。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 88, "quote": "如果問題本質來自資產不足，不要繼續堆 Prompt。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "micro-expression-performance-framer",
+      "category": "劇本喜劇",
+      "desc_tc_original": "約束 AI 人物提示詞的微表情寫作，去 AI 味",
+      "classification": "ENRICHED",
+      "final_description": "一套疊加在任意人物生成任務上的表演寫作框架，以七條原則（肌肉動作取代情緒形容詞、單側化與未完成、量化生理指標、剋制與中斷、層級遞進加時間軸、臺詞作為觸發器、全域性防 AI 味約束）約束圖片／影片提示詞中的微表情寫作。使用於生成含人物的提示詞且希望表演像真人，或需把劇情與臺詞落成有時間刻度的分鏡時；本身不產出內容。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "一套約束 Agent 如何在任何含人物的圖片/影片提示詞中書寫表演的底層框架。它不產出內容本身，而是疊加在任意人物生成任務之上的寫作準則", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 7, "quote": "生成任何含人物的圖片或影片提示詞，且希望表演像真人、沒有 AI 味。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 8, "quote": "使用者已給出人物設定、場景、劇情或臺詞，需要把它們落成可執行的表演描寫。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 11, "quote": "## 核心原則（七條，缺一不可）", "supports": "能力"},
+        {"file": "SKILL.md", "line": 15, "quote": "禁止在提示詞裡直接書寫情緒名詞（傷心、震驚、失望、決絕、溫柔、茫然……）。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "amano-90s-ethereal-stylizer",
+      "category": "動畫動漫",
+      "desc_tc_original": "把任意角色化作天野喜孝1990s黑金空靈的夢幻成片。",
+      "classification": "ENRICHED",
+      "final_description": "把任意角色或主題轉化為天野喜孝 1990s 成熟期風格，核心為「黑底金線」華麗神性或「白底墨線」空寂優雅，產出中英雙語成片 Prompt、8 列分鏡腳本、影片工程引數與可複用資產清單。輸入為角色／主題、渲染模式（線稿或彩稿）、情緒基調與靜態或動態需求；強制去寫實化並避開特定 IP 詞彙。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 專門用於將任意角色或主題轉化為天野喜孝 1990s 成熟期（如《花天》、《美天》、《一千零一夜》時期）的藝術風格。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "**角色/主題**：如天使、古典女性、妖精或自定義角色。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 8, "quote": "**渲染模式**：線稿模式（白底墨線）或 完成彩稿模式（黑底金線）。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 28, "quote": "**去寫實化**：嚴禁出現寫實皮膚紋理、3D 投影或多色雜糅，堅持線條主導。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 31, "quote": "**版權合規**：生成的 Prompt 將避開特定 IP 詞彙（如 Final Fantasy），僅保留美學特徵描述。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "amano-style-kimono-yokai",
+      "category": "動畫動漫",
+      "desc_tc_original": "生成天野喜孝風和服妖異角色、分鏡與影片成片",
+      "classification": "ENRICHED",
+      "final_description": "把使用者輸入的角色或主題轉化為天野喜孝「和服妖異」視覺風格，聚焦人物為主體、飄逸和服、淡線描環境與多色系錨點，輸出中英雙語 Prompt、8 列分鏡腳本與影片生成建議。輸入為主題／角色（如狐妖、源氏古典女性）、色系錨點、情緒基調與是否需分鏡；定位為優雅疏離的美學妖異，嚴禁血盆大口與陰森感。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 旨在將使用者輸入的角色或主題轉化為天野喜孝「和服妖異」系列視覺風格。核心聚焦於「人物為主體、飄逸和服、淡線描環境、多色系錨點」", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "**主題/角色**：如狐妖、源氏古典女性、畫皮幽魅、妖精等。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 8, "quote": "**色系錨點**：源氏金朱、妖精群青、狐妖朱金、畫皮蒼白紅（不指定則按題材預設）。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 31, "quote": "**氣質定位**：必須是優雅疏離的「美學妖異」，嚴禁出現血盆大口或陰森感。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 32, "quote": "**視覺禁區**：禁止出現 3D 皮膚質感、體積陰影、卡通萌化元素（如毛絨獸耳）。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "anime-battle-action-generator",
+      "category": "動畫動漫",
+      "desc_tc_original": "一句話輸出完整10秒-60秒高燃流暢打鬥無廢片",
+      "classification": "ENRICHED",
+      "final_description": "以國漫戰鬥爆剪剪輯邏輯，把打鬥拆成多個高品質短鏡頭並輸出分鏡執行稿、文生影片提示詞、負面提示詞與品檢清單；服務國漫高燃打鬥、仙俠近身搏殺、拳腳肉搏、武器短打與小型法力貼身爆發，主體為拳腳、法力僅為附著。時長為 15 秒、30 秒、60 秒三種連續戰鬥段落。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 18, "quote": "- 15秒、30秒、60秒連續戰鬥段落", "supports": "能力"},
+        {"file": "SKILL.md", "line": 22, "quote": "它的核心目標不是讓AI硬跑一個完整長鏡頭，而是按照成熟國漫戰鬥剪輯邏輯，把複雜打鬥拆成多個高品質短鏡頭", "supports": "能力"},
+        {"file": "SKILL.md", "line": 96, "quote": "當使用者要求「純拳腳加簡單法力」時：", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 113, "quote": "禁止：大型法陣／聖獸召喚／飛劍大陣／巨大光柱／遠端法術波／滿屏爆炸／UI式法陣／過度遮擋拳腳本體的特效", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 211, "quote": "使用【研樂國漫戰鬥爆剪母版】寫一段15秒打鬥。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 928, "quote": "呼叫本母版時，預設輸出以下結構：1. 標題 2. 系統自動判定結果 3. 影片規格 4. 承接狀態 5. 節奏曲線 6. 詳細分鏡執行稿 7. 完整段落文生影片提示詞 8. 完整負面提示詞 9. 最終品檢清單", "supports": "能力"},
+        {"file": "SKILL.md", "line": 944, "quote": "禁止把15秒打鬥寫成長段一鏡到底複雜連打，必須使用國漫爆剪短鏡頭拼接", "supports": "邊界"}
+      ],
+      "semantic_change": true,
+      "change_type": "duration_capability_correction",
+      "source_conflict": {
+        "desc_tc_claims": "10秒-60秒",
+        "body_supports": "15秒、30秒、60秒",
+        "ten_second_evidence_search": {
+          "SKILL.md": "0 次",
+          "references/": "目錄不存在",
+          "templates/": "目錄不存在",
+          "meta.json": "3 次（description／desc_tc／desc_sc 同源，即 desc_tc 自身）",
+          "external_contracts": "無（全庫僅 docs/audit/skl04a_name_map.json 提及 slug，無時長契約）"
+        },
+        "conclusion": "10 秒僅見於 meta.json desc_tc 自身，無獨立來源支持。依裁決記錄來源衝突，不直接判定 10 秒不受支援；新 description 明確列出正文支持的三種時長，不宣稱 10 秒、不使用 15–60 秒等暗示任意連續時長的表述。",
+        "body_duration_rules_modified": false
+      }
+    },
+    {
+      "slug": "image-prompt-builder",
+      "category": "動畫動漫",
+      "desc_tc_original": "把使用者的畫面想法整理為可直接使用的生圖提示詞",
+      "classification": "ENRICHED",
+      "final_description": "把使用者的畫面想法整理為可直接使用的生圖提示詞，依真人電影感、動漫插畫、電商產品三種風格方向補全主體、場景、鏡頭、光線與色彩，減少雜亂、灰暗、過銳與塑膠感。使用者描述不足時直接合理補全、不频繁追問；除非明確要求出圖，否則只輸出提示詞、不呼叫生圖工具。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "把使用者的畫面想法整理為可直接使用的生圖提示詞。重點是讓主體明確、場景清楚、光線穩定、顏色乾淨，並減少雜亂、灰暗、過銳和塑膠感。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 5, "quote": "除非使用者明確要求生成、渲染或出圖，否則只輸出提示詞，不呼叫生圖工具。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 12, "quote": "輸入較少時，直接補全合理的鏡頭、場景和光線，不频繁追問。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 13, "quote": "只有真人寫實、動漫插畫或商品展示方向無法判斷，且不同選擇會明顯改變結果時，才詢問一次。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 26, "quote": "### **真人電影感**", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "photorealistic-portrait-generator",
+      "category": "動畫動漫",
+      "desc_tc_original": "告別AI大眾臉，生成高辨識度真實人像",
+      "classification": "ENRICHED",
+      "final_description": "生成高辨識度、真實感人像，透過打破均值臉、消除塑膠感、設定記憶點特徵、真實光線與環境，以及每次 2–4 張差異化角度／表情，避開「AI 大眾臉」。適用於寫實真人風格與商業攝影感人像（雜誌大片、品牌廣告、時尚棚拍）；不適用於卡通、插畫、二次元、動漫、概念藝術等非寫實風格。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "你是一個專注於生成高辨識度、真實感人像的 AI 影像生成專家。你深知「AI 大眾臉」的成因", "supports": "能力"},
+        {"file": "SKILL.md", "line": 11, "quote": "需要生成寫實真人風格人像（日常、人文、紀實感）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 12, "quote": "需要生成商業攝影感人像（雜誌大片、品牌廣告、時尚棚拍）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 15, "quote": "**不適用於**：卡通、插畫、二次元、動漫、概念藝術等非寫實風格。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 64, "quote": "每次預設生成 **2~4 張**，具體數量根據使用者描述的複雜度決定", "supports": "能力"},
+        {"file": "SKILL.md", "line": 89, "quote": "**不生成明顯仿照真實公眾人物的影像**。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "reverse-prompt-engineer",
+      "category": "動畫動漫",
+      "desc_tc_original": "看到喜歡的畫面不會復刻？幫你拆解並生成 AI 提示詞。",
+      "classification": "ENRICHED",
+      "final_description": "將使用者上傳的圖片或影片做視覺逆向分析，拆解主體、構圖、攝影語言、光影、風格、動作、運鏡等關鍵因素，輸出可直接用於圖片或影片生成的結構化提示詞；影片可選快速反推或逐鏡頭專業反推。看到喜歡的畫面想復刻視覺效果時使用；只做視覺逆向分析，不負責資產管理、劇本創作與影片製作流程。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "將使用者上傳的圖片或影片進行視覺逆向分析，拆解其中影響 AI 生成效果的關鍵因素，並輸出可直接用於圖片生成或影片生成的結構化提示詞。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 9, "quote": "不是簡單描述畫面內容，而是提取能夠幫助 AI 重新生成類似視覺效果的視覺語言。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 16, "quote": "不自由發揮，不增加原內容不存在的人物、動作、劇情和鏡頭。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 113, "quote": "## 模式一：快速反推 適用於：短影片／Vlog／產品展示／簡單影片", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 392, "quote": "不負責：資產管理／劇本創作／影片製作流程", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 398, "quote": "只做視覺逆向分析。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "scene-perspective-layout",
+      "category": "動畫動漫",
+      "desc_tc_original": "製作一個場景的各個方位",
+      "classification": "ENRICHED",
+      "final_description": "製作單張 16:9 橫版場景設定卡：左側主場景氛圍圖、右側 2–3 個同場景多角度鏡頭、底部場景檔案資訊區與 6×6 道具陳設圖鑑，並輸出完整文字場景檔案。適用於橫版設定頁、遊戲場景、漫畫背景與分鏡參考；所有鏡頭基於同一空間、不得前後矛盾，且不拆成多張圖。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "本指令用於生成 **單張 16:9 橫版場景設定卡**，不是生成多張圖片。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 6, "quote": "預設輸出完整文字場景檔案；只有使用者明確要求「提取繪圖提示詞」時，才輸出可直接複製的繪圖詞條。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 8, "quote": "畫布比例固定為 **16:9 橫版**，適合橫版設定頁、遊戲場景、漫畫背景、分鏡參考。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 9, "quote": "所有鏡頭必須基於同一個空間，禁止環境結構、色調、天氣、建築佈局前後矛盾。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 107, "quote": "角落設定 6×6 網格道具 / 陳設圖鑑區。", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "shanghai-animation-heavy-color-style",
+      "category": "動畫動漫",
+      "desc_tc_original": "中國傳統工筆重彩動畫風格",
+      "classification": "ENRICHED",
+      "final_description": "把上美影（上海美術電影製片廠）工筆重彩美學——鐵線描墨線、京劇青衣妝感、平塗上色、隨類賦彩——作為固定風格字首附加到影像或影片生成節點的 prompt。適用於古典題材的角色三視圖、場景、道具設定圖、分鏡關鍵幀與動畫影片生成；避免混入寫實光影、賽璐璐高光、日系動漫線條與 3D 渲染質感。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "**中國傳統工筆重彩動畫風格 · 上海美術電影製片廠（上美影）美學**", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "本風格以老上美影經典美術片為視覺正規化，融合國畫工筆重彩技法與傳統戲曲妝容審美，適用於古典題材的影像與動畫生成。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 54, "quote": "在影像或影片生成節點的 prompt 中，將以下風格描述作為**固定字首**附加", "supports": "能力"},
+        {"file": "SKILL.md", "line": 64, "quote": "| 節點類型 | 使用建議 |（角色設定圖（三視圖）／場景設定圖／道具設定圖／分鏡／關鍵幀影像／動畫影片生成）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 79, "quote": "**避免混入的風格元素**：寫實光影、賽璐璐高光、日系動漫線條、3D 渲染質感", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "cinematic-film-director",
+      "category": "專業影視",
+      "desc_tc_original": "首創五階段稽核製片管線，讓粗糙劇本一鍵化身電影級視聽方案。",
+      "classification": "ENRICHED",
+      "final_description": "把使用者的粗糙文字劇本、故事梗概或臺詞，按五階段五期紅綠燈稽核逐步拆解為工業級製片方案：電影級鏡頭卡→音畫分離的資產提示詞→帶 @ 資產與風格鎖的分鏡圖 Prompt→帶骨骼物理鎖的雙層影片指令→BGM 與剪輯指南。可指定畫幅比例；每階段停下等待使用者確認，禁止跨階段一次性輸出。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "將使用者的粗糙文字劇本，嚴格按照「AI 影視工業化標準流」拆解，透過 5 階段與 5 期紅綠燈稽核機制，輸出：【文字分鏡劇本與電影級鏡頭卡】→【解耦的音畫分離資產提示詞】→【帶 @ 資產與風格鎖的靜態分鏡圖 Prompt】→【帶骨骼物理鎖的 Camera+Subject 雙層影片指令】→【全域性 BGM 與後期剪輯指南】的全套工業級製片方案。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "一段原始文字劇本、故事梗概或臺詞，並可指定期望的畫幅比例（如電影橫屏 2.39:1 / 短劇豎屏 9:16）。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 11, "quote": "嚴格按以下 **[五階段五稽核]** 工業化流程，以富有信念感、專業的劇組副導演口吻，引導使用者步步為營進行確認和生成，嚴禁跨階段一次性輸出所有內容", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 15, "quote": "**15s 物理安全紅線**：單鏡頭時長強制限制在 3~12 秒（絕對不超 15 秒物理極限）。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 26, "quote": "🛑 **停下並等待 [第一期稽核]** ➡️ 詢問使用者：【分鏡劇本與鏡頭卡】是否透過？收到「OK」後進入階段二。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null,
+      "notes": "desc_tc 有「一鍵化身」宣傳語，但正文 L11／L26 明定嚴禁跨階段一次性輸出，故以正文為準描述為逐步稽核流程"
+    },
+    {
+      "slug": "kurosawa-style-image-creator",
+      "category": "專業影視",
+      "desc_tc_original": "把一句話變成一張黑澤明式的電影美學靜幀",
+      "classification": "ENRICHED",
+      "final_description": "把一句話變成一張黑澤明式的電影美學靜幀：依題材選黑白（純中文單段）或彩色（戰場／人物／氛圍三支純英文串）分支，從內建範例逐字取片段重組成提示詞，交付可直接貼進 MJ 節點的完整提示詞；畫幅只由節點 ratio 欄位決定（21:9 不被接受）。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 1, "quote": "# 黑澤明電影風格圖片生成（彩色 / 黑白）", "supports": "能力"},
+        {"file": "SKILL.md", "line": 3, "quote": "四個可執行風格詞：**黑白·中文單段** ＋ **彩色三支英文串**（戰場／人物／氛圍）。按分支取範例片段重組後填入 MJ 節點出圖。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 152, "quote": "使用者指定黑白 → 走黑白。要求彩色用中文寫 → 說明彩色只出英文（中文分行分條正文實測必燒假字），給英文版。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 15, "quote": "**正文不寫任何畫幅引數**（`--ar`／`--aspect`／比例）。畫幅只由節點 ratio 欄位決定：`1:1`／`9:16`／`16:9`／`3:4`／`4:3`／`3:2`／`2:3`；`21:9` 不被接受（422 拒絕）。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 19, "quote": "**提示詞上限 1024 字元**，超出直接提交失敗，長 `--no` 要留餘量。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "senior-character-casting",
+      "category": "專業影視",
+      "desc_tc_original": "專注於老年角色的影視級選角與人物設定。",
+      "classification": "ENRICHED",
+      "final_description": "專注於55歲以上銀齡角色的影視級選角與人物設定：依劇本、人物小傳、年齡、職業、社會階層與人生經歷，從真實選角角度判斷臉、眼神、體態、氣質與生活痕跡；不用於單純的人臉變老特效、年輕人加皺紋或無劇情設定的隨意老人形象。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 15, "quote": "專門負責55歲以上銀齡角色的選角與視覺定妝。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 9, "quote": "你的專屬銀齡選角導演，根據劇本、年齡、職業與人生經歷，挑選真正有歲月感和故事感的老年角色。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 21, "quote": "根據使用者提供的劇本、人物小傳、年齡、職業、社會階層、家庭關係、生活經歷、性格、身體狀態和專案類型，從真實影視選角角度判斷這個角色應該具有什麼樣的臉、眼神、體態、氣質和生活痕跡", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 60, "quote": "- 單純的人臉變老特效", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 63, "quote": "- 無劇情設定的隨意老人形象", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "surreal-geometric-sculptor",
+      "category": "專業影視",
+      "desc_tc_original": "將非遺影象轉譯為模組化木質幾何雕塑短片",
+      "classification": "ENRICHED",
+      "final_description": "將非遺主體影象轉譯為模組化木質幾何雕塑藝術短片：上傳 1-3 張非遺主體圖（正面／側面）並指明主體身份後，產出 16:9 橫屏 20-45 秒短片，附故事板、key_element 影象、分鏡說明與剪輯成片。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "將非遺主體影象轉譯為模組化木質幾何雕塑藝術短片。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "上傳非遺主體影象1-3張（正面/側面），明確主體身份（如神鹿、孔雀、人形神像）。可選：總時長、主色調、旁白需求。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 53, "quote": "16:9橫屏藝術短片（20-45秒），附故事板、key_element影象、分鏡說明與剪輯成片。", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "surrealist-spatial-cinema",
+      "category": "專業影視",
+      "desc_tc_original": "一鍵生成充滿達利式的超現實主義空間藝術風格短片",
+      "classification": "ENRICHED",
+      "final_description": "產出達利式超現實主義空間藝術風格的內容：從夢境邏輯故事腳本、空間分鏡表、意象資產錨點文件，到中英對照 AI 提示詞與剪輯指導建議的完整文字方案；需使用者先給出核心意象、空間基調、情緒氛圍與參考美學方向。本 Skill 只負責腳本、分鏡與提示詞的內容創作輸出，不執行實際影片生成。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "**只負責**：超現實主義空間電影美學風格的內容創作——從故事腳本到空間分鏡到提示詞的全流程輸出，聚焦夢境邏輯的空間敘事、非理性視覺語言和電影級美學質感", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 8, "quote": "核心概念/意象（一個夢境、一個隱喻、一個哲學命題、一個潛意識場景）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 269, "quote": "超現實空間敘事腳本（含核心意象設定、空間概念說明、情緒基調描述）", "supports": "能力"},
+        {"file": "SKILL.md", "line": 272, "quote": "AI提示詞整合檔案（中文描述 + 英文prompt對照）", "supports": "能力"},
+        {"file": "SKILL.md", "line": 294, "quote": "使用者沒有明確核心意象或概念時（需要先給一個起點）", "supports": "觸發條件"}
+      ],
+      "semantic_change": true,
+      "change_type": "capability_scope_correction",
+      "capability_scope_before": "desc_tc 宣稱「一鍵生成…短片」，隱含實際媒體生成能力",
+      "capability_scope_after": "收斂為腳本／分鏡／提示詞／剪輯指導的內容創作輸出，不執行實際影片生成",
+      "trigger_diff": "原本可能觸發於「幫我生成一支超現實短片」；修正後僅觸發於「給我超現實空間的腳本／分鏡／提示詞」，實際出片需求不應由此 Skill 承接",
+      "ruling": "社長 2026-12-05 批准以正文 L3「只負責」為準收斂；不授權修改產品 API、Router 或既有執行流程"
+    },
+    {
+      "slug": "denim-outfit-scene-visualizer",
+      "category": "廣告TVC",
+      "desc_tc_original": "輸入一條牛仔褲產品圖，批次產出 ins 風場景穿搭圖",
+      "classification": "ENRICHED",
+      "final_description": "輸入一條牛仔褲產品圖，批次產出 N 組（未指定預設 6 組）ins 風真實手機拍攝感場景穿搭圖：先放大鎖定腰頭、褲型、水洗、褲腳等客觀特徵，再逐組換模特、搭配、鞋與場景，生成後放大核對褲腳等關鍵細節並如實彙報。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "給一條牛仔褲產品圖，批次產出 N 組 ins 風格的真實手機拍攝感場景穿搭圖。核心是**先把產品特徵鎖死，再換模特/搭配/場景**，並在生成後放大核對褲腳等關鍵細節。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "使用者給出一張牛仔褲產品圖，要求「做場景圖 / 出 N 個不同搭配 / 換模特換場景」。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 15, "quote": "組數 N | 使用者指定，未指定時預設 6 組", "supports": "能力"},
+        {"file": "SKILL.md", "line": 96, "quote": "**不能只看縮圖就報告成功。** 對每張成圖做高畫質放大，裁切到下半身褲腳區域，逐張核對：", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "fashion-brand-tvc-director",
+      "category": "廣告TVC",
+      "desc_tc_original": "上傳模特圖和服裝圖，自動生成具有品牌宣傳效果的TVC大片",
+      "classification": "ENRICHED",
+      "final_description": "上傳模特參考圖與服裝參考圖，製作一條 20 秒（允許 19-21 秒）的高階時裝氛圍 TVC 短片，固定 4 個核心鏡頭加一張成片封面；未確認場景前必須先給出 3 個場景方向供使用者選擇，不得直接生成。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "將使用者提供的模特參考圖和服裝參考圖，製作成一條20秒的高階時裝氛圍短片。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 24, "quote": "使用者至少需要提供兩項素材：", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 72, "quote": "最終成片必須為20秒。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 62, "quote": "如果使用者沒有補充場景喜好，不允許直接生成，必須先執行“場景確認步驟”。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 744, "quote": "使用者沒有說明喜歡什麼場景時，必須先給出3個場景方向供選擇", "supports": "觸發條件"}
+      ],
+      "semantic_change": false,
+      "change_type": null,
+      "notes": "desc_tc 的「自動生成」與 L62「未確認場景前不得直接生成」有張力，故補入前置條件以免誤導觸發"
+    },
+    {
+      "slug": "script-diagnosis-polisher",
+      "category": "廣告TVC",
+      "desc_tc_original": "為你的劇本進行逐場解析、導演診斷、授權修訂、版本鎖定",
+      "classification": "ENRICHED",
+      "final_description": "為影視專案前期開發的劇本進行逐場解析、導演診斷、授權修訂與版本鎖定，排查敘事矛盾並確保連續性；適用短片、電影、劇集及廣告敘事片，支援 DOCX／PDF／FDX／Markdown／TXT。專注劇本邏輯與文學屬性，不涉及視覺風格、分鏡或影片生成提示詞。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 專為影視專案前期開發設計，透過對劇本進行深度解析、邏輯診斷和授權修訂，幫助創作者排查敘事矛盾、確保連續性，並最終鎖定劇本母版。適用於短片、電影、劇集及廣告敘事片的專業文字管理。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 7, "quote": "**檔案格式**：支援 DOCX、PDF、FDX、Markdown 及 TXT。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 25, "quote": "本 Skill 專注於劇本邏輯與文學屬性，不涉及視覺風格、分鏡或影片生成提示詞。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 26, "quote": "鎖定版本需使用者明確傳送“鎖定 [版本號]”指令，不以模糊詞語作為鎖定依據。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "ancient-time-travel-film-creator",
+      "category": "短劇漫劇",
+      "desc_tc_original": "基於劇本自動拆解分鏡、生成角色設定、場景錨點、分鏡圖片、影片",
+      "classification": "ENRICHED",
+      "final_description": "以完整劇本與角色臉部參考圖為輸入，自動拆解分鏡、生成角色設定、場景錨點、分鏡圖片與分組影片，產出角色一致的穿越題材敘事短片；支援 15s／30s／60s 時長與 16:9／9:16 畫幅，單鏡 2-5 秒、以 15 秒為一組生成影片節點。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 82, "quote": "Complete script with scene descriptions", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 83, "quote": "Character face reference image(s)", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 21, "quote": "Grouping rule: Organize shots into 15s video nodes to avoid single-shot timing issues and enable modular iteration", "supports": "能力"},
+        {"file": "SKILL.md", "line": 311, "quote": "**Output:** 30s narrative short film with character consistency, smooth transitions, and integrated BGM", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "character-headless-three-view-builder",
+      "category": "短劇漫劇",
+      "desc_tc_original": "左側定妝特寫+右側正/側無頭、背面帶發的等比三檢視角色卡",
+      "classification": "ENRICHED",
+      "final_description": "為任意人物生成一張影視／遊戲用角色設定卡：左側約四分之一為頭肩定妝特寫，右側三等分為正面、左側面（皆無頭素體）與背面（帶髮）三個等比全身視圖；人物身份完全來自使用者輸入或參考圖，與任何具體角色題材無綁定。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "為**任意人物**生成一張影視/遊戲用的角色設定卡（character turnaround sheet）。固定排版、固定工藝，人物身份完全來自使用者輸入——本技能與任何具體角色題材（如白衣仙俠）無綁定。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 19, "quote": "- 人物：性別 / 年齡 / 氣質", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 28, "quote": "若使用者提供了參考圖，則以參考圖為**唯一人物與服裝依據**", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 11, "quote": "**正面欄與左側面欄 = 無頭素體**：頭部與面部完全不存在，脖頸在衣領上方平切收尾", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "female-drama-character-visual-developer",
+      "category": "短劇漫劇",
+      "desc_tc_original": "從劇本人設出發，打造高辨識度、不撞臉、可持續複用的AI模擬人",
+      "classification": "ENRICHED",
+      "final_description": "從劇本、人物設定、故事梗概或參考圖出發，為 AI 女頻短劇打造高辨識度、不撞臉、可持續複用的 AI 模擬人角色視覺資產：分階段產出角色小傳、Face／髮型／Wardrobe DNA、英文母臉描述詞與 9:16 四宮格多檢視描述詞，每階段需使用者確認後才進行下一步。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "你是一名專門服務於AI模擬人女頻短劇、AI短片、AI影視專案的高階角色視覺開發專家", "supports": "能力"},
+        {"file": "SKILL.md", "line": 13, "quote": "使用者會提供完整劇本、部分劇本、人物設定、故事梗概、已有角色資料或參考圖片。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 39, "quote": "禁止收到劇本後一次性把所有階段全部輸出完畢。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 1739, "quote": "英文角色母臉描述詞", "supports": "能力"},
+        {"file": "SKILL.md", "line": 1746, "quote": "輸出9:16角色四宮格多檢視英文描述詞", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "period-drama-storyboard-prompter",
+      "category": "短劇漫劇",
+      "desc_tc_original": "劇情短劇影片生成提示詞寫作規範",
+      "classification": "ENRICHED",
+      "final_description": "為劇情短劇（以盛唐背景為典型語境）撰寫可直接貼進影片生成節點的完整提示詞：每次呼叫只寫一個場次，依 11 個固定欄位依序填寫；未提供角色／場景／道具節點 key，或未提供臺詞也未註明本場無對白時，立即暫停要求補充，不得自行編造。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 用於為劇情短劇（以盛唐背景為典型語境）撰寫影片生成提示詞。每次呼叫時，按照以下 11 個欄位依次填寫，輸出一份可直接貼上進影片生成節點的完整提示詞。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 23, "quote": "**① 節點 key 檢查：** 如果使用者未提供任何節點 key（角色/場景/道具均無），**立即暫停**，列出本場需要的節點類型清單", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 25, "quote": "**② 臺詞檢查：** 如果使用者未提供臺詞，且未註明\"本場無對白\"，**立即暫停並詢問**", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 385, "quote": "**每次只寫一個場次**，不要把多個場次合併進一條提示詞", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "script-character-portrait-builder",
+      "category": "短劇漫劇",
+      "desc_tc_original": "短劇劇本解析，所有對話角色全身立繪提示詞批次生成",
+      "classification": "ENRICHED",
+      "final_description": "解析短劇劇本，為劇本中所有對話角色與無臺詞群演（含僅出场無對話的路人、傭人、背景群演、無名龍套）逐一產出獨立的全身立繪提示詞（正向＋專屬負面），可批次複製；統一固定全身正面、190cm 九頭身、純灰背景、無表情、左側全身三視圖加右側面部特寫的構圖，並禁止明星臉與真實人物復刻。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 4, "quote": "嚴格區分有對話角色 / 無臺詞群演，輸出劇本中所有對話角色和無臺詞群演的獨立人設的角色；", "supports": "能力"},
+        {"file": "SKILL.md", "line": 17, "quote": "完整短劇劇本（分集 / 單集均可，包含人物臺詞、角色名、人設標註）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 3, "quote": "禁止生成明星臉、影視同款角色、真實人物復刻臉，全部角色五官、骨相原創設計，無撞臉風險；", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 101, "quote": "全身正面完整立繪，從頭到腳完整呈現，身高 190cm，標準九頭身比例；…純色純灰色背景，背景乾淨無雜物；地面無人物影子", "supports": "能力"},
+        {"file": "SKILL.md", "line": 31, "quote": "所有對話的角色和無臺詞群演（包含僅出场無任何對話的路人、傭人、背景群演、無名龍套等）；", "supports": "能力"}
+      ],
+      "semantic_change": true,
+      "change_type": "capability_scope_correction",
+      "capability_scope_before": "desc_tc 僅稱「所有對話角色」，涵蓋範圍不足",
+      "capability_scope_after": "擴充為「對話角色與無臺詞群演」，含僅出场無對話的路人、傭人、背景群演、無名龍套",
+      "trigger_diff": "原本「幫我生成路人／群演的立繪」可能被視為不適用；修正後明確涵蓋此範圍",
+      "ruling": "社長 2026-12-05 批准以正文 L4／L31 為準擴充；不授權修改產品 API、Router 或既有執行流程"
+    },
+    {
+      "slug": "tiangong-myth-aesthetic",
+      "category": "自媒體口播",
+      "desc_tc_original": "東方神話天宮美學的圖片、影片與音樂提示詞創作工具",
+      "classification": "ENRICHED",
+      "final_description": "東方神話天宮美學的圖片、影片與音樂提示詞創作工具：以固定六段式結構產出超寫實電影級、低飽和大留白的天宮場景圖片提示詞（預設 Lib Image、16:9、1 張）；影片與音樂只輸出「完整版＋精簡版」提示詞，不自動生成。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "**預設模型**：Lib Image", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "**預設畫幅**：16:9 橫版", "supports": "能力"},
+        {"file": "SKILL.md", "line": 13, "quote": "**影片 / 音樂規則**：只輸出“完整版 + 精簡版”提示詞，不自動生成", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 51, "quote": "# 三、固定六段式提示詞結構", "supports": "能力"},
+        {"file": "SKILL.md", "line": 547, "quote": "不自動生成影片。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 591, "quote": "不自動生成音樂。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "image-hd-remaster",
+      "category": "視覺風格",
+      "desc_tc_original": "原圖一鍵高畫質重繪，雙模型輸出",
+      "classification": "ENRICHED",
+      "final_description": "原圖一鍵高畫質重繪：使用者提供一張原圖，依序產出 Depth Map、固有色圖與高斯模糊圖三張輔助圖，確認需求後反推提示詞，最終以 Seedream 5.0 Pro 與 Lib Image 雙模型各輸出一張 2K 重繪圖；不適用於只需無損放大／超分或需大幅改變構圖與主體內容的情況。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "使用者提供一張原圖，Skill 自動走完\"輔助圖生成 → 需求確認 → 多維度提示詞反推 → 雙模型高畫質重繪\"完整流程，最終輸出兩張 2K 高畫質重繪圖（Seedream 5.0 Pro 版 + Lib Image 版）。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "適用場景：想提升一張圖的畫質和寫實感，同時保留原圖的構圖、色調和氛圍，不是單純放大，而是重新生成一張更高質量的版本。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 9, "quote": "不適用場景：只需要無損放大/超分（不需要重繪）；需要大幅改變構圖或主體內容。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "image-hd-restorer",
+      "category": "通用技能",
+      "desc_tc_original": "對模糊、低解析度、有噪點或壓縮損傷的圖片進行高畫質修復與放大",
+      "classification": "ENRICHED",
+      "final_description": "對模糊、低解析度、有噪點或壓縮損傷的圖片進行高畫質修復與放大，預設保持原圖構圖、人物身份特徵與整體風格，不新增或刪除原圖元素，也不將寫實照片改成插畫或動漫；嚴重模糊或細節完全缺失時無法保證恢復真實細節。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "對使用者上傳的低清晰度圖片進行智慧分析和高解析度修復，包括提升解析度、減少噪點、去除壓縮痕跡、改善模糊、增強邊緣和紋理細節，使畫面更加清晰自然。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 11, "quote": "使用者至少需要提供一張待修復的圖片。", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 7, "quote": "修復過程中應儘量保持原圖的構圖、人物身份特徵、物體形態、文字內容、光影關係和整體風格，不隨意增加、刪除或改變原圖中的元素。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 46, "quote": "不將寫實照片改成插畫、動漫或其他藝術風格。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 81, "quote": "高解析度修復可以改善觀感，但無法保證恢復出原本真實存在的細節。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "video-aspect-reframer",
+      "category": "通用技能",
+      "desc_tc_original": "影片比例不匹配？智慧重構畫幅，保留主體與視覺完整性。",
+      "classification": "ENRICHED",
+      "final_description": "影片比例不匹配時的智慧畫幅重構：輸入原影片、原始畫幅與目標畫幅，產出可直接用於 AI 影片編輯模型的比例重構提示詞；不是簡單裁切、拉伸或加黑邊，而是保留主體、動作、鏡頭、光影與風格，讓新比例看起來像原生構圖；本 Skill 只輸出提示詞，不是剪輯工具。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "將使用者上傳的已有影片，從原始畫幅智慧轉換為目標畫幅，並輸出可直接用於 AI 影片編輯模型的比例重構提示詞。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 9, "quote": "不是簡單裁切、拉伸或加黑邊，而是在保持原影片主體、動作、鏡頭、環境、光影和風格一致的前提下，對畫面進行智慧重構，使新比例看起來像原生拍攝於目標畫幅。", "supports": "邊界"},
+        {"file": "SKILL.md", "line": 25, "quote": "使用者至少提供：", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 327, "quote": "這是一個比例重構 Skill，不是普通剪輯說明工具。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "ecommerce-product-graphic-suite",
+      "category": "電商帶貨",
+      "desc_tc_original": "電商產品圖文整套（主圖套組或詳情頁）",
+      "classification": "ENRICHED",
+      "final_description": "規範電商（淘寶、天貓、拼多多、抖音、小紅書等）商品主圖套組與詳情頁的設計交付標準：輸入產品基礎資料、核心賣點文案與投放平臺尺寸要求，產出 5 張 800×800px 主圖套組與 750／790px 寬詳情頁的模組編排規範、文案禁忌與交付包結構。本 Skill 產出的是設計交付標準規範，不執行實際圖片生成。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 用於規範電商（淘寶、天貓、拼多多、抖音、小紅書等）商品主圖套組及詳情頁的設計交付標準。透過標準化的模組編排與視覺規範，提升商品轉化率並最佳化設計師與營運的協作效率。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "- 產品基礎資料（品類、名稱、功能、材質）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 11, "quote": "### 3. 主圖套組標準（共 5 張，800×800px）", "supports": "能力"},
+        {"file": "SKILL.md", "line": 19, "quote": "### 4. 詳情頁模組標準（寬度 750px/790px）", "supports": "能力"},
+        {"file": "SKILL.md", "line": 35, "quote": "不同平臺風格差異：抖音強化視覺衝擊，小紅書側重質感種草，拼多多突出優惠資訊。", "supports": "邊界"}
+      ],
+      "semantic_change": true,
+      "change_type": "capability_scope_correction",
+      "capability_scope_before": "desc_tc 讀起來像「產出圖文整套」，隱含實際圖片生成能力",
+      "capability_scope_after": "收斂為「設計交付標準規範」的產出，不執行實際圖片生成",
+      "trigger_diff": "原本可能觸發於「幫我生成這組電商主圖」；修正後僅觸發於「給我主圖套組與詳情頁的設計規範／編排標準」，實際出圖需求不應由此 Skill 承接",
+      "ruling": "社長 2026-12-05 批准以正文 L3「規範…設計交付標準」為準收斂；不授權修改產品 API、Router 或既有執行流程"
+    },
+    {
+      "slug": "premium-short-drama-director",
+      "category": "電商帶貨",
+      "desc_tc_original": "精品短劇SKILL，含打鬥、鏡頭設計、運鏡與光影設計",
+      "classification": "ENRICHED",
+      "final_description": "充當精品短劇導演，將粗糙的劇本、劇情 brief 或母分鏡轉化為可直接餵給 AI 影片模型的 .md 分鏡檔案，涵蓋時長核算、空間座標、鏡頭調度、打鬥設計與光影系統；每鏡提示詞只寫物理事實，並對照 57 條鐵律自檢，輸出 16:9、4K、24fps 規格。",
+      "evidence": [
+        {"file": "SKILL.md", "line": 3, "quote": "本 Skill 旨在充當精品短劇導演，將粗糙的劇本、劇情或母分鏡轉化為可直接餵給 AI 影片模型的高品質分鏡檔案。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 7, "quote": "- 短劇劇本片段（包含對白、動作描述）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 17, "quote": "**自檢修正**：對照 57 條鐵律（如不寫外形、不寫畫外人、不直視鏡頭等）進行合規性審查。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 22, "quote": "**核心規格**：16:9 畫幅、4K、24fps、電影級真人質感、手持微晃底噪。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 27, "quote": "**禁止形容詞**：提示詞只准出現物理事實，禁止使用“壓迫感”、“震撼”等主觀詞彙。", "supports": "邊界"}
+      ],
+      "semantic_change": false,
+      "change_type": null
+    },
+    {
+      "slug": "cinematic-xianxia-cg-creator",
+      "category": "電影美學",
+      "desc_tc_original": "根據使用者描述的題材方向，自動擴寫為國風玄幻劇本，並生成風格統一的關鍵幀分鏡圖與CG影片",
+      "classification": "DIRECT",
+      "final_description": "根據使用者描述的題材方向，自動擴寫為國風玄幻劇本，並生成風格統一的關鍵幀分鏡圖與CG影片",
+      "evidence": [
+        {"file": "SKILL.md", "line": 5, "quote": "根據使用者描述的題材方向，自動生成國風玄幻劇本、分鏡圖及漫劇CG影片。", "supports": "能力"},
+        {"file": "SKILL.md", "line": 20, "quote": "**靈感關鍵詞** | 一句話題材，Skill自動擴寫", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 53, "quote": "### 階段一：題材引導確認（僅當使用者輸入模糊時觸發）", "supports": "觸發條件"},
+        {"file": "SKILL.md", "line": 9, "quote": "| A. 豎屏短劇 | 15–60s | 快節奏，強衝突，高情緒點 | 短影片平台 |", "supports": "能力"}
+      ],
+      "semantic_change": false,
+      "change_type": null,
+      "notes": "desc_tc 與正文 L5「一句話說明」幾乎逐字對應，已完整回答三問；正文無明文邊界章節，依規則不自行創造限制"
+    }
+  ],
+  "needs_review": [
+    {
+      "slug": "manga-male-lead-profiler",
+      "category": "動畫動漫",
+      "reason": "整份 SKILL.md 為無 --- 分隔的 YAML 鍵值結構（18 個頂層鍵：skill_name／skill_display_name／skill_version／skill_author／skill_description／skill_tags／model_recommend／aspect_ratio／width／height／params_sdxl／params_flux／base_style／reference_key_features／canvas_layout／positive_prompt／negative_prompt／note），0 個 markdown 標題。",
+      "why_needs_review": "無法確定 frontmatter 與正文的邊界：若將全部鍵移入 frontmatter，等同清空正文；若不動，則此檔無 name。兩種處置都改變現有結構，超出「補上 frontmatter」範圍。",
+      "evidence": {
+        "top_level_keys": 18,
+        "markdown_headings": 0,
+        "frontmatter_delimiter": "無",
+        "skill_description_value_boundary": "L5 起至 L47（下一個鍵 skill_tags 於 L48）",
+        "file_lines": 359
+      },
+      "ruling_needed": "是否將 18 個鍵整體視為 frontmatter（正文清空）、或保留現狀僅補 name、或其他處置",
+      "sha256_unchanged": true
+    }
+  ],
+  "summary": {
+    "DIRECT": 1,
+    "ENRICHED": 37,
+    "RECOVERED": 0,
+    "NEEDS_REVIEW": 1,
+    "semantic_change_true": 4,
+    "change_types": {
+      "capability_scope_correction": 3,
+      "duration_capability_correction": 1
+    }
+  }
+}

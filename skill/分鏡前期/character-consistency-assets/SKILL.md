@@ -1,3 +1,8 @@
+---
+name: character-consistency-assets
+description: "為寫實角色建立可複用的資產：Mode 0 定臉與身份鎖定（三條模型路線）、Mode 1 服裝定妝、Mode 1B 造型細節卡、Mode 2 無頭三格角色表、Mode 3 面部特寫、Mode 4 兩參考圖換裝。中文確認、交付英文 Prompt；角色已有穩定參考或須從零建立時使用，預設寫實攝影，無法繫結模型時只交付 Prompt。"
+---
+
 # 角色一致性資產工作流 3.0（中文釋出版）
 
 本 Skill 構建可複用的寫實角色資產：中文確認，交付英文 Prompt。能建立模型節點時須核對顯示名；不能繫結時只交付 Prompt，不能聲稱已呼叫。

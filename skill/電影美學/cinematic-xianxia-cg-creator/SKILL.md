@@ -1,3 +1,8 @@
+---
+name: cinematic-xianxia-cg-creator
+description: "根據使用者描述的題材方向，自動擴寫為國風玄幻劇本，並生成風格統一的關鍵幀分鏡圖與CG影片"
+---
+
 # 國風玄幻 · 漫劇CG影片生成Skill
 
 ## 📌 一句話說明

@@ -1,3 +1,8 @@
+---
+name: female-drama-character-visual-developer
+description: "從劇本、人物設定、故事梗概或參考圖出發，為 AI 女頻短劇打造高辨識度、不撞臉、可持續複用的 AI 模擬人角色視覺資產：分階段產出角色小傳、Face／髮型／Wardrobe DNA、英文母臉描述詞與 9:16 四宮格多檢視描述詞，每階段需使用者確認後才進行下一步。"
+---
+
 # AI女頻短劇高辨識度模擬人角色視覺開發 Skill
 
 ## 一、Skill定位
