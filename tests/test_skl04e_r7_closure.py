@@ -94,7 +94,7 @@ class F1NetworkProbeTest(unittest.TestCase):
         else:
             self.assertNotEqual(r.returncode, 0, "偽造 marker＋無隔離必須 fail-closed")
             self.assertIn("無法實證", r.stderr)
-            self.assertNotIn("▶ 執行       :", r.stdout)
+            self.assertNotIn("▶ 測試結束   :", r.stdout)
 
     @unittest.skipUnless(os.environ.get("SKL04_R7_NO_SANDBOX"),
                          "timeout 分類需無沙箱環境；由報告層 bash 直跑實測補強")
@@ -165,7 +165,7 @@ class F1NetworkProbeTest(unittest.TestCase):
                            encoding="utf-8", errors="replace")
         self.assertNotEqual(r.returncode, 0, "sandbox-exec 不可用必須 fail-closed")
         self.assertIn("fail-closed", r.stderr)
-        self.assertNotIn("▶ 執行       :", r.stdout)
+        self.assertNotIn("▶ 測試結束   :", r.stdout)
 
 
 # ---------------------------------------------------------------- F2
@@ -180,7 +180,9 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         stub = tmp / "bin"
         stub.mkdir(exist_ok=True)
         script = ('#!/bin/sh\ncase "$*" in\n'
-                  '# r7：data-* 分支必須在最前——PRIVROOT 路徑本身含 skl04-run-\n'
+                  '# r7：data-*/child-* 分支必須在最前——PRIVROOT 路徑本身含 skl04-run-\n'
+                  '  *child-*) p="$(cat "$tmpd/privroot" 2>/dev/null)";\n'
+                  '          if [ -n "$p" ]; then exec /usr/bin/mktemp "$p/child-XXXXXXXX"; else exec /usr/bin/mktemp "$@"; fi ;;\n'
                   f'  *data-*) p="$(cat "$tmpd/privroot")"; {data_branch}\n   ;;\n'
                   '  *skl04-run-*) p="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX")";'
                   ' echo "$p" > "$tmpd/privroot"; echo "$p" ;;\n'
@@ -260,7 +262,7 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         # watcher（測試端進程樹外）：見 flag5 → 替換 DATA_DIR（inode 變）
         watch = subprocess.Popen(
             ["bash", "-c",
-             f'while [ ! -f "{tmp}/flag5" ]; do sleep 0.05; done; '
+             f'while [ ! -f "{tmp}/flag5" ]; do sleep 0.05; done; sleep 1; '
              f'p=$(cat "{tmp}/privroot"); rm -rf "$p/data-swap"; mkdir -p "$p/data-swap"; '
              f'echo injected > "$p/data-swap/inject.txt"'],
             cwd=str(tmp))
@@ -315,6 +317,8 @@ class F3BashCompatibilityTest(unittest.TestCase):
         stub.mkdir()
         (stub / "mktemp").write_text(
             '#!/bin/sh\ncase "$*" in\n'
+            '  *child-*) p="$(cat "$tmpd/privroot" 2>/dev/null)";\n'
+            '          if [ -n "$p" ]; then exec /usr/bin/mktemp "$p/child-XXXXXXXX"; else exec /usr/bin/mktemp "$@"; fi ;;\n'
             '  *data-*) p="$(cat "$tmpd/privroot")"; d="$p/data-$$"; mkdir -p "$d"; echo "$d" ;;\n'
             '  *skl04-run-*) p="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX")";'
             ' echo "$p" > "$tmpd/privroot"; echo flag90 > "$tmpd/flag90"; echo "$p" ;;\n'

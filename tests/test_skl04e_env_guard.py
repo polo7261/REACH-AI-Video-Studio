@@ -106,8 +106,10 @@ class N1DataDirFailClosedTest(unittest.TestCase):
             raise AssertionError(f"未知情境 {data_behavior}")
         script = "#!/bin/sh\n"
         script += 'case "$*" in\n'
+        script += '  *child-*) p="$(cat "$tmpd/privroot" 2>/dev/null)";\n'
+        script += '          if [ -n "$p" ]; then exec /usr/bin/mktemp "$p/child-XXXXXXXX"; else exec /usr/bin/mktemp "$@"; fi ;;\n'
         script += f'  *data-*) {body}\n ;;\n'
-        script += '  *skl04-run-*) exec /usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX" ;;\n'
+        script += '  *skl04-run-*) p="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX")"; echo "$p" > "$tmpd/privroot"; echo "$p" ;;\n'
         script += '  *) exec /usr/bin/mktemp "$@" ;;\n'
         script += "esac\n"
         (stub / "mktemp").write_text(script, encoding="utf-8")
