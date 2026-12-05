@@ -196,21 +196,29 @@
 **裁決變更**：M1/M2 由「Lib Image→REACH Image + 其餘標記 UNSUPPORTED」改為
 **全 Lib 系列品牌前綴統一改 REACH**（純品牌適配，不查證底層模型，不留括註）。
 
-### 8.1 名稱映射（已執行）
+### 8.1 名稱映射（已執行；非重疊 token 統計，基準 `08bdb6f` → `cf8d715`）
 
 | 原名 | 新名 | 替換數 |
 |---|---|---|
 | Lib Image / LibImage / libimage / Lib image | REACH Image | 373 |
-| Lib navo pro / Lib Navo Pro / LibNavo Pro | REACH Navo Pro | 35 |
+| Lib navo pro / Lib Navo Pro / LibNavo Pro | REACH Navo Pro | 32 |
 | Lib navo / Lib Navo | REACH Navo | 6 |
 | Lib nano2 / Lib Nano2 / LibNano 2 | REACH Nano2 | 22 |
-| LibNano | REACH Nano | 3 |
+| LibNano（獨立，無 2/pro 後綴） | REACH Nano | 0 |
+| **合計（非重疊 token）** | | **433** |
 
-**合計**：74 檔、430 處替換（含 4 處 CJK 邊界殘餘補救：`Lib Image標準畫質` 等）。
+> [!NOTE] 統計方法：以 `git diff 08bdb6f..HEAD -- skill/` 的 352 對刪除/新增行，
+> 逐一以不重疊的 longest-first alternation 掃描基準行（一個 token 只計一次），
+> 可由驗收方用同命令重算重現。COUNT-01 指出的 469 為疊代規則重複計數
+> （`libimage` 同時命中 joined 與 spaced 規則），433 為非重疊值。
+
+**合計**：74 個 Skill 檔案、352 對行變更、433 處非重疊品牌替換。
+（含 4 處 CJK 邊界殘餘補救：`Lib Image標準畫質` 等，已計入 373 內）
 
 ### 8.2 驗證
 
-- ✅ 逐行 diff 語意檢查：347 對 +/- 行，去掉品牌詞後其餘文字 **100% 一致**（0 語意漂移）
+- ✅ 逐行 diff 語意檢查：352 對 +/- 行，以批准映射重放後其餘文字 **100% 一致**（0 語意漂移；
+  守衛測試 `test_body_unchanged_vs_base` 已固化此驗證，覆蓋全庫 297 檔）
 - ✅ Lib 品牌殘餘：**僅 1 筆** PROVENANCE（chaoge-storyboard/meta.json source，裁決保護）
 - ✅ 悠船：非 Lib 系列，保留為知識引用（1 檔）
 - ✅ 零寬/全半形/分隔符混淆：0
@@ -218,22 +226,29 @@
 - ✅ 模型 ID / Provider ID / API Endpoint：0 處被改
 - ✅ 白名單完好：王家衛(5)、Seedance(87)、Midjourney(26)、吉卜力(2) 等檔案數與掃描基準一致
 
-### 8.3 測試修正（隨 E5 提交）
+### 8.3 測試修正（GUARD-02 修復，隨本輪提交）
 
 - `test_skl04b2_regression.py::test_no_skill_references_rewritten`：
   原過濾條件 `"director" in f` 誤判 slug 含 `-director` 的 Skill 正文
   （`cel-shaded-pv-director`）；改為僅匹配 `data/` 專案資料路徑。
-- `test_skl04a_name_alignment.py`：`test_body_unchanged_vs_head` 與
-  `test_current_sha_matches_map` 增加品牌詞正規化（新舊品牌詞折叠成 § 後比對），
-  允許 SKL-04E 品牌適配、禁止任何其他正文改動。
+- `test_skl04a_name_alignment.py`（GUARD-02-01/02 完整重寫）：
+  - **單向精確映射**：`test_body_unchanged_vs_base` 改為「基準（`08bdb6f`，固定 commit）
+    正文套用 `SKL04E_BRAND_MAP` 後與現況**逐字元相等**」——取代先前
+    「品牌詞折叠成 § 後比對」的寬鬆做法（該做法會放行錯誤映射與反向映射）。
+  - **全庫覆蓋**：遍歷全部 297 個 SKILL.md，不再只比對名稱映射表的 28 筆。
+  - **git 失敗即失敗**：`_git_show` 讀取失敗抛 `AssertionError`，不再回 None 靜默略過。
+  - **拒絕案例 8 項**：錯誤映射、跨品牌、provenance 改寫、`--model` 參數跨品牌、
+    刪行、漏空格（`REACHImage`）、反向映射全部被拒；9 組批准映射正向通過。
 
-### 8.4 E6 回歸結果
+### 8.4 E6 回歸結果（證據：[skl04e_test_evidence_20261205.md](skl04e_test_evidence_20261205.md)）
 
-| 套件 | 結果 |
-|---|---|
-| test_skl04*.py（26 項） | ✅ OK |
-| 全套件 tests/（711 項，218 skip） | ✅ OK |
-| Skill 載入（297 frontmatter + name） | ✅ 0 失敗 |
-| meta.json 解析（297） | ✅ 0 失敗 |
+| 套件 | 總數 | passed | failed | skipped |
+|---|---|---|---|---|
+| test_skl04*.py（SKL-04 回歸，含守衛 8 個拒絕案例） | 42 | 42 | **0** | 0 |
+| 全套件 tests/（隔離環境，最終重跑 719 項） | 719 | 501 | **0** | 218 |
+| Skill 載入（297 frontmatter + name + meta.json） | 297×2 | 594 | **0** | 0 |
+
+- skipped 218 = 216 項 DB-gated 整合測試（--with-db 範圍，本輪**未驗證**，非 passed）+ 2 項無條件 skip
+- 完整 stdout/stderr 與退出碼：[evidence/skl04e_final_suite_20261205.log](evidence/skl04e_final_suite_20261205.log)、[evidence/skl04e_guard_tests_20261205.log](evidence/skl04e_guard_tests_20261205.log)
 
 **未 merge main**。SKL-05（Cangjie Capability Bundle）未提前執行。

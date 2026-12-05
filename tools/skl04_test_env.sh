@@ -13,7 +13,8 @@
 #   - 僅在 --with-db 時注入隔離測試 DB（非正式 reach_iam）
 set -euo pipefail
 
-EXPECTED_WT="REACH-AI-Video-Studio-SKL04"
+# SKL-04 系列 worktree（SKL-04 與 SKL-04E 皆可作為隔離執行環境）
+EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E")
 ISOLATED_DB="postgresql://reach:3009a0139065c1a0d4821b676540bfdc@127.0.0.1:55440/reach_iam_test"
 WITH_DB=0
 
@@ -30,10 +31,14 @@ if [[ $# -eq 0 ]]; then
   exit 2
 fi
 
-# 1. 確認在 SKL-04 專用 worktree
+# 1. 確認在 SKL-04 系列專用 worktree
 WT="$(basename "$(pwd)")"
-if [[ "$WT" != "$EXPECTED_WT" ]]; then
-  echo "❌ 必須在 ${EXPECTED_WT} 執行（目前：${WT}）" >&2
+WT_OK=0
+for e in "${EXPECTED_WTS[@]}"; do
+  [[ "$WT" == "$e" ]] && WT_OK=1 && break
+done
+if [[ "$WT_OK" -ne 1 ]]; then
+  echo "❌ 必須在 ${EXPECTED_WTS[*]} 其中之一執行（目前：${WT}）" >&2
   exit 1
 fi
 

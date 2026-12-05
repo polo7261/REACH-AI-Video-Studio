@@ -14,10 +14,10 @@
   "*.jsonl",
   "*.mjs"
  ],
- "total_findings": 463,
+ "total_findings": 466,
  "summary_by_brand": {
   "Lib Image": 330,
-  "Lib navo / Lib nano2": 40,
+  "Lib navo / Lib nano2": 43,
   "悠船": 11,
   "Style Image V8.2": 8,
   "img.shields.io badge": 13,
@@ -25,7 +25,7 @@
   "Remotion": 60
  },
  "summary_by_classification": {
-  "EXTERNAL_BRANDING": 354,
+  "EXTERNAL_BRANDING": 357,
   "UNSUPPORTED_CAPABILITY": 40,
   "OBFUSCATED_REFERENCE": 8,
   "PROVENANCE": 1,
@@ -6513,19 +6513,66 @@
    "affects_execution": false,
    "sha256_before": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
    "sha256_after": "0078009bb26f9683295ca46ba80ba3fada04075e6bcba7ecf336eca8c64dfc4e"
+  },
+  {
+   "finding_id": "SKL04E-0464",
+   "skill_path": "skill/MV音樂/idol-mv/SKILL.en.md",
+   "file_line": "skill/MV音樂/idol-mv/SKILL.en.md:61",
+   "original_text": "**Character/Scene Concept Images** (`generate_image_v3`, with `ai_model` set to `LibNavo Pro`): recommended source is Nano Banana Pro (2K, strongest cross-image facial consistency, suitable for dual-p",
+   "brand": "Lib navo / Lib nano2",
+   "classification": "EXTERNAL_BRANDING",
+   "reach_mapping": null,
+   "mapping_implemented": true,
+   "suggested_action": "E5: 前綴改 REACH（Navo/Nano2/Nano）",
+   "affects_execution": true,
+   "sha256_before": "da0adcce499b5b5f381d230c1e85b31875afd8d2eee9221f120ca8c205999832",
+   "sha256_after": "93b32ad90cc874bb8d1c72081c92465721f21128717cfe9ad93fcdad2081d9bb"
+  },
+  {
+   "finding_id": "SKL04E-0465",
+   "skill_path": "skill/MV音樂/idol-mv/SKILL.md",
+   "file_line": "skill/MV音樂/idol-mv/SKILL.md:63",
+   "original_text": "**角色/場景形象圖**(`generate_image_v3`,`ai_model` 指定 `LibNavo Pro`):源推薦 Nano Banana Pro(2K,跨圖面部一致性最強,適合角色參考圖雙格構圖及多角色聯合生成);風格探索階段可額外用探索模型生成氣質參考,但**探索圖不作一致性錨點、不用於角色主圖**(源 Midjourney 禁用於一致性一條的方法保留)。同一角色多造型/多場景",
+   "brand": "Lib navo / Lib nano2",
+   "classification": "EXTERNAL_BRANDING",
+   "reach_mapping": null,
+   "mapping_implemented": true,
+   "suggested_action": "E5: 前綴改 REACH（Navo/Nano2/Nano）",
+   "affects_execution": true,
+   "sha256_before": "96cde4bc765b5882b9faf97f07bcc503bc6320f851f3afc1b8bb070407ea11ba",
+   "sha256_after": "3d7be1497d6eae3b21c15cfa10da28855543d4a0699b8aba2d6411cebeefb2ca"
+  },
+  {
+   "finding_id": "SKL04E-0466",
+   "skill_path": "skill/MV音樂/idol-mv/SKILL.zh-Hans.md",
+   "file_line": "skill/MV音樂/idol-mv/SKILL.zh-Hans.md:63",
+   "original_text": "**角色/场景形象图**(`generate_image_v3`,`ai_model` 指定 `LibNavo Pro`):源推荐 Nano Banana Pro(2K,跨图面部一致性最强,适合角色参考图双格构图及多角色联合生成);风格探索阶段可额外用探索模型生成气质参考,但**探索图不作一致性锚点、不用于角色主图**(源 Midjourney 禁用于一致性一条的方法保留)。同一角色多造型/多场景",
+   "brand": "Lib navo / Lib nano2",
+   "classification": "EXTERNAL_BRANDING",
+   "reach_mapping": null,
+   "mapping_implemented": true,
+   "suggested_action": "E5: 前綴改 REACH（Navo/Nano2/Nano）",
+   "affects_execution": true,
+   "sha256_before": "4d2184ba6f2461c568350f58baa3e09dab09500888b4c2886cbecab0eb51bc87",
+   "sha256_after": "3e449c865bdc1387df956f550999d66c4d031396e0da1cec9692cfa44b17077e"
   }
  ],
  "e5_executed": true,
  "e5_date": "2026-12-05",
  "e5_summary": {
-  "files_changed": 74,
-  "replacements": 430,
-  "rules": {
-   "Lib Image / LibImage / libimage": "REACH Image",
-   "Lib navo (pro)": "REACH Navo (Pro)",
-   "Lib nano2 / LibNano 2": "REACH Nano2",
-   "LibNano (Pro)": "REACH Nano (Pro)"
+  "base_commit": "08bdb6f",
+  "target_commit": "cf8d715",
+  "skill_files_changed": 74,
+  "line_pairs_changed": 352,
+  "replacements_non_overlapping": 433,
+  "breakdown": {
+   "Lib Image 系列 → REACH Image": 373,
+   "Lib navo pro 系列 → REACH Navo Pro": 32,
+   "Lib navo → REACH Navo": 6,
+   "Lib nano2 系列 → REACH Nano2": 22,
+   "standalone LibNano → REACH Nano": 0
   },
+  "counting_method": "git diff 08bdb6f..HEAD -- skill/ 之 352 對行，以不重疊 longest-first alternation 掃描基準行",
   "provenance_preserved": [
    "skill/短劇漫劇/chaoge-storyboard/meta.json source 欄位"
   ],
