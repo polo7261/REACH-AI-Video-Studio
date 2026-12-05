@@ -1,0 +1,6 @@
+FREEZE head=297af650c7cbdc862c9e1d10b611e7658386d737
+FREEZE head_tree=e3679554b9a75a687095d7d40fba7948d7941764
+FREEZE index_tree=e3679554b9a75a687095d7d40fba7948d7941764
+FREEZE untracked_nonloading=0
+FREEZE mode=post
+✅ freeze: Candidate 一致性驗證通過（測後）

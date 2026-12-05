@@ -1,0 +1,34 @@
+=========== SKL-04E r4 隔離執行器 ===========
+▶ 執行開始   : 2026-12-06T04:55:53+0800
+▶ run_id     : skl04e-r6-20261206042558-1073752745
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E-R7
+▶ candidate  : git 297af650c7cbdc862c9e1d10b611e7658386d737（tree e3679554b9a75a687095d7d40fba7948d7941764，clean）
+▶ 執行器     : tools/skl04_test_env.sh（sha256 db67c721176284807322a52e27e3d1d5f17cc8d2466f0a0b3e2ee2e4af6d7bf2）
+▶ 指令       : pytest tests/test_mcp_tools.py::McpToolsSdkTest -v
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-run-IO5Onp9Wej/data-39hRrHVr
+▶ 隔離 DB    : 容器 skl04e-pg-skl04e-r6-20261206042558-1073752745（cid b69dbe7db369b9e927ffc47a9c7f9a35f4c87f0d60e972f40d035799fe67a813，labels skl04e.run_id=skl04e-r6-20261206042558-1073752745）（127.0.0.1:60477/skl04e_test_skl04e_r6_20261206042558_1073752745，user skl04e_runner）
+▶ DB 身分    : 驗證通過（db/user/port 一致；正式 DB 不可見）
+▶ N2 HOME/XDG : 探針通過（隔離 HOME＋XDG 三目錄；NETRC 未繼承）
+▶ 憑證隔離   : 探針通過（24 個憑證名皆未進入子程序）
+▶ 執行       : pytest tests/test_mcp_tools.py::McpToolsSdkTest -v
+=============================================
+DNS:FAIL(blocked-or-offline)
+TCP:EPERM_BLOCKED
+▶ 網路沙箱   : 啟用（deny network*；放行 2 項登記端點；洩漏探針 EPERM 實證 PASS）
+============================= test session starts ==============================
+platform darwin -- Python 3.15.1, pytest-9.2.0, pluggy-1.7.0 -- /Users/sky/REACH-AI-Video-Studio/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/sky/REACH-AI-Video-Studio-SKL04E-R7
+plugins: anyio-4.16.0
+collecting ... collected 5 items
+
+tests/test_mcp_tools.py::McpToolsSdkTest::test_create_and_get_project PASSED [ 20%]
+tests/test_mcp_tools.py::McpToolsSdkTest::test_import_package_idempotent PASSED [ 40%]
+tests/test_mcp_tools.py::McpToolsSdkTest::test_scope_enforced_and_not_found PASSED [ 60%]
+tests/test_mcp_tools.py::McpToolsSdkTest::test_toolcall_audited PASSED   [ 80%]
+tests/test_mcp_tools.py::McpToolsSdkTest::test_tools_list_has_p0 PASSED  [100%]
+
+============================== 5 passed in 28.56s ==============================
+▶ 測試結束   : 2026-12-06T04:56:25+0800（exit code 0）
+▶ 測後 freeze : PASS（commit/tree 與測前一致，無載入面 untracked）
+▶ cleanup    : 完成（rc=0）
