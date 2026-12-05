@@ -1,5 +1,10 @@
 # SKL-04E 測試證據（VERIFY-TEST-01 修復）
 
+> [!WARNING] SUPERSEDED（r3，2026-12-05）
+> 本文件為 r2 修復期間的歷史證據（HISTORICAL）。r3 重寫了執行器與守衛
+> （R2-ENV-01/02/03、GUARD-02-01/02），正式證據見
+> `docs/audit/skl04e_test_evidence_r3.md`。本文件數字不得與 r3 正式數字混用。
+
 - **日期**：2026-12-05
 - **Target commit**：`cf8d715`（E5 品牌適配）；守衛修復後重跑見下
 - **環境**：`bash tools/skl04_test_env.sh`（已支援 SKL04E worktree）
@@ -11,7 +16,7 @@
 
 - **命令**：`bash tools/skl04_test_env.sh -- unittest discover -s tests -p "test_*.py"`
 - **退出碼**：`0`
-- **完整 stdout/stderr**：[skl04e_final_suite_20261205.log](skl04e_final_suite_20261205.log)（守衛修復後最終重跑，719 項）
+- **完整 stdout/stderr**：[skl04e_final_suite_20261205.log](evidence/skl04e_final_suite_20261205.log)（守衛修復後最終重跑，719 項）
 
 | 項目 | 數量 |
 |---|---|
@@ -32,14 +37,15 @@
 > [!IMPORTANT] 更正：先前報告寫「711 項 OK（218 skip）」易誤讀為 711 passed。
 > 正確表述：**719 執行 → 501 passed / 0 failed / 218 skipped**。
 > （修復期間的歷史基準：修復前 711 項 → 478 passed / 0 failed / 218 skipped，
-> 完整日誌存 [skl04e_full_suite_20261205.log](skl04e_full_suite_20261205.log)）
+> 完整日誌存 [skl04e_full_suite_20261205.log](evidence/skl04e_full_suite_20261205.log)）
 
 ## 2. SKL-04A 守衛測試（GUARD-02 修復後）
 
 - **命令**：`python -m unittest tests.test_skl04a_name_alignment -v`
 - **退出碼**：`0`
-- **完整日誌**：[skl04e_guard_tests_20261205.log](skl04e_guard_tests_20261205.log)
-- **結果**：16 項 OK（原 8 項 + GUARD-02-01 新增 8 個拒絕案例）
+- **完整日誌**：[skl04e_guard_tests_20261205.log](evidence/skl04e_guard_tests_20261205.log)
+- **結果**：16 項 OK＝SKL-04A 名稱對齊 8 項＋SKL-04E 守衛 8 項
+  （守衛 8 項＝**7 個拒絕案例＋1 個正向接受案例**）：
   - `test_wrong_target_rejected`：Lib Image→REACH Nano2 被拒
   - `test_cross_brand_rejected`：Lib navo pro→REACH Image 被拒
   - `test_provenance_renamed_rejected`：LibTV→REACH 被拒

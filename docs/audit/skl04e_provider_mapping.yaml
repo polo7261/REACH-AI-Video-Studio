@@ -1,5 +1,11 @@
 # SKL-04E — 候選能力映射（Provider Mapping）
-# 狀態：E3 草案，未經人工批准，不得直接執行 E5。
+# 狀態（r3 更正，2026-12-05）：
+#   - 「Lib Image → REACH Image」已由裁決批准並於 E5 執行（433 次替換已驗證）。
+#     本檔其餘 candidates（Lib navo／nano2／悠船／Style Image V8.2）仍為草案，
+#     未經人工批准，不得於 SKL-05 前執行。
+#   - 下方 affected_files／affected_lines 為 E3 草案時的估計值（HISTORICAL）；
+#     正式數字以 docs/audit/skl04e_brand_manifest.json（467 findings，r3 重算）
+#     與 skl04e_approved_patches.json（74 檔／352 對行／433 替換）為準。
 # 原則：
 #   1. Lib Image → REACH Image（裁決已批准）。
 #   2. Lib navo / Lib nano2 未確認參數相容性前不得硬映射。

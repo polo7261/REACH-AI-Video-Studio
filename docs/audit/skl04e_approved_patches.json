@@ -1,0 +1,4425 @@
+{
+  "base_commit": "08bdb6f",
+  "generated": "2026-12-05",
+  "source": "人工批准的品牌映射（brand_mapping_registry）＋08bdb6f 基準 blob 逐位元組驗證的替換 span",
+  "replacement_token_count": 433,
+  "line_pairs": 352,
+  "file_count": 74,
+  "files": [
+    {
+      "path": "skill/MV音樂/fashion-visual-mv-creator/SKILL.en.md",
+      "base_blob_sha": "fdfa4bab3ede434f2c7853e6766e9fd4739e739c",
+      "base_bytes_sha256": "34a8c20ff8fefc70ba3dc05bee2fde198f3ea55f1b6f3aa844d200241513535f",
+      "spans": [
+        {
+          "byte_offset": 1546,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0002",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1559,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0002",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1596,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0005",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1609,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0005",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1903,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0007",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1924,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0007",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1972,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0010",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1986,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0010",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4585,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0013",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4598,
+          "byte_length": 9,
+          "original": "Lib Nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0013",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/fashion-visual-mv-creator/SKILL.md",
+      "base_blob_sha": "5f80d41b95cc9b207c1ced5d895b6cfad3b48f04",
+      "base_bytes_sha256": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
+      "spans": [
+        {
+          "byte_offset": 336,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0016",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 350,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0016",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 391,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0016",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 403,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0016",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1946,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0018",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1959,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0018",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1996,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0021",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2009,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0021",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2303,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0023",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2324,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0023",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2372,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0026",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2386,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0026",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5006,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0029",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5019,
+          "byte_length": 9,
+          "original": "Lib Nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0029",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/fashion-visual-mv-creator/SKILL.zh-Hans.md",
+      "base_blob_sha": "3e167e4503e8160ee6025cc24a3e5fcca73bbcc1",
+      "base_bytes_sha256": "4442636bd406aa396155071c92ddd43f8320550706e3de839a713b85082052a6",
+      "spans": [
+        {
+          "byte_offset": 336,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0032",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 350,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0032",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 391,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0032",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 403,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0032",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1911,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0034",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1924,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0034",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1961,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0037",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1974,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0037",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2268,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0039",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2289,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0039",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2337,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0042",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2351,
+          "byte_length": 9,
+          "original": "Lib nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0042",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4950,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0045",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4963,
+          "byte_length": 9,
+          "original": "Lib Nano2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0045",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/idol-mv/SKILL.en.md",
+      "base_blob_sha": "e715bcb273514fbfc0addf52cb8e69cdcba92498",
+      "base_bytes_sha256": "da0adcce499b5b5f381d230c1e85b31875afd8d2eee9221f120ca8c205999832",
+      "spans": [
+        {
+          "byte_offset": 14913,
+          "byte_length": 11,
+          "original": "LibNavo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0464",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/idol-mv/SKILL.md",
+      "base_blob_sha": "ebb79d38921471545684d15cf472b0dcee80c1b7",
+      "base_bytes_sha256": "96cde4bc765b5882b9faf97f07bcc503bc6320f851f3afc1b8bb070407ea11ba",
+      "spans": [
+        {
+          "byte_offset": 11137,
+          "byte_length": 11,
+          "original": "LibNavo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0465",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/idol-mv/SKILL.zh-Hans.md",
+      "base_blob_sha": "24fb3532aa42d62aa6adc78acb373f8d4f2e30b7",
+      "base_bytes_sha256": "4d2184ba6f2461c568350f58baa3e09dab09500888b4c2886cbecab0eb51bc87",
+      "spans": [
+        {
+          "byte_offset": 11107,
+          "byte_length": 11,
+          "original": "LibNavo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0466",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/pop-music-video/SKILL.en.md",
+      "base_blob_sha": "011023988ed5d464bd6a4c900af788b5b89de009",
+      "base_bytes_sha256": "b183b3c4b2da01ddb05548b1955052977ce98cf741ccccd4e2bbcd0d389911a9",
+      "spans": [
+        {
+          "byte_offset": 3070,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0046",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4725,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0047",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4968,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0047",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5050,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0047",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14359,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0048",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15329,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0049",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15951,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0050",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 16375,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0051",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17048,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0052",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 21074,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0053",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 21223,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0053",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 37245,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0054",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 40502,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0055",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 40771,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0056",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 40918,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0056",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 42196,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0057",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/pop-music-video/SKILL.md",
+      "base_blob_sha": "61b5a46e3057420d4e2e65083dd707e9aaeeea50",
+      "base_bytes_sha256": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
+      "spans": [
+        {
+          "byte_offset": 2376,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0058",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3551,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0059",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3728,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0059",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3808,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0059",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10644,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0060",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11294,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0061",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11718,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0062",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12016,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0063",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12482,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0064",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15546,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0065",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15661,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0065",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 26926,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0066",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29174,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0067",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29365,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0068",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29468,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0068",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30354,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0069",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/MV音樂/pop-music-video/SKILL.zh-Hans.md",
+      "base_blob_sha": "18f2a339390ba68bdc39f1aac0cdda9900feb6cf",
+      "base_bytes_sha256": "509eef1202870edda308d4b14704b87f1eef67a350161cdcf7f425dae295f275",
+      "spans": [
+        {
+          "byte_offset": 2373,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0070",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3539,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0071",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3716,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0071",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3796,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0071",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10599,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0072",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11243,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0073",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11661,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0074",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11956,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0075",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12413,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0076",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15474,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0077",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15589,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0077",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 26815,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0078",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29051,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0079",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29242,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0080",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29345,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0080",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30228,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0081",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/分鏡前期/character-consistency-assets/SKILL.md",
+      "base_blob_sha": "0b9653e43fd29129759eb19f3fb9a0203a0e4edd",
+      "base_bytes_sha256": "33f21f21676f6dbfc738673050371de6c2c03dc07c70fbfcddb28c7333cf588c",
+      "spans": [
+        {
+          "byte_offset": 746,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0084",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 772,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0084",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 814,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0084",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 873,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0086",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 932,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0086",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1002,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0087",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1121,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0088",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1219,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0089",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3620,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0090",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7065,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0091",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7141,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0093",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7209,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0093",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7318,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0095",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7573,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0098",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7601,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0098",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7615,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0098",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7664,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0098",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9343,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0099",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9405,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0100",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10446,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0102",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10561,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0102",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14893,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0107",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15298,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0108",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15938,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0109",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 16034,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0110",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 16192,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0111",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17408,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0112",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 18413,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0113",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 19470,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0114",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 20897,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0115",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 21382,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0116",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25325,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0117",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25571,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0118",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 27301,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0119",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 28561,
+          "byte_length": 12,
+          "original": "Lib navo pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0120",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/分鏡前期/cinematic-shot-scheduler/SKILL.en.md",
+      "base_blob_sha": "af2905d386d9997c073babc5a6162f6f6e066b41",
+      "base_bytes_sha256": "c3ea5960624bb02b4330cd78d8073a78e81101ed923df6bc487fc0d600343488",
+      "spans": [
+        {
+          "byte_offset": 1102,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0122",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1275,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0123",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3518,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0124",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3984,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0125",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4102,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0126",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4568,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0127",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7039,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0128",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10471,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0129",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12170,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0130",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12747,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0131",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/分鏡前期/cinematic-shot-scheduler/SKILL.md",
+      "base_blob_sha": "75069cae1f0b6f1a9efd2390ca24d3a6068d5849",
+      "base_bytes_sha256": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
+      "spans": [
+        {
+          "byte_offset": 223,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0132",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1226,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0133",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1376,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0134",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3369,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0135",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3763,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0136",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3831,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0137",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4219,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0138",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6452,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0139",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9466,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0140",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10836,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0141",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11322,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0142",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/分鏡前期/cinematic-shot-scheduler/SKILL.zh-Hans.md",
+      "base_blob_sha": "43a1c165b4c9a6c2cda941afdda7e3403fb6cf5f",
+      "base_bytes_sha256": "79121a91c1671113f7fd2f1cfb94a0963cca7ae3a1bbfffef2fc13c240c49fcd",
+      "spans": [
+        {
+          "byte_offset": 220,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0143",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1203,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0144",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1353,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0145",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3325,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0146",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3707,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0147",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3775,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0148",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4160,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0149",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6384,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0150",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9389,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0151",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10759,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0152",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11242,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0153",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/cel-shaded-pv-director/SKILL.md",
+      "base_blob_sha": "4afb84ef34c0630c91e63c5903c5df5565790381",
+      "base_bytes_sha256": "d43211b2310ad2341437a004ebb6c8b2ac3c2f8ee915b25cbb550a0056a378e7",
+      "spans": [
+        {
+          "byte_offset": 9283,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0159",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17408,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0160",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.en.md",
+      "base_blob_sha": "acd324187f643a7372b9b11e3e4d55ee0f4fec8e",
+      "base_bytes_sha256": "2df7519f5b091c6c9e4d0c237af64bb5f16e18bba58843d64f0496dd9f97c993",
+      "spans": [
+        {
+          "byte_offset": 6668,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0161",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9620,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0162",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 15084,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0163",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 16258,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0164",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.md",
+      "base_blob_sha": "f27a42ab6bd0a99df4efcd70fa9d46561062338e",
+      "base_bytes_sha256": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3",
+      "spans": [
+        {
+          "byte_offset": 5586,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0165",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7862,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0166",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12084,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0167",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13016,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0168",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.zh-Hans.md",
+      "base_blob_sha": "6c259530a72ff295f3586145a743fa94557f8af7",
+      "base_bytes_sha256": "ea979bb282cf5b657d85700e6336a610a2692888e94865ebcc93cc8778aa3573",
+      "spans": [
+        {
+          "byte_offset": 5541,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0169",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7811,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0170",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12012,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0171",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12938,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0172",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/shinkai-aesthetic-styler/SKILL.en.md",
+      "base_blob_sha": "9ab2a90c18c6a3d2680214100943cc0013c80aab",
+      "base_bytes_sha256": "f30776c843dcb0520a5d88a1c56a79cfa9ab3fad10b8f65975dd6f385096cc35",
+      "spans": [
+        {
+          "byte_offset": 6148,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0173",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9384,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0174",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17401,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0175",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30186,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0176",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/shinkai-aesthetic-styler/SKILL.md",
+      "base_blob_sha": "b3493651e37a36681d56f20f288c804c7b922c0a",
+      "base_bytes_sha256": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69",
+      "spans": [
+        {
+          "byte_offset": 4651,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0177",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7240,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0178",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12950,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0179",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 22153,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0180",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/shinkai-aesthetic-styler/SKILL.zh-Hans.md",
+      "base_blob_sha": "1fce591780b42ce31d7ce084e9ec2a371b9f9512",
+      "base_bytes_sha256": "086e01a606c6fccb8b76c9b2b4092e0f95045b926f3e91965291f7a1b90a5486",
+      "spans": [
+        {
+          "byte_offset": 4639,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0181",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7222,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0182",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12899,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0183",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 22084,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0184",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/toy-figure-animator/SKILL.en.md",
+      "base_blob_sha": "adfddc62e25fe14c3cfbeb7ad29f347e4475ae07",
+      "base_bytes_sha256": "d6a25813f01b04203d2dff88a2db5319ef5da47a35d502e81b3cea04f84ed3de",
+      "spans": [
+        {
+          "byte_offset": 8291,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0185",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/toy-figure-animator/SKILL.md",
+      "base_blob_sha": "fdac773dcf2fe60a3315ab6dec46e7a2f7a9ed0d",
+      "base_bytes_sha256": "c8a379847ede8d9ed77e173122dc60dbf36e86a9cea42bd50141528c13d504ca",
+      "spans": [
+        {
+          "byte_offset": 6627,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0186",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/動畫動漫/toy-figure-animator/SKILL.zh-Hans.md",
+      "base_blob_sha": "eac2ff4a44c61ca9d9f93e5315b834a35fce9b88",
+      "base_bytes_sha256": "d3dc6bc33c364eb85e468e1498fa1d6af3026727720a63399d0ec75e91fd589d",
+      "spans": [
+        {
+          "byte_offset": 6579,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0187",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/廣告TVC/neo-chinese-aesthetic-tvc/SKILL.en.md",
+      "base_blob_sha": "3514fcbe6756b38f0554a19d6c3fa89e547ece0a",
+      "base_bytes_sha256": "76bac4ca8ba1aa48c0565e180bfbad5d8082a570a54bf1358697d1ba43148a6d",
+      "spans": [
+        {
+          "byte_offset": 22030,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0196",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29570,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0197",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 51049,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0198",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/廣告TVC/neo-chinese-aesthetic-tvc/SKILL.md",
+      "base_blob_sha": "118e6ff6d53a2a10d7ce42155e761638b0e34023",
+      "base_bytes_sha256": "2c5075207e53c587f6aca17460d40aae9b297b3d3abb95a0dd7a59e4cc3cdf24",
+      "spans": [
+        {
+          "byte_offset": 16385,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0199",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 21822,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0200",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 37396,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0201",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/廣告TVC/neo-chinese-aesthetic-tvc/SKILL.zh-Hans.md",
+      "base_blob_sha": "29ba47a7984f5cd9f26fdc8119e8435e774c5b2f",
+      "base_bytes_sha256": "ad74d2960e6225bfe35610bfbd4a7849526df5c272b34f09b80e36b03d530363",
+      "spans": [
+        {
+          "byte_offset": 16319,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0202",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 21735,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0203",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 37267,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0204",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/ancient-time-travel-film-creator/SKILL.md",
+      "base_blob_sha": "024d89ee275c82a40edcaa62736be939a6fd1afc",
+      "base_bytes_sha256": "31ac566f553bd3d47dede25918030b294c6bcd6c5301b3454499474cffd5e8d7",
+      "spans": [
+        {
+          "byte_offset": 3419,
+          "byte_length": 9,
+          "original": "LibNano 2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0205",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10010,
+          "byte_length": 9,
+          "original": "LibNano 2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0206",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10444,
+          "byte_length": 9,
+          "original": "LibNano 2",
+          "replacement": "REACH Nano2",
+          "finding_id": "SKL04E-0207",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/character-headless-three-view-builder/SKILL.md",
+      "base_blob_sha": "ff7175ed28b2d22f377d86eb1ae740b45a9d95d6",
+      "base_bytes_sha256": "92738020833245136ad5f836583221e702330e66b8fc7f60376565b65b8083cb",
+      "spans": [
+        {
+          "byte_offset": 3254,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0209",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3754,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0210",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/pet-mockumentary-animator/SKILL.md",
+      "base_blob_sha": "6a1ca667c7508c387ffe8702c7e3bff660c61dbb",
+      "base_bytes_sha256": "a905044019142f913664f02ec202603c2b452d5904ae2a059bfb5b247235c721",
+      "spans": [
+        {
+          "byte_offset": 4566,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0211",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/video-to-real-life-converter-audit/SKILL.md",
+      "base_blob_sha": "dab430a534f369105b248407253a63d2bdbb9408",
+      "base_bytes_sha256": "0f8a7b72313dc3f9cb17b06437d12bbc143e7f36742f4ba77fed5c937bf2e39e",
+      "spans": [
+        {
+          "byte_offset": 317,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0272",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/xianxia-drama-planner/SKILL.en.md",
+      "base_blob_sha": "53ae5bbcba0a136939304262f225356d7f2f6f24",
+      "base_bytes_sha256": "4e433c2df1b16b9acdb4e5de99dac96353418ac55f63db3456fd89fa9e9a1300",
+      "spans": [
+        {
+          "byte_offset": 8000,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0273",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 19125,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0274",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 36790,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0275",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/xianxia-drama-planner/SKILL.md",
+      "base_blob_sha": "e5b87e469dfad22f1e192e679b31d461c3c35f39",
+      "base_bytes_sha256": "994238e51422c396d478bb02016bec22ca83cb065f487db3079b94e01c5f13a6",
+      "spans": [
+        {
+          "byte_offset": 5406,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0276",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12955,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0277",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25472,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0278",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/短劇漫劇/xianxia-drama-planner/SKILL.zh-Hans.md",
+      "base_blob_sha": "67f8b4d31c5fbbb71c62f187f3b95bb0765696e9",
+      "base_bytes_sha256": "ced4f580be707ac7d00e317b43889cc06609d7ee7d75f61f79842c7ee22e9a33",
+      "spans": [
+        {
+          "byte_offset": 5400,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0279",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12928,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0280",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25430,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0281",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/自媒體口播/tiangong-myth-aesthetic/SKILL.md",
+      "base_blob_sha": "538cf04b56256b86f30f5ad50ab0f336f97b5b8a",
+      "base_bytes_sha256": "98a8ad23cb6b78859b43aa97214311e613f9feb82bbbc13621c8544938186079",
+      "spans": [
+        {
+          "byte_offset": 232,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0282",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 417,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0283",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8698,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0284",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/cinematic-image-transformer/SKILL.en.md",
+      "base_blob_sha": "feaf8e7814b8d97dd6dc3711a3e292418596b6fc",
+      "base_bytes_sha256": "1b8285e5ef471c7c4ceb4199b0b9d655cdf19ee062f9d7b8f4f685832bea8816",
+      "spans": [
+        {
+          "byte_offset": 3284,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0285",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11210,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0286",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14418,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0287",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/cinematic-image-transformer/SKILL.md",
+      "base_blob_sha": "bb2debbf84fbea2d4b92504cd3396884a9a97652",
+      "base_bytes_sha256": "e50c379e0408e148d52e26438365d4e6b2ae0bf11706022d5ce3c63075d45154",
+      "spans": [
+        {
+          "byte_offset": 3272,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0288",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11400,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0289",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14639,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0290",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/cinematic-image-transformer/SKILL.zh-Hans.md",
+      "base_blob_sha": "6c83a43de76b58ba093c8718fc8861c8e1b5f42c",
+      "base_bytes_sha256": "1b83de49bd83f4e90c9f84295f0c0e0e69a7a701110f939603df8eeec4ca17cb",
+      "spans": [
+        {
+          "byte_offset": 3272,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0291",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11400,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0292",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14636,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0293",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/cuyezhuyi/SKILL.en.md",
+      "base_blob_sha": "5a331a2ae5d145e60c8ecd53642a5eca2f493903",
+      "base_bytes_sha256": "952ece5283cea17a24966ca7cf0d9a4bbcf3a13ba7e187982d476f85e29c97bb",
+      "spans": [
+        {
+          "byte_offset": 928,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0294",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10995,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0295",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11814,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0296",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12923,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0297",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13413,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0298",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13842,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0299",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13921,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0300",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17691,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0301",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 27686,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0302",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29107,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0303",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32074,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0304",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32175,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0305",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32293,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0306",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32428,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0307",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 34054,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0308",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 34133,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0309",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 34875,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0310",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 35062,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0311",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/cuyezhuyi/SKILL.md",
+      "base_blob_sha": "52bf41c7ddc3db9d9318b4539267ec709b85659e",
+      "base_bytes_sha256": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
+      "spans": [
+        {
+          "byte_offset": 752,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0312",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8095,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0313",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8598,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0314",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9397,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0315",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9809,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0315",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10137,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0316",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10196,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0316",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12991,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0317",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 20985,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0318",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 22120,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0319",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24234,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0320",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24274,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0320",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24349,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0320",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24427,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0320",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25747,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0321",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25810,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0321",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 26335,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0322",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 26460,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0322",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/cuyezhuyi/SKILL.zh-Hans.md",
+      "base_blob_sha": "029a0818862867871fd65963e17f848f457a9036",
+      "base_bytes_sha256": "e556a1d76f8a7ca3902a86ae68775d6f91b4d4cd411a52debed2d01575344947",
+      "spans": [
+        {
+          "byte_offset": 752,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0323",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8071,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0324",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8571,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0325",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9364,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0326",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9773,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0326",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10098,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0327",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10157,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0327",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12946,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0328",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 20928,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0329",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 22063,
+          "byte_length": 8,
+          "original": "LibImage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0330",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24162,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0331",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24202,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0331",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24277,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0331",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24355,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0331",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25672,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0332",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 25735,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0332",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 26260,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0333",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 26385,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0333",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/dreamcore-generator/SKILL.en.md",
+      "base_blob_sha": "9a45ec1e29e2e0ec164e786442101aaef4c48352",
+      "base_bytes_sha256": "c9ba2a05e91e9196796e40ba08dd9c02d99d4f9c35155d272a4b430f7d30bf34",
+      "spans": [
+        {
+          "byte_offset": 2628,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0334",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4336,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0335",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4603,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0335",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11735,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0336",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12668,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0337",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13184,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0338",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13610,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0339",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14083,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0340",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 18099,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0341",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 18259,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0341",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 33807,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0342",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/dreamcore-generator/SKILL.md",
+      "base_blob_sha": "0beefdc92523386898dd393d3ba075e0bb8f37eb",
+      "base_bytes_sha256": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
+      "spans": [
+        {
+          "byte_offset": 2300,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0343",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3762,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0344",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3985,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0344",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9309,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0345",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9922,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0346",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10271,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0347",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10554,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0348",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10875,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0349",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14048,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0350",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14190,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0350",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24919,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0351",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/dreamcore-generator/SKILL.zh-Hans.md",
+      "base_blob_sha": "9aeadbb4119790764cbd01ab3568ee0960542e27",
+      "base_bytes_sha256": "c405f00157d4e4d4b06a7539cb87fba462f47674191c472ddc4b3e4dde1e81ea",
+      "spans": [
+        {
+          "byte_offset": 2297,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0352",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3753,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0353",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3973,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0353",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9276,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0354",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9886,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0355",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10232,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0356",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10515,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0357",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10830,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0358",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14000,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0359",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14142,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0359",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24841,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0360",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/image-hd-remaster/SKILL.md",
+      "base_blob_sha": "0adc9d1467897fcc3757e6b969cb1922ffdb7cbb",
+      "base_bytes_sha256": "83529cffa55d4d8ba1fde1baa1f1ffdc3bb9708bbafa901044870cfbe4aa60d9",
+      "spans": [
+        {
+          "byte_offset": 239,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0361",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 659,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0362",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1148,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0363",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9943,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0364",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/oriental-aesthetic-film/SKILL.en.md",
+      "base_blob_sha": "e13e5fe107fdaf0905dbef713990853c22880c3b",
+      "base_bytes_sha256": "2e128ccb0a7a8e4bec68d86f54a046d5f25898c4516004e1855459dcc30ad1e6",
+      "spans": [
+        {
+          "byte_offset": 4911,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0365",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 24980,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0366",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 39456,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0367",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/oriental-aesthetic-film/SKILL.md",
+      "base_blob_sha": "70594925fc6671d35e56e6999323efc82ed2ef57",
+      "base_bytes_sha256": "54bad4cf59b943ad16ecfbb3751fbcd14c22c8c60b446885da2069b223d1d9be",
+      "spans": [
+        {
+          "byte_offset": 3418,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0368",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17470,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0369",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 28258,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0370",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/oriental-aesthetic-film/SKILL.zh-Hans.md",
+      "base_blob_sha": "4264f4ac3e13be34eb810396bcb2a30d09a3738a",
+      "base_bytes_sha256": "b80f7ac9030e2637424a383e63d3b42fb3925058a3a83b119f4096c15e37a9e5",
+      "spans": [
+        {
+          "byte_offset": 3406,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0371",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17386,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0372",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 28162,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0373",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/video-to-real-life-converter/SKILL.en.md",
+      "base_blob_sha": "124683b76fbea9e81c19fc24f9bcdb2f003ee31a",
+      "base_bytes_sha256": "13b6bcf6ca17d460bc9e8edd050b4692b4b79648e366c83ff7ef6534d6f843c8",
+      "spans": [
+        {
+          "byte_offset": 437,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0374",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/video-to-real-life-converter/SKILL.md",
+      "base_blob_sha": "3f4a2220f41466ffedfd98a6a1b454ecc447339c",
+      "base_bytes_sha256": "b160143c685cbf51006232a3dae256f4c1d50ce7a6e3420b654179304364a1af",
+      "spans": [
+        {
+          "byte_offset": 283,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0375",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/視覺風格/video-to-real-life-converter/SKILL.zh-Hans.md",
+      "base_blob_sha": "80a2b07ea91a81cef0b919f9ba972d551afdf8e0",
+      "base_bytes_sha256": "7877dd4908c4e2828f84f40f19845be11e52eca0e482aa6a00399aeabbf08f75",
+      "spans": [
+        {
+          "byte_offset": 283,
+          "byte_length": 9,
+          "original": "Lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0376",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電商帶貨/ecommerce-ugc-ad-planner/SKILL.en.md",
+      "base_blob_sha": "c0bfff3e679afd9ca64f777947e5ff24a2adeba7",
+      "base_bytes_sha256": "683e2145e3e5a6315323e3c742cc806db5694bac4948fd5ac908ae007fb3d807",
+      "spans": [
+        {
+          "byte_offset": 606,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0377",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 897,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0378",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電商帶貨/ecommerce-ugc-ad-planner/SKILL.md",
+      "base_blob_sha": "62cc1d34efeab632c88ee8c03b1228003aefe0ce",
+      "base_bytes_sha256": "880afb9d9de5f92ca83f179e2ad4253fdbb81e6b6775c213e24e38e84acc23ff",
+      "spans": [
+        {
+          "byte_offset": 858,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0379",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1122,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0380",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電商帶貨/ecommerce-ugc-ad-planner/SKILL.zh-Hans.md",
+      "base_blob_sha": "79e13c76db01de62054237161d6ed4020de9e4f0",
+      "base_bytes_sha256": "228428df57c0ccbcd7c22f718af300cb03d8076b2daea716bdff54db03d5c124",
+      "spans": [
+        {
+          "byte_offset": 855,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0381",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 1119,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0382",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電商帶貨/fashion-commerce-video-workflow/SKILL.en.md",
+      "base_blob_sha": "3b090648e0fa44f7e998dc869d298b42f99f895a",
+      "base_bytes_sha256": "0fda910cba615d594f638a348b228b5e1ba8c27f65894f589341ffe15b2e8cfb",
+      "spans": [
+        {
+          "byte_offset": 41485,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0383",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 41513,
+          "byte_length": 12,
+          "original": "Lib Navo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0383",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 41528,
+          "byte_length": 8,
+          "original": "Lib Navo",
+          "replacement": "REACH Navo",
+          "finding_id": "SKL04E-0383",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 43399,
+          "byte_length": 12,
+          "original": "Lib Navo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0467",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 43414,
+          "byte_length": 8,
+          "original": "Lib Navo",
+          "replacement": "REACH Navo",
+          "finding_id": "SKL04E-0467",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電商帶貨/fashion-commerce-video-workflow/SKILL.md",
+      "base_blob_sha": "b561f4dbe02092984288aa439f5de609fae2edf5",
+      "base_bytes_sha256": "6b94bc4b7dfa5e37ab20367d469315a99c2a47e0cb7cba9d79359d7f1d36749d",
+      "spans": [
+        {
+          "byte_offset": 30608,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0384",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30627,
+          "byte_length": 12,
+          "original": "Lib Navo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0384",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30642,
+          "byte_length": 8,
+          "original": "Lib Navo",
+          "replacement": "REACH Navo",
+          "finding_id": "SKL04E-0384",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32096,
+          "byte_length": 12,
+          "original": "Lib Navo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0384",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32111,
+          "byte_length": 8,
+          "original": "Lib Navo",
+          "replacement": "REACH Navo",
+          "finding_id": "SKL04E-0384",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電商帶貨/fashion-commerce-video-workflow/SKILL.zh-Hans.md",
+      "base_blob_sha": "64442f0e1307d5a761e21a4058c01381cf044cb9",
+      "base_bytes_sha256": "c2dcdf1d43f548ffc12e61264f4f0ceb251b0ea113e2e801ab6bf82ee7e25bd9",
+      "spans": [
+        {
+          "byte_offset": 30542,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0385",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30561,
+          "byte_length": 12,
+          "original": "Lib Navo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0385",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 30576,
+          "byte_length": 8,
+          "original": "Lib Navo",
+          "replacement": "REACH Navo",
+          "finding_id": "SKL04E-0385",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32030,
+          "byte_length": 12,
+          "original": "Lib Navo Pro",
+          "replacement": "REACH Navo Pro",
+          "finding_id": "SKL04E-0385",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 32045,
+          "byte_length": 8,
+          "original": "Lib Navo",
+          "replacement": "REACH Navo",
+          "finding_id": "SKL04E-0385",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/a24-cinematic-aesthetic/SKILL.en.md",
+      "base_blob_sha": "edd9028897d69d39dbed0bf0498f209eb567af1a",
+      "base_bytes_sha256": "8efc8132db9c795710b3dcb1e2371844c227dffbc933c4a380df009c0a89bf3c",
+      "spans": [
+        {
+          "byte_offset": 23740,
+          "byte_length": 9,
+          "original": "lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0386",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/a24-cinematic-aesthetic/SKILL.md",
+      "base_blob_sha": "4da5a2eab0f4fb844221f9e522d7963ace4367c6",
+      "base_bytes_sha256": "eaf08db77eb9192cd24e2376551b1982999c3f061af11c7d56158778e7dc460a",
+      "spans": [
+        {
+          "byte_offset": 17703,
+          "byte_length": 9,
+          "original": "lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0387",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/a24-cinematic-aesthetic/SKILL.zh-Hans.md",
+      "base_blob_sha": "93549a7fd9f1f2f32125bcb33ace889007e9e8ff",
+      "base_bytes_sha256": "35df2da77d33282c02637cd6b60f7641cdd4cb92d0795a730eadde7035adb03c",
+      "spans": [
+        {
+          "byte_offset": 17646,
+          "byte_length": 9,
+          "original": "lib image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0388",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/koreeda-film-aesthetic/SKILL.en.md",
+      "base_blob_sha": "07991a1b2bb08a20befaed2a6ed83ea589b70842",
+      "base_bytes_sha256": "941323c4450a4601a329baaedc4794cb4aae1f7fbae2d5eef60f9c5aec4c66bd",
+      "spans": [
+        {
+          "byte_offset": 16601,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0389",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/koreeda-film-aesthetic/SKILL.md",
+      "base_blob_sha": "9c3144d90255b3b9346de54e9f51d919f5d320cd",
+      "base_bytes_sha256": "820f564482bd497f47d45d2c2583a669aeec2867a34fdde82a51c7e6acb953c8",
+      "spans": [
+        {
+          "byte_offset": 12325,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0390",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/koreeda-film-aesthetic/SKILL.zh-Hans.md",
+      "base_blob_sha": "c17acdb5300c03aebd263977399eb3bd77e3d748",
+      "base_bytes_sha256": "cefee4ff900b1fb9e1470f0fa7f2c6b830357cbb0d945101a335e850bb57c228",
+      "spans": [
+        {
+          "byte_offset": 12248,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0391",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/shunji-iwai-cinematic-aesthetic/SKILL.en.md",
+      "base_blob_sha": "5882db6ab091b0eb0067bb41816a04e0b32bd89d",
+      "base_bytes_sha256": "2373e12f42265df9d526b47d2d3369c08cfd81de372bc8ca5a8e3519a66665ff",
+      "spans": [
+        {
+          "byte_offset": 10642,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0392",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/shunji-iwai-cinematic-aesthetic/SKILL.md",
+      "base_blob_sha": "987a167442c59765c1d274083cc6afc2ed4464df",
+      "base_bytes_sha256": "ac231ad4923d669142245a914ebbffcf39dfa7e7b016d3daf01296d427f413e4",
+      "spans": [
+        {
+          "byte_offset": 7906,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0393",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/shunji-iwai-cinematic-aesthetic/SKILL.zh-Hans.md",
+      "base_blob_sha": "72fa37c30c52d7d58eb03aa81a5fffc040f8f304",
+      "base_bytes_sha256": "af0e1441306b0d5a38adffe52ddd3d619b8bbba8f8164ddd59e6d73ceff101ea",
+      "spans": [
+        {
+          "byte_offset": 7879,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0394",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/taiwan-new-wave-aesthetic/SKILL.en.md",
+      "base_blob_sha": "96bfe4801ba2db59fc59c01f4aa197c7af15b26a",
+      "base_bytes_sha256": "92b6246f5995209806a8b0b13e456e63189c2e5ed1d027eea570e7d8f650b278",
+      "spans": [
+        {
+          "byte_offset": 12352,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0395",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/taiwan-new-wave-aesthetic/SKILL.md",
+      "base_blob_sha": "8ac907ac97b861cc1634a351a3dc1ed5bc2a6ae6",
+      "base_bytes_sha256": "6bb358240a22234c089e147690df2849837620411c9944fe3a57730977365958",
+      "spans": [
+        {
+          "byte_offset": 9085,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0396",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/taiwan-new-wave-aesthetic/SKILL.zh-Hans.md",
+      "base_blob_sha": "ca9b44f52f5b6d7a53b6017f098bc131e1e55846",
+      "base_bytes_sha256": "a250c0cdb2967068652bb882cee41fafa5d2c18d6d71de4272a517620986b7f1",
+      "spans": [
+        {
+          "byte_offset": 9070,
+          "byte_length": 8,
+          "original": "libimage",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0397",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/wes-anderson-aesthetics/SKILL.en.md",
+      "base_blob_sha": "984734e75d67fa171859bc2e958311ee91a4d9e5",
+      "base_bytes_sha256": "baa21cb53d0752a57ab23f152206e96f3612a9b4fff1319448bb973d6781784b",
+      "spans": [
+        {
+          "byte_offset": 2755,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0398",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3358,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0399",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6066,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0400",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8016,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0401",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8096,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0401",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8287,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0402",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 8555,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0403",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9005,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0404",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11108,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0405",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 11272,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0406",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 23100,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0407",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/wes-anderson-aesthetics/SKILL.md",
+      "base_blob_sha": "b919a93acdba70385a821b0fab4dd255cfbc1a12",
+      "base_bytes_sha256": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
+      "spans": [
+        {
+          "byte_offset": 1960,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0408",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2481,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0409",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4387,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0410",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5755,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0411",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5802,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0411",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5911,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0412",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6062,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0413",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6338,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0414",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7858,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0415",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7984,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0416",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 16277,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0417",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/wes-anderson-aesthetics/SKILL.zh-Hans.md",
+      "base_blob_sha": "b3b58e28c2081119b19572d303ab21ae02da08ed",
+      "base_bytes_sha256": "705589c61ece774082069c24c8be6b1baf8f131285059eb39904425bb23f90ac",
+      "spans": [
+        {
+          "byte_offset": 1954,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0418",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2475,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0419",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 4381,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0420",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5740,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0421",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5787,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0421",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 5896,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0422",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6047,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0423",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6323,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0424",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7837,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0425",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 7963,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0426",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 16235,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0427",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/wong-kar-wai-film-aesthetic/SKILL.en.md",
+      "base_blob_sha": "a05de1c2946e134b4abf626fb8410575094aae45",
+      "base_bytes_sha256": "662d1f0eed070e75a80202dcb7397b53997b332d9b6629bdead39648580c3b61",
+      "spans": [
+        {
+          "byte_offset": 3883,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0428",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 3961,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0428",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9891,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0429",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13698,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0430",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13766,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0430",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 13955,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0431",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14187,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0432",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 14692,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0433",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 17967,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0434",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 18189,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0435",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 18406,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0436",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 40641,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0437",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 42793,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0438",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 43167,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0439",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/wong-kar-wai-film-aesthetic/SKILL.md",
+      "base_blob_sha": "20660a6308b8e523e355aecfadd90b65f55bdb50",
+      "base_bytes_sha256": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
+      "spans": [
+        {
+          "byte_offset": 2753,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0440",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2812,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0440",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6864,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0441",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9619,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0442",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9666,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0442",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9771,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0443",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9918,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0444",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10221,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0445",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12640,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0446",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12785,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0447",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12957,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0448",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 28137,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0449",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29608,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0450",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29940,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0451",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    },
+    {
+      "path": "skill/電影美學/wong-kar-wai-film-aesthetic/SKILL.zh-Hans.md",
+      "base_blob_sha": "6efb1dba111ef2cec4c914a64f6c370be349ad54",
+      "base_bytes_sha256": "c7415a89d8a7af1844259d93af59687f2b6638a76aaa0b62d3cf410972fb366f",
+      "spans": [
+        {
+          "byte_offset": 2750,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0452",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 2809,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0452",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 6858,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0453",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9604,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0454",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9651,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0454",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9756,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0455",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 9903,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0456",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 10206,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0457",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12616,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0458",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12761,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0459",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 12933,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0460",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 28080,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0461",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29551,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0462",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        },
+        {
+          "byte_offset": 29883,
+          "byte_length": 9,
+          "original": "Lib Image",
+          "replacement": "REACH Image",
+          "finding_id": "SKL04E-0463",
+          "modification_type": "brand_replacement",
+          "approved_by": "SKL-04E 裁決（Lib→REACH 品牌映射）"
+        }
+      ]
+    }
+  ]
+}

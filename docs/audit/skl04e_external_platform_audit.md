@@ -1,9 +1,16 @@
 # SKL-04E — External Platform & REACH Brand Normalization 稽核報告
 
+> [!NOTE] HISTORICAL（r3 更正，2026-12-05）
+> 本文件為 E1–E4 唯讀稽核階段的歷史快照：463 findings（SKL04E-0001～0463）。
+> r1/r2 期間續號至 0466；r3 重算後正式總數 **467**（SKL04E-0001～0467，
+> 含 3 筆 idol-mv 定位修正與 SKL04E-0467 補列）——以
+> `docs/audit/skl04e_brand_manifest.json` 為準。本文件數字標 HISTORICAL，
+> 不得與正式 manifest 混用。「26 項回歸＋711 項全套件」亦為當時歷史數字。
+
 - **日期**：2026-12-05
 - **分支**：`feat/skl-04e-brand-normalization`（基準 `08bdb6f` = SKL-04 最終交付）
 - **Worktree**：`~/REACH-AI-Video-Studio-SKL04E`
-- **階段**：E1–E6 完成（E5 品牌適配已執行，26 項 SKL-04 回歸 + 711 項全套件 OK）
+- **階段**：E1–E6 完成（E5 品牌適配已執行，26 項 SKL-04 回歸 + 711 項全套件 OK）〔HISTORICAL〕
 - **掃描範圍**：skill/ 全部 297 個 Skill（1,281 個文字檔：SKILL.md、meta.json、references、templates、scripts、assets）
 
 ---

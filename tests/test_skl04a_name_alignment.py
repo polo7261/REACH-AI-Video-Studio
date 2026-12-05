@@ -54,30 +54,15 @@ def _git_show(path: Path, ref: str = SKL04E_BASE_COMMIT) -> str:
     """
     rel = path.relative_to(ROOT).as_posix()
     r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT,
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise AssertionError(f"git show {ref}:{rel} 失敗：{r.stderr.strip()[:200]}")
     return r.stdout
 
 
-# SKL-04E 批准的唯一品牌映射（單向、精確、不重疊，長者优先）。
-# 依裁決：Lib 系列前綴統一改 REACH；不得映射到其他品牌、不得反向。
-SKL04E_BRAND_MAP: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"libimage", re.I), "REACH Image"),
-    (re.compile(r"lib[\s_-]?nano[\s_-]?2|libnano[\s_-]?2", re.I), "REACH Nano2"),
-    (re.compile(r"libnano[\s_]?pro", re.I), "REACH Nano Pro"),
-    (re.compile(r"libnano", re.I), "REACH Nano"),
-    (re.compile(r"lib[\s_-]?navo[\s_]?pro|libnavo[\s_]?pro", re.I), "REACH Navo Pro"),
-    (re.compile(r"lib[\s_-]?navo|libnavo", re.I), "REACH Navo"),
-    (re.compile(r"lib[\s_-]?image", re.I), "REACH Image"),
-]
-
-
-def apply_brand_map(text: str) -> str:
-    """把基準正文套用批准的單向品牌映射（GUARD-02-01：僅此映射可通過）。"""
-    for pat, repl in SKL04E_BRAND_MAP:
-        text = pat.sub(repl, text)
-    return text
+# SKL-04E r3：全文 Regex 守衛已由 Approved Patch Manifest 的 span 重放取代
+# （GUARD-02-01 裁決）。本檔保留 SKL-04A 名稱對齊測試；正文守衛見
+# tests/test_skl04e_patch_guard.py（verify_bytes 以 byte span 精確比對）。
 
 
 class NameAlignmentTest(unittest.TestCase):
@@ -109,7 +94,7 @@ class LegacyNameTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if not MAP_PATH.is_file():
-            raise unittest.SkipTest(f"映射表不存在：{MAP_PATH}")
+            raise AssertionError(f"必要 artifact 缺失（不得 skip，GUARD-02-02）：{MAP_PATH}")
         data = json.loads(MAP_PATH.read_text(encoding="utf-8"))
         cls.rows = [r for r in data["rows"] if r["status"] == "applied"]
         cls.map_data = data
@@ -154,16 +139,23 @@ class LegacyNameTest(unittest.TestCase):
             if actual != r["sha256_after"]:
                 # 現況與快照不同 → 必須是 SKL-04C 的欄位遷移，且正文未變
                 old = subprocess.run(["git", "show", f"{SKL04A_COMMIT}:{r['file']}"],
-                                     cwd=ROOT, capture_output=True, text=True).stdout
+                                     cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
                 if not old:
                     bad.append(f"{r['slug']}: 取不到 SKL-04A（{SKL04A_COMMIT}）版本")
                     continue
                 _, old_body = parse_text(old)
                 _, new_body = parse(path)
                 if old_body != new_body:
-                    # SKL-04E 品牌適配後：套用批准映射比對（同 test_body_unchanged_vs_base）
-                    expected = apply_brand_map(old_body)
-                    if expected != new_body:
+                    # SKL-04E 品牌適配後：以批准 span 重放比對（同 test_body_unchanged_vs_base）
+                    from tests.skl04e_guard_lib import apply_spans, load_patch_manifest
+                    patch = load_patch_manifest()
+                    span_by_path = {f["path"]: f["spans"] for f in patch["files"]}
+                    base_full = old.encode("utf-8")
+                    expected_full = apply_spans(base_full, span_by_path.get(r["file"], []))
+                    expected_norm = expected_full.decode("utf-8").lstrip("\ufeff").replace(
+                        "\r\n", "\n").replace("\r", "\n")
+                    _, expected_body = parse_text(expected_norm)
+                    if expected_body != new_body:
                         bad.append(f"{r['slug']}: 正文在 SKL-04A 後被非品牌適配方式更動")
                 fm, _ = parse(path)
                 meta = fm.get("metadata")
@@ -172,15 +164,16 @@ class LegacyNameTest(unittest.TestCase):
         self.assertEqual(bad, [], "SKL-04A 後的變更只能是欄位遷移，不得動正文或遺失 legacy_name")
 
     def test_body_unchanged_vs_base(self):
-        """fm 閉欄之後的正文 = SKL-04E 基準（08bdb6f）套用批准的品牌映射。
+        """fm 閉欄之後的正文 = SKL-04E 基準（08bdb6f）經批准 span 重放後的結果。
 
-        GUARD-02-01/02：
-        - 覆蓋全庫 297 個 SKILL.md（不只名稱映射表的 28 筆）。
-        - 單向精確映射：Base 套用 SKL04E_BRAND_MAP 後必須與現況逐字元相等；
-          錯誤映射（如 Lib Image→REACH Nano2）、反向映射、參數變更、
-          內容刪除全部不通過。
+        GUARD-02-01/02（r3）：守衛機制改為 Approved Patch Manifest 的
+        byte-span 重放（tests/skl04e_guard_lib.py），不再使用全文 Regex。
+        - 覆蓋全庫 297 個 SKILL.md。
         - git 讀取失敗 → 測試失敗（_git_show 抛 AssertionError）。
         """
+        from tests.skl04e_guard_lib import load_patch_manifest
+        patch = load_patch_manifest()
+        span_by_path = {f["path"]: f["spans"] for f in patch["files"]}
         bad = []
         for path in sorted(SKILL_ROOT.glob("*/*/SKILL.md")):
             rel = path.relative_to(ROOT).as_posix()
@@ -189,9 +182,19 @@ class LegacyNameTest(unittest.TestCase):
             m = FM_RE.match(base_norm)
             base_body = base_norm[m.end():] if m else base_norm
             _, new_body = parse(path)
-            expected = apply_brand_map(base_body)
-            if expected != new_body:
-                exp_lines = expected.splitlines()
+            spans = span_by_path.get(rel, [])
+            # 全文座標 → 正文座標：base_body 從全文 offset（fm 長度）開始。
+            # span 的 byte_offset 是全文座標；改以全文 bytes 重放後再取正文，
+            # 避免座標換算錯誤。
+            base_full = _git_show(path).encode("utf-8")
+            from tests.skl04e_guard_lib import apply_spans
+            expected_full = apply_spans(base_full, spans)
+            expected_norm = expected_full.decode("utf-8").lstrip("\ufeff").replace(
+                "\r\n", "\n").replace("\r", "\n")
+            em = FM_RE.match(expected_norm)
+            expected_body = expected_norm[em.end():] if em else expected_norm
+            if expected_body != new_body:
+                exp_lines = expected_body.splitlines()
                 new_lines = new_body.splitlines()
                 if len(exp_lines) == len(new_lines):
                     diffs = [f"  L{i+1}\n   期望: {e[:110]}\n   實况: {a[:110]}"
@@ -215,86 +218,12 @@ def parse_text(text: str):
     return (data if isinstance(data, dict) else None), norm[m.end():]
 
 
-class BrandMapGuardTest(unittest.TestCase):
-    """GUARD-02-01 拒絕案例：守衛必須能拒絕錯誤的映射與其他改動。
-
-    這些案例驗證 apply_brand_map 的單向精確性——若守衛被放寬成
-    「品牌詞折叠後比對」，以下錯誤都會被誤判為合法。
-    """
-
-    def test_wrong_target_rejected(self):
-        """Lib Image → REACH Nano2 之類的錯誤映射必須不成立。"""
-        base = "用 `Lib Image` 生成。"
-        wrong = base.replace("Lib Image", "REACH Nano2")
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把 Lib Image→REACH Nano2 視為合法")
-
-    def test_cross_brand_rejected(self):
-        """Lib navo pro → REACH Image 必須不成立。"""
-        base = "由 Lib navo pro 建卡。"
-        wrong = base.replace("Lib navo pro", "REACH Image")
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把 navo pro→REACH Image 視為合法")
-
-    def test_provenance_renamed_rejected(self):
-        """LibTV → REACH Image 必須不成立（provenance 不得改寫）。"""
-        base = "【Libtv系统教程】剧本到成片全流程"
-        wrong = base.replace("Libtv", "REACH")
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把 LibTV→REACH 視為合法")
-
-    def test_param_change_rejected(self):
-        """模型參數變更（--model 值替換成另一品牌）必須不成立。"""
-        base = "--model Lib Image --quality high"
-        wrong = base.replace("--model Lib Image", "--model REACH Nano2")
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把參數值跨品牌替換視為合法")
-
-    def test_content_deletion_rejected(self):
-        """內容刪除必須不成立（映射只替換、不刪行）。"""
-        base = "第一行\n刪我\n第三行"
-        wrong = "第一行\n第三行"
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把刪行視為合法")
-
-    def test_no_space_variant_rejected(self):
-        """`REACHImage`（漏空格）不是批准映射的輸出。"""
-        base = "透過 LibImage 生成"
-        wrong = base.replace("LibImage", "REACHImage")
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把 REACHImage（無空格）視為合法")
-
-    def test_approved_mapping_accepted(self):
-        """批准的映射輸出必須與守衛預期完全一致（正向案例）。"""
-        cases = {
-            "Lib Image": "REACH Image",
-            "LibImage": "REACH Image",
-            "libimage": "REACH Image",
-            "Lib navo pro": "REACH Navo Pro",
-            "LibNavo Pro": "REACH Navo Pro",
-            "Lib navo": "REACH Navo",
-            "Lib nano2": "REACH Nano2",
-            "LibNano 2": "REACH Nano2",
-            "LibNano": "REACH Nano",
-        }
-        for old, new in cases.items():
-            self.assertEqual(apply_brand_map(f"用{old}生成"), f"用{new}生成",
-                             f"{old} → {new} 必須是守衛接受的唯一映射")
-
-    def test_reverse_mapping_rejected(self):
-        """反向（REACH → Lib）必須不成立。"""
-        base = "用 REACH Image 生成。"
-        wrong = base.replace("REACH Image", "Lib Image")
-        self.assertNotEqual(apply_brand_map(base), wrong,
-                            "守衛不得把反向映射視為合法")
-
-
 class MetaJsonUntouchedTest(unittest.TestCase):
     """本輪不得修改任何既有 meta.json。"""
 
     def test_no_meta_json_in_diff(self):
         r = subprocess.run(["git", "diff", "--name-only", "HEAD"], cwd=ROOT,
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
         changed = [f for f in r.stdout.split() if f.endswith("meta.json")]
         self.assertEqual(changed, [], "既有 meta.json 不得變更")
 
