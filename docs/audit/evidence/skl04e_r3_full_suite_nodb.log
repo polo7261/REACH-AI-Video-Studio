@@ -1,0 +1,26 @@
+=========== SKL-04E r3 隔離執行器 ===========
+▶ 執行開始   : 2026-12-05T14:17:02+0800
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E
+▶ candidate  : git 8e46d4cef5a47203c25f2866e85a2d92113f3bdf（tree 37975044582c67613b76c062feed3872a39951a6，clean）
+▶ 執行器     : tools/skl04_test_env.sh（sha256 4bcf23e79c97761326444e361c3fb965aadc9a1d1e7632a2ba80c225759cf69d）
+▶ 指令       : pytest tests/ -q
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-data-mUt77i7E
+▶ DB 模式    : 無 DB（連線變數不繼承）
+▶ 憑證隔離   : 探針通過（24 個憑證名皆未進入子程序）
+▶ 執行       : pytest tests/ -q
+=============================================
+.....................................sssssssssss........................ [  9%]
+........................................................................ [ 19%]
+........................ssssssssssssssssssssssssssssssssssssssssssssssss [ 28%]
+sssssssss..........ss................................................... [ 38%]
+.........................sss.................................sssssssssss [ 48%]
+sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss..... [ 57%]
+...............ss....................sssssssss....sssss.ssssss.....s [ 66%]
+ssssssssssssss.................................ssssss................... [ 76%]
+........................................................................ [ 85%]
+..............................................ssss........ssssssssssssss [ 95%]
+ssssssssss.......................                                        [100%]
+527 passed, 222 skipped, 4 subtests passed in 376.00s (0:06:16)
+▶ 測試結束   : 2026-12-05T14:23:19+0800（exit code 0）
+▶ cleanup    : 完成（rc=0）
+NODB_EXIT=0
