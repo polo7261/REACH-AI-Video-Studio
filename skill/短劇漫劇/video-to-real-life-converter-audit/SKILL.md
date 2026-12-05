@@ -1,6 +1,8 @@
 ---
-name: video-to-real-life-converter-0bfcda928d704e8da3d20977029a31b8-audit-reg
+name: video-to-real-life-converter-audit
 description: "轉繪真人、3D、二次元、海外均可，操作簡單，易上手，上傳影片"
+metadata:
+  legacy_name: "video-to-real-life-converter-0bfcda928d704e8da3d20977029a31b8-audit-reg"
 ---
 
 # 審回3D影片4

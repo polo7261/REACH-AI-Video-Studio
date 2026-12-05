@@ -1,8 +1,10 @@
 ---
-name: photorealistic-modular-furniture-generator
+name: industrial-furniture-designer
 description: 生成超寫實（Photorealistic）多元材料組合傢俱的圖像提示詞。涵蓋鋁合金型材、木質、管狀編織軟包、玻璃與亞克力等材質的模組化傢俱。包含文生圖、造型元素擴展、線稿自動渲染三大工作流功能。
 version: 1.0.0
 product: 工業設計專版
+metadata:
+  legacy_name: "photorealistic-modular-furniture-generator"
 ---
 
 # SKILL：超寫實模組化與多元材質傢俱設計生成器

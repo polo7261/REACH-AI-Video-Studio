@@ -1,9 +1,11 @@
 ---
-name: 對標封面生成器
+name: viral-cover-replicator
 description: 上傳一張對標參考封面和一張自己的素材圖，自動拆解參考封面的版式、配色、字型層級、光影、構圖與視覺節奏，並生成一張風格相似但不直接複製的全新封面。
 version: 1.0
 language: zh-CN
 recommended_model: 支援圖像理解與圖像生成的多模態模型
+metadata:
+  legacy_name: "對標封面生成器"
 ---
 
 # 對標封面生成器 Skill

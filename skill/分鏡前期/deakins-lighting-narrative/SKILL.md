@@ -1,6 +1,8 @@
 ---
-name: deakins-motivated-light
+name: deakins-lighting-narrative
 description: "Design reproducible cinematography plans from story intention using motivated light, restrained camera movement, controlled exposure, and spatial continuity. Use for scene breakdowns, shot design, lighting plans, AI image or video prompts, and reviews that need naturalistic narrative photography rather than a generic visual style."
+metadata:
+  legacy_name: "deakins-motivated-light"
 ---
 
 # 狄金斯光影方法

@@ -1,9 +1,11 @@
 ---
-name: 口播文案生成器
+name: talking-head-script-writer
 namespace: reach-industry
 title: "短影片口播文案生成器"
 description: "輸入主題+平臺+時長，輸出完整口播文案"
 version: 1.0
+metadata:
+  legacy_name: "口播文案生成器"
 ---
 # 短影片口播文案生成器
 ## Skill 定位

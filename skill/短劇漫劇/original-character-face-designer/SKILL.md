@@ -1,6 +1,8 @@
 ---
-name: original-character-face
+name: original-character-face-designer
 description: 為原創 AI 人物設計臉型、面部比例和辨識特徵，建立可複用的角色身份卡，並按目標生圖工具產出定妝照或角色修改提示詞。適用於原創角色捏臉、虛擬人、短劇和漫劇人物開發，以及同一原創角色的換裝、換景和出圖覆盤。
+metadata:
+  legacy_name: "original-character-face"
 ---
 
 # 原創 AI 角色捏臉

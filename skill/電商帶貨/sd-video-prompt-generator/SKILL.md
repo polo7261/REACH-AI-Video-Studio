@@ -1,6 +1,8 @@
 ---
-name: write-seedance-2-5-prompts
+name: sd-video-prompt-generator
 description: 為Seedance 2.5 把簡短創意、劇本、參考圖/影片/音訊、分鏡或已有影片，轉成可直接複製使用的專業影片提示詞與生成方案。用於文生影片、首幀/首尾幀、全能參考、30 秒影片、30–180 秒超長影片、影片延長、時間戳控制、智慧/高階/影片編輯、創意遷移、音色與多人參考、綠幕、粗/細白模、無縫轉場和多宮格分鏡。使用者說“Seedance2.5”“Seedance 2.5”“即夢2.5”“即夢 Seedance 2.5”，或在影片創作要求中把“2.5”作為模型簡稱時使用；即使只在要求開頭寫“2.5”，也按本技能處理。
+metadata:
+  legacy_name: "write-seedance-2-5-prompts"
 ---
 
 # 編寫 Seedance 2.5 影片提示詞

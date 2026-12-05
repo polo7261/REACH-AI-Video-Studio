@@ -1,9 +1,10 @@
 ---
-name: image-prompt-reverse-standalone
+name: image-prompt-reverse
 description: Use when a user uploads one reference image and asks to reverse-engineer, deconstruct, reproduce, or extract an AI image prompt from it.
 metadata:
   display-name: 圖片提示詞反推-玄黃-Single V1.0
   short-description: 單圖視覺拆解與中文提示詞反推
+  legacy_name: "image-prompt-reverse-standalone"
 ---
 
 # 圖片提示詞反推-玄黃-Single V1.0

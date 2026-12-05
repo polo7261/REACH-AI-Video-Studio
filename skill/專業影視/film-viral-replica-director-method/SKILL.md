@@ -1,6 +1,8 @@
 ---
-name: cinematic-viral-remake-agent
+name: film-viral-replica-director-method
 description: 將影視片爆款拆成敘事、視聽與調度規則，重寫為原創導演級短片並接入 Generic Agent。
+metadata:
+  legacy_name: "cinematic-viral-remake-agent"
 ---
 
 # 影視片爆款復刻｜頂級導演方法論與Agent成片
