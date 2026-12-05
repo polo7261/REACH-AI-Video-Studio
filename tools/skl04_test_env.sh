@@ -37,6 +37,13 @@ if [[ "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
 fi
 export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
+# r7（F3）：trap 必須在啟動段之前設妥——SIGINT／SIGTERM 在啟動早期到達時
+# （沙箱內啟動較慢，測試端 sleep 3 後 killpg 可能早於舊位置）不得被吞。
+CHILD_PID=""
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E" "REACH-AI-Video-Studio-SKL04E-R4" "REACH-AI-Video-Studio-SKL04E-R6" "REACH-AI-Video-Studio-SKL04E-R7")
 PG_IMAGE="postgres:17-alpine"
 
@@ -326,7 +333,7 @@ cleanup() {
     wait "$CHILD_PID" 2>/dev/null
   fi
   # N3（r6）：測後 Freeze——驗證 Candidate 在整輪測試期間未被竄改
-  if [[ -n "$EXPECT_COMMIT" && -n "$EXPECT_TREE" ]]; then
+  if [[ -n "${EXPECT_COMMIT:-}" && -n "${EXPECT_TREE:-}" ]]; then
     _post_sha="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
     # r7（F3）：並行執行器實例（N8 雙 Run）可能同時觸發 git 操作——write-tree
     # 偶發失敗（unknown）造成 freeze 誤報——有限重試後仍失敗才判定
@@ -350,7 +357,7 @@ cleanup() {
       echo "▶ 測後 freeze : PASS（commit/tree 與測前一致，無載入面 untracked）"
     fi
   fi
-  if [[ -n "$PG_CID" ]]; then
+  if [[ -n "${PG_CID:-}" ]]; then
     # N8：以精確 Container ID 清理，不掃描名稱前綴；找不到 → 明確報錯
     # Docker Desktop 偶發瞬斷（rm 失敗但容器仍在）——有限重試 3 次
     _rm_ok=0
@@ -367,7 +374,7 @@ cleanup() {
   # N1（r6）：清理前再次驗證資源身分——inode／建立時戳必須與本輪記錄完全相符；
   # 無法證明所有權 → 拒絕刪除並給診斷（絕不 rm -rf 他人資源）
   _still_ours_dir=1
-  if [[ -n "$DATA_DIR" && -e "$DATA_DIR" ]]; then
+  if [[ -n "${DATA_DIR:-}" && -e "$DATA_DIR" ]]; then
     _now_ino="$(stat -f '%i' "$DATA_DIR" 2>/dev/null || echo "?")"
     _now_birth="$(stat -f '%B' "$DATA_DIR" 2>/dev/null || echo "?")"
     if [[ "$_now_ino" != "$_data_ino" || "$_now_birth" != "$_data_birth" ]]; then
@@ -376,7 +383,7 @@ cleanup() {
     fi
   fi
   _still_ours_err=1
-  if [[ -n "$CHILD_ERRLOG" && -e "$CHILD_ERRLOG" ]]; then
+  if [[ -n "${CHILD_ERRLOG:-}" && -e "$CHILD_ERRLOG" ]]; then
     _eino="$(stat -f '%i' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
     _ebirth="$(stat -f '%B' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
     if [[ "$_eino" != "$_err_ino" || "$_ebirth" != "$_err_birth" ]]; then
@@ -387,21 +394,18 @@ cleanup() {
   if [[ $_still_ours_dir -eq 1 && $_still_ours_err -eq 1 ]]; then
     # F2（r7）：DATA_DIR 與 CHILD_ERRLOG 皆位於本輪 PRIVROOT 內且身分相符——
     # 以 PRIVROOT 為單位一次清理（涵蓋隔離 HOME／探針暫存等）；任一失敗 → 錯誤碼不吞
-    if ! rm -rf "$PRIVROOT" 2>/dev/null; then
+    if ! rm -rf "${PRIVROOT:-/nonexistent}" 2>/dev/null; then
       echo "❌ cleanup 失敗：無法移除私有暫存根 $PRIVROOT" >&2
       [[ "$rc" -eq 0 ]] && rc=1
     fi
   else
-    echo "⚠️ cleanup 保留：無法證明所有權的資源未刪除（請人工確認）: PRIVROOT=$PRIVROOT" >&2
+    echo "⚠️ cleanup 保留：無法證明所有權的資源未刪除（請人工確認）: PRIVROOT=${PRIVROOT:-?}" >&2
     [[ "$rc" -eq 0 ]] && rc=1
   fi
   echo "▶ cleanup    : 完成（rc=${rc}）"
   exit "$rc"
 }
 CHILD_PID=""
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
 
 echo "=========== SKL-04E r4 隔離執行器 ==========="
 echo "▶ 執行開始   : $START_TS"
