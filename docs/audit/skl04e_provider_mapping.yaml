@@ -1,0 +1,92 @@
+# SKL-04E — 候選能力映射（Provider Mapping）
+# 狀態：E3 草案，未經人工批准，不得直接執行 E5。
+# 原則：
+#   1. Lib Image → REACH Image（裁決已批准）。
+#   2. Lib navo / Lib nano2 未確認參數相容性前不得硬映射。
+#   3. 不得虛構 Provider／API／功能。
+# 證據基準：docs/audit/skl04e_brand_manifest.json
+
+candidates:
+  - external_name: "Lib Image"
+    variants: ["LibImage", "libimage", "Lib image", "Lib Image（不區分大小寫/空格）"]
+    platform: "LivTV（哩布哩布）"
+    classification: EXTERNAL_BRANDING
+    reach_mapping: "REACH Image"
+    reach_provider: "seedream-5.0-pro（libtv provider，reach_video/config.py:148-160）"
+    alternatives:
+      - "doubao-seedream-5.5（volcano，status: ok）"
+      - "image-01（minimax，status: ok）"
+    implemented: true
+    risk: "低——純名稱替換；Seedream 5.0 Pro 為 LibTV MCP 會員模型，未實測"
+    affected_files: 70
+    affected_lines: 330
+    action: "E5 全域改為 REACH Image；首次出現處保留括註（原 Lib Image）"
+
+  - external_name: "Lib navo pro"
+    variants: ["Lib navo", "LibNano", "Lib nano2", "Lib Nano2"]
+    platform: "LivTV（哩布哩布）"
+    classification: UNSUPPORTED_CAPABILITY
+    reach_mapping: null
+    candidates_considered:
+      - model: "seedream-5.0-pro"
+        why_not: "能力未確認：navo pro 主打身份卡/多參考合成，Seedream 5.0 Pro 未驗證同能力"
+    implemented: false
+    risk: "高——character-consistency-assets 整個工作流（Mode 0-4）建立在 navo pro 的能力上"
+    affected_files: 5
+    affected_lines: 40
+    action: "標記 UNSUPPORTED_CAPABILITY；或人工批准映射後於 SKL-05 實作"
+
+  - external_name: "悠船 v7"
+    variants: ["悠船"]
+    platform: "悠船（外部平台）"
+    classification: EXTERNAL_BRANDING
+    reach_mapping: null
+    implemented: false
+    risk: "中——fashion-visual-mv-creator 的場景藝術圖第三候選"
+    affected_files: 3
+    affected_lines: 11
+    action: "標記 UNSUPPORTED_CAPABILITY，保留名稱作知識引用"
+
+  - external_name: "Style Image V8.2"
+    variants: ["Style Image"]
+    platform: "疑為 Midjourney sref 的平台化別名（V8.2 與 Midjourney 版本號一致）"
+    classification: OBFUSCATED_REFERENCE
+    reach_mapping: null
+    implemented: false
+    risk: "低——僅 character-consistency-assets 1 檔 8 行；內文已自帶『節點未顯示該精確名稱時立即停止』防呆"
+    affected_files: 1
+    affected_lines: 8
+    action: "NEEDS_REVIEW：建議 E5 時與 Midjourney 合併表述或標 UNSUPPORTED_CAPABILITY"
+
+  - external_name: "LibTV（哩布哩布）"
+    variants: ["Libtv", "LibTV"]
+    platform: "LivTV"
+    classification: PROVENANCE
+    reach_mapping: "libtv provider（已註冊，reach_video/config.py:148）"
+    implemented: true
+    risk: "無——chaoge-storyboard/meta.json source 欄位屬歷史證據，依 Section 4 保留"
+    affected_files: 1
+    affected_lines: 1
+    action: "不動（PROVENANCE 保護）"
+
+  - external_name: "Remotion"
+    variants: ["remotion"]
+    platform: "Remotion（開源 React 影片框架）"
+    classification: EXTERNAL_RUNTIME_DEPENDENCY
+    reach_mapping: "assets 已隨 skill 附帶（short-drama-edit/assets/remotion/）"
+    implemented: true
+    risk: "無——資產內建，僅名稱引用；屬正當技術引用"
+    affected_files: 6
+    affected_lines: 60
+    action: "不動（知識引用）"
+
+  - external_name: "img.shields.io"
+    variants: []
+    platform: "GitHub badge 服務"
+    classification: EXTERNAL_BRANDING
+    reach_mapping: null
+    implemented: false
+    risk: "無——README 裝飾性 badge，不影響執行"
+    affected_files: 5
+    affected_lines: 13
+    action: "E5 可選：移除 badge（低優先）"
