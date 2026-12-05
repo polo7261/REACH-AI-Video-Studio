@@ -145,8 +145,17 @@ class SkillReadAdaptedTest(unittest.TestCase):
                 pass
             # 直接以 service 函式層驗證（不啟 server）：config 與 skills 清單
             from reach_video.config import public_config
-            cfg = public_config()
+            # N2（r6）：public_config 冷啟會探測正式 LAN ComfyUI——必須在 in-process
+            # 守衛下呼叫並斷言 attempt 被擋（OS 級由執行器 seatbelt 覆蓋，此為第二層證據）。
+            from reach_video import comfyui
+            comfyui._INSTALLED.clear()  # 清快取：前序測試可能已填充（ttl 60s），確保本例真實嘗試
+            from tests.test_skl04e_network_guard import NetGuard
+            with NetGuard() as g:
+                cfg = public_config()
             self.assertIn("providers", cfg)
+            lan_attempts = [(h, p) for h, p in g.blocked if not h.startswith("127.")]
+            self.assertTrue(lan_attempts,
+                            f"public_config 冷啟應嘗試 ComfyUI LAN 並被守衛阻擋（blocked={g.blocked}）")
             with appmod.app.test_request_context("/"):
                 from flask import g
                 g.user = admin
@@ -365,23 +374,48 @@ class N6RealChatRouteTest(unittest.TestCase):
         return self.client.post(f"/api/projects/{pid}/director/{conv_id}/chat",
                                 json=body, headers=self.H)
 
+    def _expected_block(self, slug):
+        """以業務函式 _skill_prompt 重建 expected 區塊（未受限 → 不含 NO_REVEAL）。"""
+        with self.appmod.app.test_request_context("/"):
+            return self.appmod._skill_prompt(slug)
+
+    def _assert_full_skill_block(self, sys_msg, slug, expected_override=None):
+        """N6（r6）：嚴格全文比對——注入的 Skill 區塊必須與完整正文逐字相符。
+
+        r5 指控：舊斷言只比前 500／尾 200 字，控制探針（9,880 字正文縮成
+        732 字假 Prompt）能通過。此 helper 比對**完整區塊**（header＋全文）。
+        """
+        expected = expected_override if expected_override is not None else self._expected_block(slug)
+        self.assertTrue(expected, "Skill prompt 不得為空")
+        self.assertIn(expected, sys_msg,
+                      f"注入的 Skill 區塊與完整正文不符（截斷或中段缺失；"
+                      f"expected {len(expected)} 字，sys_msg {len(sys_msg)} 字）")
+
     def test_skill_injected_via_real_route_full_body(self):
-        """實際 chat 流程：slug → _skill_dirs 選擇 → 完整正文（含最後一行）＋REACH 品牌進 system prompt。"""
+        """實際 chat 流程：slug → _skill_dirs 選擇 → 完整正文（全文逐字）＋REACH 品牌進 system prompt。"""
         pid = self._project("N6全正文")["id"]
         conv = self._director(pid)
         r = self._chat(pid, conv["id"], text="寫一個偶像MV故事", skill=ADAPTED_SLUG)
         self.assertEqual(r.status_code, 200, r.get_json())
         sys_msg = self.captured[0]["messages"][0]["content"]
-        body = (ROOT / "skill" / "MV音樂" / ADAPTED_SLUG / "SKILL.md").read_text(encoding="utf-8")
-        import re as _re
-        m = _re.match(r"^---\n(.*?)\n---\n\n", body, _re.S)
-        pure = body[m.end():] if m else body
-        # N6：不是只驗前 500 字——正文「最後一段」也必須在 prompt 內
-        tail = pure.strip()[-200:]
-        self.assertIn(tail, sys_msg, "正文尾段未進 prompt——可能只注入了截斷內容")
+        # N6（r6）：全文逐字比對（不再只驗尾段）
+        self._assert_full_skill_block(sys_msg, ADAPTED_SLUG)
         self.assertIn("REACH", sys_msg, "品牌適配內容未進 prompt")
         self.assertNotRegex(sys_msg, r"Lib[\s_-]?[Ii]mage|LibNavo|LibNano")
         self.assertIn(ADAPTED_SLUG, sys_msg)
+
+    def test_middle_truncated_prompt_rejected(self):
+        """N6（r6）負向控制：保留前 500／尾 200／slug／REACH 但刪中段的假 Prompt，
+        比對函式必須拒絕（r5 的控制探針情境）。"""
+        expected = self._expected_block(ADAPTED_SLUG)
+        self.assertGreater(len(expected), 1000, "測前假設：Skill 正文足夠長（否則中段砍除無意義）")
+        # 保留前段（含 slug header）、REACH 品牌所在行、尾段；刪除其餘中段
+        reach_line = next(l for l in expected.splitlines() if "REACH" in l)
+        trimmed = expected[:500] + "\n" + reach_line + "\n" + expected[-200:]
+        self.assertIn(ADAPTED_SLUG, trimmed, "控制探針須保留 slug")
+        self.assertIn("REACH", trimmed, "控制探針須保留品牌字樣")
+        with self.assertRaises(AssertionError):
+            self._assert_full_skill_block(trimmed, ADAPTED_SLUG, expected_override=expected)
 
     def test_no_skill_selected_not_injected(self):
         """未選 Skill：真實流程不得注入任何 Skill 正文。"""

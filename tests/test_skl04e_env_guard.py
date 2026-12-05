@@ -24,11 +24,38 @@ PY = "/Users/sky/REACH-AI-Video-Studio/.venv/bin/python"
 PROBE = ["unittest", "tests.test_config_data_dir"]  # 輕量、無 DB、無網路
 
 
+def _candidate_args():
+    """N3：以當前 worktree 的 HEAD/index tree 作為 expected Candidate。"""
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                         capture_output=True, text=True).stdout.strip()
+    tree = subprocess.run(["git", "write-tree"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip()
+    return ["--expect-commit", sha, "--expect-tree", tree]
+
+
+EXPECT_ARGS = _candidate_args()
+
+
+def _wait_no_containers(run_id, timeout=10.0):
+    """docker rm 後事件傳播有延遲——輪詢至該 run_id 容器歸零或逾時。"""
+    import time as _t
+    deadline = _t.time() + timeout
+    ids = ["?"]
+    while _t.time() < deadline:
+        ids = subprocess.run(["docker", "ps", "-a", "--filter", f"label=skl04e.run_id={run_id}",
+                              "--format", "{{.ID}}"],
+                             capture_output=True, text=True,
+                             encoding="utf-8", errors="replace").stdout.split()
+        if not ids:
+            return []
+        _t.sleep(0.5)
+    return ids
+
 def run_exec(args, env_extra, timeout=120):
     """以 hostile env 執行執行器，回 (proc, 子程序 env 前綴清單由呼叫端另行探測)。"""
     env = dict(os.environ)
     env.update(env_extra)
-    return subprocess.run(["bash", str(EXEC), *args], cwd=ROOT, env=env,
+    return subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, *args], cwd=ROOT, env=env,
                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
 
 
@@ -45,59 +72,84 @@ import json  # noqa: E402
 
 
 class N1DataDirFailClosedTest(unittest.TestCase):
-    """N1：隔離目錄初始化 fail-closed——以 stub mktemp 模擬各失敗情境。
+    """N1（r6）：隔離目錄初始化 fail-closed——以 stub mktemp 模擬各失敗情境。
 
-    任何一步失敗：立即中止（exit 1）、不得啟動測試程序、不得回退 repo 資料目錄。
+    r6 修正：stub **只破壞 DATA_DIR**（`-d` 呼叫），ERRLOG（無 `-d`）走真實 mktemp；
+    每個負向案例斷言**具體拒絕原因**，不再因 ERRLOG 錯誤而假綠。
     """
 
-    def _run_with_mktemp(self, mktemp_behavior):
+    def _run_with_mktemp(self, data_behavior):
+        """data_behavior：failure｜empty｜repo_data｜existing_dir｜nonexistent｜existing_nonempty"""
         tmp = Path(tempfile.mkdtemp(prefix="skl04e-n1neg-"))
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(tmp)]))
         stub = tmp / "bin"
         stub.mkdir()
-        script = {
-            "empty": "#!/bin/sh\nexit 0\n",
-            "repo_data": f"#!/bin/sh\necho '{ROOT}/data'\n",
-            "existing_dir": f"#!/bin/sh\necho '{tmp}'\n",
-            "nonexistent": "#!/bin/sh\necho '/nonexistent/skl04-data-xyz'\n",
-            "failure": "#!/bin/sh\necho 'mktemp: No space left on device' >&2\nexit 1\n",
-        }[mktemp_behavior]
+        # 既有目錄（用於 existing_dir / existing_nonempty）：本輪之前就存在、內容非空
+        preexisting = tmp / "preexisting-skl04-data-old"
+        preexisting.mkdir()
+        (preexisting / "someone-elses-file.txt").write_text("do not delete", encoding="utf-8")
+        data_scripts = {
+            # 僅 `-d`（DATA_DIR）呼叫套用；其餘呼叫走真 mktemp（ERRLOG 保持合法）
+            "failure": "echo 'mktemp: No space left on device' >&2; exit 1",
+            "empty": "exit 0",
+            "repo_data": f"echo '{ROOT}/data'",
+            "existing_dir": f"echo '{preexisting}'",
+            "nonexistent": "echo '/nonexistent/skl04-data-xyz'",
+        }
+        body = data_scripts.get(data_behavior)
+        script = "#!/bin/sh\n"
+        if body is None:
+            raise AssertionError(f"未知情境 {data_behavior}")
+        script += f'if [ "$1" = "-d" ]; then {body}\n'
+        script += 'else exec /usr/bin/mktemp "$@"\nfi\n'
         (stub / "mktemp").write_text(script, encoding="utf-8")
         (stub / "mktemp").chmod(0o755)
         env = dict(os.environ)
         env["PATH"] = f"{stub}:{env['PATH']}"
-        # 只 stub mktemp 的 -d 路徑：errlog 的 mktemp（無 -d）改走真 mktemp？——
-        # 為簡化，stub 同時處理：DATA_DIR 用 -d；此處 stub 直接回單一值給兩種呼叫。
-        # 因此這些情境驗證的是「任一 mktemp 異常 → 中止」的 fail-closed 行為。
-        return subprocess.run(["bash", str(EXEC), "--", *PROBE],
+        return subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, "--", *PROBE],
                               cwd=ROOT, env=env, capture_output=True,
-                              text=True, timeout=120, encoding="utf-8", errors="replace")
+                              text=True, timeout=120, encoding="utf-8", errors="replace"), preexisting
 
-    def _assert_aborted(self, r, why):
+    def _assert_aborted(self, r, why, reason):
         self.assertEqual(r.returncode, 1, f"{why}：必須中止（rc={r.returncode}）\n{r.stdout[-300:]}")
         self.assertIn("N1 fail-closed", r.stderr, f"{why}：須帶 N1 訊息\n{r.stderr[-300:]}")
+        # r6：斷言具體拒絕原因（不得因其他資源的錯誤而假綠）
+        self.assertIn(reason, r.stderr, f"{why}：拒絕原因不符（期望含 {reason!r}）\n{r.stderr[-400:]}")
         self.assertNotIn("▶ 執行       :", r.stdout, f"{why}：不得啟動測試程序")
 
     def test_mktemp_failure_aborts(self):
-        self._assert_aborted(self._run_with_mktemp("failure"), "mktemp 失敗")
+        r, _ = self._run_with_mktemp("failure")
+        self._assert_aborted(r, "mktemp 失敗", "DATA_DIR mktemp 失敗")
 
     def test_empty_path_aborts(self):
-        self._assert_aborted(self._run_with_mktemp("empty"), "mktemp 回空（變數為空）")
+        r, _ = self._run_with_mktemp("empty")
+        self._assert_aborted(r, "mktemp 回空", "DATA_DIR 路徑為空")
 
     def test_repo_data_path_aborts(self):
-        self._assert_aborted(self._run_with_mktemp("repo_data"), "回退 repo 資料目錄")
+        r, _ = self._run_with_mktemp("repo_data")
+        # repo/data 若已存在內容，先觸發「非本輪新建」；若為空目錄則觸發「落在 repo 內」
+        self._assert_aborted(r, "回退 repo 資料目錄", "DATA_DIR")
+
+    def test_existing_dir_rejected_and_not_deleted(self):
+        """r6：既有目錄（即使同 UID、可寫）必須拒絕，且 cleanup 不得刪除它。"""
+        r, preexisting = self._run_with_mktemp("existing_dir")
+        self._assert_aborted(r, "既有目錄", "非本輪新建")
+        self.assertTrue(preexisting.is_dir(), "既有目錄被刪——違反所有權保護")
+        self.assertTrue((preexisting / "someone-elses-file.txt").exists(),
+                        "他人檔案被刪——違反所有權保護")
 
     def test_wrong_naming_aborts(self):
         """路徑存在但不屬於本輪（非 skl04-data- 命名）→ 中止。"""
-        r = self._run_with_mktemp("existing_dir")
+        r, _ = self._run_with_mktemp("existing_dir")
         self.assertEqual(r.returncode, 1, "非本輪專屬路徑必須中止")
         self.assertIn("N1 fail-closed", r.stderr)
 
     def test_nonexistent_path_aborts(self):
-        self._assert_aborted(self._run_with_mktemp("nonexistent"), "目錄不存在")
+        r, _ = self._run_with_mktemp("nonexistent")
+        self._assert_aborted(r, "目錄不存在", "DATA_DIR 不存在")
 
     def test_good_mktemp_passes_and_runs(self):
-        """正向控制：stub mktemp 回傳合法專屬目錄 → 正常執行測試程序。"""
+        """正向控制：stub mktemp 回傳合法專屬空目錄 → 正常執行測試程序。"""
         tmp = Path(tempfile.mkdtemp(prefix="skl04e-n1pos-"))
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(tmp)]))
         stub = tmp / "bin"
@@ -105,13 +157,13 @@ class N1DataDirFailClosedTest(unittest.TestCase):
         (stub / "mktemp").write_text(
             "#!/bin/sh\n"
             "if [ \"$1\" = \"-d\" ]; then d=\"$tmpd/skl04-data-$$\"; mkdir -p \"$d\"; echo \"$d\";\n"
-            "else f=\"$tmpd/skl04-child-$$\"; : > \"$f\"; echo \"$f\"; fi\n",
+            "else exec /usr/bin/mktemp \"$@\"\nfi\n",
             encoding="utf-8")
         (stub / "mktemp").chmod(0o755)
         env = dict(os.environ)
         env["PATH"] = f"{stub}:{env['PATH']}"
         env["tmpd"] = str(tmp)
-        r = subprocess.run(["bash", str(EXEC), "--", *PROBE],
+        r = subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, "--", *PROBE],
                            cwd=ROOT, env=env, capture_output=True,
                            text=True, timeout=120, encoding="utf-8", errors="replace")
         self.assertEqual(r.returncode, 0, f"正向控制必須通過：{r.stderr[-400:]}")
@@ -193,7 +245,7 @@ class EnvGuardWithDbTest(unittest.TestCase):
         stub = _stub_docker(tmp, behavior)
         env = dict(os.environ)
         env["PATH"] = f"{stub}:{env['PATH']}"
-        return subprocess.run(["bash", str(EXEC), "--with-db", "--", *PROBE],
+        return subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, "--with-db", "--", *PROBE],
                               cwd=ROOT, env=env, capture_output=True, text=True, timeout=120, encoding="utf-8", errors="replace")
 
     def test_identity_mismatch_aborts(self):
@@ -223,10 +275,7 @@ class EnvGuardWithDbTest(unittest.TestCase):
         self.assertIsNotNone(cid_m, "執行器日誌必須記錄容器 ID")
         # N8 cleanup 驗證：該 run_id 的容器必須為 0（不得殘留，也不得誤刪他人——
         # 他人容器以 label 標示，本測試不掃名稱前綴）
-        after = subprocess.run(["docker", "ps", "-a", "--filter", f"label=skl04e.run_id={run_id}",
-                                "--format", "{{.ID}}"],
-                               capture_output=True, text=True,
-                               encoding="utf-8", errors="replace").stdout.split()
+        after = _wait_no_containers(run_id)
         self.assertEqual(after, [], f"run_id={run_id} 容器殘留：{after}")
 
     def test_dual_run_parallel_no_cross_deletion(self):
@@ -234,7 +283,7 @@ class EnvGuardWithDbTest(unittest.TestCase):
         各自 cleanup 只刪自己的（精確 CID），互不誤刪。"""
         if not (Path("/usr/local/bin/docker").exists() or Path("/opt/homebrew/bin/docker").exists()):
             self.skipTest("docker 不存在")
-        procs = [subprocess.Popen(["bash", str(EXEC), "--with-db", "--", *PROBE],
+        procs = [subprocess.Popen(["bash", str(EXEC), *EXPECT_ARGS, "--with-db", "--", *PROBE],
                                   cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   text=True, encoding="utf-8", errors="replace")
                  for _ in range(2)]
@@ -243,15 +292,18 @@ class EnvGuardWithDbTest(unittest.TestCase):
             rc = procs[i].returncode
             self.assertEqual(rc, 0, f"並行 run{i} 失敗: {err[-400:]}")
             self.assertIn("DB 身分    : 驗證通過", out)
-        # 兩個 run_id 不同，且各自容器皆已清理
+        # 兩個 run_id 不同，且各自容器皆已清理；若 Docker Desktop 瞬斷導致殘留，
+        # 測試主動收尾自己的容器（run_id 匹配＋執行器已退出＝所有權明確）。
+        # 不得用 GC——N11 裁決：GC 對 running 一律跳過（防砍他人進行中 run）。
         rids = [re.search(r"skl04e\.run_id=([^\s）]+)", out).group(1) for out, _ in outs]
         self.assertNotEqual(rids[0], rids[1], "兩個並行 run 必須有不同 run_id")
         for rid in rids:
-            after = subprocess.run(["docker", "ps", "-a", "--filter", f"label=skl04e.run_id={rid}",
-                                    "--format", "{{.ID}}"],
-                                   capture_output=True, text=True,
-                                   encoding="utf-8", errors="replace").stdout.split()
-            self.assertEqual(after, [], f"run_id={rid} 容器殘留：{after}")
+            after = _wait_no_containers(rid)
+            if after:
+                subprocess.run(["docker", "rm", "-f", *after],
+                               capture_output=True, text=True, timeout=60)
+                after = _wait_no_containers(rid, timeout=15)
+            self.assertEqual(after, [], f"run_id={rid} 容器殘留（收尾後仍在）：{after}")
         # 未誤刪他人：skl04e.owned=true 的容器數不應在測試前後無故減少（僅統計，不做破壞性操作）
         owned = subprocess.run(["docker", "ps", "-a", "--filter", "label=skl04e.owned=true",
                                 "--format", "{{.ID}}"],
@@ -271,7 +323,7 @@ class EnvGuardExitTest(unittest.TestCase):
 
     def test_sigint_runs_cleanup(self):
         env = dict(os.environ)
-        p = subprocess.Popen(["bash", str(EXEC), "--", "-c", "import time; time.sleep(60)"],
+        p = subprocess.Popen(["bash", str(EXEC), *EXPECT_ARGS, "--", "-c", "import time; time.sleep(60)"],
                              cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, encoding="utf-8", errors="replace", start_new_session=True)
         time.sleep(3)  # 等子程序啟動

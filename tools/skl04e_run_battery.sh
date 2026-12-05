@@ -19,10 +19,14 @@ export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
 PY="${SKL04_PYTHON:-/Users/sky/REACH-AI-Video-Studio/.venv/bin/python}"
 TESTENV="$(dirname "$0")/skl04_test_env.sh"
 
-RUN_ID="skl04e-r4-$(date +%Y%m%d%H%M%S)-$$"
-OUT="${SKL04_BATTERY_OUT:-/tmp/skl04e-r4-battery-${RUN_ID}}"
+RUN_ID="skl04e-r6-$(date +%Y%m%d%H%M%S)-$$"
+OUT="${SKL04_BATTERY_OUT:-/tmp/skl04e-r6-battery-${RUN_ID}}"
 mkdir -p "$OUT" || { echo "❌ 無法建立證據目錄 $OUT" >&2; exit 1; }
 export SKL04_RUN_ID="$RUN_ID"   # N4/N8：每個階段的執行器都綁同一 Run ID
+
+# N3（r6）：Candidate 必須由呼叫端明確指定（不得把電池當下的 HEAD 自動視為批准 Candidate）
+EXPECTED_COMMIT="${SKL04_EXPECTED_COMMIT:-}"
+EXPECTED_TREE="${SKL04_EXPECTED_TREE:-}"
 
 log()  { echo "[$(date +%H:%M:%S)] $*" | tee -a "$OUT/battery.log"; }
 fail() { log "❌ $*"; echo "$RUN_ID" > "$OUT/RUN_ID"; exit 1; }
@@ -48,9 +52,13 @@ run_stage() { # name -- command...
 
 # ============== A. Candidate Freeze ==============
 log "=========== SKL-04E r4 驗收電池 run_id=${RUN_ID} ==========="
-log "▶ 階段 A：Candidate Freeze"
+log "▶ 階段 A：Candidate Freeze（expected 由呼叫端指定）"
 T0=$(STAGE_TS)
-if ! bash "$(dirname "$0")/skl04e_freeze_check.sh" "$(pwd)" > "$OUT/stage_A_freeze.log" 2>&1; then
+if [[ -z "$EXPECTED_COMMIT" || -z "$EXPECTED_TREE" ]]; then
+  fail "A: 缺少 SKL04_EXPECTED_COMMIT／SKL04_EXPECTED_TREE（Candidate 必須明確指定）"
+fi
+if ! bash "$(dirname "$0")/skl04e_freeze_check.sh" "$(pwd)" \
+     --expect-commit "$EXPECTED_COMMIT" --expect-tree "$EXPECTED_TREE" > "$OUT/stage_A_freeze.log" 2>&1; then
   cat "$OUT/stage_A_freeze.log" >&2
   fail "A: Candidate Freeze 未通過（見 stage_A_freeze.log）"
 fi
@@ -63,15 +71,19 @@ record_stage "A_freeze" 0 "$T0" "$T1"
 log "✅ A 通過：HEAD=${HEAD_SHA} tree=${HEAD_TREE} index=${INDEX_TREE}（untracked ${N_UNTRACKED} 個，皆不影響載入）"
 
 # ============== C/D. 安全專項 → PASS Gate ==============
-if ! run_stage "C_security" -- bash "$TESTENV" -- pytest \
+if ! run_stage "C_security" -- bash "$TESTENV" \
+    --expect-commit "$EXPECTED_COMMIT" --expect-tree "$EXPECTED_TREE" -- pytest \
     tests/test_skl04e_env_guard.py tests/test_skl04e_patch_guard.py \
-    tests/test_skl04a_name_alignment.py tests/test_skl04e_verify07_usage.py -v; then
+    tests/test_skl04a_name_alignment.py tests/test_skl04e_verify07_usage.py \
+    tests/test_skl04e_network_guard.py tests/test_skl04e_freeze_check.py \
+    tests/test_skl04e_gc_orphans.py -v; then
   fail "D: 安全專項未通過——依裁決不進入 DB 階段"
 fi
 log "✅ D PASS Gate：安全專項通過（rc=0）"
 
 # ============== E. 無 DB 全套件 ==============
-if ! run_stage "E_nodb" -- bash "$TESTENV" -- pytest tests/ -q -rs; then
+if ! run_stage "E_nodb" -- bash "$TESTENV" \
+    --expect-commit "$EXPECTED_COMMIT" --expect-tree "$EXPECTED_TREE" -- pytest tests/ -q -rs; then
   fail "E: 無 DB 全套件失敗"
 fi
 log "✅ E 通過"
@@ -80,7 +92,8 @@ log "✅ E 通過"
 command -v docker >/dev/null 2>&1 || fail "F: docker 不可用"
 docker image inspect postgres:17-alpine >/dev/null 2>&1 || docker pull postgres:17-alpine >/dev/null || fail "F: 無法取得 PG 映像"
 log "✅ F 前置通過（一次性容器＋身分驗證由 G 執行器開頭 fail-closed 執行）"
-if ! run_stage "G_withdb" -- bash "$TESTENV" --with-db -- pytest tests/ -q -rs; then
+if ! run_stage "G_withdb" -- bash "$TESTENV" --with-db \
+    --expect-commit "$EXPECTED_COMMIT" --expect-tree "$EXPECTED_TREE" -- pytest tests/ -q -rs; then
   fail "G: DB 全量失敗"
 fi
 grep -q "▶ DB 身分    : 驗證通過" "$OUT/stage_G_withdb.log" || fail "G: 執行器日誌缺身分驗證通過記錄"
@@ -106,9 +119,11 @@ for cls in AuthzMatrixTest M3RestTest McpToolsSdkTest R2Auth03IdemReplayReauthzT
     log "❌ G2: ${cls} 收集 ${n_got} 項（預期 ${n_expect}）——測試可能被改名或遺漏"
     G2_OK=0
   fi
-  bash "$TESTENV" --with-db -- pytest "$node" -v > "$OUT/stage_G2_${cls}.log" 2>&1
+  _g2_t0=$(STAGE_TS)
+  bash "$TESTENV" --with-db \
+    --expect-commit "$EXPECTED_COMMIT" --expect-tree "$EXPECTED_TREE" -- pytest "$node" -v > "$OUT/stage_G2_${cls}.log" 2>&1
   rc=$?
-  record_stage "G2_${cls}" "$rc" "$(date +%Y-%m-%dT%H:%M:%S%z)" "$(date +%Y-%m-%dT%H:%M:%S%z)"
+  record_stage "G2_${cls}" "$rc" "$_g2_t0" "$(date +%Y-%m-%dT%H:%M:%S%z)"
   [[ $rc -eq 0 ]] || { log "❌ G2: ${cls} 執行失敗"; G2_OK=0; }
   echo "$ids" >> "$OUT/stage_G2_ids.txt"
   # 逐 ID 比對 verbose 輸出：每個 collected ID 都必須以 PASSED 出現
@@ -125,6 +140,19 @@ done
 T1=$(STAGE_TS)
 record_stage "G2_required28" 0 "$T0" "$T1"
 log "✅ G2 通過：28/28 項逐項 PASSED（清單見 stage_G2_ids.txt）"
+
+# ============== G3. 測後 Freeze（Candidate 不得在測試期間被竄改）==============
+log "▶ 階段 G3：測後 Freeze（--post，expected 同測前）"
+T0=$(STAGE_TS)
+if ! bash "$(dirname "$0")/skl04e_freeze_check.sh" "$(pwd)" \
+     --expect-commit "$EXPECTED_COMMIT" --expect-tree "$EXPECTED_TREE" --post \
+     > "$OUT/stage_G3_post_freeze.log" 2>&1; then
+  fail "G3: 測後 Freeze 未通過——測試期間 Candidate 被竄改（見 stage_G3_post_freeze.log）"
+fi
+grep -q "FREEZE mode=post" "$OUT/stage_G3_post_freeze.log" || fail "G3: 測後 Freeze 日誌缺 post 模式記錄"
+T1=$(STAGE_TS)
+record_stage "G3_post_freeze" 0 "$T0" "$T1"
+log "✅ G3 通過：測試前後 Candidate 一致（commit=${EXPECTED_COMMIT}）"
 
 # ============== H. Cleanup 驗證 ==============
 T0=$(STAGE_TS)

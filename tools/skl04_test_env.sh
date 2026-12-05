@@ -36,7 +36,7 @@ if [[ "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
 fi
 export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
 
-EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E" "REACH-AI-Video-Studio-SKL04E-R4")
+EXPECTED_WTS=("REACH-AI-Video-Studio-SKL04" "REACH-AI-Video-Studio-SKL04E" "REACH-AI-Video-Studio-SKL04E-R4" "REACH-AI-Video-Studio-SKL04E-R6")
 PG_IMAGE="postgres:17-alpine"
 
 # ---- R2-ENV-02 憑證清單（reach_video/config.py key_env＋外部供應商常見名稱；
@@ -59,11 +59,17 @@ ENV_ALLOW_VARS=(PATH HOME USER LOGNAME SHELL TERM APP_ENV
 
 WITH_DB=0
 DB_MEM_MB=512
+NET_ALLOW=()          # N2：登記放行的端點（host:port 或 unix socket 路徑）
+EXPECT_COMMIT=""      # N3：期望 Candidate commit（不得把當下 HEAD 自動視為批准）
+EXPECT_TREE=""        # N3：期望 Candidate tree
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --with-db) WITH_DB=1; shift ;;
     --db-mem-mb) DB_MEM_MB="$2"; shift 2 ;;
+    --net-allow) NET_ALLOW+=("$2"); shift 2 ;;
+    --expect-commit) EXPECT_COMMIT="$2"; shift 2 ;;
+    --expect-tree) EXPECT_TREE="$2"; shift 2 ;;
     --) shift; break ;;
     *) echo "未知參數：$1" >&2; exit 2 ;;
   esac
@@ -97,6 +103,34 @@ GIT_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 TREE_SHA="$(git write-tree 2>/dev/null || git rev-parse 'HEAD^{tree}' 2>/dev/null || echo unknown)"
 if git diff-index --quiet HEAD -- 2>/dev/null; then DIRTY=clean; else DIRTY=dirty; fi
 
+# ---- N3（r6）：執行器必須接收明確的 expected Commit／Tree，不得把當下 HEAD
+#      自動視為批准 Candidate；任何不一致 → fail-closed 中止 ----
+if [[ -z "$EXPECT_COMMIT" || -z "$EXPECT_TREE" ]]; then
+  echo "❌ N3 fail-closed：缺少 --expect-commit／--expect-tree（受測 Candidate 必須明確指定）" >&2
+  exit 1
+fi
+[[ "$GIT_SHA" == "$EXPECT_COMMIT" ]] \
+  || { echo "❌ N3 fail-closed：HEAD ${GIT_SHA} ≠ expected commit ${EXPECT_COMMIT}" >&2; exit 1; }
+[[ "$TREE_SHA" == "$EXPECT_TREE" ]] \
+  || { echo "❌ N3 fail-closed：index/tree ${TREE_SHA} ≠ expected tree ${EXPECT_TREE}" >&2; exit 1; }
+if ! git diff-index --quiet HEAD --; then
+  echo "❌ N3 fail-closed：tracked working tree 與 expected 不一致" >&2
+  git diff --name-only HEAD | sed 's/^/    /' >&2
+  exit 1
+fi
+if ! git diff --cached --quiet; then
+  echo "❌ N3 fail-closed：存在 staged 變更" >&2
+  exit 1
+fi
+# 遞迴列舉 untracked（--untracked-files=all，避免目錄條目遮蔽其中的載入檔）
+BAD_UT="$(git -c core.quotepath=false status --porcelain --untracked-files=all | grep -E '^\?\?' | cut -c4- |
+  grep -E '(^|/)(conftest\.py|sitecustomize\.py|pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|\.env)$|\.pth$|\.py$' || true)"
+if [[ -n "$BAD_UT" ]]; then
+  echo "❌ N3 fail-closed：可能影響程式載入的 untracked 檔案：" >&2
+  echo "$BAD_UT" | sed 's/^/    /' >&2
+  exit 1
+fi
+
 RUN_TAG="${SKL04_RUN_ID:-skl04e-$(date +%Y%m%d%H%M%S)-$$}"   # N4/N8：可由電池 runner 以 SKL04_RUN_ID 綁定同一 Run ID
 PG_CONTAINER="skl04e-pg-${RUN_TAG}"
 PG_USER="skl04e_runner"
@@ -106,13 +140,31 @@ PG_PORT=""
 CHILD_DB_URL=""
 PG_CID=""
 
-DATA_DIR="$(mktemp -d -t skl04-data-XXXXXXXX)"
-CHILD_ERRLOG="$(mktemp -t skl04-child-XXXXXXXX)"
-
-# ---- N1：隔離目錄初始化 fail-closed ----
-# mktemp 失敗/空路徑/目錄不存在/非本輪專屬/權限不足 → 立即中止；
-# 不得回退 ROOT/data 或任何非隔離資料目錄。
+# ---- N1（r6）：隔離目錄初始化 fail-closed ----
+# r6 加強：1) 檢查 mktemp 實際退出碼；2) 目錄必須由本輪新建（mktemp 之前不存在）；
+#          3) 清理前再次驗證資源身分；無法證明所有權 → 拒絕使用及刪除。
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+# 以獨立呼叫取得 rc——命令替換會吞掉 mktemp 的退出狀態
+DATA_DIR=""; _DATA_RC=0
+DATA_DIR="$(mktemp -d -t skl04-data-XXXXXXXX)" || _DATA_RC=$?
+CHILD_ERRLOG=""; _ERR_RC=0
+CHILD_ERRLOG="$(mktemp -t skl04-child-XXXXXXXX)" || _ERR_RC=$?
+
+# 本輪新建證據：mktemp 之前該路徑必須不存在。
+# 實作：mktemp 成功後立即記錄 inode＋建立時戳；清理前比對同一組值。
+_data_ino=""
+_data_birth=""
+_err_ino=""
+_err_birth=""
+if [[ $_DATA_RC -ne 0 ]]; then
+  echo "❌ N1 fail-closed：DATA_DIR mktemp 失敗（rc=${_DATA_RC}）" >&2; exit 1
+fi
+if [[ $_ERR_RC -ne 0 ]]; then
+  echo "❌ N1 fail-closed：CHILD_ERRLOG mktemp 失敗（rc=${_ERR_RC}）" >&2
+  rm -rf "$DATA_DIR" 2>/dev/null; exit 1
+fi
+
 require_data_dir() {
   local dir="$1" what="$2"
   if [[ -z "$dir" ]]; then
@@ -135,8 +187,22 @@ require_data_dir() {
   if [[ "$dir" == "$HOME" || "$dir" == "$HOME"/* ]]; then
     echo "❌ N1 fail-closed：$what 不得位於正式 HOME 下: $dir" >&2; exit 1
   fi
+  # r6：必須是本輪 mktemp 新建的空目錄——既有目錄（即使同 UID、可寫）一律拒絕，
+  #     否則 cleanup 的 rm -rf 會刪掉他人資源。
+  if [[ -n "$(ls -A "$dir" 2>/dev/null)" ]]; then
+    echo "❌ N1 fail-closed：$what 非本輪新建（目錄非空，既有資源拒絕使用）: $dir" >&2; exit 1
+  fi
+  local age
+  age="$(( $(date +%s) - $(stat -f '%B' "$dir" 2>/dev/null || stat -c '%W' "$dir" 2>/dev/null || echo 0) ))"
+  if [[ "$age" -gt 300 ]]; then
+    echo "❌ N1 fail-closed：$what 建立時間早於本輪（age=${age}s > 300s，既有目錄）: $dir" >&2; exit 1
+  fi
 }
 require_data_dir "$DATA_DIR" "DATA_DIR"
+# 記錄本輪資源身分（inode ＋ 建立時戳），cleanup 前必須完全相符
+_data_ino="$(stat -f '%i' "$DATA_DIR" 2>/dev/null || echo "?")"
+_data_birth="$(stat -f '%B' "$DATA_DIR" 2>/dev/null || echo "?")"
+
 # CHILD_ERRLOG 是檔案（mktemp 無 -d）：存在、非空路徑、本輪使用者、可寫
 if [[ -z "$CHILD_ERRLOG" || ! -e "$CHILD_ERRLOG" ]]; then
   echo "❌ N1 fail-closed：CHILD_ERRLOG 未建立（mktemp 失敗）: ${CHILD_ERRLOG:-<空>}" >&2; exit 1
@@ -145,6 +211,8 @@ case "$CHILD_ERRLOG" in */skl04-child-*) : ;; *) echo "❌ N1 fail-closed：CHIL
 _errlog_owner="$(stat -f '%u' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
 [[ "$_errlog_owner" == "$(id -u)" && -w "$CHILD_ERRLOG" ]] \
   || { echo "❌ N1 fail-closed：CHILD_ERRLOG 權限驗證失敗: $CHILD_ERRLOG" >&2; exit 1; }
+_err_ino="$(stat -f '%i' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
+_err_birth="$(stat -f '%B' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
 
 # ---- N2：本輪專屬隔離 HOME（.netrc／SDK 設定／XDG 全部不繼承正式使用者）----
 RUN_HOME="$DATA_DIR/home"
@@ -229,14 +297,61 @@ cleanup() {
     kill "$CHILD_PID" 2>/dev/null
     wait "$CHILD_PID" 2>/dev/null
   fi
+  # N3（r6）：測後 Freeze——驗證 Candidate 在整輪測試期間未被竄改
+  if [[ -n "$EXPECT_COMMIT" && -n "$EXPECT_TREE" ]]; then
+    _post_sha="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    _post_tree="$(git write-tree 2>/dev/null || echo unknown)"
+    _post_dirty=0
+    git diff-index --quiet HEAD -- 2>/dev/null || _post_dirty=1
+    git diff --cached --quiet 2>/dev/null || _post_dirty=1
+    _post_badut="$(git -c core.quotepath=false status --porcelain --untracked-files=all 2>/dev/null | grep -E '^\?\?' | cut -c4- |
+      grep -E '(^|/)(conftest\.py|sitecustomize\.py|pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|\.env)$|\.pth$|\.py$' || true)"
+    if [[ "$_post_sha" != "$EXPECT_COMMIT" || "$_post_tree" != "$EXPECT_TREE" || $_post_dirty -ne 0 || -n "$_post_badut" ]]; then
+      echo "❌ N3 測後 Freeze FAIL：Candidate 在測試期間被竄改（sha=$_post_sha tree=$_post_tree dirty=$_post_dirty）" >&2
+      [[ -n "$_post_badut" ]] && echo "$_post_badut" | sed 's/^/    untracked: /' >&2
+      rc=90
+    else
+      echo "▶ 測後 freeze : PASS（commit/tree 與測前一致，無載入面 untracked）"
+    fi
+  fi
   if [[ -n "$PG_CID" ]]; then
     # N8：以精確 Container ID 清理，不掃描名稱前綴；找不到 → 明確報錯
-    if ! docker rm -f "$PG_CID" >/dev/null 2>&1; then
+    # Docker Desktop 偶發瞬斷（rm 失敗但容器仍在）——有限重試 3 次
+    _rm_ok=0
+    for _try in 1 2 3; do
+      if docker rm -f "$PG_CID" >/dev/null 2>&1; then _rm_ok=1; break; fi
+      sleep 2
+    done
+    if [[ $_rm_ok -ne 1 ]]; then
       echo "❌ cleanup 失敗：無法移除本輪容器 ${PG_CID}（${PG_CONTAINER}；請手動確認）" >&2
     fi
   fi
-  if ! rm -rf "$DATA_DIR" "$CHILD_ERRLOG" 2>/dev/null; then
-    echo "❌ cleanup 失敗：無法移除 $DATA_DIR / $CHILD_ERRLOG" >&2
+  # N1（r6）：清理前再次驗證資源身分——inode／建立時戳必須與本輪記錄完全相符；
+  # 無法證明所有權 → 拒絕刪除並給診斷（絕不 rm -rf 他人資源）
+  _still_ours_dir=1
+  if [[ -n "$DATA_DIR" && -e "$DATA_DIR" ]]; then
+    _now_ino="$(stat -f '%i' "$DATA_DIR" 2>/dev/null || echo "?")"
+    _now_birth="$(stat -f '%B' "$DATA_DIR" 2>/dev/null || echo "?")"
+    if [[ "$_now_ino" != "$_data_ino" || "$_now_birth" != "$_data_birth" ]]; then
+      echo "❌ cleanup 拒絕：DATA_DIR 身分與本輪記錄不符（inode $_data_ino→$_now_ino / birth $_data_birth→$_now_birth）：$DATA_DIR" >&2
+      _still_ours_dir=0
+    fi
+  fi
+  _still_ours_err=1
+  if [[ -n "$CHILD_ERRLOG" && -e "$CHILD_ERRLOG" ]]; then
+    _eino="$(stat -f '%i' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
+    _ebirth="$(stat -f '%B' "$CHILD_ERRLOG" 2>/dev/null || echo "?")"
+    if [[ "$_eino" != "$_err_ino" || "$_ebirth" != "$_err_birth" ]]; then
+      echo "❌ cleanup 拒絕：CHILD_ERRLOG 身分與本輪記錄不符：$CHILD_ERRLOG" >&2
+      _still_ours_err=0
+    fi
+  fi
+  if [[ $_still_ours_dir -eq 1 && $_still_ours_err -eq 1 ]]; then
+    if ! rm -rf "$DATA_DIR" "$CHILD_ERRLOG" 2>/dev/null; then
+      echo "❌ cleanup 失敗：無法移除 $DATA_DIR / $CHILD_ERRLOG" >&2
+    fi
+  else
+    echo "⚠️ cleanup 保留：無法證明所有權的資源未刪除（請人工確認）" >&2
   fi
   echo "▶ cleanup    : 完成（rc=${rc}）"
   exit "$rc"
@@ -259,14 +374,22 @@ echo "▶ DATA_DIR   : $DATA_DIR"
 if [[ $WITH_DB -eq 1 ]]; then
   command -v docker >/dev/null 2>&1 || { echo "❌ --with-db 需要 docker（無法建立隔離 DB）" >&2; exit 1; }
   docker image inspect "$PG_IMAGE" >/dev/null 2>&1 || docker pull "$PG_IMAGE" >/dev/null
-  PG_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
-  PG_CID="$(docker run -d --rm --name "$PG_CONTAINER" \
-    --label "skl04e.owned=true" \
-    --label "skl04e.host=$(uname -n)" \
-    --label "skl04e.run_id=${RUN_TAG}" \
-    -e POSTGRES_USER="$PG_USER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB="$PG_DB" \
-    -e POSTGRES_INITDB_ARGS="--auth=md5" \
-    -p "127.0.0.1:${PG_PORT}:5432" -m "${DB_MEM_MB}m" "$PG_IMAGE")" \
+  # 並行雙 Run 時，隨機 port 可能在取用與 docker run 之間被對方搶走——
+  # 有限重試 3 次（每次重新取 port）；仍失敗即 fail-closed。
+  PG_CID=""
+  for _try in 1 2 3; do
+    PG_PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+    PG_CID="$(docker run -d --rm --name "$PG_CONTAINER" \
+      --label "skl04e.owned=true" \
+      --label "skl04e.host=$(uname -n)" \
+      --label "skl04e.run_id=${RUN_TAG}" \
+      -e POSTGRES_USER="$PG_USER" -e POSTGRES_PASSWORD="$PG_PASSWORD" -e POSTGRES_DB="$PG_DB" \
+      -e POSTGRES_INITDB_ARGS="--auth=md5" \
+      -p "127.0.0.1:${PG_PORT}:5432" -m "${DB_MEM_MB}m" "$PG_IMAGE" 2>/dev/null)" && break
+    PG_CID=""
+    sleep 2
+  done
+  [[ -n "$PG_CID" ]] \
     || { echo "❌ 隔離 DB 容器建立失敗（fail-closed，不 fallback 到任何現存 DB）" >&2; exit 1; }
   # N8：以精確 Container ID 清理（名稱前綴僅供人讀）
   CHILD_DB_URL="postgresql://${PG_USER}:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/${PG_DB}"
@@ -283,9 +406,16 @@ if [[ $WITH_DB -eq 1 ]]; then
   fi
 
   # ---- 身分驗證（任何 migration／TRUNCATE／DROP 之前；fail-closed）----
+  # Docker Desktop 剛就緒的容器偶爾 exec 短暫失敗（並行建立時更明顯）——
+  # 有限重試 3 次（間隔 2s），重試後仍失敗即 fail-closed 中止。
   _psql() { docker exec -e PGPASSWORD="$PG_PASSWORD" "$PG_CONTAINER" psql -U "$PG_USER" -d "$PG_DB" "$@"; }
-  idrow="$(_psql -Atc \
-    "SELECT current_database()||'|'||current_user||'|'||current_setting('port')" 2>/dev/null || true)"
+  idrow=""
+  for _try in 1 2 3; do
+    idrow="$(_psql -Atc \
+      "SELECT current_database()||'|'||current_user||'|'||current_setting('port')" 2>/dev/null || true)"
+    [[ -n "$idrow" ]] && break
+    sleep 2
+  done
   [[ "$idrow" == "${PG_DB}|${PG_USER}|5432" ]] \
     || { echo "❌ DB 身分驗證失敗：got '$idrow'（fail-closed）" >&2; exit 1; }
   formal_cnt="$(_psql -Atc \
@@ -305,11 +435,85 @@ echo "▶ 執行       : $*"
 echo "============================================="
 
 PY="${SKL04_PYTHON:-/Users/sky/REACH-AI-Video-Studio/.venv/bin/python}"
-# 慣例：第一個參數為模組名 → python -m <module> …；以 - 開頭（如 -c）→ python <args>
-if [[ "$1" == -* ]]; then
-  env -i "${child_env[@]}" "$PY" "$@" &
+
+# ---- N2（r6）：套件級網路隔離（預設拒絕）----
+# macOS Seatbelt（sandbox-exec，OS 層級）：子程序與其子孫全部覆蓋
+# （connect／connect_ex／DNS／native SDK／subprocess），不依賴 in-process patch。
+# 放行清單：--net-allow 登記項；with-db 模式自動登記 localhost:$PG_PORT 與 docker socket。
+SBEXEC="$(command -v sandbox-exec || echo /usr/bin/sandbox-exec)"
+if [[ ! -x "$SBEXEC" ]]; then
+  echo "❌ N2 fail-closed：找不到 sandbox-exec（無法建立網路隔離 → 拒絕執行測試流程）" >&2
+  exit 1
+fi
+if [[ $WITH_DB -eq 1 && -n "$PG_PORT" ]]; then
+  NET_ALLOW+=("localhost:${PG_PORT}")
+fi
+DOCKER_SOCK="${DOCKER_HOST:-}"
+if [[ "$DOCKER_SOCK" == unix://* ]]; then
+  DOCKER_SOCK="${DOCKER_SOCK#unix://}"
+elif [[ -S "$HOME/.docker/run/docker.sock" ]]; then
+  DOCKER_SOCK="$HOME/.docker/run/docker.sock"
 else
-  env -i "${child_env[@]}" "$PY" -m "$@" &
+  DOCKER_SOCK="/var/run/docker.sock"
+fi
+[[ -S "$DOCKER_SOCK" ]] && NET_ALLOW+=("$DOCKER_SOCK")
+
+SB_PROFILE="(version 1)(allow default)(deny network*)(allow network-bind)(allow network-inbound)(allow network-outbound (remote tcp \"localhost:*\"))"
+# 說明：network-bind／network-inbound 無位址 filter（macOS 語法限制）；本機監聽
+# （loopback fixture）需要這兩項。outbound 僅放行 loopback（本輪隔離 DB／測試
+# fixture；正式 DB 防護靠憑證剝離，N8 身分驗證另測）；LAN／外部／DNS 仍被
+# deny network* 擋下（洩漏探針驗證）。
+for _ep in "${NET_ALLOW[@]}"; do
+  if [[ "$_ep" == */* && "$_ep" != *:* ]]; then
+    # unix socket 路徑（如 docker.sock）
+    SB_PROFILE+="(allow network-outbound (literal \"${_ep}\"))"
+  else
+    SB_PROFILE+="(allow network-outbound (remote tcp \"${_ep}\"))"
+  fi
+done
+
+# N2 洩漏探針（fail-closed）：對 TEST-NET-3 位址 connect_ex 必須被擋；
+# 故意用文件保留位址（203.0.113.7），即使隔離失效也不會碰到任何正式服務。
+_leak_probe='import socket
+rc = socket.socket().connect_ex(("203.0.113.7", 9))
+raise SystemExit(0 if rc != 0 else 3)'
+_probe_err="$DATA_DIR/netprobe.err"
+
+# 巢狀執行器：外層已套用 seatbelt（macOS 不允許巢狀 sandbox-exec）→
+# 沿用外層的 deny network*，不重複包裹；仍以洩漏探針驗證隔離已繼承。
+if [[ "${SKL04_NET_SANDBOX:-0}" == "1" ]]; then
+  child_env+=("SKL04_NET_SANDBOX=1")
+  if env -i "${child_env[@]}" "$PY" -c "$_leak_probe" 2>"$_probe_err"; then
+    echo "▶ 網路沙箱   : 沿用外層 seatbelt（洩漏探針 PASS）"
+    rm -f "$_probe_err"
+  else
+    _lrc=$?
+    echo "❌ N2 fail-closed：外層沙箱未繼承（洩漏探針 rc=${_lrc}）" >&2
+    sed 's/^/    probe: /' "$_probe_err" >&2 2>/dev/null || true
+    exit 1
+  fi
+  if [[ "$1" == -* ]]; then
+    env -i "${child_env[@]}" "$PY" "$@" &
+  else
+    env -i "${child_env[@]}" "$PY" -m "$@" &
+  fi
+else
+  child_env+=("SKL04_NET_SANDBOX=1")
+  if env -i "${child_env[@]}" "$SBEXEC" -p "$SB_PROFILE" "$PY" -c "$_leak_probe" 2>"$_probe_err"; then
+    echo "▶ 網路沙箱   : 啟用（deny network*；放行 ${#NET_ALLOW[@]} 項登記端點；洩漏探針 PASS）"
+    rm -f "$_probe_err"
+  else
+    _lrc=$?
+    echo "❌ N2 fail-closed：網路洩漏探針失敗（rc=${_lrc}）——sandbox 未生效" >&2
+    sed 's/^/    probe: /' "$_probe_err" >&2 2>/dev/null || true
+    exit 1
+  fi
+  # 慣例：第一個參數為模組名 → python -m <module> …；以 - 開頭（如 -c）→ python <args>
+  if [[ "$1" == -* ]]; then
+    env -i "${child_env[@]}" "$SBEXEC" -p "$SB_PROFILE" "$PY" "$@" &
+  else
+    env -i "${child_env[@]}" "$SBEXEC" -p "$SB_PROFILE" "$PY" -m "$@" &
+  fi
 fi
 CHILD_PID=$!
 wait "$CHILD_PID"
