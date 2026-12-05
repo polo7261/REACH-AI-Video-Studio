@@ -190,9 +190,10 @@ class F2TempDirOwnershipTest(unittest.TestCase):
         stub = tmp / "bin"
         stub.mkdir(exist_ok=True)
         script = ('#!/bin/sh\ncase "$*" in\n'
+                  '# r7：data-* 分支必須在最前——PRIVROOT 路徑本身含 skl04-run-\n'
+                  f'  *data-*) p="$(cat "$tmpd/privroot")"; {data_branch}\n   ;;\n'
                   '  *skl04-run-*) p="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX")";'
                   ' echo "$p" > "$tmpd/privroot"; echo "$p" ;;\n'
-                  f'  *data-*) p="$(cat "$tmpd/privroot")"; {data_branch}\n   ;;\n'
                   '  *) exec /usr/bin/mktemp "$@" ;;\n'
                   'esac\n')
         (stub / "mktemp").write_text(script, encoding="utf-8")
@@ -324,9 +325,9 @@ class F3BashCompatibilityTest(unittest.TestCase):
         stub.mkdir()
         (stub / "mktemp").write_text(
             '#!/bin/sh\ncase "$*" in\n'
+            '  *data-*) p="$(cat "$tmpd/privroot")"; d="$p/data-$$"; mkdir -p "$d"; echo "$d" ;;\n'
             '  *skl04-run-*) p="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}skl04-run-XXXXXXXXXX")";'
             ' echo "$p" > "$tmpd/privroot"; echo flag90 > "$tmpd/flag90"; echo "$p" ;;\n'
-            '  *data-*) p="$(cat "$tmpd/privroot")"; d="$p/data-$$"; mkdir -p "$d"; echo "$d" ;;\n'
             '  *) exec /usr/bin/mktemp "$@" ;;\n'
             'esac\n', encoding="utf-8")
         (stub / "mktemp").chmod(0o755)
