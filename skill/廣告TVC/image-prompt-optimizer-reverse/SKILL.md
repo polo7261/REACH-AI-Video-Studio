@@ -1,9 +1,11 @@
 ---
-name: moji-image-prompter
+name: image-prompt-optimizer-reverse
 name_zh: 圖像提示詞寫作
 description: "編寫、最佳化和反推文生圖提示詞。關鍵能力：五項內部組織、景別與構圖分別核對、人物與系列設定管理、輸出前逐項自檢。適用場景：攝影、插畫、產品、海報、功能圖像及相關診斷。不適用：實際生圖、圖生圖編輯、影片提示詞、完整劇本分鏡以及模型或 API 工程設定。"
 category: processor.image
-author: Mojiji
+metadata:
+  legacy_name: "moji-image-prompter"
+  author: Mojiji
 ---
 
 # 一、Skill 概述

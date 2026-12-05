@@ -1,9 +1,11 @@
 ---
-name: 分鏡腳本生成器
-namespace: reach-industry
-title: "AIGC短影片分鏡腳本生成器"
+name: storyboard-script-generator
 description: "輸入主題+時長+風格，輸出逐秒分鏡腳本"
-version: 1.0
+metadata:
+  legacy_name: "分鏡腳本生成器"
+  namespace: reach-industry
+  title: "AIGC短影片分鏡腳本生成器"
+  version: 1.0
 ---
 # 分鏡腳本生成器
 ## Skill 定位

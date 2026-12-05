@@ -1,0 +1,35 @@
+=========== SKL-04E r4 隔離執行器 ===========
+▶ 執行開始   : 2026-12-06T04:55:44+0800
+▶ run_id     : skl04e-r6-20261206042558-1073752745
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E-R7
+▶ candidate  : git 297af650c7cbdc862c9e1d10b611e7658386d737（tree e3679554b9a75a687095d7d40fba7948d7941764，clean）
+▶ 執行器     : tools/skl04_test_env.sh（sha256 db67c721176284807322a52e27e3d1d5f17cc8d2466f0a0b3e2ee2e4af6d7bf2）
+▶ 指令       : pytest tests/test_m3_rest.py::M3RestTest -v
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-run-oAryTDCZ54/data-f7JMtU6r
+▶ 隔離 DB    : 容器 skl04e-pg-skl04e-r6-20261206042558-1073752745（cid dff67bf64e1538998360e44a345c8435f7ec51d2a38ef1d07a3900caa6a010f2，labels skl04e.run_id=skl04e-r6-20261206042558-1073752745）（127.0.0.1:59939/skl04e_test_skl04e_r6_20261206042558_1073752745，user skl04e_runner）
+▶ DB 身分    : 驗證通過（db/user/port 一致；正式 DB 不可見）
+▶ N2 HOME/XDG : 探針通過（隔離 HOME＋XDG 三目錄；NETRC 未繼承）
+▶ 憑證隔離   : 探針通過（24 個憑證名皆未進入子程序）
+▶ 執行       : pytest tests/test_m3_rest.py::M3RestTest -v
+=============================================
+DNS:FAIL(blocked-or-offline)
+TCP:EPERM_BLOCKED
+▶ 網路沙箱   : 啟用（deny network*；放行 2 項登記端點；洩漏探針 EPERM 實證 PASS）
+============================= test session starts ==============================
+platform darwin -- Python 3.15.1, pytest-9.2.0, pluggy-1.7.0 -- /Users/sky/REACH-AI-Video-Studio/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/sky/REACH-AI-Video-Studio-SKL04E-R7
+plugins: anyio-4.16.0
+collecting ... collected 6 items
+
+tests/test_m3_rest.py::M3RestTest::test_conversation_and_turn_rest PASSED [ 16%]
+tests/test_m3_rest.py::M3RestTest::test_from_legacy_auth_precedes_side_effects PASSED [ 33%]
+tests/test_m3_rest.py::M3RestTest::test_from_legacy_source_not_member_404_no_dp PASSED [ 50%]
+tests/test_m3_rest.py::M3RestTest::test_history_diff_facts_skill_routes PASSED [ 66%]
+tests/test_m3_rest.py::M3RestTest::test_template_apply_character_create_update PASSED [ 83%]
+tests/test_m3_rest.py::M3RestTest::test_templates_routes_and_from_legacy PASSED [100%]
+
+============================== 6 passed in 2.77s ===============================
+▶ 測試結束   : 2026-12-06T04:55:51+0800（exit code 0）
+▶ 測後 freeze : PASS（commit/tree 與測前一致，無載入面 untracked）
+▶ cleanup    : 完成（rc=0）

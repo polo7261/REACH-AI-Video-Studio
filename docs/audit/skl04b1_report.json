@@ -1,0 +1,342 @@
+{
+  "task": "SKL-04B1",
+  "applied": true,
+  "total_broken": 15,
+  "fixed": 14,
+  "needs_manual": 1,
+  "rows": [
+    {
+      "slug": "fashion-visual-mv-creator",
+      "category": "MV音樂",
+      "file": "skill/MV音樂/fashion-visual-mv-creator/SKILL.md",
+      "sha256_before": "4b80cdc4d4173d710c5f2393185feee66911e57203e2dd232d55ac5bcc4e5646",
+      "status": "applied",
+      "sha256_after": "5d00ed1ebaa8f489a9429dbb4927eabc1e3f9acb5d216eefc25a5add58aad7ba",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1",
+      "description_length": 233,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "b-roll-coverage-planner",
+      "category": "分鏡前期",
+      "file": "skill/分鏡前期/b-roll-coverage-planner/SKILL.md",
+      "sha256_before": "95b0de1e1efff3c5fc3144e4ca6fdfa0348d754d9222de9bc7db7aaa1798e253",
+      "status": "applied",
+      "sha256_after": "b54e48220277091cf1ad8dbceb3d4b1b729faad4a9380c1884d23db8a0a73834",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "3",
+      "description_length": 240,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "cinematic-shot-scheduler",
+      "category": "分鏡前期",
+      "file": "skill/分鏡前期/cinematic-shot-scheduler/SKILL.md",
+      "sha256_before": "31c675a0bdebaddbc09ee83830cc63fa983e442c6b039da7b88f97d5526a2581",
+      "status": "applied",
+      "sha256_after": "d09aae041900bd5ebd38055eafe151317e59c0cac7ad5efc9128e8772b6a9775",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1",
+      "description_length": 178,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "silent-comedy-director",
+      "category": "劇本喜劇",
+      "file": "skill/劇本喜劇/silent-comedy-director/SKILL.md",
+      "sha256_before": "d12a6fa6e2df91811030c862b650d87e58343817842ee5891ea27731fe1c79af",
+      "status": "applied",
+      "sha256_after": "a518014d0566fbb1b8967c94e733abbe0f03ba4f58d863c865f61794e890d1ae",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "2",
+      "description_length": 165,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "ink-wash-wuxia-animator",
+      "category": "動畫動漫",
+      "file": "skill/動畫動漫/ink-wash-wuxia-animator/SKILL.md",
+      "sha256_before": "af54b083947dc7386efc2f210dae912a2d12dc953e0044b473eb65dc005cd115",
+      "status": "applied",
+      "sha256_after": "e615771c2b81f6cb83c22372b06b14235b23e28e1e95aafc25b54c60b44924fa",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "2",
+      "description_length": 268,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "skincare-tvc-producer",
+      "category": "廣告TVC",
+      "file": "skill/廣告TVC/skincare-tvc-producer/SKILL.md",
+      "sha256_before": "b474241d01a98244d23867c513e03b512dccda46f0fbfdd399903833b1a9a5e4",
+      "status": "applied",
+      "sha256_after": "5684d60c14d15ed0144486a82696a7e3c6a15391e74cd15b428cf96c484283bd",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1",
+      "description_length": 180,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "y2k-retro-electronics-tvc",
+      "category": "廣告TVC",
+      "file": "skill/廣告TVC/y2k-retro-electronics-tvc/SKILL.md",
+      "sha256_before": "fa181359a93896f4556df8cff8135ea4932b0984c1cbf84e789481bfb7b7c0b5",
+      "status": "applied",
+      "sha256_after": "6fd89fcc265d25df01e5e44c8939c1004beecb30bf12c6830bb2bce2c6d9da1c",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1",
+      "description_length": 190,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "cinematic-travel-vlog-maker",
+      "category": "旅拍生活",
+      "file": "skill/旅拍生活/cinematic-travel-vlog-maker/SKILL.md",
+      "sha256_before": "08700505400390376b24766a6f1b61f5f3742274d87a052acb0034460f69287e",
+      "status": "applied",
+      "sha256_after": "8656a124666cfefed04fe516f512e57ef87f5ec11a63c56d8d5270f3fe97415a",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "2",
+      "description_length": 58,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "ai-model-talkshow-producer",
+      "category": "自媒體口播",
+      "file": "skill/自媒體口播/ai-model-talkshow-producer/SKILL.md",
+      "sha256_before": "91c55a3bd3578051b32edb109b7ac3aabad954bdf357c53c854a7fc4d5277313",
+      "status": "applied",
+      "sha256_after": "393e52f3c5248604b115040bdd61a5e6b3dc3cda89fc701cc85118b09d09d3b9",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "3",
+      "description_length": 63,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "dark-doll-horror-director",
+      "category": "視覺風格",
+      "file": "skill/視覺風格/dark-doll-horror-director/SKILL.md",
+      "sha256_before": "8f42cee18611181dab667c821d5706de4f65322d588fee9f97c7f230736fca7c",
+      "status": "applied",
+      "sha256_after": "65023e2ccd535cdec85aae7b31cb7bd918253c9de864358c31536fe2361d871b",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "2",
+      "description_length": 166,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "glass-crystal-dream-video",
+      "category": "視覺風格",
+      "file": "skill/視覺風格/glass-crystal-dream-video/SKILL.md",
+      "sha256_before": "58db2d7ab0f355cd7f0cc25d74ab7c0345ead789fbae299274bdcdd582e7a7b7",
+      "status": "applied",
+      "sha256_after": "434c17f229ed0a7ffc90ecdda4fa90a5bd215280f5faf978d3adcef554457545",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "2",
+      "description_length": 292,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "soccer-action-cinematic",
+      "category": "遊戲運動",
+      "file": "skill/遊戲運動/soccer-action-cinematic/SKILL.md",
+      "sha256_before": "416e0946acf08d463afc66af0aec7448d2ec940d8919d5b1a0f189145d9e4a7b",
+      "status": "applied",
+      "sha256_after": "16b15e7c703780e74cfb42678e32d94ac180ebf00b30df7f5a46edbbbca15ecf",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1",
+      "description_length": 57,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "beauty-blogger-reviewer",
+      "category": "電商帶貨",
+      "file": "skill/電商帶貨/beauty-blogger-reviewer/SKILL.md",
+      "sha256_before": "97ac89fe519bf5c32396dfe44a9446522bb241e5f4eb16aba7052f2d644483b8",
+      "status": "needs_manual",
+      "reason": "ambiguous_inner_quote",
+      "detail": "description 本文含 4 個雙引號，切分點可能非邊界",
+      "sha256_after": "97ac89fe519bf5c32396dfe44a9446522bb241e5f4eb16aba7052f2d644483b8",
+      "body_identical": true
+    },
+    {
+      "slug": "realistic-beauty-product-review",
+      "category": "電商帶貨",
+      "file": "skill/電商帶貨/realistic-beauty-product-review/SKILL.md",
+      "sha256_before": "ab0a4e9122a014fe09c5266f3fb3b38e4ad67ddb8c7688566be6ff715f4dc26e",
+      "status": "applied",
+      "sha256_after": "5a713612e4b90f0a1adaa93b1a5af5678b55115e1072252c5d4cb34d688dac34",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1",
+      "description_length": 161,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    },
+    {
+      "slug": "koreeda-film-aesthetic",
+      "category": "電影美學",
+      "file": "skill/電影美學/koreeda-film-aesthetic/SKILL.md",
+      "sha256_before": "f601e67dcbd4de2d869dcf43a03e143ba283a70e70c9acb33ba12c67f246a02d",
+      "status": "applied",
+      "sha256_after": "8bec5fb50a0dc873d842360421fa271bd085edbf6800ebfd37206a068462f2c4",
+      "body_identical": true,
+      "yaml_error": "ParserError",
+      "fix": "split_merged_key",
+      "merged_key": "version",
+      "merged_value": "1.5.2",
+      "description_length": 20,
+      "keys_before": [
+        "description",
+        "name"
+      ],
+      "keys_after": [
+        "description",
+        "name",
+        "version"
+      ]
+    }
+  ]
+}

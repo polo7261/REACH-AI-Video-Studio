@@ -1,0 +1,2441 @@
+{
+  "task": "SKL-04A",
+  "applied": true,
+  "total": 297,
+  "changed": 28,
+  "skipped": 269,
+  "rows": [
+    {
+      "slug": "ai-song-composer",
+      "category": "MV音樂",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5bb21467d5de1b81205a10e764264027a338bf2f22f8eb97d0d9a4ad22f53e01",
+      "sha256_after": "5bb21467d5de1b81205a10e764264027a338bf2f22f8eb97d0d9a4ad22f53e01"
+    },
+    {
+      "slug": "fashion-visual-mv-creator",
+      "category": "MV音樂",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "4b80cdc4d4173d710c5f2393185feee66911e57203e2dd232d55ac5bcc4e5646",
+      "sha256_after": "4b80cdc4d4173d710c5f2393185feee66911e57203e2dd232d55ac5bcc4e5646"
+    },
+    {
+      "slug": "idol-mv",
+      "category": "MV音樂",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "96cde4bc765b5882b9faf97f07bcc503bc6320f851f3afc1b8bb070407ea11ba",
+      "sha256_after": "96cde4bc765b5882b9faf97f07bcc503bc6320f851f3afc1b8bb070407ea11ba"
+    },
+    {
+      "slug": "mv-production-discipline-checklist",
+      "category": "MV音樂",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "05805b1e78e1c1d2fd2e4b5a02fd7b7cc480cd6adf787a5bb1179ce388bcbee5",
+      "sha256_after": "05805b1e78e1c1d2fd2e4b5a02fd7b7cc480cd6adf787a5bb1179ce388bcbee5"
+    },
+    {
+      "slug": "pop-music-video",
+      "category": "MV音樂",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db",
+      "sha256_after": "17321964112a49d32552c75cebbe39ee65ebd20dea12f969483a4c16d01af5db"
+    },
+    {
+      "slug": "absurd-urban-mockumentary-creative",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "2408288ef845fb9ca7f85f0d1e6e416bf306d58ecf4d3a795d850c8d4630cac5",
+      "sha256_after": "2408288ef845fb9ca7f85f0d1e6e416bf306d58ecf4d3a795d850c8d4630cac5"
+    },
+    {
+      "slug": "action-previs",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c31933faae62ad36cf8a55ff09232026c547ed8c11a8ad354a0af17c6ed35550",
+      "sha256_after": "c31933faae62ad36cf8a55ff09232026c547ed8c11a8ad354a0af17c6ed35550"
+    },
+    {
+      "slug": "b-roll-coverage-planner",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "95b0de1e1efff3c5fc3144e4ca6fdfa0348d754d9222de9bc7db7aaa1798e253",
+      "sha256_after": "95b0de1e1efff3c5fc3144e4ca6fdfa0348d754d9222de9bc7db7aaa1798e253"
+    },
+    {
+      "slug": "camera-movement-prompt-builder",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "1d33c88cfab1dbafc8d0fed52de4f68cc40ec7c32271c92b26fcc63d639a4c9b",
+      "sha256_after": "1d33c88cfab1dbafc8d0fed52de4f68cc40ec7c32271c92b26fcc63d639a4c9b"
+    },
+    {
+      "slug": "casting-director",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9eac0a87d1919a00720f2d50f0018be3b612849ca38d602c9ea104933f481688",
+      "sha256_after": "9eac0a87d1919a00720f2d50f0018be3b612849ca38d602c9ea104933f481688"
+    },
+    {
+      "slug": "character-consistency-assets",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "c7982c973d83c95591e4005be31aadd4e4ffb7200f6ff74f91b3c95461c1e19b",
+      "sha256_after": "c7982c973d83c95591e4005be31aadd4e4ffb7200f6ff74f91b3c95461c1e19b"
+    },
+    {
+      "slug": "character-design-prompt-builder",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "edfc81160f7a35ea15e0af36ecd5d43b9cb87601eb9fc9d00b4cfa1f1637b59e",
+      "sha256_after": "edfc81160f7a35ea15e0af36ecd5d43b9cb87601eb9fc9d00b4cfa1f1637b59e"
+    },
+    {
+      "slug": "cinema-storyboard-grid-creator",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "c905cc8815d51b653131fd68a328a16841ad91257994b8c3c67256e3dd633681",
+      "sha256_after": "c905cc8815d51b653131fd68a328a16841ad91257994b8c3c67256e3dd633681"
+    },
+    {
+      "slug": "cinematic-motion-realism",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ed52afe4e77664c8232e431238c85f66d2b8b19c90d8fa291e0206396fd9f5ca",
+      "sha256_after": "ed52afe4e77664c8232e431238c85f66d2b8b19c90d8fa291e0206396fd9f5ca"
+    },
+    {
+      "slug": "cinematic-shot-designer",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5c7f0eea422d3a98ea2be0ba12e48ee04f971c1086ef4c582602bab482a96b27",
+      "sha256_after": "5c7f0eea422d3a98ea2be0ba12e48ee04f971c1086ef4c582602bab482a96b27"
+    },
+    {
+      "slug": "cinematic-shot-scheduler",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "31c675a0bdebaddbc09ee83830cc63fa983e442c6b039da7b88f97d5526a2581",
+      "sha256_after": "31c675a0bdebaddbc09ee83830cc63fa983e442c6b039da7b88f97d5526a2581"
+    },
+    {
+      "slug": "cinematic-storyboard-upgrader",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "331dc1c0fb6bc8856f9b1501c8e9cafd033669df0823c7a1ab78959a8d05c2c1",
+      "sha256_after": "331dc1c0fb6bc8856f9b1501c8e9cafd033669df0823c7a1ab78959a8d05c2c1"
+    },
+    {
+      "slug": "conceptual-character-creator",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "f143e53473ed0f4739c8e723a68f78306507c8d752a21b6b3fb75b3028ab149e",
+      "sha256_after": "f143e53473ed0f4739c8e723a68f78306507c8d752a21b6b3fb75b3028ab149e"
+    },
+    {
+      "slug": "deakins-lighting-narrative",
+      "category": "分鏡前期",
+      "status": "applied",
+      "old_name": "deakins-motivated-light",
+      "new_name": "deakins-lighting-narrative",
+      "sha256_before": "9c7df1b4cf61eed1688fd0084fb2dab4fefc1586c79f57db55df17677f70205c",
+      "sha256_after": "d7a93b778c4449542d12b05f65898468471ad0b177a1ec5ab0c8204e028796dd",
+      "file": "skill/分鏡前期/deakins-lighting-narrative/SKILL.md"
+    },
+    {
+      "slug": "f-3d-blocking-previs",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6cdb52e67e8122ec37b399df5e849ee0a3b79e06d76168863a99cbf3bb6fb3bc",
+      "sha256_after": "6cdb52e67e8122ec37b399df5e849ee0a3b79e06d76168863a99cbf3bb6fb3bc"
+    },
+    {
+      "slug": "football-classic-moments",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c29a5c7af35a52adc7ab3721c91ff3c5f659eb67594957c7f08fa1ba78be8f61",
+      "sha256_after": "c29a5c7af35a52adc7ab3721c91ff3c5f659eb67594957c7f08fa1ba78be8f61"
+    },
+    {
+      "slug": "fpv-painting-director",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "107d647af6ea66b10236f7d8458d104236e10a3a26a9b110b1c3eb53d19ea7d9",
+      "sha256_after": "107d647af6ea66b10236f7d8458d104236e10a3a26a9b110b1c3eb53d19ea7d9"
+    },
+    {
+      "slug": "gaven-script-to-video-prompts",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "958fcdb373a6f30b92babe2403e61c6dea945df59ffa1fcf56378801b5221201",
+      "sha256_after": "958fcdb373a6f30b92babe2403e61c6dea945df59ffa1fcf56378801b5221201"
+    },
+    {
+      "slug": "grid-cutsheet-film",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "241019c4a215ee44da3ca13adee4145f9f4a668e686c8b506ba7c31d41f43ee2",
+      "sha256_after": "241019c4a215ee44da3ca13adee4145f9f4a668e686c8b506ba7c31d41f43ee2"
+    },
+    {
+      "slug": "long-take-sequencer",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "beedffce84c6899fa7ac62b508a23a97a3cd396c11c6457bcb709aade1940a33",
+      "sha256_after": "beedffce84c6899fa7ac62b508a23a97a3cd396c11c6457bcb709aade1940a33"
+    },
+    {
+      "slug": "micro-expression-analyst",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3398b8ae9962440455db0788604cb73d9b88ae2ae19b4bd9f375c94825cc2483",
+      "sha256_after": "3398b8ae9962440455db0788604cb73d9b88ae2ae19b4bd9f375c94825cc2483"
+    },
+    {
+      "slug": "oriental-celestial-palace-xieyi",
+      "category": "分鏡前期",
+      "status": "applied",
+      "old_name": "tiangonxieyi",
+      "new_name": "oriental-celestial-palace-xieyi",
+      "sha256_before": "6ee9af8804d1a2ea99a40e86946e903f3009cebe7b33c857048539783527548f",
+      "sha256_after": "dee58c12361e7fe0d31e710eef6ba7d39f7a6eafdcf395e21e4ee083c3ed2106",
+      "file": "skill/分鏡前期/oriental-celestial-palace-xieyi/SKILL.md"
+    },
+    {
+      "slug": "photorealistic-portrait-prompt",
+      "category": "分鏡前期",
+      "status": "applied",
+      "old_name": "photorealistic-portrait-prompts",
+      "new_name": "photorealistic-portrait-prompt",
+      "sha256_before": "0cf858d0123b69c2fb8c5e40ffc3fc381a24b4d62bc8048d27bae6caad9b6190",
+      "sha256_after": "6dfff9244354c8180a9142516f8609da284eac30fd0fb34e8b5f674b5033160c",
+      "file": "skill/分鏡前期/photorealistic-portrait-prompt/SKILL.md"
+    },
+    {
+      "slug": "professional-storyboard-script-builder",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3715a23f8d247978a945afd87e9875292e1a47c9c023b38b2bc09615a4adaa8b",
+      "sha256_after": "3715a23f8d247978a945afd87e9875292e1a47c9c023b38b2bc09615a4adaa8b"
+    },
+    {
+      "slug": "seedance-video-face-swapper",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d55cb352686f87af2f1b26f04cc49959760b0ac08bd73df937a5ea6f094b4a1e",
+      "sha256_after": "d55cb352686f87af2f1b26f04cc49959760b0ac08bd73df937a5ea6f094b4a1e"
+    },
+    {
+      "slug": "seedance2-0-prompt-skill",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "923e63beb8e29426fe5c216e0ac7d3bd3f4fd76d53d3f3aff2e024c68203d2df",
+      "sha256_after": "923e63beb8e29426fe5c216e0ac7d3bd3f4fd76d53d3f3aff2e024c68203d2df"
+    },
+    {
+      "slug": "seedance2-storyboard",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e6e9cf4c4bd9d7a41dab1800c381d47d5105d2c2892b51a8dbcc6a8b9d970c13",
+      "sha256_after": "e6e9cf4c4bd9d7a41dab1800c381d47d5105d2c2892b51a8dbcc6a8b9d970c13"
+    },
+    {
+      "slug": "topdown-blocking",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a9f81790daf1192ed02dfeb0f7ddb9769342d51188744d36a1d25ffc27616ab3",
+      "sha256_after": "a9f81790daf1192ed02dfeb0f7ddb9769342d51188744d36a1d25ffc27616ab3"
+    },
+    {
+      "slug": "video-lighting-prompt-optimizer",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c44899189516655e7bb9e1947ed155c853b0dc6fb943cb2d719fd2a019b517d2",
+      "sha256_after": "c44899189516655e7bb9e1947ed155c853b0dc6fb943cb2d719fd2a019b517d2"
+    },
+    {
+      "slug": "video-prompt-architect",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c1a25f132dadc76a2f7ce0edff898b2796c7b8ba19accfe59311f6de9cb74c41",
+      "sha256_after": "c1a25f132dadc76a2f7ce0edff898b2796c7b8ba19accfe59311f6de9cb74c41"
+    },
+    {
+      "slug": "video-reference-replicator",
+      "category": "分鏡前期",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "abf8293145812782143f2a36d6ecda16b901fb610a702f01f10e2089cf9d2b10",
+      "sha256_after": "abf8293145812782143f2a36d6ecda16b901fb610a702f01f10e2089cf9d2b10"
+    },
+    {
+      "slug": "absurd-urban-director",
+      "category": "劇本喜劇",
+      "status": "applied",
+      "old_name": "create-city-absurd-film",
+      "new_name": "absurd-urban-director",
+      "sha256_before": "db2d24b4911af069e48fe436f807b16f6503ff20b56b73c0326c4575fec66619",
+      "sha256_after": "b21ba17c9e609f0b63c9b275d7fb9dd0da30d0e98a96aca823e4775b18f3bb8f",
+      "file": "skill/劇本喜劇/absurd-urban-director/SKILL.md"
+    },
+    {
+      "slug": "absurdist-comedy-maker",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "71a34e844c20bff67c9daaa4b04bb8bd29ee900f9900fc573704117e9aecee9d",
+      "sha256_after": "71a34e844c20bff67c9daaa4b04bb8bd29ee900f9900fc573704117e9aecee9d"
+    },
+    {
+      "slug": "ai-film-script-builder",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "a13b61f3abd726aa69366263fb54b70237ce279de8a73a98cd7643aed6797721",
+      "sha256_after": "a13b61f3abd726aa69366263fb54b70237ce279de8a73a98cd7643aed6797721"
+    },
+    {
+      "slug": "ancient-cctv-creative-video",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "18c9c086bf0180fe22c3190dcd26c3f0e30fa5417d78d5b22effbc7d312dad26",
+      "sha256_after": "18c9c086bf0180fe22c3190dcd26c3f0e30fa5417d78d5b22effbc7d312dad26"
+    },
+    {
+      "slug": "cinematic-character-designer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "dd7ee3298a50b078490a287bbe6c61f86ce1e166c894e9c300e33187c7afde86",
+      "sha256_after": "dd7ee3298a50b078490a287bbe6c61f86ce1e166c894e9c300e33187c7afde86"
+    },
+    {
+      "slug": "cinematic-video-prompt-builder",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "51bdeaf261276d800c55b866fed56dff8e46a38e430898e44fb3a60d7d2b0e65",
+      "sha256_after": "51bdeaf261276d800c55b866fed56dff8e46a38e430898e44fb3a60d7d2b0e65"
+    },
+    {
+      "slug": "episodic-series-writer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "cc975cb3787a4acbecb5cd267a07727d5eb6f6b93bee4a6f662f7f6bda41bf4d",
+      "sha256_after": "cc975cb3787a4acbecb5cd267a07727d5eb6f6b93bee4a6f662f7f6bda41bf4d"
+    },
+    {
+      "slug": "feature-film-writer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0fe4d8f75c0a17c96e877b52d02ffc68c90dd33667b7fd3ebd19fca4cf540813",
+      "sha256_after": "0fe4d8f75c0a17c96e877b52d02ffc68c90dd33667b7fd3ebd19fca4cf540813"
+    },
+    {
+      "slug": "micro-expression-performance-framer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "2a33071d234cd4a78587332ba15d6a3057195149e54db0c75aa679962de13ec3",
+      "sha256_after": "2a33071d234cd4a78587332ba15d6a3057195149e54db0c75aa679962de13ec3"
+    },
+    {
+      "slug": "movie-development-skill",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "cd7a7b2b32c088d0e0665eec9cba73bf83b3be07c13cccbcff1e1e6d6ec8f755",
+      "sha256_after": "cd7a7b2b32c088d0e0665eec9cba73bf83b3be07c13cccbcff1e1e6d6ec8f755"
+    },
+    {
+      "slug": "novel-to-video-converter",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "cbf74092ee217680784bcbf620793f6e0cc3719308df22610889e4a6d4aec9b6",
+      "sha256_after": "cbf74092ee217680784bcbf620793f6e0cc3719308df22610889e4a6d4aec9b6"
+    },
+    {
+      "slug": "script-optimizer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e1899767bbf6b078f4753e964d7149ebdbc67a6a1ccf7526df8278b8202ec60f",
+      "sha256_after": "e1899767bbf6b078f4753e964d7149ebdbc67a6a1ccf7526df8278b8202ec60f"
+    },
+    {
+      "slug": "script-writing-studio",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "74fb74bac062abf6f735677016b04db320553f54567fa589ab41326be410651a",
+      "sha256_after": "74fb74bac062abf6f735677016b04db320553f54567fa589ab41326be410651a"
+    },
+    {
+      "slug": "short-film-writer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a6ca1e4401725282351fde6f3dddf117fd2195d272384806dcdcd4a6e4ad880c",
+      "sha256_after": "a6ca1e4401725282351fde6f3dddf117fd2195d272384806dcdcd4a6e4ad880c"
+    },
+    {
+      "slug": "silent-comedy-director",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "d12a6fa6e2df91811030c862b650d87e58343817842ee5891ea27731fe1c79af",
+      "sha256_after": "d12a6fa6e2df91811030c862b650d87e58343817842ee5891ea27731fe1c79af"
+    },
+    {
+      "slug": "sitcom-script-writer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c36dd6ec0aff1a5eaf26ff1765fa203d3347a47af3e31fa9ddf3aee54f83db83",
+      "sha256_after": "c36dd6ec0aff1a5eaf26ff1765fa203d3347a47af3e31fa9ddf3aee54f83db83"
+    },
+    {
+      "slug": "ultrashort-concept-writer",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "acd508c9245266119b0b396aa206e069e76a12fe280f81c7bbe6d4def7b2f068",
+      "sha256_after": "acd508c9245266119b0b396aa206e069e76a12fe280f81c7bbe6d4def7b2f068"
+    },
+    {
+      "slug": "wild-distortion-scriptwriter",
+      "category": "劇本喜劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "7fd554ec3b7c7966cf1ede4543bad917a6b10fbe5f178e55fa2a1b6755696b30",
+      "sha256_after": "7fd554ec3b7c7966cf1ede4543bad917a6b10fbe5f178e55fa2a1b6755696b30"
+    },
+    {
+      "slug": "action-fight-director",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "576169d5f7ccf63d54cb9ce1cdda2f4b6520d644a611e3a4bf3170ead3d6fd7d",
+      "sha256_after": "576169d5f7ccf63d54cb9ce1cdda2f4b6520d644a611e3a4bf3170ead3d6fd7d"
+    },
+    {
+      "slug": "amano-90s-ethereal-stylizer",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "6912ac05962059382bb762e607c1ce0886c38bcf65ab2589a7f4b71209cbcd56",
+      "sha256_after": "6912ac05962059382bb762e607c1ce0886c38bcf65ab2589a7f4b71209cbcd56"
+    },
+    {
+      "slug": "amano-style-kimono-yokai",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "24d36a604241db05ff177e6588a8e32cf2ab283a18185e2bf61060cbc6ce175b",
+      "sha256_after": "24d36a604241db05ff177e6588a8e32cf2ab283a18185e2bf61060cbc6ce175b"
+    },
+    {
+      "slug": "anime-battle-action-generator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "501443c4b4830b118e738f2b5efb050747b1e1a571974d1596b5b79165d8a085",
+      "sha256_after": "501443c4b4830b118e738f2b5efb050747b1e1a571974d1596b5b79165d8a085"
+    },
+    {
+      "slug": "cartoon-flow",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5f989162e44e963b1b15e578c17fb3bb39685eead9a0d56a26096e8462998e72",
+      "sha256_after": "5f989162e44e963b1b15e578c17fb3bb39685eead9a0d56a26096e8462998e72"
+    },
+    {
+      "slug": "cel-shaded-pv-director",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d43211b2310ad2341437a004ebb6c8b2ac3c2f8ee915b25cbb550a0056a378e7",
+      "sha256_after": "d43211b2310ad2341437a004ebb6c8b2ac3c2f8ee915b25cbb550a0056a378e7"
+    },
+    {
+      "slug": "character-costume-extractor-and-realistic-orthographic-generator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d38282dee2191d21e6fd9f1b9e7f17d771882ddd664ae452db776f29f98baa22",
+      "sha256_after": "d38282dee2191d21e6fd9f1b9e7f17d771882ddd664ae452db776f29f98baa22"
+    },
+    {
+      "slug": "character-design-sheet-generator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0fc8b2c17b88f6b6f0817b45f6d5bca73c987292f99ea899887e8f9aa56c08a7",
+      "sha256_after": "0fc8b2c17b88f6b6f0817b45f6d5bca73c987292f99ea899887e8f9aa56c08a7"
+    },
+    {
+      "slug": "character-turnaround-generator",
+      "category": "動畫動漫",
+      "status": "applied",
+      "old_name": "character-sheet",
+      "new_name": "character-turnaround-generator",
+      "sha256_before": "f9fe31817964d61524250c3159d1ee712a211831836db170d8ad52d39ffb00ed",
+      "sha256_after": "41a1fcdaf6c3a596943c2c3aa73f31cecb90c5170de7565fca7df9d469cec4b0",
+      "file": "skill/動畫動漫/character-turnaround-generator/SKILL.md"
+    },
+    {
+      "slug": "combat-video-animator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ca7f7c1d7bbb225573f8957dc8cb48bb87404643c934a48fb79d6f6df5e1e10d",
+      "sha256_after": "ca7f7c1d7bbb225573f8957dc8cb48bb87404643c934a48fb79d6f6df5e1e10d"
+    },
+    {
+      "slug": "donghua-vfx-styler",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "52e818272b52856d6b3e433bffbffb35ec6d2597a56587ccb22f3d9475e3e4f4",
+      "sha256_after": "52e818272b52856d6b3e433bffbffb35ec6d2597a56587ccb22f3d9475e3e4f4"
+    },
+    {
+      "slug": "famous-painting-animator-prompter",
+      "category": "動畫動漫",
+      "status": "applied",
+      "old_name": "painting-film-director",
+      "new_name": "famous-painting-animator-prompter",
+      "sha256_before": "08d17709f04d28a3583beaeefea18712f4171d113ac8ad4905f9a116a9c28ff5",
+      "sha256_after": "b370107b545adfb9675aed3cbd99fdf05ed9ea8b6141e067eb1aeb4a1df2b52f",
+      "file": "skill/動畫動漫/famous-painting-animator-prompter/SKILL.md"
+    },
+    {
+      "slug": "fantasy-combat-vfx-visualizer",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "32ac8517f29e0165ea6b08a634419219479fa8aac0e8323c5cc2dca1daacc8a2",
+      "sha256_after": "32ac8517f29e0165ea6b08a634419219479fa8aac0e8323c5cc2dca1daacc8a2"
+    },
+    {
+      "slug": "felted-doll-video-director",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "7d8a14211faddf84c08f620b9c4c47d5072bd749256c758913d2152362279fba",
+      "sha256_after": "7d8a14211faddf84c08f620b9c4c47d5072bd749256c758913d2152362279fba"
+    },
+    {
+      "slug": "fpv-painting-voyager",
+      "category": "動畫動漫",
+      "status": "applied",
+      "old_name": "painting-film-director",
+      "new_name": "fpv-painting-voyager",
+      "sha256_before": "444d0b979e7032e4d9e3b7b3dd6dabc5ad5e7cb3610ae6fdc6c1e2f259b260b5",
+      "sha256_after": "5052f5402bbfb7e68a0b3467b35edad7594cfaededdda9a5eef59ceb303d0903",
+      "file": "skill/動畫動漫/fpv-painting-voyager/SKILL.md"
+    },
+    {
+      "slug": "game-trailer-director",
+      "category": "動畫動漫",
+      "status": "applied",
+      "old_name": "pv-director",
+      "new_name": "game-trailer-director",
+      "sha256_before": "acb6631d315dbb63013488cae9ea6800485e75b64a056b26d462ca7b56e44923",
+      "sha256_after": "fdabef358997786e4709c2d92ffdd7fa012ed16f7dd79766026e015baa008b55",
+      "file": "skill/動畫動漫/game-trailer-director/SKILL.md"
+    },
+    {
+      "slug": "ghibli-anime-style",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "79596cf00455919a2314dbf3fa50118eb92c9e4f22881347c8c7b7c59e475e08",
+      "sha256_after": "79596cf00455919a2314dbf3fa50118eb92c9e4f22881347c8c7b7c59e475e08"
+    },
+    {
+      "slug": "group-character-entrance",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "cdf40a07ce8f924935183aabc5306770421be8ed4f618e2084c73b680de31f1d",
+      "sha256_after": "cdf40a07ce8f924935183aabc5306770421be8ed4f618e2084c73b680de31f1d"
+    },
+    {
+      "slug": "image-prompt-builder",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "9bad592b82a412ed99e071908c93e5b9007613ea0949ae67c0d246527186a73f",
+      "sha256_after": "9bad592b82a412ed99e071908c93e5b9007613ea0949ae67c0d246527186a73f"
+    },
+    {
+      "slug": "ink-wash-wuxia-animator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "af54b083947dc7386efc2f210dae912a2d12dc953e0044b473eb65dc005cd115",
+      "sha256_after": "af54b083947dc7386efc2f210dae912a2d12dc953e0044b473eb65dc005cd115"
+    },
+    {
+      "slug": "mahou-shoujo-90s",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "4be89eec832907219f9d2e8af6f33e5ed1d508666c38b5a9fa216a364783d3b7",
+      "sha256_after": "4be89eec832907219f9d2e8af6f33e5ed1d508666c38b5a9fa216a364783d3b7"
+    },
+    {
+      "slug": "manga-male-lead-profiler",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "2036508081cf01621547198d5e734094a9a9207b7b8c42448e4e04993d5524be",
+      "sha256_after": "2036508081cf01621547198d5e734094a9a9207b7b8c42448e4e04993d5524be"
+    },
+    {
+      "slug": "martial-arts-action",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "213bd393cc8aae66e0a8f3734a2c0cd4f7e3b5f8523d58a50e79d77b6716fe5e",
+      "sha256_after": "213bd393cc8aae66e0a8f3734a2c0cd4f7e3b5f8523d58a50e79d77b6716fe5e"
+    },
+    {
+      "slug": "midjourney-cinematic-prompt",
+      "category": "動畫動漫",
+      "status": "applied",
+      "old_name": "mj-prompt-expert",
+      "new_name": "midjourney-cinematic-prompt",
+      "sha256_before": "c12aa4f84941e56af58113c2cfd85c9de2e782c27fd3739fa96f49aaff845e43",
+      "sha256_after": "4cbba6e5d34e4cc7d1b3e361db8674cbfafccfef96e621d0b3a695f0612447e0",
+      "file": "skill/動畫動漫/midjourney-cinematic-prompt/SKILL.md"
+    },
+    {
+      "slug": "paper-art-stop-motion-director",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0be61a5ac82cf214d5c7af4603a09db7960371643c799dcf5662c012fa0a9fcf",
+      "sha256_after": "0be61a5ac82cf214d5c7af4603a09db7960371643c799dcf5662c012fa0a9fcf"
+    },
+    {
+      "slug": "photorealistic-portrait-generator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "1078a2ba43fa6d3dcab746a317c9b963560e5c3dd3b752a941f9cea9d53dc734",
+      "sha256_after": "1078a2ba43fa6d3dcab746a317c9b963560e5c3dd3b752a941f9cea9d53dc734"
+    },
+    {
+      "slug": "pixar-animation-story-builder",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3",
+      "sha256_after": "71270a127b02b39cd8198aea1067461609a222c471ed33d316e0565e80607bf3"
+    },
+    {
+      "slug": "ps1-low-poly-retro-3d",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "28944d7f59abc315f722473e72ec5b3a665bc2a219a79cbde4c40600734f2094",
+      "sha256_after": "28944d7f59abc315f722473e72ec5b3a665bc2a219a79cbde4c40600734f2094"
+    },
+    {
+      "slug": "reverse-prompt-engineer",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "3d3a9b9ee2b786925f60a2cf73355c7a483e94278e123d3876953c4c2565f4fb",
+      "sha256_after": "3d3a9b9ee2b786925f60a2cf73355c7a483e94278e123d3876953c4c2565f4fb"
+    },
+    {
+      "slug": "scene-perspective-layout",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "a31ed4604e99ac1f8a1f524148d4933f9e05778109330a5a67393e39ea2aaea7",
+      "sha256_after": "a31ed4604e99ac1f8a1f524148d4933f9e05778109330a5a67393e39ea2aaea7"
+    },
+    {
+      "slug": "seedream-image-prompt-builder",
+      "category": "動畫動漫",
+      "status": "applied",
+      "old_name": "seedream-prompt",
+      "new_name": "seedream-image-prompt-builder",
+      "sha256_before": "6265f316bb15994851ca9ece9a5b716181b15d821cd78e470177f55ea503ed7e",
+      "sha256_after": "328e7cdff8723dfd8f6873b2b187be78c67d4a698d4e2f231550322a3c747597",
+      "file": "skill/動畫動漫/seedream-image-prompt-builder/SKILL.md"
+    },
+    {
+      "slug": "semi-realistic-female-3d-modeler",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "34ccae694d42256862ea66456e2787aa209e50bc809dbe03d4c78315b008479f",
+      "sha256_after": "34ccae694d42256862ea66456e2787aa209e50bc809dbe03d4c78315b008479f"
+    },
+    {
+      "slug": "shanghai-animation-heavy-color-style",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "e547dd818c2e1d9b89818ae130ee3ed5434d9b5c0c10a6b6717f390bc6c5230b",
+      "sha256_after": "e547dd818c2e1d9b89818ae130ee3ed5434d9b5c0c10a6b6717f390bc6c5230b"
+    },
+    {
+      "slug": "shinkai-aesthetic-styler",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69",
+      "sha256_after": "b09dd4bf65e2be5bb2ce8064cd89b5f568f93d6d2c8e73e1a2ee27347f84db69"
+    },
+    {
+      "slug": "tilt-shift-miniature-animator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0f150d1e2b1a0d1dc6c3f12556f7f82fe575bc452c9c7de11dfa8cebb75608bf",
+      "sha256_after": "0f150d1e2b1a0d1dc6c3f12556f7f82fe575bc452c9c7de11dfa8cebb75608bf"
+    },
+    {
+      "slug": "toy-figure-animator",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c8a379847ede8d9ed77e173122dc60dbf36e86a9cea42bd50141528c13d504ca",
+      "sha256_after": "c8a379847ede8d9ed77e173122dc60dbf36e86a9cea42bd50141528c13d504ca"
+    },
+    {
+      "slug": "ukiyo-e-animation-director",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2b42de1bb89834c8233ff78db7fdbfee793e295db5f0c1ef3ed8acbb15b583a3",
+      "sha256_after": "2b42de1bb89834c8233ff78db7fdbfee793e295db5f0c1ef3ed8acbb15b583a3"
+    },
+    {
+      "slug": "video-creative-director",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "40bedd2d70bd0f4d863f213e0bf1517d25ef0e1e4caa65f266369b4e9ad6d30e",
+      "sha256_after": "40bedd2d70bd0f4d863f213e0bf1517d25ef0e1e4caa65f266369b4e9ad6d30e"
+    },
+    {
+      "slug": "white-clay-video-prompt-builder",
+      "category": "動畫動漫",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3ebfe57f4646d3b9912619dd9b1010dd995c366a5848b550d122d1644f9d9393",
+      "sha256_after": "3ebfe57f4646d3b9912619dd9b1010dd995c366a5848b550d122d1644f9d9393"
+    },
+    {
+      "slug": "cinema-character-storyboarder",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "f2f56819a3a4e4655b9d4d28fd22360cf92cd7463cdd133e3fc9de96dcd9abc8",
+      "sha256_after": "f2f56819a3a4e4655b9d4d28fd22360cf92cd7463cdd133e3fc9de96dcd9abc8"
+    },
+    {
+      "slug": "cinematic-fight-choreographer",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2a63fc6aa41cfa9c1e68bdd5675cf091f686badb52c7b18c0f920781be2675a0",
+      "sha256_after": "2a63fc6aa41cfa9c1e68bdd5675cf091f686badb52c7b18c0f920781be2675a0"
+    },
+    {
+      "slug": "cinematic-film-director",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "78401f9ac6659d4fe33f387ab05f58087703ccbd5939e9191dd1bc59aaf7f822",
+      "sha256_after": "78401f9ac6659d4fe33f387ab05f58087703ccbd5939e9191dd1bc59aaf7f822"
+    },
+    {
+      "slug": "cinematic-storyboard-creator",
+      "category": "專業影視",
+      "status": "applied",
+      "old_name": "cinematic-dialogue-storyboard",
+      "new_name": "cinematic-storyboard-creator",
+      "sha256_before": "d87b39575e993c959aea0bbc60bbc116210b35733c6f942bee73ae12719ec1e6",
+      "sha256_after": "c4252b02c6462d28573c250d35dfb50b579bae0e42635beaa975e8b6f481651a",
+      "file": "skill/專業影視/cinematic-storyboard-creator/SKILL.md"
+    },
+    {
+      "slug": "female-drama-filming-workflow",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "25cfa14b6145d7ac99a50858e7d33e4526d1e44bb69a0d6e0a27830f98d26c1a",
+      "sha256_after": "25cfa14b6145d7ac99a50858e7d33e4526d1e44bb69a0d6e0a27830f98d26c1a"
+    },
+    {
+      "slug": "film-viral-replica-director-method",
+      "category": "專業影視",
+      "status": "applied",
+      "old_name": "cinematic-viral-remake-agent",
+      "new_name": "film-viral-replica-director-method",
+      "sha256_before": "c83e09a5a0eee8c84f5f4dc7baafd899dce291feb702b8a2ce6617517e97fff3",
+      "sha256_after": "b0958e56ebb21ad358280d2e55787cbfd08c373aa42d84bda4dca5df803053eb",
+      "file": "skill/專業影視/film-viral-replica-director-method/SKILL.md"
+    },
+    {
+      "slug": "kurosawa-style-image-creator",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "0c9b89166383b62e71f628b0455b080bcbf054cdeaaf7b7c046a52ed7bdd2717",
+      "sha256_after": "0c9b89166383b62e71f628b0455b080bcbf054cdeaaf7b7c046a52ed7bdd2717"
+    },
+    {
+      "slug": "lighting-weather-conditions",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "7ca42a617f08dec11539cdd5a57b85a43b9759c066b0ea585c9caa3dbc4bd3cf",
+      "sha256_after": "7ca42a617f08dec11539cdd5a57b85a43b9759c066b0ea585c9caa3dbc4bd3cf"
+    },
+    {
+      "slug": "oriental-fantasy-movie-cloner",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a2734fb790fd4de95f8bfc2d38a5a0c5e8a1642f5af7b87264402bdb147cdc96",
+      "sha256_after": "a2734fb790fd4de95f8bfc2d38a5a0c5e8a1642f5af7b87264402bdb147cdc96"
+    },
+    {
+      "slug": "oriental-giant-plant-prompts",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a89d84808d0794088e154a0c2ebb7b9e252c31e6cbc8ca9d9994410257fa1bb9",
+      "sha256_after": "a89d84808d0794088e154a0c2ebb7b9e252c31e6cbc8ca9d9994410257fa1bb9"
+    },
+    {
+      "slug": "oriental-pastoral-cinematographer",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "79751828539e60e2ec5d50244d2f8c2284200b37dbfa1b28d7c4e31ec4275336",
+      "sha256_after": "79751828539e60e2ec5d50244d2f8c2284200b37dbfa1b28d7c4e31ec4275336"
+    },
+    {
+      "slug": "senior-character-casting",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "bd7393a1c5b7968e84b2248c26b886abe59e670bd631765c45e140abc4f1b7b6",
+      "sha256_after": "bd7393a1c5b7968e84b2248c26b886abe59e670bd631765c45e140abc4f1b7b6"
+    },
+    {
+      "slug": "shunji-iwai-snowy-cinematic-visualizer",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a159ccca3377306694e7e1561bc1f222a503d33b2dc0865e5305a436bb91b207",
+      "sha256_after": "a159ccca3377306694e7e1561bc1f222a503d33b2dc0865e5305a436bb91b207"
+    },
+    {
+      "slug": "surreal-geometric-sculptor",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "735bd0c1e25fb4a72cc111633cdacf829f2655c8a008f6f34cdaaf4d7c67c928",
+      "sha256_after": "735bd0c1e25fb4a72cc111633cdacf829f2655c8a008f6f34cdaaf4d7c67c928"
+    },
+    {
+      "slug": "surrealist-spatial-cinema",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "fd45a8d3fb1838154dee0b7383b987d386be859565c8f9da01c60b1e61ef5f83",
+      "sha256_after": "fd45a8d3fb1838154dee0b7383b987d386be859565c8f9da01c60b1e61ef5f83"
+    },
+    {
+      "slug": "video-shots",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "47335bf8345df3a826c20ed00e8a9f2008ec259ec7e9f8828be9713e231bbd7b",
+      "sha256_after": "47335bf8345df3a826c20ed00e8a9f2008ec259ec7e9f8828be9713e231bbd7b"
+    },
+    {
+      "slug": "video-sync",
+      "category": "專業影視",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "db9d585e3b752f483f9ce8e58ae09b3b56adaa4d232fb0c48afbac787e2d6c4d",
+      "sha256_after": "db9d585e3b752f483f9ce8e58ae09b3b56adaa4d232fb0c48afbac787e2d6c4d"
+    },
+    {
+      "slug": "wong-kar-wai-storyboard",
+      "category": "專業影視",
+      "status": "applied",
+      "old_name": "midjourney-wong-kar-wai-shanghai-elite-prompt",
+      "new_name": "wong-kar-wai-storyboard",
+      "sha256_before": "74afee67dc8764b179600c8788d82f0f2d59d77b880c0c3600129a1393b18de9",
+      "sha256_after": "1a613099ccdb74ce897d9b18af27f1338aad8083138105a74cd324a294792db7",
+      "file": "skill/專業影視/wong-kar-wai-storyboard/SKILL.md"
+    },
+    {
+      "slug": "apple-style",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "511c117b192bb220120a03f981d7a311969a661f61eaec4245ef6187fb147e45",
+      "sha256_after": "511c117b192bb220120a03f981d7a311969a661f61eaec4245ef6187fb147e45"
+    },
+    {
+      "slug": "apple-style-ad-tvc",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "7c4e7ac75161f78554e37d1ac26b28ba1ee7e8aea95604ccba12528f01a2a45f",
+      "sha256_after": "7c4e7ac75161f78554e37d1ac26b28ba1ee7e8aea95604ccba12528f01a2a45f"
+    },
+    {
+      "slug": "apple-style-product-video",
+      "category": "廣告TVC",
+      "status": "applied",
+      "old_name": "apple-style-product-film",
+      "new_name": "apple-style-product-video",
+      "sha256_before": "c11a3a18da3221969890659dc5533dd19050e9f6bdb4d4ab15e8ad1e284d86a6",
+      "sha256_after": "03f0bbefcdacf6e7d15a5f65cf48dd70129f33ae187a04a548dd4f2d0b05d219",
+      "file": "skill/廣告TVC/apple-style-product-video/SKILL.md"
+    },
+    {
+      "slug": "brand-commercial-director",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "61a9338a64f56c9bff3f2ef01cef13b041d1a1fad313748bfa10f498dcc56634",
+      "sha256_after": "61a9338a64f56c9bff3f2ef01cef13b041d1a1fad313748bfa10f498dcc56634"
+    },
+    {
+      "slug": "brand-kv-poster",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "391f49c732f465fe81da6d1921c24e7fe5636dd6447daf7d97b7a91ade859e6c",
+      "sha256_after": "391f49c732f465fe81da6d1921c24e7fe5636dd6447daf7d97b7a91ade859e6c"
+    },
+    {
+      "slug": "cinematic-shot-planner",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2d29a1a89e9da5e73f242476e4818dfdd01c0a9fe2a6bf7e5a0d4e172da6be03",
+      "sha256_after": "2d29a1a89e9da5e73f242476e4818dfdd01c0a9fe2a6bf7e5a0d4e172da6be03"
+    },
+    {
+      "slug": "denim-outfit-scene-visualizer",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "22e17b4a631b7e1bdf57093b754889b8eac455fdf00bc58b12c2816e7dd7791f",
+      "sha256_after": "22e17b4a631b7e1bdf57093b754889b8eac455fdf00bc58b12c2816e7dd7791f"
+    },
+    {
+      "slug": "director-storyboard-planner",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a9e6f42ad3002d715e0f69e9fd1c76e20e3e797f6c09a98d08ae82feb41594f2",
+      "sha256_after": "a9e6f42ad3002d715e0f69e9fd1c76e20e3e797f6c09a98d08ae82feb41594f2"
+    },
+    {
+      "slug": "drama-character-visual-generator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "81c683e143f48d18c5cf4fda6fddbdd42814f0a90e49e38bc5771c85ccf0eb44",
+      "sha256_after": "81c683e143f48d18c5cf4fda6fddbdd42814f0a90e49e38bc5771c85ccf0eb44"
+    },
+    {
+      "slug": "e-commerce-video-cloner",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0e8e5bc9f7b6ca65a9895c43457fda57f62c66d6cf44d84b1dcd8e21300788ea",
+      "sha256_after": "0e8e5bc9f7b6ca65a9895c43457fda57f62c66d6cf44d84b1dcd8e21300788ea"
+    },
+    {
+      "slug": "ecommerce-short-drama-generator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e6f557b144812647b900241783afc48881f1070711ed85ba80355941d0c6e53e",
+      "sha256_after": "e6f557b144812647b900241783afc48881f1070711ed85ba80355941d0c6e53e"
+    },
+    {
+      "slug": "ecommerce-showcase-visual-builder",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "11213ed144a33e82ecd12e1b09d8d25ade63e62a872b6e16e1e9454f5762023a",
+      "sha256_after": "11213ed144a33e82ecd12e1b09d8d25ade63e62a872b6e16e1e9454f5762023a"
+    },
+    {
+      "slug": "fashion-brand-tvc-director",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "847ffea03d86eda5d4addbdf9c18d54f343362fd2b62c977f7b69859df99ae9b",
+      "sha256_after": "847ffea03d86eda5d4addbdf9c18d54f343362fd2b62c977f7b69859df99ae9b"
+    },
+    {
+      "slug": "high-impact-car-tvc",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "7c96141fdc06e538f13679f1a2b877078b13e413da462f3be7e156bc7b1543b4",
+      "sha256_after": "7c96141fdc06e538f13679f1a2b877078b13e413da462f3be7e156bc7b1543b4"
+    },
+    {
+      "slug": "high-md-flow",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5cdf4573c9876d1205dd71609441e77a425703611dadaac7e2090ff7e16b5dab",
+      "sha256_after": "5cdf4573c9876d1205dd71609441e77a425703611dadaac7e2090ff7e16b5dab"
+    },
+    {
+      "slug": "image-prompt-optimizer-reverse",
+      "category": "廣告TVC",
+      "status": "applied",
+      "old_name": "moji-image-prompter",
+      "new_name": "image-prompt-optimizer-reverse",
+      "sha256_before": "1011fd939f07c17e9aadeb9ea6e8930993d6af16b4f5bf58c078d986caf967d0",
+      "sha256_after": "41d71b12ff1134e92aa6d151848dc0abe3e349786fc8df4b07fc188b272e8ced",
+      "file": "skill/廣告TVC/image-prompt-optimizer-reverse/SKILL.md"
+    },
+    {
+      "slug": "jeans-fast-paced-montage",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "74cf7c8f8e70941da9f497f90cd38fff7545355d755ca4a359f3397204d69bb1",
+      "sha256_after": "74cf7c8f8e70941da9f497f90cd38fff7545355d755ca4a359f3397204d69bb1"
+    },
+    {
+      "slug": "kitchen-appliance-vertical-detail-page-creator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "54574f95f1e9a0a80bb80efb7ff0c427cb84f33cfd208478918e51d23a31031b",
+      "sha256_after": "54574f95f1e9a0a80bb80efb7ff0c427cb84f33cfd208478918e51d23a31031b"
+    },
+    {
+      "slug": "luxury-brand-tvc-creator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "57fb8893595c686ebcf00ad02e52312bf8f4b59d21a846fd478f8a0f61ac0f25",
+      "sha256_after": "57fb8893595c686ebcf00ad02e52312bf8f4b59d21a846fd478f8a0f61ac0f25"
+    },
+    {
+      "slug": "multi-angle-scene-reference",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2421de68f5789cf28f257c4aca60375eea6201d610cc216f9450865361f741bb",
+      "sha256_after": "2421de68f5789cf28f257c4aca60375eea6201d610cc216f9450865361f741bb"
+    },
+    {
+      "slug": "mv-creative-production-sop",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "79ddaf62015591bbe87db7bb75be40a89f95551c7b4b45b68141a113b38baec5",
+      "sha256_after": "79ddaf62015591bbe87db7bb75be40a89f95551c7b4b45b68141a113b38baec5"
+    },
+    {
+      "slug": "narrative-tvc-creator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6aa1f8b5d90a73fa70ba1b2eb8f663741fc4c1bcc0440f3caab9392a8e35be5e",
+      "sha256_after": "6aa1f8b5d90a73fa70ba1b2eb8f663741fc4c1bcc0440f3caab9392a8e35be5e"
+    },
+    {
+      "slug": "neo-chinese-aesthetic-tvc",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2c5075207e53c587f6aca17460d40aae9b297b3d3abb95a0dd7a59e4cc3cdf24",
+      "sha256_after": "2c5075207e53c587f6aca17460d40aae9b297b3d3abb95a0dd7a59e4cc3cdf24"
+    },
+    {
+      "slug": "pocari-commercial-director-0",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d847bc025a7bb005168e167a8471e631ca8c56851423ee473829148bdc6b6720",
+      "sha256_after": "d847bc025a7bb005168e167a8471e631ca8c56851423ee473829148bdc6b6720"
+    },
+    {
+      "slug": "poster-cover-generator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "364a7567d5a4b5dd3066cc9f45825f98cc9ddc2c920b687dc8b25ccdca0d43d6",
+      "sha256_after": "364a7567d5a4b5dd3066cc9f45825f98cc9ddc2c920b687dc8b25ccdca0d43d6"
+    },
+    {
+      "slug": "premium-marketing-poster",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b9b8626c7e4a3af10520df2efda7638387b6c775e0f00c85e8286254dd4400c5",
+      "sha256_after": "b9b8626c7e4a3af10520df2efda7638387b6c775e0f00c85e8286254dd4400c5"
+    },
+    {
+      "slug": "product-character-interaction-ad",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "401e97e5ff9b4383414fc66c335ecb195819a2de13906a7cc02de71e90e159af",
+      "sha256_after": "401e97e5ff9b4383414fc66c335ecb195819a2de13906a7cc02de71e90e159af"
+    },
+    {
+      "slug": "product-tvc-ad-director",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d53be6562b00ae16e75fe218fd63d500261c782e871c5802caf0495df0a8a57c",
+      "sha256_after": "d53be6562b00ae16e75fe218fd63d500261c782e871c5802caf0495df0a8a57c"
+    },
+    {
+      "slug": "projector-c4d-ecommerce-video",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b73e38769e3ec3c202b88b08625beb1852229996da96950620356ea28108db16",
+      "sha256_after": "b73e38769e3ec3c202b88b08625beb1852229996da96950620356ea28108db16"
+    },
+    {
+      "slug": "retro-film-ad-director",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ccd7a6707a1736401befbcb9cfeefb4cdcb6ad6f3c9956379ba56ebf4524f275",
+      "sha256_after": "ccd7a6707a1736401befbcb9cfeefb4cdcb6ad6f3c9956379ba56ebf4524f275"
+    },
+    {
+      "slug": "script-diagnosis-polisher",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "df5d34b38ff04883d68ebd36e2f2014f61d03f2286463d67d37890323727cc6f",
+      "sha256_after": "df5d34b38ff04883d68ebd36e2f2014f61d03f2286463d67d37890323727cc6f"
+    },
+    {
+      "slug": "seedance-prompt-optimizer",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "bfd7ec5b189c953f6550eae04e9ba6d54a3ef14892b3c21f6585988512760190",
+      "sha256_after": "bfd7ec5b189c953f6550eae04e9ba6d54a3ef14892b3c21f6585988512760190"
+    },
+    {
+      "slug": "skincare-tvc-producer",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "b474241d01a98244d23867c513e03b512dccda46f0fbfdd399903833b1a9a5e4",
+      "sha256_after": "b474241d01a98244d23867c513e03b512dccda46f0fbfdd399903833b1a9a5e4"
+    },
+    {
+      "slug": "storyboard-scene-creator",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "4ae2248d56c5a24dd283ff08baf597b8087f6099c647958582286efbeefe9d45",
+      "sha256_after": "4ae2248d56c5a24dd283ff08baf597b8087f6099c647958582286efbeefe9d45"
+    },
+    {
+      "slug": "talking-head-script-writer",
+      "category": "廣告TVC",
+      "status": "applied",
+      "old_name": "口播文案生成器",
+      "new_name": "talking-head-script-writer",
+      "sha256_before": "25e28ea6acf18aca7a48e927c7a9000ee0a889ff74ac32df10e5616bcc164c3c",
+      "sha256_after": "35bb282d5b08efb65f49c982acc0ad58cbde816cf1a6c96b37e4e8be4b1caf6c",
+      "file": "skill/廣告TVC/talking-head-script-writer/SKILL.md"
+    },
+    {
+      "slug": "talkshow-stage-video-producer",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c378111821351a4ce2a5cc1c049e21f1222ebc15273e733c5ce048ca44850d5c",
+      "sha256_after": "c378111821351a4ce2a5cc1c049e21f1222ebc15273e733c5ce048ca44850d5c"
+    },
+    {
+      "slug": "viral-script-architect",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3bfd0658d03165265262ac591ed10a88eb232023f708a105314b881a998d4d56",
+      "sha256_after": "3bfd0658d03165265262ac591ed10a88eb232023f708a105314b881a998d4d56"
+    },
+    {
+      "slug": "viral-script-reformer",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b9bc4e153ab30ec2946a6314d8c77fa6efb0604744a2d39f715923ee145cb8bf",
+      "sha256_after": "b9bc4e153ab30ec2946a6314d8c77fa6efb0604744a2d39f715923ee145cb8bf"
+    },
+    {
+      "slug": "wander-fashion-lookbook-ad",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c38c341a866ee6e994798b044f4d7fd0a581e875c1f9c4b78ebebca746944842",
+      "sha256_after": "c38c341a866ee6e994798b044f4d7fd0a581e875c1f9c4b78ebebca746944842"
+    },
+    {
+      "slug": "wander-high-energy-fashion-ad",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5b3885283cbaeb94fb26b5238b49c119917a5c575972c69d9ca414b145032c51",
+      "sha256_after": "5b3885283cbaeb94fb26b5238b49c119917a5c575972c69d9ca414b145032c51"
+    },
+    {
+      "slug": "y2k-retro-electronics-tvc",
+      "category": "廣告TVC",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "fa181359a93896f4556df8cff8135ea4932b0984c1cbf84e789481bfb7b7c0b5",
+      "sha256_after": "fa181359a93896f4556df8cff8135ea4932b0984c1cbf84e789481bfb7b7c0b5"
+    },
+    {
+      "slug": "cinematic-travel-video-producer",
+      "category": "旅拍生活",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6661d4e73cd1469ebebd565921dfa8c7f963247b4b28459d6e39157c2de08295",
+      "sha256_after": "6661d4e73cd1469ebebd565921dfa8c7f963247b4b28459d6e39157c2de08295"
+    },
+    {
+      "slug": "cinematic-travel-vlog-maker",
+      "category": "旅拍生活",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "08700505400390376b24766a6f1b61f5f3742274d87a052acb0034460f69287e",
+      "sha256_after": "08700505400390376b24766a6f1b61f5f3742274d87a052acb0034460f69287e"
+    },
+    {
+      "slug": "life-observed-doc",
+      "category": "旅拍生活",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0a22ac441bff6a10dd9af96f9b978046cf555f5a2b28cb6482743efa3dd74a76",
+      "sha256_after": "0a22ac441bff6a10dd9af96f9b978046cf555f5a2b28cb6482743efa3dd74a76"
+    },
+    {
+      "slug": "lifestyle-travel-vlog",
+      "category": "旅拍生活",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "7fe11ea89511bb8df84c1ca8e00d74a7f7e10cdf0d0db68e3156e65941c7cf0c",
+      "sha256_after": "7fe11ea89511bb8df84c1ca8e00d74a7f7e10cdf0d0db68e3156e65941c7cf0c"
+    },
+    {
+      "slug": "old-town-documentary-narrator",
+      "category": "旅拍生活",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "00b8d2f3684f99e2db810bf0fffed7a35efec43cbe3d7612b1ce0a824108d550",
+      "sha256_after": "00b8d2f3684f99e2db810bf0fffed7a35efec43cbe3d7612b1ce0a824108d550"
+    },
+    {
+      "slug": "wedding-movie-multigenerational-creator",
+      "category": "旅拍生活",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "68930607abc1d1d414f6c2bbf4ecca32f96ecfaf0b758125c302fddf3418c2eb",
+      "sha256_after": "68930607abc1d1d414f6c2bbf4ecca32f96ecfaf0b758125c302fddf3418c2eb"
+    },
+    {
+      "slug": "ai-short-drama-flow",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d289d7f0b100fd9986466233a086d55b58b3081e1ad66ba8903d133b197d459d",
+      "sha256_after": "d289d7f0b100fd9986466233a086d55b58b3081e1ad66ba8903d133b197d459d"
+    },
+    {
+      "slug": "ancient-time-travel-film-creator",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "35404666e1f6a97b1b2f6dfa5259f30573f44dc62c48c0aebc83e34e9c985dec",
+      "sha256_after": "35404666e1f6a97b1b2f6dfa5259f30573f44dc62c48c0aebc83e34e9c985dec"
+    },
+    {
+      "slug": "ceo-melodrama-script",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "4970d710e53677aa1b7620edc7c1a8a5ff15018912e4ed1e5e712a7dafc9b316",
+      "sha256_after": "4970d710e53677aa1b7620edc7c1a8a5ff15018912e4ed1e5e712a7dafc9b316"
+    },
+    {
+      "slug": "chaoge-storyboard",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "84dacaabc2dcbd061b2df3b6f80cea485e29e94cc46509efe4c67092468af7a3",
+      "sha256_after": "84dacaabc2dcbd061b2df3b6f80cea485e29e94cc46509efe4c67092468af7a3"
+    },
+    {
+      "slug": "character-headless-three-view-builder",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "d6db436286c63f935df4e5fb55cb319ddf33a52916fd7eb84221d41c8babb1a9",
+      "sha256_after": "d6db436286c63f935df4e5fb55cb319ddf33a52916fd7eb84221d41c8babb1a9"
+    },
+    {
+      "slug": "character-worldview-locking",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ae003077955e5b1ce4f9dabbc731f8a3e380466de0af0a05ab754d79d9fe2e73",
+      "sha256_after": "ae003077955e5b1ce4f9dabbc731f8a3e380466de0af0a05ab754d79d9fe2e73"
+    },
+    {
+      "slug": "cinematic-anchor-visualizer",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ed5d7e4403f0a581a946db20b75b1770a6a08320df68e31b309b118267ec35f5",
+      "sha256_after": "ed5d7e4403f0a581a946db20b75b1770a6a08320df68e31b309b118267ec35f5"
+    },
+    {
+      "slug": "cinematic-storyboard-prompter",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9986a5fe30d4516a9274b869a780d689ac90c7030b26d0d76f60baa56610f9bd",
+      "sha256_after": "9986a5fe30d4516a9274b869a780d689ac90c7030b26d0d76f60baa56610f9bd"
+    },
+    {
+      "slug": "clay-style-ensemble-manga-video",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e01453d655e0e0425ba7f4fc5356cb78bfc55f3663ee71211d76a2e0b8ec7311",
+      "sha256_after": "e01453d655e0e0425ba7f4fc5356cb78bfc55f3663ee71211d76a2e0b8ec7311"
+    },
+    {
+      "slug": "dongtai-man-character",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "477099b9b823947ef805bf8a02302bdfcf1d38c04a9f12d8c36acc0a822d7889",
+      "sha256_after": "477099b9b823947ef805bf8a02302bdfcf1d38c04a9f12d8c36acc0a822d7889"
+    },
+    {
+      "slug": "dongtai-man-rhythm",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5f79c16746d70fc4c6b81c127cb47ca85bf1df4043102b6ab3eb5ebdab78eb8b",
+      "sha256_after": "5f79c16746d70fc4c6b81c127cb47ca85bf1df4043102b6ab3eb5ebdab78eb8b"
+    },
+    {
+      "slug": "dongtai-man-storyboard",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ed538544fe686cb9db4ce1dc0d2e0d9c58f471ae1fe3407d94600b158b1a42fb",
+      "sha256_after": "ed538544fe686cb9db4ce1dc0d2e0d9c58f471ae1fe3407d94600b158b1a42fb"
+    },
+    {
+      "slug": "dongtai-man-writing",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "7ff483b76ac38a672a78ec967a9ed72e291c9bd671116a13053060c36ec49099",
+      "sha256_after": "7ff483b76ac38a672a78ec967a9ed72e291c9bd671116a13053060c36ec49099"
+    },
+    {
+      "slug": "female-drama-character-visual-developer",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "24619d087543d4cbf9e243413f5dd18143be4f13be589a3a52f877f515136721",
+      "sha256_after": "24619d087543d4cbf9e243413f5dd18143be4f13be589a3a52f877f515136721"
+    },
+    {
+      "slug": "female-drama-short-0",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "558235d490f94d1a8a8c730bc96d5efbb4fd0e73cfe65bf70e7a4a5f69412899",
+      "sha256_after": "558235d490f94d1a8a8c730bc96d5efbb4fd0e73cfe65bf70e7a4a5f69412899"
+    },
+    {
+      "slug": "first-scene-starter",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d937bf2e69a18ddbc11ea0a6702b301877f996a4a2a8131d9d59cf5f2b0468b3",
+      "sha256_after": "d937bf2e69a18ddbc11ea0a6702b301877f996a4a2a8131d9d59cf5f2b0468b3"
+    },
+    {
+      "slug": "image-prompt-polisher",
+      "category": "短劇漫劇",
+      "status": "applied",
+      "old_name": "Prompt最佳化器",
+      "new_name": "image-prompt-polisher",
+      "sha256_before": "ca3321f14b8fd5deb5cd05cb33f5f422dd506cef7601ce0fb68aa141618853b1",
+      "sha256_after": "b7f47a9c1bccc56b2bd7ecc9ec92b505348ed26618ff0883b7bea70db8ad3605",
+      "file": "skill/短劇漫劇/image-prompt-polisher/SKILL.md"
+    },
+    {
+      "slug": "manga-storyboard-agent",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "11391eca99940b9465607cbc2f4f6b1020ff10fb1f12232731add1132e510d58",
+      "sha256_after": "11391eca99940b9465607cbc2f4f6b1020ff10fb1f12232731add1132e510d58"
+    },
+    {
+      "slug": "nanpin-duanju-bianju",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3aaada9acfa50a2f2130eabae626d63961bf247685fed3ed6b20c6b16e46f314",
+      "sha256_after": "3aaada9acfa50a2f2130eabae626d63961bf247685fed3ed6b20c6b16e46f314"
+    },
+    {
+      "slug": "novel-art",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5235b76ce97d0e97a7a4a35a672be48b7fa01faf8f4f2a24d8c10095ed379ace",
+      "sha256_after": "5235b76ce97d0e97a7a4a35a672be48b7fa01faf8f4f2a24d8c10095ed379ace"
+    },
+    {
+      "slug": "novel-characters",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3e6eb2f8b37bf9deea62ee99cd257cbe4482fa49ae7cdf0f3f7ed232687cc166",
+      "sha256_after": "3e6eb2f8b37bf9deea62ee99cd257cbe4482fa49ae7cdf0f3f7ed232687cc166"
+    },
+    {
+      "slug": "novel-outline",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "fe4c6b07bf6b9d7d493c3c2fcf8fa6d90f3f81d44358d9b8df04fe6cecfdaeb0",
+      "sha256_after": "fe4c6b07bf6b9d7d493c3c2fcf8fa6d90f3f81d44358d9b8df04fe6cecfdaeb0"
+    },
+    {
+      "slug": "novel-script",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c218787699ef01022ceb52c9aad204c57570db33a9127549119c445bda8783b9",
+      "sha256_after": "c218787699ef01022ceb52c9aad204c57570db33a9127549119c445bda8783b9"
+    },
+    {
+      "slug": "novel-storyboard",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "95a41faef41c0070892758d842c89258dea57914185d93b6b580e3c86d42a687",
+      "sha256_after": "95a41faef41c0070892758d842c89258dea57914185d93b6b580e3c86d42a687"
+    },
+    {
+      "slug": "nvpin-duanju-bianju",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "cec81a904c4e79b840394d74d5b55ee0d85ccc1fcbb3f7a7879ac93e4161da64",
+      "sha256_after": "cec81a904c4e79b840394d74d5b55ee0d85ccc1fcbb3f7a7879ac93e4161da64"
+    },
+    {
+      "slug": "original-character-face-designer",
+      "category": "短劇漫劇",
+      "status": "applied",
+      "old_name": "original-character-face",
+      "new_name": "original-character-face-designer",
+      "sha256_before": "f989b4de68ffab066b1a64dd4d3d0f2fe23570c99a1786eefb4dd65f4ac8775d",
+      "sha256_after": "5bd9cc9893354d2a2a206246b23de600a3c1dd5475e629133676c7806f4fa499",
+      "file": "skill/短劇漫劇/original-character-face-designer/SKILL.md"
+    },
+    {
+      "slug": "period-drama-storyboard-prompter",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "d35dc94fa9092c41fd213bedd2f2947abeff479859d3a2189be66a66b0345d47",
+      "sha256_after": "d35dc94fa9092c41fd213bedd2f2947abeff479859d3a2189be66a66b0345d47"
+    },
+    {
+      "slug": "pet-mockumentary-animator",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a905044019142f913664f02ec202603c2b452d5904ae2a059bfb5b247235c721",
+      "sha256_after": "a905044019142f913664f02ec202603c2b452d5904ae2a059bfb5b247235c721"
+    },
+    {
+      "slug": "scene-grid-layout",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0f39cb2f6bb2e1e38b7419eed56ede2555441308b21a627f237630f0cb12bbba",
+      "sha256_after": "0f39cb2f6bb2e1e38b7419eed56ede2555441308b21a627f237630f0cb12bbba"
+    },
+    {
+      "slug": "script-character-portrait-builder",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "2388469b443113ef9ee1bfa51f1b3511230a3077880b5080fe0fd9eb4c52706b",
+      "sha256_after": "2388469b443113ef9ee1bfa51f1b3511230a3077880b5080fe0fd9eb4c52706b"
+    },
+    {
+      "slug": "script-structural-decomposer",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b425ddcb8508d537d63fd32abfe6bf96cb03eb95032576371b6e60ba2284dd87",
+      "sha256_after": "b425ddcb8508d537d63fd32abfe6bf96cb03eb95032576371b6e60ba2284dd87"
+    },
+    {
+      "slug": "semi-realistic-male-character-modeler",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "04bb2a21d251a1fb09fcec58ffb05df6154c0c8cc3a2ac628167f3fd73be67ee",
+      "sha256_after": "04bb2a21d251a1fb09fcec58ffb05df6154c0c8cc3a2ac628167f3fd73be67ee"
+    },
+    {
+      "slug": "short-drama",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "43e66813f02e92c5d2504ddd112f24bdff02be7c99619b07a1b8baef23ab5dc6",
+      "sha256_after": "43e66813f02e92c5d2504ddd112f24bdff02be7c99619b07a1b8baef23ab5dc6"
+    },
+    {
+      "slug": "short-drama-assets",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b2dea8197e6c69baaf92135f92dea6afe21bf2f2abfea156c19cf71b896bf6fe",
+      "sha256_after": "b2dea8197e6c69baaf92135f92dea6afe21bf2f2abfea156c19cf71b896bf6fe"
+    },
+    {
+      "slug": "short-drama-develop",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9d68e35a083dfbfc9079660a0fbf877f8f3e3067e6d24c7a9674336aa8a45798",
+      "sha256_after": "9d68e35a083dfbfc9079660a0fbf877f8f3e3067e6d24c7a9674336aa8a45798"
+    },
+    {
+      "slug": "short-drama-edit",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73",
+      "sha256_after": "9dddd22ba441fbe59ab59f96f4021907eb2c66c489b4bb18bed9fd415e17be73"
+    },
+    {
+      "slug": "short-drama-image-prompts",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "03e081eb1dccf66925be6608539835b7a1c4860ebed02b9f02914c1624f91612",
+      "sha256_after": "03e081eb1dccf66925be6608539835b7a1c4860ebed02b9f02914c1624f91612"
+    },
+    {
+      "slug": "short-drama-knowhow",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6bfd530be17d3d92caae3121151bd5fbfa51052af1d5a221d729e702a9283d2b",
+      "sha256_after": "6bfd530be17d3d92caae3121151bd5fbfa51052af1d5a221d729e702a9283d2b"
+    },
+    {
+      "slug": "short-drama-novel-analyze",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c6717ff4931164a6d1c142fb7a3dbbd32d54c2e893a1037e058d12bd45f8b5bf",
+      "sha256_after": "c6717ff4931164a6d1c142fb7a3dbbd32d54c2e893a1037e058d12bd45f8b5bf"
+    },
+    {
+      "slug": "short-drama-produce",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a82c308d2f533ecc1a5b33d68c24d61b1786fdd9f2ee4e3a1e857004a9cb751f",
+      "sha256_after": "a82c308d2f533ecc1a5b33d68c24d61b1786fdd9f2ee4e3a1e857004a9cb751f"
+    },
+    {
+      "slug": "short-drama-review",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ce5195673c2311eb12fcf377af4d6f8daab6ac7ecf9f3e1cd4e084cb41f4cf98",
+      "sha256_after": "ce5195673c2311eb12fcf377af4d6f8daab6ac7ecf9f3e1cd4e084cb41f4cf98"
+    },
+    {
+      "slug": "short-drama-storyboard",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a296796918eacb7992b1b9975d04eb2294d0e188588bb57ebcdf5089b6d52dcf",
+      "sha256_after": "a296796918eacb7992b1b9975d04eb2294d0e188588bb57ebcdf5089b6d52dcf"
+    },
+    {
+      "slug": "short-drama-video-prompts",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6b8453c8c0e02621918c4f52f688b960e559f5b0809ce5baaa08f73e9a3a7f9a",
+      "sha256_after": "6b8453c8c0e02621918c4f52f688b960e559f5b0809ce5baaa08f73e9a3a7f9a"
+    },
+    {
+      "slug": "short-drama-write",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "4a54915be6b1cbd40e31172aab53917d17cd4b02220a656767f0e06d9276408c",
+      "sha256_after": "4a54915be6b1cbd40e31172aab53917d17cd4b02220a656767f0e06d9276408c"
+    },
+    {
+      "slug": "song-dynasty-cinematic-visuals",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "8b2b6159226e9a05ec2d3b216fde118f7aeed89c84804e58eea60ee5d34fcd4a",
+      "sha256_after": "8b2b6159226e9a05ec2d3b216fde118f7aeed89c84804e58eea60ee5d34fcd4a"
+    },
+    {
+      "slug": "storyboard-script-generator",
+      "category": "短劇漫劇",
+      "status": "applied",
+      "old_name": "分鏡腳本生成器",
+      "new_name": "storyboard-script-generator",
+      "sha256_before": "bb21abdb20415c24569f4ea107e86ac646df87ddf8cbd30512022b04b22c1ece",
+      "sha256_after": "3394f9c81af27d3244932e431e2e13cb15e260c9f91a13f8e8efb9875bff14a5",
+      "file": "skill/短劇漫劇/storyboard-script-generator/SKILL.md"
+    },
+    {
+      "slug": "thriller-suspense-storyboard-prompter",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "4c65c7996b07040b0047d00b921e45b928c725e3cc96d648c3e7bccfb4044750",
+      "sha256_after": "4c65c7996b07040b0047d00b921e45b928c725e3cc96d648c3e7bccfb4044750"
+    },
+    {
+      "slug": "video-to-real-life-converter-audit",
+      "category": "短劇漫劇",
+      "status": "applied",
+      "old_name": "video-to-real-life-converter-0bfcda928d704e8da3d20977029a31b8-audit-reg",
+      "new_name": "video-to-real-life-converter-audit",
+      "sha256_before": "e0cb88eee7b901729841c699778f7642b442d95718dcf946a546193c2ee657c8",
+      "sha256_after": "0f8a7b72313dc3f9cb17b06437d12bbc143e7f36742f4ba77fed5c937bf2e39e",
+      "file": "skill/短劇漫劇/video-to-real-life-converter-audit/SKILL.md"
+    },
+    {
+      "slug": "viral-short-drama-plotter",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "19b9267de6389d5b57df51d5d4aabe69eb4b2e8276ef9180387473a19439edf9",
+      "sha256_after": "19b9267de6389d5b57df51d5d4aabe69eb4b2e8276ef9180387473a19439edf9"
+    },
+    {
+      "slug": "werewolf-vampire-short-drama",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "f4777b3afc780bce9dddcae5d1837ec997f82bc5dd1694f7c70d2cd033650ce4",
+      "sha256_after": "f4777b3afc780bce9dddcae5d1837ec997f82bc5dd1694f7c70d2cd033650ce4"
+    },
+    {
+      "slug": "xianxia-drama-planner",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "994238e51422c396d478bb02016bec22ca83cb065f487db3079b94e01c5f13a6",
+      "sha256_after": "994238e51422c396d478bb02016bec22ca83cb065f487db3079b94e01c5f13a6"
+    },
+    {
+      "slug": "xingran-nanpintongyongban",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b644db53339b776a38b3a9191e744efdfdf01a1c5a84329249b8e7ce3fa27e8d",
+      "sha256_after": "b644db53339b776a38b3a9191e744efdfdf01a1c5a84329249b8e7ce3fa27e8d"
+    },
+    {
+      "slug": "xingrannvpin",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ebc25d573f10db9736854f053ebd0f1dbf10e97b9959b4005506da674b444050",
+      "sha256_after": "ebc25d573f10db9736854f053ebd0f1dbf10e97b9959b4005506da674b444050"
+    },
+    {
+      "slug": "xuanhuan-scene-decomposer",
+      "category": "短劇漫劇",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "621362188419f56cd275ef8cdfb6401d56ea8156a90c444b29b1b32539031b7a",
+      "sha256_after": "621362188419f56cd275ef8cdfb6401d56ea8156a90c444b29b1b32539031b7a"
+    },
+    {
+      "slug": "ai-model-talkshow-producer",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "91c55a3bd3578051b32edb109b7ac3aabad954bdf357c53c854a7fc4d5277313",
+      "sha256_after": "91c55a3bd3578051b32edb109b7ac3aabad954bdf357c53c854a7fc4d5277313"
+    },
+    {
+      "slug": "anthropomorphic-animal-vlogger",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "3f40fef273562bf5ac794f1e08ff43acb57a4291188b33254d6fce4805df9198",
+      "sha256_after": "3f40fef273562bf5ac794f1e08ff43acb57a4291188b33254d6fce4805df9198"
+    },
+    {
+      "slug": "avatar-script-studio",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "37147d4645a029c05a1713c68659f4cb95c9c51430df671bcbbf8a253390a0f9",
+      "sha256_after": "37147d4645a029c05a1713c68659f4cb95c9c51430df671bcbbf8a253390a0f9"
+    },
+    {
+      "slug": "boarding-pass-travel-transition",
+      "category": "自媒體口播",
+      "status": "applied",
+      "old_name": "wander-boarding-pass-fashion-transition",
+      "new_name": "boarding-pass-travel-transition",
+      "sha256_before": "4943def99abd73ecbdafe488e9d374471879624585948bb4f85d5ace2d510606",
+      "sha256_after": "e224128c776909991f3fa9125768ff25e61043736f9d89284770d6a69a27c1ac",
+      "file": "skill/自媒體口播/boarding-pass-travel-transition/SKILL.md"
+    },
+    {
+      "slug": "cooking-tutorial-video",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c00d862e85ab02eb3e5ffcf442d324b407e9fb703f7c309baa23d34320b6b371",
+      "sha256_after": "c00d862e85ab02eb3e5ffcf442d324b407e9fb703f7c309baa23d34320b6b371"
+    },
+    {
+      "slug": "oriental-celestial-palace-designer",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e2e6b0c70cec64dff71e086948844a226772d2bd3bf1258b957170dd6d9d0ffa",
+      "sha256_after": "e2e6b0c70cec64dff71e086948844a226772d2bd3bf1258b957170dd6d9d0ffa"
+    },
+    {
+      "slug": "tiangong-myth-aesthetic",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "77691e5ec34887f129a9d4a655704220ed111bbf76ed4a11d3d435b40d6ea660",
+      "sha256_after": "77691e5ec34887f129a9d4a655704220ed111bbf76ed4a11d3d435b40d6ea660"
+    },
+    {
+      "slug": "vertical-talking-video",
+      "category": "自媒體口播",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9982095ae6f9cd398751238d05690d0d812a94ff03c8bfab1e7bf3f2a777c1e5",
+      "sha256_after": "9982095ae6f9cd398751238d05690d0d812a94ff03c8bfab1e7bf3f2a777c1e5"
+    },
+    {
+      "slug": "acong-style-extractor-0",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e623b4ba0deb392d5a72bdc9b27fc8a7c743c00049771b865d05ed8629b5c318",
+      "sha256_after": "e623b4ba0deb392d5a72bdc9b27fc8a7c743c00049771b865d05ed8629b5c318"
+    },
+    {
+      "slug": "aesthetic-tone-consistency",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e0e4b209b01d0dd9f887aefb1115e634b9f58220590bc7a779c2c629b891496c",
+      "sha256_after": "e0e4b209b01d0dd9f887aefb1115e634b9f58220590bc7a779c2c629b891496c"
+    },
+    {
+      "slug": "aspect-reframe",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "99cf25bc1fdbcf6cf819961b7bcfeff6cb25848f1c0f936cc6d63ffdb1884895",
+      "sha256_after": "99cf25bc1fdbcf6cf819961b7bcfeff6cb25848f1c0f936cc6d63ffdb1884895"
+    },
+    {
+      "slug": "celebrity-award-moment",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6d1f3fc1d75e501b7bf840870f52a8f855fc1f118cf67b1c29aea0df5040878f",
+      "sha256_after": "6d1f3fc1d75e501b7bf840870f52a8f855fc1f118cf67b1c29aea0df5040878f"
+    },
+    {
+      "slug": "cinematic-image-transformer",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e50c379e0408e148d52e26438365d4e6b2ae0bf11706022d5ce3c63075d45154",
+      "sha256_after": "e50c379e0408e148d52e26438365d4e6b2ae0bf11706022d5ce3c63075d45154"
+    },
+    {
+      "slug": "cinematic-vfx-creator",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "849cf27521411b61bd66b4ae7138cdd8da5a9667036b9ac3c0f28a076cf02b60",
+      "sha256_after": "849cf27521411b61bd66b4ae7138cdd8da5a9667036b9ac3c0f28a076cf02b60"
+    },
+    {
+      "slug": "cthulhu-horror-titan-director",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b2ff4aa9f8b1f2e9d9c1b01fd7ea88fa12eaa99de7510980b491e00aa3dc3d15",
+      "sha256_after": "b2ff4aa9f8b1f2e9d9c1b01fd7ea88fa12eaa99de7510980b491e00aa3dc3d15"
+    },
+    {
+      "slug": "cuyezhuyi",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497",
+      "sha256_after": "25ab1344fa28f0531b7d2e48226ae7433cc96e9ee8bbef478287de0af2b1c497"
+    },
+    {
+      "slug": "dark-doll-horror-director",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "8f42cee18611181dab667c821d5706de4f65322d588fee9f97c7f230736fca7c",
+      "sha256_after": "8f42cee18611181dab667c821d5706de4f65322d588fee9f97c7f230736fca7c"
+    },
+    {
+      "slug": "dreamcore-generator",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c",
+      "sha256_after": "389c357266c886a18ecf8292c24e6e872b1f60b9885e7ea6c75f2bd2359e215c"
+    },
+    {
+      "slug": "fugugejudaoyan",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0c1b082a6c487d4981ce5667e7e80f7c93c9e3ac221ba0f138028bf627d70e94",
+      "sha256_after": "0c1b082a6c487d4981ce5667e7e80f7c93c9e3ac221ba0f138028bf627d70e94"
+    },
+    {
+      "slug": "gatsby-artdeco-style",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0f5f2507b7ba8eb137facecb743791c5133df15b19c99a319a8139bbb2251b8b",
+      "sha256_after": "0f5f2507b7ba8eb137facecb743791c5133df15b19c99a319a8139bbb2251b8b"
+    },
+    {
+      "slug": "glass-crystal-dream-video",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "58db2d7ab0f355cd7f0cc25d74ab7c0345ead789fbae299274bdcdd582e7a7b7",
+      "sha256_after": "58db2d7ab0f355cd7f0cc25d74ab7c0345ead789fbae299274bdcdd582e7a7b7"
+    },
+    {
+      "slug": "image-hd-remaster",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "ad217e9b1abf3c228a7155a15e5e01632069356da5fcca30e4f50b4c6a633d92",
+      "sha256_after": "ad217e9b1abf3c228a7155a15e5e01632069356da5fcca30e4f50b4c6a633d92"
+    },
+    {
+      "slug": "japanese-blues-aesthetic-director",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b9f78db14de3eda02bc7db49461014cf3ce28ed342ca13339c2297d5180569c7",
+      "sha256_after": "b9f78db14de3eda02bc7db49461014cf3ce28ed342ca13339c2297d5180569c7"
+    },
+    {
+      "slug": "lighting-time-weather-skill-v1-00",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "07e2fed123707b21e8e9243a204c70c495c252a9c803a6cff7b3bc8f535c7a6a",
+      "sha256_after": "07e2fed123707b21e8e9243a204c70c495c252a9c803a6cff7b3bc8f535c7a6a"
+    },
+    {
+      "slug": "oriental-aesthetic-film",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "54bad4cf59b943ad16ecfbb3751fbcd14c22c8c60b446885da2069b223d1d9be",
+      "sha256_after": "54bad4cf59b943ad16ecfbb3751fbcd14c22c8c60b446885da2069b223d1d9be"
+    },
+    {
+      "slug": "promo-video-0",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "bd7bf89d97ab818a73631ceab7d400da4c192b65bb7d9d082f16f26500c9f1c3",
+      "sha256_after": "bd7bf89d97ab818a73631ceab7d400da4c192b65bb7d9d082f16f26500c9f1c3"
+    },
+    {
+      "slug": "rn-niulai-style-image",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "47785c3f5e614a882acfa05d7f2876f4fd88b83389cc26f6df2da24245129518",
+      "sha256_after": "47785c3f5e614a882acfa05d7f2876f4fd88b83389cc26f6df2da24245129518"
+    },
+    {
+      "slug": "shortvideo-diagnostics",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "339a4b1e3544abe51f26b19fb044e0a498a3999d39ee2a4406f85cdc5a6871ed",
+      "sha256_after": "339a4b1e3544abe51f26b19fb044e0a498a3999d39ee2a4406f85cdc5a6871ed"
+    },
+    {
+      "slug": "style-repaint",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ee86b1cb3411f3f6e5f768f7bc07bfe4469fe7df4d2cc602e4ac54faf9d595ce",
+      "sha256_after": "ee86b1cb3411f3f6e5f768f7bc07bfe4469fe7df4d2cc602e4ac54faf9d595ce"
+    },
+    {
+      "slug": "surrealist-visual-intro",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "28a61dabbf463abfc410f13c08a10772cb1bb734a67dfd13c95cb7c7a12d6d8f",
+      "sha256_after": "28a61dabbf463abfc410f13c08a10772cb1bb734a67dfd13c95cb7c7a12d6d8f"
+    },
+    {
+      "slug": "time-stop-cinematic-vfx",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2d687d142d40f250f62a462eb040db69291ca331d216e36b449ee7f600d17e60",
+      "sha256_after": "2d687d142d40f250f62a462eb040db69291ca331d216e36b449ee7f600d17e60"
+    },
+    {
+      "slug": "video-to-real-life-converter",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b160143c685cbf51006232a3dae256f4c1d50ce7a6e3420b654179304364a1af",
+      "sha256_after": "b160143c685cbf51006232a3dae256f4c1d50ce7a6e3420b654179304364a1af"
+    },
+    {
+      "slug": "villeneuve-sci-fi-cinematographer",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e31b6c3a338759d18ccf731c7a056c51fe38446006b51ad7da491c1458bdaf9e",
+      "sha256_after": "e31b6c3a338759d18ccf731c7a056c51fe38446006b51ad7da491c1458bdaf9e"
+    },
+    {
+      "slug": "viral-cover-replicator",
+      "category": "視覺風格",
+      "status": "applied",
+      "old_name": "對標封面生成器",
+      "new_name": "viral-cover-replicator",
+      "sha256_before": "78b3110558f4a81518802a5ee323ef179edfad781b14cca841c6402f144524bf",
+      "sha256_after": "72d84e861bc1b808cd52c6269a3932c6a8c7acfc0f43bb5a8a75f683f37d6ae1",
+      "file": "skill/視覺風格/viral-cover-replicator/SKILL.md"
+    },
+    {
+      "slug": "viral-video-replicator",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d51c6185d3044975e6f45fe923d93a5c7ca7220383a45f1aae40febce3acad22",
+      "sha256_after": "d51c6185d3044975e6f45fe923d93a5c7ca7220383a45f1aae40febce3acad22"
+    },
+    {
+      "slug": "y2k-jelly-aesthetic-director",
+      "category": "視覺風格",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "2d244a5e552619fc208aca67bd1030e1a90d1455ecfdd728cdff67dfeb6cfe95",
+      "sha256_after": "2d244a5e552619fc208aca67bd1030e1a90d1455ecfdd728cdff67dfeb6cfe95"
+    },
+    {
+      "slug": "camera-movement-spec-source",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "4b24207a282555816f8af05a635eeed62fd7f9b941a741490c1a46c432a68d9e",
+      "sha256_after": "4b24207a282555816f8af05a635eeed62fd7f9b941a741490c1a46c432a68d9e"
+    },
+    {
+      "slug": "canghe-seedance-video",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6dba0db11e2dea1bfa1ccb37843d05695100df273e551d64ce807cecf15a0e66",
+      "sha256_after": "6dba0db11e2dea1bfa1ccb37843d05695100df273e551d64ce807cecf15a0e66"
+    },
+    {
+      "slug": "canghe-volcengine-video-understanding",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "af2b8061e7e95bf9adf622d6680a7a1ec9f3d04413c1d87223e944b897259026",
+      "sha256_after": "af2b8061e7e95bf9adf622d6680a7a1ec9f3d04413c1d87223e944b897259026"
+    },
+    {
+      "slug": "character-design-prompt-builder-2",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "5da1cd1332d364a776cd406230fb366d9f94cec4bcb53307cc1f757f67695bc5",
+      "sha256_after": "5da1cd1332d364a776cd406230fb366d9f94cec4bcb53307cc1f757f67695bc5"
+    },
+    {
+      "slug": "gaven-direct-image-prompts",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "dd555ad972883162264b2fa29e1cae84e1c2e11be8218608fb309495603577c3",
+      "sha256_after": "dd555ad972883162264b2fa29e1cae84e1c2e11be8218608fb309495603577c3"
+    },
+    {
+      "slug": "generic-content-processor",
+      "category": "通用技能",
+      "status": "applied",
+      "old_name": "absurd-reality-video-director",
+      "new_name": "generic-content-processor",
+      "sha256_before": "2be4d4f64a341c7eb997726f3f0b4bd3ba7f1079d47c798f54f949f1962c053e",
+      "sha256_after": "ed2d2629f260c4f9345ff81902421bb41f197aab0aa1523adecd38162bdb0934",
+      "file": "skill/通用技能/generic-content-processor/SKILL.md"
+    },
+    {
+      "slug": "human-writing",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "738e1c40b13d08e61729a299d4ba706c6b70ce55d20fc462661c1a86a4f1afad",
+      "sha256_after": "738e1c40b13d08e61729a299d4ba706c6b70ce55d20fc462661c1a86a4f1afad"
+    },
+    {
+      "slug": "image-hd-restorer",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "0d55dccaa04aef927beee8a02b4b710093265e9be77dd13d315c8c4903dc1a72",
+      "sha256_after": "0d55dccaa04aef927beee8a02b4b710093265e9be77dd13d315c8c4903dc1a72"
+    },
+    {
+      "slug": "image-prompt-reverse",
+      "category": "通用技能",
+      "status": "applied",
+      "old_name": "image-prompt-reverse-standalone",
+      "new_name": "image-prompt-reverse",
+      "sha256_before": "a6416d08e58a7e827c4208e1f918f3b81341ec7dcbfde9112c85977aeeee7c65",
+      "sha256_after": "1240bbd348e37d6e5af67fbc2c0e25df470bb0268e10a6f38310e86e641fad96",
+      "file": "skill/通用技能/image-prompt-reverse/SKILL.md"
+    },
+    {
+      "slug": "image-to-video-prompt-extractor",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "b09ae936eae26212e04c6a3e51d2054146f2971b2aa482e24e1480f277532299",
+      "sha256_after": "b09ae936eae26212e04c6a3e51d2054146f2971b2aa482e24e1480f277532299"
+    },
+    {
+      "slug": "industrial-furniture-designer",
+      "category": "通用技能",
+      "status": "applied",
+      "old_name": "photorealistic-modular-furniture-generator",
+      "new_name": "industrial-furniture-designer",
+      "sha256_before": "e3506fe0b22d93a38715d0eb3f37a3879ff073da69830f9708e9d842f213321a",
+      "sha256_after": "d12a69cde3194cf9d74e2fcc7ae97c74cf58e723e513bbab5f69d4c30cefa7ae",
+      "file": "skill/通用技能/industrial-furniture-designer/SKILL.md"
+    },
+    {
+      "slug": "papercraft-stop-motion",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a9b998cb11e1a181aa5b7bfc72fa755d3bc227dd8c0547e360e5da2caed14076",
+      "sha256_after": "a9b998cb11e1a181aa5b7bfc72fa755d3bc227dd8c0547e360e5da2caed14076"
+    },
+    {
+      "slug": "seedance-video-prompt-optimizer",
+      "category": "通用技能",
+      "status": "applied",
+      "old_name": "sd25-pe-shot-director",
+      "new_name": "seedance-video-prompt-optimizer",
+      "sha256_before": "03493614d32ce3b2cd70fd9275ecce9f625db44c4b668610193a90bc030577ce",
+      "sha256_after": "38aaa8e1e73e8a5f09e76c3b0ade119d566bebf3a2f55fe677af88214b136b1d",
+      "file": "skill/通用技能/seedance-video-prompt-optimizer/SKILL.md"
+    },
+    {
+      "slug": "shot-frame-decomposer",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0e01b653ba848c37d32246c8715427e5ac7b2c5b632482db1f3b49feb729fa67",
+      "sha256_after": "0e01b653ba848c37d32246c8715427e5ac7b2c5b632482db1f3b49feb729fa67"
+    },
+    {
+      "slug": "subtitle-generator",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "47707d664fef0cf50c636fdbe4094c828fc9a786241aa65d9ff63ff0074a9073",
+      "sha256_after": "47707d664fef0cf50c636fdbe4094c828fc9a786241aa65d9ff63ff0074a9073"
+    },
+    {
+      "slug": "video-aspect-reframer",
+      "category": "通用技能",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "95e2c09590abbe75b265d8738b48c53104e78831cbe611a9aa2bb142e120c9cf",
+      "sha256_after": "95e2c09590abbe75b265d8738b48c53104e78831cbe611a9aa2bb142e120c9cf"
+    },
+    {
+      "slug": "gameplay-pv-builder",
+      "category": "遊戲運動",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "e334682b25ba58b30699e39a487997e4d67fdd91ef7b602915648f33aa6ec322",
+      "sha256_after": "e334682b25ba58b30699e39a487997e4d67fdd91ef7b602915648f33aa6ec322"
+    },
+    {
+      "slug": "soccer-action-cinematic",
+      "category": "遊戲運動",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "416e0946acf08d463afc66af0aec7448d2ec940d8919d5b1a0f189145d9e4a7b",
+      "sha256_after": "416e0946acf08d463afc66af0aec7448d2ec940d8919d5b1a0f189145d9e4a7b"
+    },
+    {
+      "slug": "ancient-absurd-drama-marketer",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9b34ca18eb1763f0061e6031bd1ff37dc9c6bfd4c6df956ddcc199c109929be2",
+      "sha256_after": "9b34ca18eb1763f0061e6031bd1ff37dc9c6bfd4c6df956ddcc199c109929be2"
+    },
+    {
+      "slug": "beauty-blogger-reviewer",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "97ac89fe519bf5c32396dfe44a9446522bb241e5f4eb16aba7052f2d644483b8",
+      "sha256_after": "97ac89fe519bf5c32396dfe44a9446522bb241e5f4eb16aba7052f2d644483b8"
+    },
+    {
+      "slug": "blogger-outfit-video",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "32d29910c8a299c33ccee31983f856845dc1c9c307dcf074552d137206106f9a",
+      "sha256_after": "32d29910c8a299c33ccee31983f856845dc1c9c307dcf074552d137206106f9a"
+    },
+    {
+      "slug": "cinematic-visual-asset-decomposer",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "31bf36ed3d129822025b9087e9fc26dda5140b0233eb786f8ce59957055c4941",
+      "sha256_after": "31bf36ed3d129822025b9087e9fc26dda5140b0233eb786f8ce59957055c4941"
+    },
+    {
+      "slug": "douyin-sales-hook-designer",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "d7aeeb729bf777ab99c168764a429f865706bdaa8c58144d4ed77d4d9b4ba2bd",
+      "sha256_after": "d7aeeb729bf777ab99c168764a429f865706bdaa8c58144d4ed77d4d9b4ba2bd"
+    },
+    {
+      "slug": "ecommerce-product-graphic-suite",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "f39f03f5a8e5d5406923a1f00834d8d5e51ea6df56959c829daf059b01243720",
+      "sha256_after": "f39f03f5a8e5d5406923a1f00834d8d5e51ea6df56959c829daf059b01243720"
+    },
+    {
+      "slug": "ecommerce-ugc-ad-planner",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "880afb9d9de5f92ca83f179e2ad4253fdbb81e6b6775c213e24e38e84acc23ff",
+      "sha256_after": "880afb9d9de5f92ca83f179e2ad4253fdbb81e6b6775c213e24e38e84acc23ff"
+    },
+    {
+      "slug": "fashion-commerce-video-workflow",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6b94bc4b7dfa5e37ab20367d469315a99c2a47e0cb7cba9d79359d7f1d36749d",
+      "sha256_after": "6b94bc4b7dfa5e37ab20367d469315a99c2a47e0cb7cba9d79359d7f1d36749d"
+    },
+    {
+      "slug": "influencer-fashion-try-on",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c4b6f66098a93ab811fd763bc99af4d51fb23c749971d6767b4a8c64129a66bb",
+      "sha256_after": "c4b6f66098a93ab811fd763bc99af4d51fb23c749971d6767b4a8c64129a66bb"
+    },
+    {
+      "slug": "intense-combat-choreographer",
+      "category": "電商帶貨",
+      "status": "applied",
+      "old_name": "熱血打鬥讓人物打鬥燃起來",
+      "new_name": "intense-combat-choreographer",
+      "sha256_before": "b4bcc2084be356f106bd15ccc535adc4f6df8300ae8132a47628c1e534d6562e",
+      "sha256_after": "8b7e74dcf70265d6dbcef864515113009bd1d3fdd85bb0303c30b204f65e17d9",
+      "file": "skill/電商帶貨/intense-combat-choreographer/SKILL.md"
+    },
+    {
+      "slug": "premium-short-drama-director",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "8d0759a7b127a7d7d0cf9c11ab0e8834646dfd73291d97e500a742288635dd36",
+      "sha256_after": "8d0759a7b127a7d7d0cf9c11ab0e8834646dfd73291d97e500a742288635dd36"
+    },
+    {
+      "slug": "product-short-drama-generator",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "32dd039ccd7d0fac392f2eec3ccd7a85c3735d520e96791a19ac47e0c6332ccb",
+      "sha256_after": "32dd039ccd7d0fac392f2eec3ccd7a85c3735d520e96791a19ac47e0c6332ccb"
+    },
+    {
+      "slug": "realistic-beauty-product-review",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "ab0a4e9122a014fe09c5266f3fb3b38e4ad67ddb8c7688566be6ff715f4dc26e",
+      "sha256_after": "ab0a4e9122a014fe09c5266f3fb3b38e4ad67ddb8c7688566be6ff715f4dc26e"
+    },
+    {
+      "slug": "sd-video-prompt-generator",
+      "category": "電商帶貨",
+      "status": "applied",
+      "old_name": "write-seedance-2-5-prompts",
+      "new_name": "sd-video-prompt-generator",
+      "sha256_before": "9a94ed068db258fa1cfc1b389ef45f94d6a1089b56ba02e3699984247f5297bc",
+      "sha256_after": "a17f37dcc1b618d432b9283d6a18b586160f6773fd48107dcd88d5e08c89726b",
+      "file": "skill/電商帶貨/sd-video-prompt-generator/SKILL.md"
+    },
+    {
+      "slug": "step-by-step-tutorial-video",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "9642cd20e5a8e2edfd2203aa0200716fd746948ce9f67169e2cbabc11aa12b2c",
+      "sha256_after": "9642cd20e5a8e2edfd2203aa0200716fd746948ce9f67169e2cbabc11aa12b2c"
+    },
+    {
+      "slug": "ugc-video-sales-script",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "155561a684bfb4c6ec6ca4f9bc8b665860874c2d217d299b56a01369bc79802c",
+      "sha256_after": "155561a684bfb4c6ec6ca4f9bc8b665860874c2d217d299b56a01369bc79802c"
+    },
+    {
+      "slug": "viral-video-structural-adapter",
+      "category": "電商帶貨",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "958e905391e3d042ae3df9872ddc5fc912387027c88767160f1ab872f9ea5e95",
+      "sha256_after": "958e905391e3d042ae3df9872ddc5fc912387027c88767160f1ab872f9ea5e95"
+    },
+    {
+      "slug": "a24-cinematic-aesthetic",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "eaf08db77eb9192cd24e2376551b1982999c3f061af11c7d56158778e7dc460a",
+      "sha256_after": "eaf08db77eb9192cd24e2376551b1982999c3f061af11c7d56158778e7dc460a"
+    },
+    {
+      "slug": "cinematic-xianxia-cg-creator",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "no_frontmatter",
+      "sha256_before": "14e837072935c81e65265ca629d90e45a3588511eff87fcc1dc6b34ccd0241f8",
+      "sha256_after": "14e837072935c81e65265ca629d90e45a3588511eff87fcc1dc6b34ccd0241f8"
+    },
+    {
+      "slug": "eastwood-western-style",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a5e921f409ebcc7c4ad9b4f2688d1febf1749b419dc32a5646bc5d65e735ec78",
+      "sha256_after": "a5e921f409ebcc7c4ad9b4f2688d1febf1749b419dc32a5646bc5d65e735ec78"
+    },
+    {
+      "slug": "gothic-hollywood-cinema",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "a2f8acbd45938fe42e62ff4412149726e3cd035ab7dbade243e5d3c86d8d3c06",
+      "sha256_after": "a2f8acbd45938fe42e62ff4412149726e3cd035ab7dbade243e5d3c86d8d3c06"
+    },
+    {
+      "slug": "hujinquanwuxia",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "21450e7160cdeb5f3241da583be64fbb01f2217d2020ea5c68a5bc4f413283df",
+      "sha256_after": "21450e7160cdeb5f3241da583be64fbb01f2217d2020ea5c68a5bc4f413283df"
+    },
+    {
+      "slug": "james-cameron-cinematic-style-builder",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c41fd760e0cdd76d135af07b28bcb495ab61d8537e7becb085990d5f7fd6d323",
+      "sha256_after": "c41fd760e0cdd76d135af07b28bcb495ab61d8537e7becb085990d5f7fd6d323"
+    },
+    {
+      "slug": "japanese-aesthetic-mv-stylizer",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0fbd1b9a995501a43520997cc42bbfee5651cc7a6ea2c91c6e9f51c71f9a5398",
+      "sha256_after": "0fbd1b9a995501a43520997cc42bbfee5651cc7a6ea2c91c6e9f51c71f9a5398"
+    },
+    {
+      "slug": "koreeda-film-aesthetic",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "yaml_error:ParserError",
+      "sha256_before": "f601e67dcbd4de2d869dcf43a03e143ba283a70e70c9acb33ba12c67f246a02d",
+      "sha256_after": "f601e67dcbd4de2d869dcf43a03e143ba283a70e70c9acb33ba12c67f246a02d"
+    },
+    {
+      "slug": "martial-arts-action-replicator",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "0bbdd90f470c5d3f83e96789652141ff06f14e5c1411c4c68e2512cd74be4d7d",
+      "sha256_after": "0bbdd90f470c5d3f83e96789652141ff06f14e5c1411c4c68e2512cd74be4d7d"
+    },
+    {
+      "slug": "shaw-comedy-style",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "53afe86725a03e2edaba45320852f5493d9cb493ff437f25d7af3c632dd0ba74",
+      "sha256_after": "53afe86725a03e2edaba45320852f5493d9cb493ff437f25d7af3c632dd0ba74"
+    },
+    {
+      "slug": "shunji-iwai-cinematic-aesthetic",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "ac231ad4923d669142245a914ebbffcf39dfa7e7b016d3daf01296d427f413e4",
+      "sha256_after": "ac231ad4923d669142245a914ebbffcf39dfa7e7b016d3daf01296d427f413e4"
+    },
+    {
+      "slug": "taiwan-new-wave-aesthetic",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "6bb358240a22234c089e147690df2849837620411c9944fe3a57730977365958",
+      "sha256_after": "6bb358240a22234c089e147690df2849837620411c9944fe3a57730977365958"
+    },
+    {
+      "slug": "wes-anderson-aesthetics",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c",
+      "sha256_after": "c8d04a24f10c27aec15b94edfcc0769e69c4e1e720c32a07c7d8581764ef472c"
+    },
+    {
+      "slug": "wong-kar-wai-film-aesthetic",
+      "category": "電影美學",
+      "status": "skipped",
+      "reason": "already_aligned",
+      "sha256_before": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd",
+      "sha256_after": "16f1521d077395b71bd78213a7a2226885e70413343ff2e5acdc4fe4ae1c6ddd"
+    }
+  ]
+}

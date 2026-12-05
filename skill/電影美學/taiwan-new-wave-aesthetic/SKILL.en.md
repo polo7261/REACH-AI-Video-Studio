@@ -41,7 +41,7 @@ description: "Taiwan New Wave film aesthetics: subtly present its gaze, alienati
    - Attached post-editing tools: subtitles (Chinese monolingual / non-Chinese bilingual), transitions (hard cut by default, added only if the user mentions it; options: fade-in/fade-out, black screen, white screen, grain dissolve), frame extraction, cropping, text overlays (era title card / location caption bar / name strip).
 
 ## Aspect Ratio & Quality (hardcoded)
-moodboard/scene images 4:3; character model sheets 16:9; video default aspect 16:9, default resolution 720p (changeable). Images default to the libimage model, 2K resolution, standard quality (user-changeable).
+moodboard/scene images 4:3; character model sheets 16:9; video default aspect 16:9, default resolution 720p (changeable). Images default to the REACH Image model, 2K resolution, standard quality (user-changeable).
 
 ## Screenplay Writing · Narrative Pacing & Dialogue (🔴 ported from the A24 module with Taiwan New Wave stylistic adaptation)
 - 🔴 **Default pacing = quiet restraint · slice of life · negative space**: no oppressive escalation, no strong plot hooks; emotions seep slowly out of the everyday, relying on the accumulation of time and negative space rather than twists. Tension comes from the constant undercurrent of "ambiguity of the situation," "estrangement in relationships," "something left unsaid" — not on gratification, not on suspense puzzle-solving. Open ending, no closure, no answers — life goes on, the emotions remain unresolved.

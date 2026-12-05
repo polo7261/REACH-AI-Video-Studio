@@ -1,6 +1,8 @@
 ---
-name: create-city-absurd-film
+name: absurd-urban-director
 description: 根據城市名稱調研當下熱梗、城市印象與生活方式，腦暴10個城市冷麵荒誕短片方案，使用者選擇後製作首幀與影片。用於使用者只輸入城市、要求城市刻板印象、輕冒犯地域互損或地域熱梗創意、以紀實手持攝影製作嚴肅荒誕影片、測試執行、修改已選方案或繼續製作。沿用現實生活秩序與單一異常變數的編劇方法，細化專用運鏡、構圖、色彩和製作檢查。
+metadata:
+  legacy_name: "create-city-absurd-film"
 ---
 
 # 城市冷麵荒誕導演

@@ -1,0 +1,538 @@
+{
+  "task": "SKL-04C",
+  "applied": true,
+  "migrate_keys": [
+    "namespace",
+    "title",
+    "version",
+    "author"
+  ],
+  "skip_keys": [
+    "category"
+  ],
+  "total": 26,
+  "migrated": 26,
+  "skipped": 0,
+  "rows": [
+    {
+      "slug": "fashion-visual-mv-creator",
+      "category": "MV音樂",
+      "file": "skill/MV音樂/fashion-visual-mv-creator/SKILL.md",
+      "sha256_before": "5d00ed1ebaa8f489a9429dbb4927eabc1e3f9acb5d216eefc25a5add58aad7ba",
+      "status": "applied",
+      "sha256_after": "cb613a2a408fd7ee026b264d04bf72a3d0900a5f6bc3e8ae46bba5fc6cdc9c1b",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "b-roll-coverage-planner",
+      "category": "分鏡前期",
+      "file": "skill/分鏡前期/b-roll-coverage-planner/SKILL.md",
+      "sha256_before": "b54e48220277091cf1ad8dbceb3d4b1b729faad4a9380c1884d23db8a0a73834",
+      "status": "applied",
+      "sha256_after": "1c7cde61dadc55e683dcfdb8a2cc11c89e61f8c719af7a0ec57ef38a5ae1838d",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 3,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "cinematic-shot-scheduler",
+      "category": "分鏡前期",
+      "file": "skill/分鏡前期/cinematic-shot-scheduler/SKILL.md",
+      "sha256_before": "d09aae041900bd5ebd38055eafe151317e59c0cac7ad5efc9128e8772b6a9775",
+      "status": "applied",
+      "sha256_after": "270f0b266fa34b34c2596c825ae13a59ec8b01e973a73be1ea554f111a151a43",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "silent-comedy-director",
+      "category": "劇本喜劇",
+      "file": "skill/劇本喜劇/silent-comedy-director/SKILL.md",
+      "sha256_before": "a518014d0566fbb1b8967c94e733abbe0f03ba4f58d863c865f61794e890d1ae",
+      "status": "applied",
+      "sha256_after": "5a71c19f88e45f9e565a01ad3ebb9e050d3aa4dcbc70cb0e7a25323c70c9f255",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 2,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "ink-wash-wuxia-animator",
+      "category": "動畫動漫",
+      "file": "skill/動畫動漫/ink-wash-wuxia-animator/SKILL.md",
+      "sha256_before": "e615771c2b81f6cb83c22372b06b14235b23e28e1e95aafc25b54c60b44924fa",
+      "status": "applied",
+      "sha256_after": "568b4eb721a42d2edba24369370c101fda6a7ac20117bd29a08020b9895f9295",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 2,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "midjourney-cinematic-prompt",
+      "category": "動畫動漫",
+      "file": "skill/動畫動漫/midjourney-cinematic-prompt/SKILL.md",
+      "sha256_before": "4cbba6e5d34e4cc7d1b3e361db8674cbfafccfef96e621d0b3a695f0612447e0",
+      "status": "applied",
+      "sha256_after": "097e388eeacd1cb9d9f289569cdcbe90ede39bcf696dfea0677a99330345c769",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "author",
+          "value": "非叔的AIGC",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "cinematic-storyboard-creator",
+      "category": "專業影視",
+      "file": "skill/專業影視/cinematic-storyboard-creator/SKILL.md",
+      "sha256_before": "c4252b02c6462d28573c250d35dfb50b579bae0e42635beaa975e8b6f481651a",
+      "status": "applied",
+      "sha256_after": "01f6bc9530f74f504465a64fb830d30bd0ce0c89c82c052be8e268e5f5031503",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "namespace",
+          "value": "reach-industry",
+          "type": "str"
+        },
+        {
+          "key": "title",
+          "value": "電影感對話戲分鏡設計與Image 2提示詞生成器（首圖空間錨定與精準透視拆解版）",
+          "type": "str"
+        },
+        {
+          "key": "version",
+          "value": "3.2.0",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "wong-kar-wai-storyboard",
+      "category": "專業影視",
+      "file": "skill/專業影視/wong-kar-wai-storyboard/SKILL.md",
+      "sha256_before": "1a613099ccdb74ce897d9b18af27f1338aad8083138105a74cd324a294792db7",
+      "status": "applied",
+      "sha256_after": "b5d0bd51d3795f905122f96ef5d530c89f792a37568ba29d58e68531ef5b9502",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": "3.3.1",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "image-prompt-optimizer-reverse",
+      "category": "廣告TVC",
+      "file": "skill/廣告TVC/image-prompt-optimizer-reverse/SKILL.md",
+      "sha256_before": "41d71b12ff1134e92aa6d151848dc0abe3e349786fc8df4b07fc188b272e8ced",
+      "status": "applied",
+      "sha256_after": "6c7d6620abb5e1dc8e45e210480a50c45f4284ab52d1a7ae83838171745093b0",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "author",
+          "value": "Mojiji",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": [
+        "category"
+      ]
+    },
+    {
+      "slug": "skincare-tvc-producer",
+      "category": "廣告TVC",
+      "file": "skill/廣告TVC/skincare-tvc-producer/SKILL.md",
+      "sha256_before": "5684d60c14d15ed0144486a82696a7e3c6a15391e74cd15b428cf96c484283bd",
+      "status": "applied",
+      "sha256_after": "0d095aadc6faa87fcc50835fe53d33b759c1c2c141db444fee925ad534798f70",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "talking-head-script-writer",
+      "category": "廣告TVC",
+      "file": "skill/廣告TVC/talking-head-script-writer/SKILL.md",
+      "sha256_before": "35bb282d5b08efb65f49c982acc0ad58cbde816cf1a6c96b37e4e8be4b1caf6c",
+      "status": "applied",
+      "sha256_after": "8709c9f08d06bb8fe02fede007ec9f7ccf39e3da7d9677d12e826195800bcf17",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "namespace",
+          "value": "reach-industry",
+          "type": "str"
+        },
+        {
+          "key": "title",
+          "value": "短影片口播文案生成器",
+          "type": "str"
+        },
+        {
+          "key": "version",
+          "value": 1.0,
+          "type": "float"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "y2k-retro-electronics-tvc",
+      "category": "廣告TVC",
+      "file": "skill/廣告TVC/y2k-retro-electronics-tvc/SKILL.md",
+      "sha256_before": "6fd89fcc265d25df01e5e44c8939c1004beecb30bf12c6830bb2bce2c6d9da1c",
+      "status": "applied",
+      "sha256_after": "2943ec2d36873dfdd06f30f72e651d8b8c4fa69a55eeec0dbf0778f75a280d4c",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "cinematic-travel-vlog-maker",
+      "category": "旅拍生活",
+      "file": "skill/旅拍生活/cinematic-travel-vlog-maker/SKILL.md",
+      "sha256_before": "8656a124666cfefed04fe516f512e57ef87f5ec11a63c56d8d5270f3fe97415a",
+      "status": "applied",
+      "sha256_after": "250653a01bee933cdc3f88465b8c9c4cbd9cef4dbd64d320c73d874023698539",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 2,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "image-prompt-polisher",
+      "category": "短劇漫劇",
+      "file": "skill/短劇漫劇/image-prompt-polisher/SKILL.md",
+      "sha256_before": "b7f47a9c1bccc56b2bd7ecc9ec92b505348ed26618ff0883b7bea70db8ad3605",
+      "status": "applied",
+      "sha256_after": "d365a920ce5dde087e6f66ac989bf72cc5e64491f9aa5ddd99cc90b64c4b8aa1",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "namespace",
+          "value": "reach-industry",
+          "type": "str"
+        },
+        {
+          "key": "title",
+          "value": "AI繪圖Prompt最佳化器",
+          "type": "str"
+        },
+        {
+          "key": "version",
+          "value": 1.0,
+          "type": "float"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "storyboard-script-generator",
+      "category": "短劇漫劇",
+      "file": "skill/短劇漫劇/storyboard-script-generator/SKILL.md",
+      "sha256_before": "3394f9c81af27d3244932e431e2e13cb15e260c9f91a13f8e8efb9875bff14a5",
+      "status": "applied",
+      "sha256_after": "685645adc039e72dda6961693810dabd950e85e81e0cf38f7e0d2f2ea46cebf6",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "namespace",
+          "value": "reach-industry",
+          "type": "str"
+        },
+        {
+          "key": "title",
+          "value": "AIGC短影片分鏡腳本生成器",
+          "type": "str"
+        },
+        {
+          "key": "version",
+          "value": 1.0,
+          "type": "float"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "ai-model-talkshow-producer",
+      "category": "自媒體口播",
+      "file": "skill/自媒體口播/ai-model-talkshow-producer/SKILL.md",
+      "sha256_before": "393e52f3c5248604b115040bdd61a5e6b3dc3cda89fc701cc85118b09d09d3b9",
+      "status": "applied",
+      "sha256_after": "cc65a1e73732085ea61bfddc68bcdc8bb4af477093c3a56fc7aa04d8009423b3",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 3,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "boarding-pass-travel-transition",
+      "category": "自媒體口播",
+      "file": "skill/自媒體口播/boarding-pass-travel-transition/SKILL.md",
+      "sha256_before": "e224128c776909991f3fa9125768ff25e61043736f9d89284770d6a69a27c1ac",
+      "status": "applied",
+      "sha256_after": "83cbd3593c95533c7fe6f8bb464daa74e219edb35136b387bef559d255da7c9c",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "namespace",
+          "value": "reach-industry",
+          "type": "str"
+        },
+        {
+          "key": "title",
+          "value": "Wander 登機牌旅行換裝短片",
+          "type": "str"
+        },
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "dark-doll-horror-director",
+      "category": "視覺風格",
+      "file": "skill/視覺風格/dark-doll-horror-director/SKILL.md",
+      "sha256_before": "65023e2ccd535cdec85aae7b31cb7bd918253c9de864358c31536fe2361d871b",
+      "status": "applied",
+      "sha256_after": "50ff584bb9ed40ae3a44fe13f522dcab514c7dd65e467e87be7b6bfb8599dcfa",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 2,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "glass-crystal-dream-video",
+      "category": "視覺風格",
+      "file": "skill/視覺風格/glass-crystal-dream-video/SKILL.md",
+      "sha256_before": "434c17f229ed0a7ffc90ecdda4fa90a5bd215280f5faf978d3adcef554457545",
+      "status": "applied",
+      "sha256_after": "f5ecd67ccb720e0186d4f30f3635017782d07b4292eb65d23e59404ecfe4a82b",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 2,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "viral-cover-replicator",
+      "category": "視覺風格",
+      "file": "skill/視覺風格/viral-cover-replicator/SKILL.md",
+      "sha256_before": "72d84e861bc1b808cd52c6269a3932c6a8c7acfc0f43bb5a8a75f683f37d6ae1",
+      "status": "applied",
+      "sha256_after": "d717e226458bf2b0f302a8c536c281233a57d65409e5bcf1c148550cd5b8ae02",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1.0,
+          "type": "float"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "industrial-furniture-designer",
+      "category": "通用技能",
+      "file": "skill/通用技能/industrial-furniture-designer/SKILL.md",
+      "sha256_before": "d12a69cde3194cf9d74e2fcc7ae97c74cf58e723e513bbab5f69d4c30cefa7ae",
+      "status": "applied",
+      "sha256_after": "b47cbebbdc28256747cb7eeacc94d3b40f33606d4eb46b2bb4642ac355ed4c7d",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": "1.0.0",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "soccer-action-cinematic",
+      "category": "遊戲運動",
+      "file": "skill/遊戲運動/soccer-action-cinematic/SKILL.md",
+      "sha256_before": "16b15e7c703780e74cfb42678e32d94ac180ebf00b30df7f5a46edbbbca15ecf",
+      "status": "applied",
+      "sha256_after": "5ba9c57c3cabdc1ab08fa7744dd60dc0e0a84507a6206473fc32ccab38d8aaa0",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "influencer-fashion-try-on",
+      "category": "電商帶貨",
+      "file": "skill/電商帶貨/influencer-fashion-try-on/SKILL.md",
+      "sha256_before": "c4b6f66098a93ab811fd763bc99af4d51fb23c749971d6767b4a8c64129a66bb",
+      "status": "applied",
+      "sha256_after": "9e4d21b6590ead9e925000e095da3b65cf9084ac8d4fc3b2af45de35266d6dcc",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 3,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "intense-combat-choreographer",
+      "category": "電商帶貨",
+      "file": "skill/電商帶貨/intense-combat-choreographer/SKILL.md",
+      "sha256_before": "8b7e74dcf70265d6dbcef864515113009bd1d3fdd85bb0303c30b204f65e17d9",
+      "status": "applied",
+      "sha256_after": "f1092ef8a693a14f9d2170dbdc802dcb96002ad1fd8ebe5fd44dca2c4f5ecf32",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": "2.0",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": true,
+      "skipped_keys": []
+    },
+    {
+      "slug": "realistic-beauty-product-review",
+      "category": "電商帶貨",
+      "file": "skill/電商帶貨/realistic-beauty-product-review/SKILL.md",
+      "sha256_before": "5a713612e4b90f0a1adaa93b1a5af5678b55115e1072252c5d4cb34d688dac34",
+      "status": "applied",
+      "sha256_after": "a0f0d3db3f2548de0d5a68f71d8d946f9175e5994ee56505d3ca7ccfa7821745",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": 1,
+          "type": "int"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    },
+    {
+      "slug": "koreeda-film-aesthetic",
+      "category": "電影美學",
+      "file": "skill/電影美學/koreeda-film-aesthetic/SKILL.md",
+      "sha256_before": "8bec5fb50a0dc873d842360421fa271bd085edbf6800ebfd37206a068462f2c4",
+      "status": "applied",
+      "sha256_after": "820f564482bd497f47d45d2c2583a669aeec2867a34fdde82a51c7e6acb953c8",
+      "body_identical": true,
+      "migrated": [
+        {
+          "key": "version",
+          "value": "1.5.2",
+          "type": "str"
+        }
+      ],
+      "metadata_existed": false,
+      "skipped_keys": []
+    }
+  ]
+}

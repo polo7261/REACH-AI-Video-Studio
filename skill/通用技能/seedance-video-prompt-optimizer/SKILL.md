@@ -1,6 +1,8 @@
 ---
-name: sd25-pe-shot-director
+name: seedance-video-prompt-optimizer
 description: "最佳化 Seedance 影片提示詞，適用於日常、劇情、產品廣告、時尚、動作、動畫等片型；多鏡頭請求按時間段、景別、動作、運鏡和結束狀態組織，一鏡到底保持連續，參考影片按指定職責繼承。"
+metadata:
+  legacy_name: "sd25-pe-shot-director"
 ---
 
 # Seedance 2.5 提示詞導演｜原版模板保留增強版

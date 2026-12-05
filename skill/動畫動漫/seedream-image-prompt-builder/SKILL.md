@@ -1,10 +1,11 @@
 ---
-name: seedream-prompt
+name: seedream-image-prompt-builder
 description: "Seedream 5.0 Pro 文生圖提示詞專家。把使用者的畫面想法、產品需求或設計意圖轉化為專業級提示詞。覆蓋影視畫面、人像寫真、資訊圖、PPT、海報、品牌設計、電商物料、漫畫分鏡、多圖融合、局部編輯等全部場景。觸發詞：Seedream、文生圖、生圖提示詞、提示詞怎麼寫、出圖不穩、資訊圖、海報設計、多圖融合、局部編輯、圖層分離。"
 metadata:
   author: user
   version: "1.0.0"
   source: 基於位元組跳動 Seedream 5.0 Pro 官方能力文件與實測經驗整理
+  legacy_name: "seedream-prompt"
 ---
 
 # Seedream 5.0 Pro 提示詞專家

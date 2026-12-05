@@ -1,0 +1,44 @@
+{
+  "task": "SKL-04B1-tail",
+  "slug": "beauty-blogger-reviewer",
+  "category": "電商帶貨",
+  "file": "skill/電商帶貨/beauty-blogger-reviewer/SKILL.md",
+  "sha256_before": "97ac89fe519bf5c32396dfe44a9446522bb241e5f4eb16aba7052f2d644483b8",
+  "sha256_after": "de13dab7ac4a2e1c4163724ab81840b345336f15bbd4b295734bd65cc1867564",
+  "body_identical": true,
+  "manual_ruling": "metadata 歸屬為人工裁決（社長 2026-12-05），非對原作者意圖的推測",
+  "broken_frontmatter_original": "name: beauty-blogger-reviewer\ndescription: \"Use when 使用者想把護膚、彩妝、香氛或個人護理產品圖做成自然可信的真人 UGC 測評短影片，尤其是希望自定義賣點、口播氣質或目標使用者時。開場只索取最清晰產品圖，可選人物參考和一句想突出的賣點；看圖後由 Agent 自動判斷素材與宣告風險，把品牌賣點轉成可拍證據和自然中文口播，再一次性確認內容方向、4–30 秒時長和必要邊界。預設只用產品圖與成年創作者身份圖，輸出 24 秒、9:16、720P、單節點、手機原生質感的 Seedance 2.5 方案。\" metadata: namespace: \"reach-industry\" title: \"Wander 真人感美妝 UGC 產品測評\" version: \"2.6\"",
+  "repaired_frontmatter": "name: beauty-blogger-reviewer\ndescription: \"Use when 使用者想把護膚、彩妝、香氛或個人護理產品圖做成自然可信的真人 UGC 測評短影片，尤其是希望自定義賣點、口播氣質或目標使用者時。開場只索取最清晰產品圖，可選人物參考和一句想突出的賣點；看圖後由 Agent 自動判斷素材與宣告風險，把品牌賣點轉成可拍證據和自然中文口播，再一次性確認內容方向、4–30 秒時長和必要邊界。預設只用產品圖與成年創作者身份圖，輸出 24 秒、9:16、720P、單節點、手機原生質感的 Seedance 2.5 方案。\"\nmetadata:\n  namespace: \"reach-industry\"\n  title: \"Wander 真人感美妝 UGC 產品測評\"\n  version: \"2.6\"",
+  "field_changes": [
+    {
+      "field": "description",
+      "before": "（與 namespace/title/version 併於單行）",
+      "after": "獨立頂層鍵，文字逐字保留",
+      "note": "231 字元未變更"
+    },
+    {
+      "field": "metadata.namespace",
+      "before": "（併入 description 行）",
+      "after": "metadata 子項",
+      "value": "reach-industry"
+    },
+    {
+      "field": "metadata.title",
+      "before": "（併入 description 行）",
+      "after": "metadata 子項",
+      "value": "Wander 真人感美妝 UGC 產品測評"
+    },
+    {
+      "field": "metadata.version",
+      "before": "（併入 description 行）",
+      "after": "metadata 子項",
+      "value": "2.6",
+      "type": "字串"
+    }
+  ],
+  "integrity": {
+    "meta_json_changed": false,
+    "skillKey_changed": false,
+    "fields_lost": []
+  }
+}

@@ -1,7 +1,9 @@
 ---
-name: mj-prompt-expert
-author: "非叔的AIGC"
+name: midjourney-cinematic-prompt
 description: "Midjourney V8.1 提示詞專家。把使用者的畫面想法、劇本、或模糊需求轉化為專業級 MJ 提示詞。覆蓋：寫實攝影、電影感肖像、產品攝影、概念插畫、動漫等全部場景。觸發詞：寫提示詞、提示詞、prompt、MJ、Midjourney、出圖、生圖、畫面、鏡頭、幫我寫prompt、劇本轉提示詞、反推風格、文生圖、文生圖提示詞、畫面想法、generate prompt、Midjourney prompt、mj提示詞。能力：當使用者給畫面想法時直接構建提示詞；當使用者給劇本時從劇本反推視覺風格再寫提示詞；當使用者不確定風格時推薦 2-3 個差異化風格方向並說明取捨；六維度可控框架（鏡頭/光線/膠片/構圖/色彩/畫幅）；材質雙寫法（物理屬性+光學響應）；V8.1 完整引數系統；雙冒號顯式權重；四種參考圖機制；四步迭代工作流。輸出英文提示詞+中文逐段註釋+引數推薦。"
+metadata:
+  legacy_name: "mj-prompt-expert"
+  author: "非叔的AIGC"
 ---
 
 # MJ Prompt Expert · Midjourney V8.1 提示詞專家

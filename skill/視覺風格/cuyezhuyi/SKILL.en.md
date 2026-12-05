@@ -16,7 +16,7 @@ This Skill generates brutalist-style short films with the following features:
 
 - 🏗️ Style anchoring: Base Prompt + color palette spec + hard-locked prohibitions (the immovable style core)
 - 🌊 Maximum divergence: theme, story, scenes, characters, atmosphere, narrative structure, props, dialogue, sound effects, and transitions are all improvised by the AI, with no fixed asset library
-- 🧍 Character consistency: the protagonist's look is generated via Lib Image, locked, and reused across every shot
+- 🧍 Character consistency: the protagonist's look is generated via REACH Image, locked, and reused across every shot
 - 🖼️ Environmental tone-setting: MJ V8.1 generates 3 environmental atmosphere reference images that lock in the scene tone and palette of the whole film; all subsequent storyboard frames are anchored to these references
 - 🎬 Shot-size variety: multi-shot-size distribution is enforced; consecutive shots of the same size are forbidden
 - 💬 Character dialogue: each shot can include generated dialogue/monologue, with Chinese/English/Russian options
@@ -159,7 +159,7 @@ Generation rules:
 - Show the images to the user after generation; proceed to STEP 3 only once the user is satisfied with the palette/atmosphere/architectural texture
 
 Reference image usage notes:
-These 3 images are not storyboards — they are the visual anchors of the entire film. In the later STEP 4, when Lib Image generates the storyboard for each shot, it will reference these 3 reference images to pin down the environmental mood and color tone. The reference images keep the scene style consistent across the whole film, with no jarring shifts from shot to shot.
+These 3 images are not storyboards — they are the visual anchors of the entire film. In the later STEP 4, when REACH Image generates the storyboard for each shot, it will reference these 3 reference images to pin down the environmental mood and color tone. The reference images keep the scene style consistent across the whole film, with no jarring shifts from shot to shot.
 
 ### ⚙️ STEP 2 Self-Check Checklist:
 
@@ -170,7 +170,7 @@ These 3 images are not storyboards — they are the visual anchors of the entire
 - The 3 node_keys have been written to the anchor file
 - The user has confirmed the environmental atmosphere effect
 
-### ▶ STEP 3: Protagonist Image Generation (Lib Image)
+### ▶ STEP 3: Protagonist Image Generation (REACH Image)
 
 **Goal:** Design the protagonist together with the user and generate the protagonist anchor image.
 
@@ -188,11 +188,11 @@ These 3 images are not storyboards — they are the visual anchors of the entire
 
 **Protagonist anchor image generation:**
 
-- Model: Lib Image (default)
+- Model: REACH Image (default)
 - Prompt: `[Full character description], full body front view, neutral grey concrete background, character reference sheet, Soviet brutalist atmosphere, cinematic lighting, 8k resolution, photorealistic, no action, standing pose`
 - Optional: cite the STEP 2 environment reference images for background anchoring — `reference: {{Environment Reference Image NodeKey}}`
 - After user confirmation, write to the anchor file, marked Protagonist Anchor · Confirmed ✅
-- If Lib Image output is unsatisfactory, switch to MJ V8.1 as a fallback
+- If REACH Image output is unsatisfactory, switch to MJ V8.1 as a fallback
 
 ### ⚙️ STEP 3 Self-Check Checklist:
 
@@ -201,9 +201,9 @@ These 3 images are not storyboards — they are the visual anchors of the entire
 - Protagonist anchor image generated and confirmed by the user
 - node_key written to the anchor file, character description fully recorded
 
-### ▶ STEP 4: Storyboard Planning + Storyboard Image Generation (Lib Image)
+### ▶ STEP 4: Storyboard Planning + Storyboard Image Generation (REACH Image)
 
-**Goal:** Plan the complete storyboard narrative structure and use Lib Image to directly generate storyboard images containing the protagonist (with the STEP 2 environment reference images as visual anchors).
+**Goal:** Plan the complete storyboard narrative structure and use REACH Image to directly generate storyboard images containing the protagonist (with the STEP 2 environment reference images as visual anchors).
 
 **Storyboard planning rules:**
 
@@ -238,7 +238,7 @@ These 3 images are not storyboards — they are the visual anchors of the entire
 
 **Storyboard image generation rules:**
 
-- Model: Lib Image (directly generates storyboard images containing the protagonist — no character replacement needed afterward)
+- Model: REACH Image (directly generates storyboard images containing the protagonist — no character replacement needed afterward)
 - Per-shot prompt structure:
 
 ```
@@ -388,7 +388,7 @@ Standard anchor image node_key: [confirmed ✅]
 Scene anchors (by shot number)
 Shot 01 shot size: [ELS/LS/MS/MCU/CU/ECU]
 Shot 01 scene: [AI-improvised scene] (narrative function: [tag])
-Shot 01 storyboard image (LibImage): [node_key]
+Shot 01 storyboard image (REACH Image): [node_key]
 ... (and so on)
 Environment reference images (MJ V8.1)
 Reference image 1 wide environment: [node_key]
@@ -417,7 +417,7 @@ Camera movement: [static / slow push in / dolly zoom / etc.]
 Symbolic prop: [present / absent — if present, describe]
 Transition to next shot: [crossfade/fadeblack/dissolve]
 Reference image (MJ): [N/A — see environment reference images]
-Storyboard image (LibImage): [node_key]
+Storyboard image (REACH Image): [node_key]
 Video (Seedance): [node_key]
 Status: [pending → reference image done → replaced → video done]
 
@@ -458,10 +458,10 @@ Final cut: [node_key] ✅
 | Dissatisfied with all 3 story concepts | Regenerate 3 brand-new concepts; loop until satisfied |
 | User's custom story doesn't fit Brutalism | The AI adapts the user's request into the Brutalist framework, preserving the user's core intent |
 | Dissatisfied with the one-click random character | Re-roll the character description, or switch to manual setup |
-| Reference image figure doesn't match the protagonist | Normal — STEP 2 locks only the environment, not the character; in STEP 4, Lib Image directly generates storyboards containing the protagonist |
-| Protagonist off-model in the Lib Image storyboard | Strengthen the protagonist anchor description and regenerate |
-| Environment tone jumps in the Lib Image storyboard | Strengthen the environment reference image references and regenerate |
-| Figure too small in close shots of the Lib Image storyboard | Add figure fills the frame and regenerate |
+| Reference image figure doesn't match the protagonist | Normal — STEP 2 locks only the environment, not the character; in STEP 4, REACH Image directly generates storyboards containing the protagonist |
+| Protagonist off-model in the REACH Image storyboard | Strengthen the protagonist anchor description and regenerate |
+| Environment tone jumps in the REACH Image storyboard | Strengthen the environment reference image references and regenerate |
+| Figure too small in close shots of the REACH Image storyboard | Add figure fills the frame and regenerate |
 | Video generation failed (1st attempt) | Self-check the prompt for descriptions of forbidden camera movements; fix and regenerate |
 | Video generation failed (2nd attempt) | Fine-tune again, switch to static, and regenerate |
 | Video failing repeatedly (3+ attempts) | Face share too large → reduce its share of the composition (≤20%) and regenerate |
@@ -481,8 +481,8 @@ Everything else is improvised: story / scene / character / atmosphere / props / 
 6-step workflow:
 STEP 1 AI improvises 3 story concepts → choose one → confirm language/aspect ratio/duration
 STEP 2 MJ V8.1 generates 3 environment atmosphere reference images (wide/mid-range/detail) → locks in the film's visual tone
-STEP 3 Design the protagonist (Lib Image by default; one-click random supported)
-STEP 4 Storyboard planning + Lib Image directly generates storyboards containing the protagonist (with the environment reference images as the visual anchor)
+STEP 3 Design the protagonist (REACH Image by default; one-click random supported)
+STEP 4 Storyboard planning + REACH Image directly generates storyboards containing the protagonist (with the environment reference images as the visual anchor)
 STEP 5 AI improvises ambient sound effects (no score)
 STEP 6 Seedance 2.0 batch video generation + improvised transitions + sound effects composited into the final film
 Now starting step one — the AI is improvising 3 story concepts...
@@ -494,8 +494,8 @@ Now starting step one — the AI is improvising 3 story concepts...
 |---|---|---|
 | STEP 1 | Story creation: AI improvises story/scene/character/props | LLM (current model) |
 | STEP 2 | Environment reference images: 3 atmosphere images setting the tone (wide/mid-range/detail) | Midjourney V8.1 |
-| STEP 3 | Character anchor: generating the protagonist's standard look | Lib Image (default) / MJ V8.1 (alternative) |
-| STEP 4 | Storyboard planning + image generation: storyboard planning + direct generation of storyboards containing the protagonist | LLM + Lib Image |
+| STEP 3 | Character anchor: generating the protagonist's standard look | REACH Image (default) / MJ V8.1 (alternative) |
+| STEP 4 | Storyboard planning + image generation: storyboard planning + direct generation of storyboards containing the protagonist | LLM + REACH Image |
 | STEP 5 | Sound effects: cinematic ambient sound generation (no score) | Seedance 2.0 (SFX mode) |
 | STEP 6 | Video: image-to-video | Seedance 2.0 |
 | STEP 6 | Compositing: stitching + transitions + sound-effect mixing | composite_video |

@@ -1,6 +1,8 @@
 ---
-name: tiangonxieyi
+name: oriental-celestial-palace-xieyi
 description: "生成 6-8 組東方天宮、雲海宮闕與仙境建築風格的圖片提示詞與對應影片提示詞，強調唐宋宮闕、雲海、仙氣、宏大建築、小人物尺度、電影光影、清爽通透質感和使用者選擇的配色氣候。適用於使用者要圖片、圖片提示詞、圖生影片提示詞、東方天宮、國風仙境、雲海宮闕、中國神話建築場景時。主題不是必填；如果使用者不提供主題，預設生成清透宏大的東方天宮主風格。"
+metadata:
+  legacy_name: "tiangonxieyi"
 ---
 
 # tiangonxieyi

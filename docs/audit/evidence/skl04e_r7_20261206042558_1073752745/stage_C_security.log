@@ -1,0 +1,138 @@
+=========== SKL-04E r4 隔離執行器 ===========
+▶ 執行開始   : 2026-12-06T04:25:59+0800
+▶ run_id     : skl04e-r6-20261206042558-1073752745
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E-R7
+▶ candidate  : git 297af650c7cbdc862c9e1d10b611e7658386d737（tree e3679554b9a75a687095d7d40fba7948d7941764，clean）
+▶ 執行器     : tools/skl04_test_env.sh（sha256 db67c721176284807322a52e27e3d1d5f17cc8d2466f0a0b3e2ee2e4af6d7bf2）
+▶ 指令       : pytest tests/test_skl04e_env_guard.py tests/test_skl04e_patch_guard.py tests/test_skl04a_name_alignment.py tests/test_skl04e_verify07_usage.py tests/test_skl04e_network_guard.py tests/test_skl04e_freeze_check.py tests/test_skl04e_gc_orphans.py tests/test_skl04e_r7_closure.py -v
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-run-gcnQyz3tQv/data-4ahcMOWF
+▶ DB 模式    : 無 DB（連線變數不繼承）
+▶ N2 HOME/XDG : 探針通過（隔離 HOME＋XDG 三目錄；NETRC 未繼承）
+▶ 憑證隔離   : 探針通過（24 個憑證名皆未進入子程序）
+▶ 執行       : pytest tests/test_skl04e_env_guard.py tests/test_skl04e_patch_guard.py tests/test_skl04a_name_alignment.py tests/test_skl04e_verify07_usage.py tests/test_skl04e_network_guard.py tests/test_skl04e_freeze_check.py tests/test_skl04e_gc_orphans.py tests/test_skl04e_r7_closure.py -v
+=============================================
+DNS:FAIL(blocked-or-offline)
+TCP:EPERM_BLOCKED
+▶ 網路沙箱   : 啟用（deny network*；放行 1 項登記端點；洩漏探針 EPERM 實證 PASS）
+============================= test session starts ==============================
+platform darwin -- Python 3.15.1, pytest-9.2.0, pluggy-1.7.0 -- /Users/sky/REACH-AI-Video-Studio/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/sky/REACH-AI-Video-Studio-SKL04E-R7
+plugins: anyio-4.16.0
+collecting ... collected 110 items
+
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_empty_path_aborts PASSED [  0%]
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_existing_dir_rejected_and_not_deleted PASSED [  1%]
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_good_mktemp_passes_and_runs PASSED [  2%]
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_mktemp_failure_aborts PASSED [  3%]
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_nonexistent_path_aborts PASSED [  4%]
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_repo_data_path_aborts PASSED [  5%]
+tests/test_skl04e_env_guard.py::N1DataDirFailClosedTest::test_wrong_naming_aborts PASSED [  6%]
+tests/test_skl04e_env_guard.py::EnvGuardNoDbTest::test_credentials_not_inherited PASSED [  7%]
+tests/test_skl04e_env_guard.py::EnvGuardNoDbTest::test_db_urls_not_inherited PASSED [  8%]
+tests/test_skl04e_env_guard.py::EnvGuardNoDbTest::test_isolation_data_dir_used PASSED [  9%]
+tests/test_skl04e_env_guard.py::EnvGuardNoDbTest::test_probe_passes_logged PASSED [ 10%]
+tests/test_skl04e_env_guard.py::EnvGuardWithDbTest::test_dual_run_parallel_no_cross_deletion PASSED [ 10%]
+tests/test_skl04e_env_guard.py::EnvGuardWithDbTest::test_identity_mismatch_aborts PASSED [ 11%]
+tests/test_skl04e_env_guard.py::EnvGuardWithDbTest::test_init_failure_aborts_no_fallback PASSED [ 12%]
+tests/test_skl04e_env_guard.py::EnvGuardWithDbTest::test_real_container_isolation PASSED [ 13%]
+tests/test_skl04e_env_guard.py::EnvGuardExitTest::test_does_not_touch_foreign_resources PASSED [ 14%]
+tests/test_skl04e_env_guard.py::EnvGuardExitTest::test_exit_code_preserved PASSED [ 15%]
+tests/test_skl04e_env_guard.py::EnvGuardExitTest::test_sigint_runs_cleanup PASSED [ 16%]
+tests/test_skl04e_patch_guard.py::FullTreeGuardTest::test_full_tree_verified PASSED [ 17%]
+tests/test_skl04e_patch_guard.py::FullTreeGuardTest::test_patch_manifest_shape PASSED [ 18%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_content_deletion_rejected PASSED [ 19%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_copyright_rewritten_rejected PASSED [ 20%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_cross_brand_rejected PASSED [ 20%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_endpoint_url_rewritten_rejected PASSED [ 21%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_frontmatter_unapproved_change_rejected PASSED [ 22%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_license_rewritten_rejected PASSED [ 23%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_model_id_rewritten_rejected PASSED [ 24%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_no_space_variant_rejected PASSED [ 25%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_param_value_rewritten_rejected PASSED [ 26%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_provenance_renamed_rejected PASSED [ 27%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_provider_id_rewritten_rejected PASSED [ 28%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_reverse_mapping_rejected PASSED [ 29%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_same_brand_text_wrong_location_rejected PASSED [ 30%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_source_md_provenance_rejected PASSED [ 30%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_translation_file_unapproved_change_rejected PASSED [ 31%]
+tests/test_skl04e_patch_guard.py::GuardNegativeTest::test_wrong_target_rejected PASSED [ 32%]
+tests/test_skl04e_patch_guard.py::N7PositiveControlTest::test_correct_span_correct_value_accepted PASSED [ 33%]
+tests/test_skl04e_patch_guard.py::N7PositiveControlTest::test_correct_span_missing_space_rejected PASSED [ 34%]
+tests/test_skl04e_patch_guard.py::N7PositiveControlTest::test_wrong_span_offset_rejected PASSED [ 35%]
+tests/test_skl04a_name_alignment.py::NameAlignmentTest::test_no_name_mismatch PASSED [ 36%]
+tests/test_skl04a_name_alignment.py::NameAlignmentTest::test_skill_dir_count_unchanged PASSED [ 37%]
+tests/test_skl04a_name_alignment.py::LegacyNameTest::test_body_unchanged_vs_base PASSED [ 38%]
+tests/test_skl04a_name_alignment.py::LegacyNameTest::test_current_sha_matches_map PASSED [ 39%]
+tests/test_skl04a_name_alignment.py::LegacyNameTest::test_every_row_has_before_after_sha PASSED [ 40%]
+tests/test_skl04a_name_alignment.py::LegacyNameTest::test_map_has_28_applied_rows PASSED [ 40%]
+tests/test_skl04a_name_alignment.py::LegacyNameTest::test_old_name_preserved_in_metadata PASSED [ 41%]
+tests/test_skl04a_name_alignment.py::MetaJsonUntouchedTest::test_no_meta_json_in_diff PASSED [ 42%]
+tests/test_skl04e_verify07_usage.py::SkillReadAdaptedTest::test_adapted_skill_has_reach_branding PASSED [ 43%]
+tests/test_skl04e_verify07_usage.py::SkillReadAdaptedTest::test_restricted_skill_prompt_has_no_reveal PASSED [ 44%]
+tests/test_skl04e_verify07_usage.py::SkillReadAdaptedTest::test_skill_prompt_failure_leaves_real_tree_untouched PASSED [ 45%]
+tests/test_skl04e_verify07_usage.py::SkillReadAdaptedTest::test_skill_prompt_injects_full_body PASSED [ 46%]
+tests/test_skl04e_verify07_usage.py::SkillReadAdaptedTest::test_workbench_canvas_endpoints_intact PASSED [ 47%]
+tests/test_skl04e_verify07_usage.py::McpSkillReadTest::test_skill_read_returns_content_and_sha PASSED [ 48%]
+tests/test_skl04e_verify07_usage.py::McpSkillReadTest::test_skill_read_unknown_slug_404 PASSED [ 49%]
+tests/test_skl04e_verify07_usage.py::SkillReferenceLifecycleTest::test_attach_and_current_hash_not_stale SKIPPED [ 50%]
+tests/test_skl04e_verify07_usage.py::SkillReferenceLifecycleTest::test_cross_workspace_isolation SKIPPED [ 50%]
+tests/test_skl04e_verify07_usage.py::SkillReferenceLifecycleTest::test_missing_skill_file_stale SKIPPED [ 51%]
+tests/test_skl04e_verify07_usage.py::SkillReferenceLifecycleTest::test_old_hash_stale_and_not_rewritten SKIPPED [ 52%]
+tests/test_skl04e_verify07_usage.py::N6RealChatRouteTest::test_draft_isolated_across_projects PASSED [ 53%]
+tests/test_skl04e_verify07_usage.py::N6RealChatRouteTest::test_middle_truncated_prompt_rejected PASSED [ 54%]
+tests/test_skl04e_verify07_usage.py::N6RealChatRouteTest::test_no_skill_selected_not_injected PASSED [ 55%]
+tests/test_skl04e_verify07_usage.py::N6RealChatRouteTest::test_skill_injected_via_real_route_full_body PASSED [ 56%]
+tests/test_skl04e_verify07_usage.py::N6RealChatRouteTest::test_unknown_skill_rejected_before_injection PASSED [ 57%]
+tests/test_skl04e_verify07_usage.py::N6RealChatRouteTest::test_unrestricted_skill_via_route_no_reveal PASSED [ 58%]
+tests/test_skl04e_network_guard.py::N2NetrcHomeIsolationTest::test_netrc_and_home_stripped PASSED [ 59%]
+tests/test_skl04e_network_guard.py::N2NetrcHomeIsolationTest::test_real_netrc_file_not_readable_via_home PASSED [ 60%]
+tests/test_skl04e_network_guard.py::N2SeatbeltTest::test_dns_blocked_at_os_level PASSED [ 60%]
+tests/test_skl04e_network_guard.py::N2SeatbeltTest::test_lan_comfy_blocked_at_os_level PASSED [ 61%]
+tests/test_skl04e_network_guard.py::N2SeatbeltTest::test_subprocess_inherits_sandbox PASSED [ 62%]
+tests/test_skl04e_network_guard.py::N2SeatbeltTest::test_testnet_connect_ex_blocked_at_os_level PASSED [ 63%]
+tests/test_skl04e_network_guard.py::N2TransportGuardTest::test_cold_start_public_config_lan_get_blocked PASSED [ 64%]
+tests/test_skl04e_network_guard.py::N2TransportGuardTest::test_connect_ex_blocked PASSED [ 65%]
+tests/test_skl04e_network_guard.py::N2TransportGuardTest::test_dns_blocked PASSED [ 66%]
+tests/test_skl04e_network_guard.py::N2TransportGuardTest::test_mock_miss_no_real_network_fallback PASSED [ 67%]
+tests/test_skl04e_network_guard.py::N2TransportGuardTest::test_transport_guard_positive_control_loopback_allowed PASSED [ 68%]
+tests/test_skl04e_network_guard.py::N2TransportGuardTest::test_undeclared_endpoint_blocked PASSED [ 69%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_clean_repo_passes PASSED [ 70%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_dirty_tracked_file_fails PASSED [ 70%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_missing_expected_args_fails PASSED [ 71%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_post_mode_detects_midtest_commit_change PASSED [ 72%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_post_mode_passes_when_unchanged PASSED [ 73%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_staged_change_fails PASSED [ 74%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_untracked_log_passes PASSED [ 75%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_untracked_python_inside_dir_fails PASSED [ 76%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_untracked_python_module_fails PASSED [ 77%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_wrong_expected_commit_fails PASSED [ 78%]
+tests/test_skl04e_freeze_check.py::N3FreezeCheckTest::test_wrong_expected_tree_fails PASSED [ 79%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_foreign_running_not_deleted PASSED [ 80%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_missing_run_id_not_deleted PASSED [ 80%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_mixed_scenario_only_safe_deletions PASSED [ 81%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_owned_exited_is_deleted PASSED [ 82%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_run_id_filter_excludes_others PASSED [ 83%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_specified_run_still_running_not_deleted PASSED [ 84%]
+tests/test_skl04e_gc_orphans.py::N11GcOrphansTest::test_unknown_state_not_deleted PASSED [ 85%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_1_forged_marker_probe_must_verify_isolation PASSED [ 86%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_2_probe_timeout_fails SKIPPED [ 87%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_3_probe_refused_fails PASSED [ 88%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_4_probe_eperm_is_isolation_proof PASSED [ 89%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_5_subprocess_inherits_isolation PASSED [ 90%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_6_nested_executor_in_sandbox_passes PASSED [ 90%]
+tests/test_skl04e_r7_closure.py::F1NetworkProbeTest::test_f1_7_sandbox_tool_unavailable_fails PASSED [ 91%]
+tests/test_skl04e_r7_closure.py::F2TempDirOwnershipTest::test_f2_1_and_2_preexisting_empty_dir_rejected PASSED [ 92%]
+tests/test_skl04e_r7_closure.py::F2TempDirOwnershipTest::test_f2_3_path_pollution_ignored PASSED [ 93%]
+tests/test_skl04e_r7_closure.py::F2TempDirOwnershipTest::test_f2_4_symlink_rejected_sentinel_kept PASSED [ 94%]
+tests/test_skl04e_r7_closure.py::F2TempDirOwnershipTest::test_f2_5_identity_swap_refuses_delete PASSED [ 95%]
+tests/test_skl04e_r7_closure.py::F3BashCompatibilityTest::test_f3_1_full_run_bash32_passes PASSED [ 96%]
+tests/test_skl04e_r7_closure.py::F3BashCompatibilityTest::test_f3_2_full_run_bash5_passes PASSED [ 97%]
+tests/test_skl04e_r7_closure.py::F3BashCompatibilityTest::test_f3_3_negative_fail_bash32 PASSED [ 98%]
+tests/test_skl04e_r7_closure.py::F3BashCompatibilityTest::test_f3_4_rc90_bash32 PASSED [ 99%]
+tests/test_skl04e_r7_closure.py::F3BashCompatibilityTest::test_f3_5_rc90_bash5 PASSED [100%]
+
+================== 105 passed, 5 skipped in 504.67s (0:08:24) ==================
+▶ 測試結束   : 2026-12-06T04:34:26+0800（exit code 0）
+▶ 測後 freeze : PASS（commit/tree 與測前一致，無載入面 untracked）
+▶ cleanup    : 完成（rc=0）

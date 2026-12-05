@@ -1,9 +1,11 @@
 ---
-name: Prompt最佳化器
-namespace: reach-industry
-title: "AI繪圖Prompt最佳化器"
+name: image-prompt-polisher
 description: "輸入中文大白話，輸出專業MJ/即夢英文Prompt"
-version: 1.0
+metadata:
+  legacy_name: "Prompt最佳化器"
+  namespace: reach-industry
+  title: "AI繪圖Prompt最佳化器"
+  version: 1.0
 ---
 # AI繪圖Prompt最佳化器
 ## Skill 定位

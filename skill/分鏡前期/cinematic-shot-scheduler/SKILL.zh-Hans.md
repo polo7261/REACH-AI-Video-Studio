@@ -1,6 +1,6 @@
 ---
 name: cinematic-shot-scheduler
-description: "用于影视、短片、广告、MV、剧情片段等场景的 AIGC 分镜视频工作流。用户可上传一张参考图，或先生成一张影视场景图，再使用 Lib image 生成 16:9 十二宫格黑白电影故事板，最后仅使用 seedance 2.0 fast 或 seedance 2.0 根据原图和故事板生成视频。专门解决分镜图耗时、镜头规划不稳定、图生视频缺少电影调度的问题。" version: 1"
+description: "用于影视、短片、广告、MV、剧情片段等场景的 AIGC 分镜视频工作流。用户可上传一张参考图，或先生成一张影视场景图，再使用 REACH Image 生成 16:9 十二宫格黑白电影故事板，最后仅使用 seedance 2.0 fast 或 seedance 2.0 根据原图和故事板生成视频。专门解决分镜图耗时、镜头规划不稳定、图生视频缺少电影调度的问题。" version: 1"
 ---
 
 # 影视分镜到视频生成公式
@@ -23,14 +23,14 @@ description: "用于影视、短片、广告、MV、剧情片段等场景的 AIG
 
 ```json
 {
-  "image_model": "Lib image",
+  "image_model": "REACH Image",
   "video_models": ["seedance 2.0 fast", "seedance 2.0"]
 }
 ```
 
 模型选择规则：
 
-- 生图、故事板、参考图补全：只使用 `Lib image`。
+- 生图、故事板、参考图补全：只使用 `REACH Image`。
 - 生视频：优先使用 `seedance 2.0 fast`；如果不可用，再使用 `seedance 2.0`。
 - 不使用其他图片模型。
 - 不使用其他视频模型。
@@ -91,7 +91,7 @@ description: "用于影视、短片、广告、MV、剧情片段等场景的 AIG
 
 如果用户只给文字，没有给图：
 
-1. 先用 `Lib image` 生成一张影视场景原图。
+1. 先用 `REACH Image` 生成一张影视场景原图。
 2. 把这张图作为后续的 `Mixed 1` 原图参考。
 3. 再进入故事板生成。
 
@@ -103,9 +103,9 @@ description: "用于影视、短片、广告、MV、剧情片段等场景的 AIG
 
 ### 2. base_image_prompt
 
-仅在用户没有上传参考图时使用。用 `Lib image` 生成一张原始影视场景图。
+仅在用户没有上传参考图时使用。用 `REACH Image` 生成一张原始影视场景图。
 
-输出一段适合 Lib image 的影视场景生图提示词，必须包含：
+输出一段适合 REACH Image 的影视场景生图提示词，必须包含：
 
 - 主体人物或主体事件。
 - 场景空间。
@@ -119,7 +119,7 @@ description: "用于影视、短片、广告、MV、剧情片段等场景的 AIG
 
 ### 3. storyboard_prompt_builder
 
-根据 `Mixed 1` 原图和用户场景，重写一段给 `Lib image` 使用的故事板生图提示词。
+根据 `Mixed 1` 原图和用户场景，重写一段给 `REACH Image` 使用的故事板生图提示词。
 
 固定系统提示必须保留：
 
@@ -171,7 +171,7 @@ description: "用于影视、短片、广告、MV、剧情片段等场景的 AIG
 
 ### 4. storyboard_generation
 
-使用 `Lib image` 生成 `Mixed 2` 故事板。
+使用 `REACH Image` 生成 `Mixed 2` 故事板。
 
 故事板必须符合：
 
@@ -260,7 +260,7 @@ do not change character identity, do not change costume, do not change location,
 
 ## Prompt Guide
 
-### Lib image 故事板 prompt 判断标准
+### REACH Image 故事板 prompt 判断标准
 
 好 prompt 应该：
 
@@ -315,7 +315,7 @@ do not change character identity, do not change costume, do not change location,
 - 核心情绪：
 - 视觉风格：
 
-## Lib image 故事板提示词
+## REACH Image 故事板提示词
 输出完整故事板生图 prompt。
 
 ## 12 宫格故事板镜头计划
@@ -335,7 +335,7 @@ do not change character identity, do not change costume, do not change location,
 
 输出前检查：
 
-- 是否只使用 `Lib image`、`seedance 2.0 fast`、`seedance 2.0`。
+- 是否只使用 `REACH Image`、`seedance 2.0 fast`、`seedance 2.0`。
 - 是否没有推荐或调用其他模型。
 - 故事板是否明确为 16:9、12 宫格、黑白铅笔线条。
 - 故事板是否保留彩色标注系统，但主体绘图仍为黑白。

@@ -47,7 +47,7 @@ description: "Shunji Iwai cinematic aesthetics: faithfully present his poetic, d
 
 ## Aspect Ratio & Quality (Hardcoded)
 
-moodboard/scene images 4:3; character model cards 16:9; video defaults to 4:3, **720p** (changeable). Images default to the libimage model, 2K resolution, standard quality (user-changeable).
+moodboard/scene images 4:3; character model cards 16:9; video defaults to 4:3, **720p** (changeable). Images default to the REACH Image model, 2K resolution, standard quality (user-changeable).
 
 ## Image Prompt Language
 

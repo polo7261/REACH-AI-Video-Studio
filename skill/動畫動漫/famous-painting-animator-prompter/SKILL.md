@@ -1,7 +1,9 @@
 ---
-name: painting-film-director
+name: famous-painting-animator-prompter
 description: 世界名畫真人化影片提示詞導演。輸入畫名、時長和比例（預設16:9），可上傳原圖；必須先解讀作品的真實歷史與畫面故事、區分史實與藝術解讀，再據此反向編排劇情、FPV運鏡及詳細分鏡，最後迴歸原畫。預設只輸出中文提示詞；僅在使用者明確要求且Agent確實具備影片模型時，才允許生成影片。
 user-invocable: true
+metadata:
+  legacy_name: "painting-film-director"
 ---
 
 # 名畫電影導演｜世界名畫真人化影片提示詞

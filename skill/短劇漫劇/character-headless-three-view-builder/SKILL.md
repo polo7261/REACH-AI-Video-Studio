@@ -1,3 +1,8 @@
+---
+name: character-headless-three-view-builder
+description: "為任意人物生成一張影視／遊戲用角色設定卡：左側約四分之一為頭肩定妝特寫，右側三等分為正面、左側面（皆無頭素體）與背面（帶髮）三個等比全身視圖；人物身份完全來自使用者輸入或參考圖，與任何具體角色題材無綁定。"
+---
+
 # 角色無頭三視圖設定卡
 
 ## 這個技能做什麼
@@ -31,14 +36,14 @@
 
 - 影像模板：`character_turnaround_3view`（角色三視圖）
 - 寬高比：`16:9` 橫版
-- 模型：`Lib Image 2.5 Pro`
+- 模型：`REACH Image 2.5 Pro`
 - 節點 tag：`character`
 
 ## 執行流程
 
 1. **接收素材**：拿到使用者的新人物參考圖（若有）或文字描述。
 2. **填充變數**：把使用者輸入填進下文的變數槽位；未提供的項可自行合理補全或向使用者確認。若給了參考圖，prompt 中以 `{{參考圖節點key}}` 引用，並寫明忽略 UI 元素。
-3. **建立 image 節點**：`tag=character`，掛載 `character_turnaround_3view` 模板，寬高比 `16:9`，模型 `Lib Image 2.5 Pro`，prompt 用下方模板。
+3. **建立 image 節點**：`tag=character`，掛載 `character_turnaround_3view` 模板，寬高比 `16:9`，模型 `REACH Image 2.5 Pro`，prompt 用下方模板。
 4. **申請使用者批准後執行生成**（執行節點需使用者批准）。
 5. **生成後自檢**，重點看三處：
    - 是否出現欄間分割線 / 豎線 / 網格線；

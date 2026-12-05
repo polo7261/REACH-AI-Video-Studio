@@ -1,3 +1,12 @@
+---
+name: manga-male-lead-profiler
+description: "漫劇男主角色設定稿生成器：以 3D 半寫實國漫 CG 質感產出完整男主專業角色設定稿，版面含頂部主視覺海報、中部全身三視圖與 2×2 表情矩陣、底部配色方案／細節矩陣／隨身道具矩陣；嚴格依 canvas_layout 排版，支援 SDXL 與 FLUX 參數組與白底三視圖版輸出，並以 IP-Adapter FaceID／InstantID 搭配男主定妝參考圖鎖定人物一致性。"
+metadata:
+  source_format: yaml-structured
+  normalization_mode: compatibility-wrapper
+  legacy_name: "manhua_male_lead_character_sheet"
+---
+
 skill_name: "manhua_male_lead_character_sheet"
 skill_display_name: "漫劇男主角色設定稿生成Skill v3.9.7（嚴格按附件canvas_layout製圖 + 3D半寫實國漫CG強化 + 真人感強化 + 無文字服裝道具 + 留白融入背景 + 人物身份鎖 + 無字版排版 + 右側上名稱下Q版 + 暖光白自然背景 + 表情矩陣強化 + 白底三視圖版 + 2:3相容比例 + PingFang‑SC/Montserrat字型規範 + 附件男主庫10人）"
 skill_version: "3.9.7"

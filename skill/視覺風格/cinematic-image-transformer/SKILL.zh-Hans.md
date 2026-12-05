@@ -50,7 +50,7 @@ Different AI models have fundamentally different prompt processing capabilities.
 - Forbidden: long descriptive sentences, stacked realism paragraphs, Chinese characters
 - Realism condensing: replace full technical paragraphs with 5-6 tokens ("photorealistic, cinematic film still, clean deep shadows, dense midtones, filmic tonal range, optical sharpness")
 
-**Seedream 5.0 Pro / Lib Image (image2)**:
+**Seedream 5.0 Pro / REACH Image (image2)**:
 
 - Supports longer natural language prompts with hierarchical structure
 - Can handle technical photography terminology ("shallow depth of field", "bokeh", "chromatic aberration control")
@@ -226,7 +226,7 @@ Regenerate when:
    - MJ: ≤800 characters (hard cap 1024), keyword phrases only
    - Seedream/image2: no hard limit but maintain structured hierarchy
 
-5. **image2 Quality Suffix**: When using Lib Image (image2) model, mandatory append: "Low ISO, no visible grain noise, no heavy film grain, no dirt, no mud spots, no mold marks, no dust spots, clean optical clarity"
+5. **image2 Quality Suffix**: When using REACH Image (image2) model, mandatory append: "Low ISO, no visible grain noise, no heavy film grain, no dirt, no mud spots, no mold marks, no dust spots, clean optical clarity"
 
 ### Fidelity Rules (Quality Standards)
 
@@ -284,7 +284,7 @@ Regenerate when:
 
 **Seedream 5.0 Pro**: Optimal for high-resolution photorealistic outputs with complex scene details. Supports natural language prompts with technical photography terminology. Use for "高清" (high resolution) or "写实" (photorealistic) requests.
 
-**Lib Image (image2)**: Specialized for image-to-image refinement and upscaling. Mandatory for "放大4K" (upscale 4K) or "重塑细节" (detail enhancement) requests. Always append quality suffix: "Low ISO, no visible grain noise, no heavy film grain, no dirt, no mud spots, no mold marks, no dust spots, clean optical clarity".
+**REACH Image (image2)**: Specialized for image-to-image refinement and upscaling. Mandatory for "放大4K" (upscale 4K) or "重塑细节" (detail enhancement) requests. Always append quality suffix: "Low ISO, no visible grain noise, no heavy film grain, no dirt, no mud spots, no mold marks, no dust spots, clean optical clarity".
 
 ## Advanced Techniques
 

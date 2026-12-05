@@ -1,6 +1,8 @@
 ---
-name: photorealistic-portrait-prompts
+name: photorealistic-portrait-prompt
 description: Use when the user wants to create a custom photorealistic human portrait prompt from age, gender, facial traits, temperament, clothing, pose, or photographic style without relying on a reference image.
+metadata:
+  legacy_name: "photorealistic-portrait-prompts"
 ---
 
 # Photorealistic Portrait Prompts

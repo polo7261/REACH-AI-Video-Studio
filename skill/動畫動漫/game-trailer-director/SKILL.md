@@ -1,6 +1,8 @@
 ---
-name: pv-director
+name: game-trailer-director
 description: Direct game, film, animation, and IP promotional videos from an idea, script, assets, or reference images into a concise, high-hook PV package. Use for trailer/PV story development, scene structure, directing, storyboard scripts, timed animatics, action staging, video-generation planning, or PV sound design—especially when the work must be visually legible, generation-ready, and editable.
+metadata:
+  legacy_name: "pv-director"
 ---
 
 # PV Director

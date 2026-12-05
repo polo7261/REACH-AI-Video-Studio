@@ -1,0 +1,74 @@
+{
+  "task": "SKL-04B2-manga-wrapper",
+  "slug": "manga-male-lead-profiler",
+  "category": "動畫動漫",
+  "ruling": "社長 2026-12-05 採用選項 (c) Compatibility Wrapper",
+  "sha256_file_before": "2036508081cf01621547198d5e734094a9a9207b7b8c42448e4e04993d5524be",
+  "sha256_file_after": "f42a8a8a21ff21fb3438ed646c2744aae4607445fe958eb0e8895711cdfaefd6",
+  "sha256_body_before": "2036508081cf01621547198d5e734094a9a9207b7b8c42448e4e04993d5524be",
+  "sha256_body_after": "2036508081cf01621547198d5e734094a9a9207b7b8c42448e4e04993d5524be",
+  "body_byte_identical": true,
+  "frontmatter_added": "name: manga-male-lead-profiler\ndescription: \"漫劇男主角色設定稿生成器：以 3D 半寫實國漫 CG 質感產出完整男主專業角色設定稿，版面含頂部主視覺海報、中部全身三視圖與 2×2 表情矩陣、底部配色方案／細節矩陣／隨身道具矩陣；嚴格依 canvas_layout 排版，支援 SDXL 與 FLUX 參數組與白底三視圖版輸出，並以 IP-Adapter FaceID／InstantID 搭配男主定妝參考圖鎖定人物一致性。\"\nmetadata:\n  source_format: yaml-structured\n  normalization_mode: compatibility-wrapper\n  legacy_name: \"manhua_male_lead_character_sheet\"",
+  "key_structure": {
+    "regex_matches_at_col0": 26,
+    "unique_key_names": 25,
+    "duplicate_key_names": [
+      "steps"
+    ],
+    "keys": [
+      "skill_name",
+      "skill_display_name",
+      "skill_version",
+      "skill_author",
+      "skill_description",
+      "skill_tags",
+      "model_recommend",
+      "aspect_ratio",
+      "width",
+      "height",
+      "params_sdxl",
+      "sampler",
+      "steps",
+      "cfg_scale",
+      "enable_hr",
+      "hr_scale",
+      "hr_denoising_strength",
+      "params_flux",
+      "steps",
+      "guidance_scale",
+      "base_style",
+      "reference_key_features",
+      "canvas_layout",
+      "positive_prompt",
+      "negative_prompt",
+      "note"
+    ],
+    "note": "原檔 params_sdxl／params_flux 的子項縮排為 0（與父鍵同級），steps 因此出現兩次。此為原檔既有結構，依裁決不得修改正文故保留。"
+  },
+  "legacy_name": "manhua_male_lead_character_sheet",
+  "compatibility_check": {
+    "consumers_parsing_whole_file_as_yaml": "無",
+    "app.py": "僅解析 --- 圍欄內 frontmatter（app.py:411）",
+    "reach_mcp/tools.py": "僅以 regex 取 --- 圍欄（tools.py:420）",
+    "director._skill_file_sha": "僅取 sha256，不解析內容",
+    "blocking": false
+  },
+  "findings": [
+    {
+      "id": "SKL04B2-F01",
+      "title": "原始正文含 HTML 實體殘骸，非合法 YAML",
+      "detail": "L5 `skill_description: &gt;` 的 &gt; 為 HTML 實體（應為 >），造成 yaml.safe_load ScannerError（while scanning an anchor）。",
+      "impact": "裁決驗收項「原始 YAML 正文仍可獨立解析」不成立；正文 SHA256 不變、鍵值不變仍成立。",
+      "ruling_applied": "依裁決「不得修改無關正文」保留 &gt; 不動。",
+      "status": "RECORDED_NOT_FIXED"
+    },
+    {
+      "id": "SKL04B2-F02",
+      "title": "原檔鍵值結構扁平化且含重複鍵",
+      "detail": "params_sdxl／params_flux 的子項（sampler／steps／cfg_scale／enable_hr／hr_scale／hr_denoising_strength／guidance_scale）縮排為 0，與父鍵同級；steps 因此出現兩次（params_sdxl=40、params_flux=28）。",
+      "impact": "若未來以 YAML 解析正文，steps 會被後者覆寫；params_sdxl／params_flux 會是空值。",
+      "ruling_applied": "依裁決不得修改正文，保留原狀。",
+      "status": "RECORDED_NOT_FIXED"
+    }
+  ]
+}

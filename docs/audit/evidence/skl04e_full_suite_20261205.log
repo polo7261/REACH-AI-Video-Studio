@@ -1,0 +1,957 @@
+▶ 無 DB 模式
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E
+▶ APP_ENV    : test
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-data-XXXXXX.QPoy47WNS8
+▶ PORT       : 35404
+▶ .env       : 不存在 ✅
+▶ API keys   : 已清空 ✅
+▶ 執行       : unittest discover -s tests -p test_*.py -v
+
+test_adopt_history_version_no_duplicate (test_adopt.AdoptTest.test_adopt_history_version_no_duplicate)
+#6 對既有 asset_version_id 再 adopt → 版本數不增、active 切回。 ... ok
+test_adopt_idempotent_no_duplicate (test_adopt.AdoptTest.test_adopt_idempotent_no_duplicate)
+#5(冪等) 同 generation 再採用不新增版本。 ... ok
+test_adopt_no_provider_call (test_adopt.AdoptTest.test_adopt_no_provider_call)
+#5 採用不呼叫任何 Provider。 ... ok
+test_adopt_rejects_missing_generation (test_adopt.AdoptTest.test_adopt_rejects_missing_generation)
+F07 缺 generation_id（無生成來源）不可採用，不隨機捏造。 ... ok
+test_adopt_rejects_missing_media_file (test_adopt.AdoptTest.test_adopt_rejects_missing_media_file)
+F07 輸出檔不存在於本專案媒體根不可採用。 ... ok
+test_adopt_rejects_non_success_node (test_adopt.AdoptTest.test_adopt_rejects_non_success_node)
+F07 節點非 done（error）不可採用。 ... ok
+test_adopt_sets_active_pointer (test_adopt.AdoptTest.test_adopt_sets_active_pointer)
+adopt 同時寫入 active_{kind}_version_id（唯一指標）。 ... ok
+test_adopt_uses_generation_snapshot_not_current_node (test_adopt.AdoptTest.test_adopt_uses_generation_snapshot_not_current_node)
+F05 採用 metadata 來自生成快照，不取可變的 node.prompt/model/negative/params。 ... ok
+test_canvas_i2v_job_records_upstream_candidate_generation (test_adopt.AdoptTest.test_canvas_i2v_job_records_upstream_candidate_generation)
+#3 Canvas I2V 影片 job 記錄上游候選圖 generation_id（未採用候選圖亦可）。 ... ok
+test_concurrent_adopt_409 (test_adopt.AdoptTest.test_concurrent_adopt_409)
+#10 同 rev 兩次 adopt → 其一 409。 ... ok
+test_cross_project_asset_rejected (test_adopt.AdoptTest.test_cross_project_asset_rejected)
+#11 output.url 指到別的專案 → 400。 ... ok
+test_diverged_fields_preserved_on_resync (test_adopt.AdoptTest.test_diverged_fields_preserved_on_resync)
+#1/#2 分歧欄位不被重送覆寫；未分歧欄位仍同步。 ... ok
+test_job_finish_writes_generation_snapshot (test_adopt.AdoptTest.test_job_finish_writes_generation_snapshot)
+F05 影片 job 的 generation 快照在完成時寫回 output。 ... ok
+test_job_finish_writes_matching_job (test_adopt.AdoptTest.test_job_finish_writes_matching_job)
+F06 對應的 job 完成仍正常寫回成果。 ... ok
+test_restore_history_version_by_id (test_adopt.AdoptTest.test_restore_history_version_by_id)
+F12 明確 asset_version_id 可還原歷史版（不需竄改節點生成紀錄）。 ... ok
+test_restore_unknown_version_rejected (test_adopt.AdoptTest.test_restore_unknown_version_rejected)
+F12 未知 asset_version_id → 400。 ... ok
+test_same_file_different_generation_two_versions (test_adopt.AdoptTest.test_same_file_different_generation_two_versions)
+#7 同 file、不同 generation_id → 兩筆不同版本。 ... ok
+test_self_defined_node_untouched (test_adopt.AdoptTest.test_self_defined_node_untouched)
+#12 自訂節點（shot_id=null）不被重送同步破壞，座標/內容不變。 ... ok
+test_shot_video_records_active_image_version (test_adopt.AdoptTest.test_shot_video_records_active_image_version)
+#4 api_shot_video job 記錄正式圖 asset_version_id。 ... ok
+test_source_updated_derivation_recovers (test_adopt.AdoptTest.test_source_updated_derivation_recovers)
+#14 來源圖重新一致時 source_updated 由 true → false（推導、不落 flag）。 ... ok
+test_stale_job_completion_does_not_overwrite (test_adopt.AdoptTest.test_stale_job_completion_does_not_overwrite)
+F06 舊 job 完成回呼（job_id 不符）不覆蓋已接手的新 job。 ... ok
+test_stale_job_completion_generation_mismatch (test_adopt.AdoptTest.test_stale_job_completion_generation_mismatch)
+F06 舊 job 完成回呼（generation_id 不符）不覆蓋。 ... ok
+test_version_history_persists (test_adopt.AdoptTest.test_version_history_persists)
+#13 版本紀錄持久化於 project JSON（重新 load 仍在）。 ... ok
+test_video_source_updated_uses_active_pointer (test_adopt.AdoptTest.test_video_source_updated_uses_active_pointer)
+#9(F09) 同檔兩代時以 active_*_version_id 唯一指認，而非 file 全比對。 ... ok
+test_video_sources_only_used (test_adopt.AdoptTest.test_video_sources_only_used)
+F10 影片來源只記實際使用的圖片（i2v 首幀一張；t2v 空）。 ... ok
+test_wb_put_cannot_forge_managed_fields (test_adopt.AdoptTest.test_wb_put_cannot_forge_managed_fields)
+F03 WB PUT 忽略 client 送來的 managed 欄位（image/video/*_versions/active_*）。 ... ok
+test_wb_put_duplicate_shot_id_rejected (test_adopt.AdoptTest.test_wb_put_duplicate_shot_id_rejected)
+同批次重複 shot_id → 400。 ... ok
+test_wb_put_forged_shot_id_rejected (test_adopt.AdoptTest.test_wb_put_forged_shot_id_rejected)
+不存在的 shot_id（合法格式）→ 400；非法格式 → 400。 ... ok
+test_wb_put_new_shot_gets_fresh_id (test_adopt.AdoptTest.test_wb_put_new_shot_gets_fresh_id)
+新增分鏡（無 shot_id）→ server 建新 ID，且不與既有重複。 ... ok
+test_wb_put_reorder_keeps_identity (test_adopt.AdoptTest.test_wb_put_reorder_keeps_identity)
+分鏡重排後仍以 shot_id 對應（不靠陣列位置）。 ... ok
+test_flask_served_via_wsgi (test_asgi_root.AsgiRootTest.test_flask_served_via_wsgi) ... HTTP Request: GET http://127.0.0.1:35353/ "HTTP/1.1 200 OK"
+ok
+test_mcp_rejects_bad_token (test_asgi_root.AsgiRootTest.test_mcp_rejects_bad_token) ... HTTP Request: POST http://127.0.0.1:35353/mcp "HTTP/1.1 401 Unauthorized"
+ok
+test_mcp_rejects_foreign_origin (test_asgi_root.AsgiRootTest.test_mcp_rejects_foreign_origin) ... HTTP Request: POST http://127.0.0.1:35353/mcp "HTTP/1.1 403 Forbidden"
+ok
+test_mcp_remote_flag_off_404 (test_asgi_root.AsgiRootTest.test_mcp_remote_flag_off_404)
+M2C-12 P2：MCP_REMOTE=off → /mcp 與 protected-resource metadata 都不掛載（404）。 ... HTTP Request: POST http://127.0.0.1:35353/mcp "HTTP/1.1 404 Not Found"
+HTTP Request: GET http://127.0.0.1:35353/.well-known/oauth-protected-resource "HTTP/1.1 404 Not Found"
+HTTP Request: GET http://127.0.0.1:35353/ "HTTP/1.1 200 OK"
+ok
+test_mcp_remote_flag_on_requires_token (test_asgi_root.AsgiRootTest.test_mcp_remote_flag_on_requires_token)
+M2C-12 P2：MCP_REMOTE=on（明確）→ /mcp 掛載、未帶 token 401。 ... HTTP Request: POST http://127.0.0.1:35353/mcp "HTTP/1.1 401 Unauthorized"
+ok
+test_mcp_unauthorized_401_with_metadata (test_asgi_root.AsgiRootTest.test_mcp_unauthorized_401_with_metadata) ... HTTP Request: POST http://127.0.0.1:35353/mcp "HTTP/1.1 401 Unauthorized"
+ok
+test_protected_resource_metadata (test_asgi_root.AsgiRootTest.test_protected_resource_metadata) ... HTTP Request: GET http://127.0.0.1:35353/.well-known/oauth-protected-resource "HTTP/1.1 200 OK"
+ok
+test_every_nonpublic_route_has_policy (test_authz_matrix.AuthzMatrixTest.test_every_nonpublic_route_has_policy)
+矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_hard_delete_removes_project_jobs_media (test_authz_matrix.AuthzMatrixTest.test_hard_delete_removes_project_jobs_media) ... skipped 'TEST_DATABASE_URL 未設定'
+test_matrix_fails_on_authz_regression (test_authz_matrix.AuthzMatrixTest.test_matrix_fails_on_authz_regression)
+D48 自我測試：故意讓 handler 回 401／500，逐路由矩陣必須失敗—— ... skipped 'TEST_DATABASE_URL 未設定'
+test_matrix_hits_every_route_for_every_role (test_authz_matrix.AuthzMatrixTest.test_matrix_hits_every_route_for_every_role)
+D16c／D46 P2-1（Codex r1）：從 app.url_map 逐路由、依 REQUIREMENTS 政策對 ... skipped 'TEST_DATABASE_URL 未設定'
+test_not_found_body_matches_missing_resource (test_authz_matrix.AuthzMatrixTest.test_not_found_body_matches_missing_resource)
+D34：非成員 404 與「資源不存在」的狀態碼＋body 完全一致。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_personal_isolation_between_users (test_authz_matrix.AuthzMatrixTest.test_personal_isolation_between_users) ... skipped 'TEST_DATABASE_URL 未設定'
+test_reset_notice_ack_self_and_version_cas (test_authz_matrix.AuthzMatrixTest.test_reset_notice_ack_self_and_version_cas) ... skipped 'TEST_DATABASE_URL 未設定'
+test_shot_update_accepts_registry_comfy_endpoints (test_authz_matrix.AuthzMatrixTest.test_shot_update_accepts_registry_comfy_endpoints)
+comfy-multi＋S2a 交集：video_provider 接受註冊表 kind=comfyui 端點（local-comfy-240） ... skipped 'TEST_DATABASE_URL 未設定'
+test_team_roles_matrix (test_authz_matrix.AuthzMatrixTest.test_team_roles_matrix) ... skipped 'TEST_DATABASE_URL 未設定'
+test_to_project_target_authorization (test_authz_matrix.AuthzMatrixTest.test_to_project_target_authorization) ... skipped 'TEST_DATABASE_URL 未設定'
+test_viewer_job_get_leaves_data_untouched (test_authz_matrix.AuthzMatrixTest.test_viewer_job_get_leaves_data_untouched)
+D48 P2-②：viewer GET /api/jobs/<jid>——REACH_DATA_DIR 下所有檔案的 ... skipped 'TEST_DATABASE_URL 未設定'
+test_concurrent_modification_aborts (test_canvas.CanvasCliTest.test_concurrent_modification_aborts) ... ok
+test_edge_add_cycle_rejected_without_put (test_canvas.CanvasCliTest.test_edge_add_cycle_rejected_without_put) ... ok
+test_edge_add_dry_run_does_not_put (test_canvas.CanvasCliTest.test_edge_add_dry_run_does_not_put) ... ok
+test_edge_add_puts (test_canvas.CanvasCliTest.test_edge_add_puts) ... ok
+test_invalid_node_id_is_usage_error (test_canvas.CanvasCliTest.test_invalid_node_id_is_usage_error) ... ok
+test_layout_puts_new_positions (test_canvas.CanvasCliTest.test_layout_puts_new_positions) ... ok
+test_node_add_assigns_next_id (test_canvas.CanvasCliTest.test_node_add_assigns_next_id) ... ok
+test_node_add_bad_kind_exit_2 (test_canvas.CanvasCliTest.test_node_add_bad_kind_exit_2) ... ok
+test_node_remove_drops_edges (test_canvas.CanvasCliTest.test_node_remove_drops_edges) ... ok
+test_validate_flags_existing_cycle (test_canvas.CanvasCliTest.test_validate_flags_existing_cycle) ... ok
+test_cycle_detected (test_canvas.DagTest.test_cycle_detected) ... ok
+test_layout_layers_left_to_right_without_mutating_input (test_canvas.DagTest.test_layout_layers_left_to_right_without_mutating_input) ... ok
+test_next_node_id (test_canvas.DagTest.test_next_node_id) ... ok
+test_validate_reports_problems (test_canvas.DagTest.test_validate_reports_problems) ... ok
+test_legacy_inference_does_not_rewrite_files (test_canvas_projects.CanvasProjectsApiTest.test_legacy_inference_does_not_rewrite_files) ... ok
+test_new_projects_carry_source (test_canvas_projects.CanvasProjectsApiTest.test_new_projects_carry_source) ... ok
+test_workbench_to_project_marks_workbench (test_canvas_projects.CanvasProjectsApiTest.test_workbench_to_project_marks_workbench) ... ok
+test_canvas_has_content_d2 (test_canvas_projects.CreationSourceInferenceTest.test_canvas_has_content_d2) ... ok
+test_explicit_source_wins (test_canvas_projects.CreationSourceInferenceTest.test_explicit_source_wins) ... ok
+test_legacy_signals_are_read_only (test_canvas_projects.CreationSourceInferenceTest.test_legacy_signals_are_read_only) ... ok
+test_no_upstream_falls_back_to_title_idea (test_canvas_run.CanvasTextContextTest.test_no_upstream_falls_back_to_title_idea) ... ok
+test_no_upstream_includes_work_context (test_canvas_run.CanvasTextContextTest.test_no_upstream_includes_work_context) ... ok
+test_no_upstream_lists_every_work (test_canvas_run.CanvasTextContextTest.test_no_upstream_lists_every_work) ... ok
+test_with_upstream_keeps_plain_prompt (test_canvas_run.CanvasTextContextTest.test_with_upstream_keeps_plain_prompt) ... ok
+test_connection_refused_exit_3 (test_cli.CliTest.test_connection_refused_exit_3) ... ok
+test_create_dry_run_sends_nothing (test_cli.CliTest.test_create_dry_run_sends_nothing) ... ok
+test_create_posts_body (test_cli.CliTest.test_create_posts_body) ... ok
+test_doctor_reports_missing_keys (test_cli.CliTest.test_doctor_reports_missing_keys) ... ok
+test_empty_idea_rejected (test_cli.CliTest.test_empty_idea_rejected) ... ok
+test_invalid_id_is_usage_error_without_request (test_cli.CliTest.test_invalid_id_is_usage_error_without_request) ... ok
+test_job_get (test_cli.CliTest.test_job_get) ... ok
+test_missing_subcommand_exit_2 (test_cli.CliTest.test_missing_subcommand_exit_2) ... ok
+test_model_list_filters_provider (test_cli.CliTest.test_model_list_filters_provider) ... ok
+test_project_get_not_found_exit_4 (test_cli.CliTest.test_project_get_not_found_exit_4) ... ok
+test_project_list (test_cli.CliTest.test_project_list) ... ok
+test_token_sent_but_never_printed (test_cli.CliTest.test_token_sent_but_never_printed) ... ok
+test_active_profile_is_used_without_flags (test_cli.ProfileTest.test_active_profile_is_used_without_flags) ... ok
+test_add_list_use_and_mode_detection (test_cli.ProfileTest.test_add_list_use_and_mode_detection) ... ok
+test_connect_failure_hint_depends_on_mode (test_cli.ProfileTest.test_connect_failure_hint_depends_on_mode) ... ok
+test_token_value_rejected_as_env_name (test_cli.ProfileTest.test_token_value_rejected_as_env_name) ... ok
+test_unknown_profile_exit_2 (test_cli.ProfileTest.test_unknown_profile_exit_2) ... ok
+test_broken_active_profile_can_still_be_removed (test_cli_hardening.HardeningTest.test_broken_active_profile_can_still_be_removed) ... ok
+test_connect_error_reports_mode (test_cli_hardening.HardeningTest.test_connect_error_reports_mode) ... ok
+test_dropped_connection_is_json_exit_3 (test_cli_hardening.HardeningTest.test_dropped_connection_is_json_exit_3) ... ok
+test_invalid_numbers_exit_2_json (test_cli_hardening.HardeningTest.test_invalid_numbers_exit_2_json) ... ok
+test_malformed_config_is_usage_error (test_cli_hardening.HardeningTest.test_malformed_config_is_usage_error) ... ok
+test_redirect_not_followed_and_token_not_forwarded (test_cli_hardening.HardeningTest.test_redirect_not_followed_and_token_not_forwarded) ... ok
+test_server_error_text_redacts_token (test_cli_hardening.HardeningTest.test_server_error_text_redacts_token) ... ok
+test_url_with_secret_rejected (test_cli_hardening.HardeningTest.test_url_with_secret_rejected) ... ok
+test_usage_error_is_json_on_stderr (test_cli_hardening.HardeningTest.test_usage_error_is_json_on_stderr) ... ok
+test_app_server_boots_without_mcp_packages (test_cli_optional_deps.CliOptionalDepsTest.test_app_server_boots_without_mcp_packages) ... /Users/sky/REACH-AI-Video-Studio-SKL04E/tests/test_cli_optional_deps.py:95: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
+  self._assert_server_boots(_MASK)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/sky/REACH-AI-Video-Studio-SKL04E/tests/test_cli_optional_deps.py:95: ResourceWarning: unclosed file <_io.TextIOWrapper name=4 encoding='utf-8'>
+  self._assert_server_boots(_MASK)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_app_server_boots_without_oauth_deps (test_cli_optional_deps.CliOptionalDepsTest.test_app_server_boots_without_oauth_deps) ... /Users/sky/REACH-AI-Video-Studio-SKL04E/tests/test_cli_optional_deps.py:98: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
+  self._assert_server_boots(_MASK_OAUTH)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/sky/REACH-AI-Video-Studio-SKL04E/tests/test_cli_optional_deps.py:98: ResourceWarning: unclosed file <_io.TextIOWrapper name=4 encoding='utf-8'>
+  self._assert_server_boots(_MASK_OAUTH)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_cli_help_without_mcp_packages (test_cli_optional_deps.CliOptionalDepsTest.test_cli_help_without_mcp_packages) ... ok
+test_cli_mcp_stdio_clear_error_without_packages (test_cli_optional_deps.CliOptionalDepsTest.test_cli_mcp_stdio_clear_error_without_packages) ... ok
+test_import_app_without_mcp_packages (test_cli_optional_deps.CliOptionalDepsTest.test_import_app_without_mcp_packages) ... ok
+test_import_app_without_oauth_deps (test_cli_optional_deps.CliOptionalDepsTest.test_import_app_without_oauth_deps) ... ok
+test_both_providers_present_with_own_addresses_and_models (test_comfy_multi.ComfyMultiConfigTest.test_both_providers_present_with_own_addresses_and_models) ... ok
+test_colab_key_isolated_between_endpoints (test_comfy_multi.ComfyMultiConfigTest.test_colab_key_isolated_between_endpoints) ... ok
+test_local_api_key_does_not_leak_to_colab (test_comfy_multi.ComfyMultiIsolationTest.test_local_api_key_does_not_leak_to_colab) ... ok
+test_only_240_set_colab_keeps_own_value (test_comfy_multi.ComfyMultiIsolationTest.test_only_240_set_colab_keeps_own_value) ... ok
+test_only_colab_set_240_keeps_factory_default (test_comfy_multi.ComfyMultiIsolationTest.test_only_colab_set_240_keeps_factory_default) ... ok
+test_refresh_comfy_caches_per_endpoint (test_comfy_multi.ComfyMultiIsolationTest.test_refresh_comfy_caches_per_endpoint)
+installed_cached 依端點分開：同一端點內快取，另一端點不受污染。 ... ok
+test_set_provider_config_writes_only_own_keys (test_comfy_multi.ComfyMultiIsolationTest.test_set_provider_config_writes_only_own_keys) ... ok
+test_app_job_poll_240_goes_to_240 (test_comfy_multi.ComfyMultiRoutingTest.test_app_job_poll_240_goes_to_240) ... ok
+test_app_job_poll_local_comfy_goes_to_colab (test_comfy_multi.ComfyMultiRoutingTest.test_app_job_poll_local_comfy_goes_to_colab) ... ok
+test_default_provider_is_local_comfy (test_comfy_multi.ComfyMultiRoutingTest.test_default_provider_is_local_comfy) ... ok
+test_image_to_240_hits_240_only (test_comfy_multi.ComfyMultiRoutingTest.test_image_to_240_hits_240_only) ... ok
+test_image_to_local_comfy_hits_colab_only (test_comfy_multi.ComfyMultiRoutingTest.test_image_to_local_comfy_hits_colab_only) ... ok
+test_non_comfy_provider_rejected_by_comfy_base (test_comfy_multi.ComfyMultiRoutingTest.test_non_comfy_provider_rejected_by_comfy_base) ... ok
+test_poll_colab_provider_hits_colab (test_comfy_multi.ComfyMultiRoutingTest.test_poll_colab_provider_hits_colab) ... ok
+test_probe_reports_own_endpoint (test_comfy_multi.ComfyMultiRoutingTest.test_probe_reports_own_endpoint) ... ok
+test_shot_accepts_240_provider_and_job_stores_it (test_comfy_multi.ComfyMultiRoutingTest.test_shot_accepts_240_provider_and_job_stores_it) ... ok
+test_shot_rejects_libtv_as_before (test_comfy_multi.ComfyMultiRoutingTest.test_shot_rejects_libtv_as_before) ... ok
+test_video_create_to_240_hits_240_only (test_comfy_multi.ComfyMultiRoutingTest.test_video_create_to_240_hits_240_only) ... ok
+test_video_create_to_local_comfy_hits_colab_only (test_comfy_multi.ComfyMultiRoutingTest.test_video_create_to_local_comfy_hits_colab_only) ... ok
+test_video_poll_uses_provider_endpoint (test_comfy_multi.ComfyMultiRoutingTest.test_video_poll_uses_provider_endpoint) ... ok
+test_default_is_root_data (test_config_data_dir.TestConfigDataDir.test_default_is_root_data)
+沒設定環境變數 → ROOT/data（行為與舊版完全一致）。 ... ok
+test_env_var_overrides (test_config_data_dir.TestConfigDataDir.test_env_var_overrides)
+有設定 → 指定的路徑；config 載入即自動建立（含 projects/ jobs/ media/ 子目錄）。 ... ok
+test_relative_path_resolved_absolute (test_config_data_dir.TestConfigDataDir.test_relative_path_resolved_absolute)
+相對路徑 → 轉成絕對路徑（resolve），避免受工作目錄影響。 ... ok
+test_tilde_expanded (test_config_data_dir.TestConfigDataDir.test_tilde_expanded)
+~ 開頭 → expanduser 展開。 ... ok
+test_adapt_bold_headings_inside_block_adopted (test_director.DirectorApiTest.test_adapt_bold_headings_inside_block_adopted) ... ok
+test_auto_mode_does_not_execute_paid_generation (test_director.DirectorApiTest.test_auto_mode_does_not_execute_paid_generation) ... ok
+test_canvas_brief_not_mixed_across_projects (test_director.DirectorApiTest.test_canvas_brief_not_mixed_across_projects) ... ok
+test_clarifying_question_does_not_overwrite_script (test_director.DirectorApiTest.test_clarifying_question_does_not_overwrite_script) ... ok
+test_direct_mode_json_block_parsed (test_director.DirectorApiTest.test_direct_mode_json_block_parsed) ... ok
+test_direct_mode_plain_text_not_promoted_to_script (test_director.DirectorApiTest.test_direct_mode_plain_text_not_promoted_to_script) ... ok
+test_draft_to_workbench_content_identical (test_director.DirectorApiTest.test_draft_to_workbench_content_identical) ... ok
+test_json_block_without_shots_key_ignored (test_director.DirectorApiTest.test_json_block_without_shots_key_ignored) ... ok
+test_legacy_director_messages_lazy_upgrade (test_director.DirectorApiTest.test_legacy_director_messages_lazy_upgrade) ... ok
+test_mode_prompts_declare_script_protocol (test_director.DirectorApiTest.test_mode_prompts_declare_script_protocol) ... ok
+test_multiple_conversations_per_work_recoverable (test_director.DirectorApiTest.test_multiple_conversations_per_work_recoverable) ... ok
+test_multiple_shots_blocks_warns_and_uses_last (test_director.DirectorApiTest.test_multiple_shots_blocks_warns_and_uses_last) ... ok
+test_new_conversation_does_not_delete_old (test_director.DirectorApiTest.test_new_conversation_does_not_delete_old) ... ok
+test_original_mode_script_block_becomes_script (test_director.DirectorApiTest.test_original_mode_script_block_becomes_script) ... ok
+test_question_only_conversation_cannot_export (test_director.DirectorApiTest.test_question_only_conversation_cannot_export) ... ok
+test_requested_shots_mismatch_warns (test_director.DirectorApiTest.test_requested_shots_mismatch_warns) ... ok
+test_send_to_canvas_idempotent (test_director.DirectorApiTest.test_send_to_canvas_idempotent) ... ok
+test_shots_found_after_other_json_blocks (test_director.DirectorApiTest.test_shots_found_after_other_json_blocks) ... ok
+test_truncated_shots_json_errors (test_director.DirectorApiTest.test_truncated_shots_json_errors) ... ok
+test_two_works_isolate_conversations (test_director.DirectorApiTest.test_two_works_isolate_conversations) ... ok
+test_unmarked_script_not_adopted_but_warned (test_director.DirectorApiTest.test_unmarked_script_not_adopted_but_warned) ... ok
+test_unmarked_script_with_shots_warns_and_keeps_workbench_script (test_director.DirectorApiTest.test_unmarked_script_with_shots_warns_and_keeps_workbench_script) ... ok
+test_audio_output_not_counted_as_image (test_home_zones.HomeZonesTest.test_audio_output_not_counted_as_image)
+r1 finding：Canvas 音訊輸出不得計入圖數、不得選為封面。 ... ok
+test_cover_fallback_cast_sheet (test_home_zones.HomeZonesTest.test_cover_fallback_cast_sheet)
+全來源皆無圖 → cast sheet。 ... ok
+test_cover_latest_by_ran_at (test_home_zones.HomeZonesTest.test_cover_latest_by_ran_at)
+r1 finding：封面取 ran.at 最新輸出，非陣列順序。 ... ok
+test_cover_missing_ran_at_falls_to_later_index (test_home_zones.HomeZonesTest.test_cover_missing_ran_at_falls_to_later_index)
+r2 finding：前節點有 ran.at、後節點缺 → 後節點依陣列順序勝出；wb 欄位防禦非 dict sessions。 ... ok
+test_cover_priority_canvas_latest (test_home_zones.HomeZonesTest.test_cover_priority_canvas_latest)
+封面優先序：Canvas 最新輸出 → 工作台分鏡圖 → 頂層 shot → cast sheet。 ... ok
+test_cross_source_dedup (test_home_zones.HomeZonesTest.test_cross_source_dedup)
+同檔名跨來源只計一次。 ... ok
+test_get_api_projects_read_only_bytes (test_home_zones.HomeZonesTest.test_get_api_projects_read_only_bytes)
+GET /api/projects 前後專案檔逐位元組相同（R8 契約，延伸自 test_router_contract）。 ... ok
+test_legacy_sessions_list_does_not_crash (test_home_zones.HomeZonesTest.test_legacy_sessions_list_does_not_crash)
+r1 finding（high）：舊專案 sessions 為 list → list_projects 不得整份失敗。 ... ok
+test_list_projects_read_only_bytes (test_home_zones.HomeZonesTest.test_list_projects_read_only_bytes)
+list_projects 前後專案檔逐位元組相同。 ... ok
+test_osaka_style_stats_and_cover (test_home_zones.HomeZonesTest.test_osaka_style_stats_and_cover)
+「大阪行」型：工作台有分鏡圖與影片、頂層無 shots → 統計不為 0、封面有圖、鏡數取 session。 ... ok
+test_routing_active_conversation_preferred (test_home_zones.HomeZonesTest.test_routing_active_conversation_preferred)
+director 有 active_conversation_id → 採納該 conv。 ... ok
+test_routing_last_workspace_invalid_falls_through (test_home_zones.HomeZonesTest.test_routing_last_workspace_invalid_falls_through)
+last_workspace=workbench 但 session 已刪 → 失效，回退推斷（§2 last_ws 有效前提）。 ... ok
+test_routing_links (test_home_zones.HomeZonesTest.test_routing_links)
+決策表（fix/workbench-route）：studio→studio；workbench 不論畫布有無內容 ... ok
+test_routing_primary_workspace_does_not_override_explicit_studio (test_home_zones.HomeZonesTest.test_routing_primary_workspace_does_not_override_explicit_studio)
+r1 finding：primary_workspace=canvas 不得覆蓋明確 creation_source=studio。 ... ok
+test_studio_source_with_workbench_last_workspace_keeps_branch (test_home_zones.HomeZonesTest.test_studio_source_with_workbench_last_workspace_keeps_branch)
+codex r1 P2-1 回歸：來源=studio/director/canvas 但 last_workspace=workbench 且 ... ok
+test_workbench_cover_video_only_project (test_home_zones.HomeZonesTest.test_workbench_cover_video_only_project)
+只有影片、沒有圖片的專案 → 封面走 cover_video（方案 A：前端 <video>）。 ... ok
+test_workbench_last_workspace_never_routes_to_canvas (test_home_zones.HomeZonesTest.test_workbench_last_workspace_never_routes_to_canvas)
+D 社長裁定：workbench 來源專案 last_workspace=canvas/studio 都不得跳走—— ... ok
+test_zone_classification (test_home_zones.HomeZonesTest.test_zone_classification)
+各來源落正確區塊：studio→專案；workbench/canvas/director/unknown→自由創作。 ... ok
+test_anonymous_adopt_bind_denied (test_iam.IamGateMutationTest.test_anonymous_adopt_bind_denied) ... ok
+test_generation_paths_still_denied_anonymously (test_iam.IamGateMutationTest.test_generation_paths_still_denied_anonymously)
+回歸：既有生成動作的匿名擋法不因 F08 改動而失效。 ... ok
+test_logged_in_adopt_bind_allowed_through_gate (test_iam.IamGateMutationTest.test_logged_in_adopt_bind_allowed_through_gate) ... ok
+test_admin_cannot_promote_admin_or_manage_owner (test_iam.IamTest.test_admin_cannot_promote_admin_or_manage_owner) ... skipped 'TEST_DATABASE_URL 未設定'
+test_adopt_bind_require_login (test_iam.IamTest.test_adopt_bind_require_login)
+F08：Adopt／Bind 需登入身份（專案 ACL 未完成不能免除登入）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_anonymous_api_and_page_denied (test_iam.IamTest.test_anonymous_api_and_page_denied) ... skipped 'TEST_DATABASE_URL 未設定'
+test_audit_has_no_secrets (test_iam.IamTest.test_audit_has_no_secrets) ... skipped 'TEST_DATABASE_URL 未設定'
+test_bootstrap_only_once_and_no_default_password (test_iam.IamTest.test_bootstrap_only_once_and_no_default_password) ... skipped 'TEST_DATABASE_URL 未設定'
+test_change_password_keeps_current_session_only (test_iam.IamTest.test_change_password_keeps_current_session_only) ... skipped 'TEST_DATABASE_URL 未設定'
+test_change_password_wrong_current_counts_toward_lockout (test_iam.IamTest.test_change_password_wrong_current_counts_toward_lockout) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cli_unlock_recovers_locked_owner (test_iam.IamTest.test_cli_unlock_recovers_locked_owner) ... skipped 'TEST_DATABASE_URL 未設定'
+test_config_key_mask_owner_sees_member_and_anonymous_hidden (test_iam.IamTest.test_config_key_mask_owner_sees_member_and_anonymous_hidden)
+S1-R2-B3：/api/config 已在公開 allowlist，redact 仍須依身分：owner 可見 key_mask、member／匿名剝除。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_csrf_blocks_cross_origin_write (test_iam.IamTest.test_csrf_blocks_cross_origin_write) ... skipped 'TEST_DATABASE_URL 未設定'
+test_dev_anonymous_only_without_db (test_iam.IamTest.test_dev_anonymous_only_without_db) ... skipped 'TEST_DATABASE_URL 未設定'
+test_disabled_user_loses_session_immediately (test_iam.IamTest.test_disabled_user_loses_session_immediately) ... skipped 'TEST_DATABASE_URL 未設定'
+test_failures_are_indistinguishable (test_iam.IamTest.test_failures_are_indistinguishable) ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_single_use_and_expiry (test_iam.IamTest.test_invite_single_use_and_expiry) ... skipped 'TEST_DATABASE_URL 未設定'
+test_ip_rate_limit (test_iam.IamTest.test_ip_rate_limit) ... skipped 'TEST_DATABASE_URL 未設定'
+test_lockout_after_five_failures_even_with_right_password (test_iam.IamTest.test_lockout_after_five_failures_even_with_right_password) ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_next_encoded_external_host_still_blocked (test_iam.IamTest.test_login_next_encoded_external_host_still_blocked)
+F3：編碼過的 //evil.com 登入後仍必須被 _safe_next 擋回 /（open redirect 防護不放寬）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_next_rejects_tab_and_control_chars (test_iam.IamTest.test_login_next_rejects_tab_and_control_chars) ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_ok_sets_httponly_cookie_and_me (test_iam.IamTest.test_login_ok_sets_httponly_cookie_and_me) ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_page_not_frameable_or_cached (test_iam.IamTest.test_login_page_not_frameable_or_cached) ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_page_without_db_and_stale_cookie_is_200 (test_iam.IamTest.test_login_page_without_db_and_stale_cookie_is_200)
+S1-R2-B2：DB 未設定但瀏覽器殘留 session cookie，公開 /login 不得 500（按未登入處理）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_redirect_encodes_next_query (test_iam.IamTest.test_login_redirect_encodes_next_query)
+F3：匿名受保護頁 → /login?next=…，next 內的 query 必須編碼（否則只剩第一個參數）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_redirect_keeps_trailing_question_mark_in_query_value (test_iam.IamTest.test_login_redirect_keeps_trailing_question_mark_in_query_value)
+F3-2：query 值以「?」結尾不可被誤刪（/studio?idea=why? 須原樣保留，Codex finding 2）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_redirect_preserves_encoded_path_characters (test_iam.IamTest.test_login_redirect_preserves_encoded_path_characters)
+F3-3：路徑中已編碼字元（%23）往返後不得變成 fragment 分隔符（Codex r2 finding 4）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_redirect_restores_full_query_after_login (test_iam.IamTest.test_login_redirect_restores_full_query_after_login)
+F3：登入後依 next 導回完整來源（含所有 query 參數）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_logout_revokes_session (test_iam.IamTest.test_logout_revokes_session) ... skipped 'TEST_DATABASE_URL 未設定'
+test_media_requires_login (test_iam.IamTest.test_media_requires_login)
+S1-01／S1-F4：/media/* 僅登入者可讀；登入後必須真的進 handler 取到檔案。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_member_cannot_touch_providers_or_admin_api (test_iam.IamTest.test_member_cannot_touch_providers_or_admin_api) ... skipped 'TEST_DATABASE_URL 未設定'
+test_member_config_has_no_key_mask (test_iam.IamTest.test_member_config_has_no_key_mask) ... skipped 'TEST_DATABASE_URL 未設定'
+test_no_database_in_production_is_503_not_open (test_iam.IamTest.test_no_database_in_production_is_503_not_open) ... skipped 'TEST_DATABASE_URL 未設定'
+test_non_ascii_email_rejected_cleanly (test_iam.IamTest.test_non_ascii_email_rejected_cleanly) ... skipped 'TEST_DATABASE_URL 未設定'
+test_other_reset_tokens_die_after_password_set (test_iam.IamTest.test_other_reset_tokens_die_after_password_set) ... skipped 'TEST_DATABASE_URL 未設定'
+test_owner_cannot_be_disabled (test_iam.IamTest.test_owner_cannot_be_disabled) ... skipped 'TEST_DATABASE_URL 未設定'
+test_pending_user_cannot_use_reset_to_bypass_approval (test_iam.IamTest.test_pending_user_cannot_use_reset_to_bypass_approval) ... skipped 'TEST_DATABASE_URL 未設定'
+test_production_cookie_is_secure_by_default (test_iam.IamTest.test_production_cookie_is_secure_by_default) ... skipped 'TEST_DATABASE_URL 未設定'
+test_project_create_expected_user_empty_or_nonnumeric_409 (test_iam.IamTest.test_project_create_expected_user_empty_or_nonnumeric_409) ... skipped 'TEST_DATABASE_URL 未設定'
+test_project_create_expected_user_match_creates (test_iam.IamTest.test_project_create_expected_user_match_creates) ... skipped 'TEST_DATABASE_URL 未設定'
+test_project_create_expected_user_mismatch_409_no_create (test_iam.IamTest.test_project_create_expected_user_mismatch_409_no_create) ... skipped 'TEST_DATABASE_URL 未設定'
+test_project_create_expected_user_other_login_uid_409 (test_iam.IamTest.test_project_create_expected_user_other_login_uid_409) ... skipped 'TEST_DATABASE_URL 未設定'
+test_project_create_without_expected_user_unchanged (test_iam.IamTest.test_project_create_without_expected_user_unchanged) ... skipped 'TEST_DATABASE_URL 未設定'
+test_public_voices_hides_cloned_from_anonymous (test_iam.IamTest.test_public_voices_hides_cloned_from_anonymous)
+S1-02：公開 /api/voices 不洩漏私人克隆音色；登入後才可見 cloned。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_public_voices_hides_cloned_when_db_unconfigured (test_iam.IamTest.test_public_voices_hides_cloned_when_db_unconfigured)
+S1-02b：DB 未設定時，公開 /api/voices 仍剝除 cloned（fail-closed，不得 fail-open 洩漏）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_public_voices_survives_session_resolution_failure (test_iam.IamTest.test_public_voices_survives_session_resolution_failure)
+S1-R2-B4：DB 暫時不可用＋帶 session cookie，公開 /api/voices 仍 200 且 cloned=[]（不得 500）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_redeem_page_flow_preview_then_redeem_then_login (test_iam.IamTest.test_redeem_page_flow_preview_then_redeem_then_login)
+端到端：preview → 頁面 API 兌換 → 新帳號可登入。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_redeem_page_renders_publicly (test_iam.IamTest.test_redeem_page_renders_publicly)
+M3-r1 G follow-up：兌換頁匿名可達、含表單與腳本；不做 token 驗證（那是 preview/redeem 的事）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_redeem_preview_invalid_used_expired (test_iam.IamTest.test_redeem_preview_invalid_used_expired) ... skipped 'TEST_DATABASE_URL 未設定'
+test_redeem_preview_purpose_and_email (test_iam.IamTest.test_redeem_preview_purpose_and_email) ... skipped 'TEST_DATABASE_URL 未設定'
+test_register_creates_pending_member_who_cannot_login_until_approved (test_iam.IamTest.test_register_creates_pending_member_who_cannot_login_until_approved) ... skipped 'TEST_DATABASE_URL 未設定'
+test_register_disabled_by_default (test_iam.IamTest.test_register_disabled_by_default) ... skipped 'TEST_DATABASE_URL 未設定'
+test_register_duplicate_email_is_indistinguishable_and_harmless (test_iam.IamTest.test_register_duplicate_email_is_indistinguishable_and_harmless) ... skipped 'TEST_DATABASE_URL 未設定'
+test_register_rate_limited_and_pending_cap (test_iam.IamTest.test_register_rate_limited_and_pending_cap) ... skipped 'TEST_DATABASE_URL 未設定'
+test_register_rejects_weak_password_and_bad_email (test_iam.IamTest.test_register_rejects_weak_password_and_bad_email) ... skipped 'TEST_DATABASE_URL 未設定'
+test_reset_changes_password_and_kills_sessions (test_iam.IamTest.test_reset_changes_password_and_kills_sessions) ... skipped 'TEST_DATABASE_URL 未設定'
+test_reset_token_revoked_when_target_role_changes (test_iam.IamTest.test_reset_token_revoked_when_target_role_changes) ... skipped 'TEST_DATABASE_URL 未設定'
+test_session_token_stored_hashed (test_iam.IamTest.test_session_token_stored_hashed) ... skipped 'TEST_DATABASE_URL 未設定'
+test_unknown_login_not_audited_with_input (test_iam.IamTest.test_unknown_login_not_audited_with_input) ... skipped 'TEST_DATABASE_URL 未設定'
+test_wrong_typed_fields_do_not_500 (test_iam.IamTest.test_wrong_typed_fields_do_not_500) ... skipped 'TEST_DATABASE_URL 未設定'
+test_install_md_requires_python_311 (test_install_doc.InstallDocConsistencyTest.test_install_md_requires_python_311)
+最低需求宣稱 3.11（httpx2==2.17.0 需要），不再以 3.10 為最低。 ... ok
+test_m2_upgrade_has_venv_rebuild_step (test_install_doc.InstallDocConsistencyTest.test_m2_upgrade_has_venv_rebuild_step)
+M2 升級段含 venv 重建指令（舊 3.10 venv 不能只 pip install）。 ... ok
+test_allowlist_contains_workspace_delegates (test_m1_authz.AuthzUnitTest.test_allowlist_contains_workspace_delegates) ... ok
+test_allowlist_excludes_workspace_returns_404 (test_m1_authz.AuthzUnitTest.test_allowlist_excludes_workspace_returns_404) ... ok
+test_allowlist_none_delegates_to_workspace (test_m1_authz.AuthzUnitTest.test_allowlist_none_delegates_to_workspace) ... ok
+test_principal_from_user_has_none_allowlist (test_m1_authz.AuthzUnitTest.test_principal_from_user_has_none_allowlist) ... ok
+test_services_only_use_authz_authorize (test_m1_authz.ServicesAuthorizeScanTest.test_services_only_use_authz_authorize) ... ok
+test_cross_project_asset_rejected_for_non_member (test_m1_crossproject.CrossProjectAssetTest.test_cross_project_asset_rejected_for_non_member) ... skipped 'TEST_DATABASE_URL 未設定'
+test_same_workspace_asset_accepted (test_m1_crossproject.CrossProjectAssetTest.test_same_workspace_asset_accepted) ... skipped 'TEST_DATABASE_URL 未設定'
+test_character_and_visual_bible_fields (test_m1_director.DirectorStorageTest.test_character_and_visual_bible_fields)
+Character/VisualBible 依 CHARACTER_VISUAL_BIBLE.md：欄位完整、revision 遞增。 ... ok
+test_create_stores_in_director_namespace (test_m1_director.DirectorStorageTest.test_create_stores_in_director_namespace) ... ok
+test_entity_delete (test_m1_director.DirectorStorageTest.test_entity_delete) ... ok
+test_entity_update_conflict_409 (test_m1_director.DirectorStorageTest.test_entity_update_conflict_409) ... ok
+test_entity_upsert_create_and_update_revision (test_m1_director.DirectorStorageTest.test_entity_upsert_create_and_update_revision) ... ok
+test_invalid_dp_id_is_404 (test_m1_director.DirectorStorageTest.test_invalid_dp_id_is_404) ... ok
+test_list_projects_excludes_regular_projects (test_m1_director.DirectorStorageTest.test_list_projects_excludes_regular_projects) ... ok
+test_non_dev_anonymous_list_empty_and_create_rejected (test_m1_director.DirectorStorageTest.test_non_dev_anonymous_list_empty_and_create_rejected) ... ok
+test_project_update_revision_and_409 (test_m1_director.DirectorStorageTest.test_project_update_revision_and_409) ... ok
+test_entity_revision_ignores_input_and_bumps_from_existing (test_m1_director.F03RevisionFromExistingTest.test_entity_revision_ignores_input_and_bumps_from_existing) ... ok
+test_merge_revision_from_existing (test_m1_director.F03RevisionFromExistingTest.test_merge_revision_from_existing)
+export 回流：payload 帶舊 revision → 仍以鎖內既有版本 +1（涵蓋清單/單例/storyboard）。 ... ok
+test_create_personal_rejected_when_allowlist_excludes_it (test_m1_director.F06PersonalAuthorizeTest.test_create_personal_rejected_when_allowlist_excludes_it) ... ok
+test_import_new_personal_rejected_when_allowlist_excludes_it (test_m1_director.F06PersonalAuthorizeTest.test_import_new_personal_rejected_when_allowlist_excludes_it) ... ok
+test_done_replay_rejected_when_receipt_target_not_authorized (test_m1_director.F07EarlyReturnReauthzTest.test_done_replay_rejected_when_receipt_target_not_authorized) ... ok
+test_takeover_receipt_hit_rejected_when_receipt_target_not_authorized (test_m1_director.F07EarlyReturnReauthzTest.test_takeover_receipt_hit_rejected_when_receipt_target_not_authorized) ... ok
+test_delete_missing_expected_revision_422 (test_m1_director.F10DeleteExpectedRevisionTest.test_delete_missing_expected_revision_422) ... ok
+test_delete_stale_revision_409_entity_kept (test_m1_director.F10DeleteExpectedRevisionTest.test_delete_stale_revision_409_entity_kept) ... ok
+test_delete_with_current_revision_ok (test_m1_director.F10DeleteExpectedRevisionTest.test_delete_with_current_revision_ok) ... ok
+test_lock_uses_same_workspace_as_request_hash (test_m1_director.R2High2LockReauthzImportTest.test_lock_uses_same_workspace_as_request_hash) ... ok
+test_revoked_between_step2_and_lock_rejected (test_m1_director.R2High2LockReauthzImportTest.test_revoked_between_step2_and_lock_rejected) ... ok
+test_broken_document_skipped (test_m1_director.RecoverStaleTurnsTest.test_broken_document_skipped) ... ok
+test_only_running_turns_marked_failed (test_m1_director.RecoverStaleTurnsTest.test_only_running_turns_marked_failed) ... ok
+test_recover_is_idempotent_and_zero_when_clean (test_m1_director.RecoverStaleTurnsTest.test_recover_is_idempotent_and_zero_when_clean) ... ok
+test_start_turn_thread_failure_marks_failed_immediately (test_m1_director.RecoverStaleTurnsTest.test_start_turn_thread_failure_marks_failed_immediately) ... ok
+test_media_first_json_last_crash_leaves_orphan (test_m1_package.CommitOrderTest.test_media_first_json_last_crash_leaves_orphan) ... ok
+test_new_project_crash_leaves_no_json_and_orphan_media (test_m1_package.CommitOrderTest.test_new_project_crash_leaves_no_json_and_orphan_media) ... ok
+test_existing_asset_version_id_rejected_when_not_found (test_m1_package.CrossProjectTest.test_existing_asset_version_id_rejected_when_not_found) ... ok
+test_non_dev_anonymous_import_rejected (test_m1_package.CrossProjectTest.test_non_dev_anonymous_import_rejected) ... ok
+test_truncated_existing_media_repaired_on_retry (test_m1_package.F01TruncatedMediaRepairTest.test_truncated_existing_media_repaired_on_retry) ... ok
+test_hash_covers_declared_sha256_absence (test_m1_package.F02RequestEnvelopeHashTest.test_hash_covers_declared_sha256_absence) ... ok
+test_hash_covers_expected_revision (test_m1_package.F02RequestEnvelopeHashTest.test_hash_covers_expected_revision) ... ok
+test_hash_covers_media_bytes (test_m1_package.F02RequestEnvelopeHashTest.test_hash_covers_media_bytes) ... ok
+test_hash_covers_target (test_m1_package.F02RequestEnvelopeHashTest.test_hash_covers_target) ... ok
+test_same_key_replays_done (test_m1_package.F02RequestEnvelopeHashTest.test_same_key_replays_done) ... ok
+test_deleted_with_id_precise_match (test_m1_package.F04DeletedRequiresIdTest.test_deleted_with_id_precise_match) ... ok
+test_deleted_without_id_rejected (test_m1_package.F04DeletedRequiresIdTest.test_deleted_without_id_rejected) ... ok
+test_import_same_content_resends_metadata_only (test_m1_package.F05SourceDocumentImmutableTest.test_import_same_content_resends_metadata_only) ... ok
+test_import_same_id_different_content_422 (test_m1_package.F05SourceDocumentImmutableTest.test_import_same_id_different_content_422) ... ok
+test_media_not_published_when_lock_recheck_fails (test_m1_package.F08MediaAfterAuthzTest.test_media_not_published_when_lock_recheck_fails)
+precheck 後、鎖內檢查前被併發寫入推進 rev → 鎖內 409，正式媒體目錄零新檔。 ... ok
+test_stale_revision_leaves_no_media_files (test_m1_package.F08MediaAfterAuthzTest.test_stale_revision_leaves_no_media_files) ... ok
+test_unauthorized_leaves_no_media_files (test_m1_package.F08MediaAfterAuthzTest.test_unauthorized_leaves_no_media_files) ... ok
+test_matching_text_in_body_but_not_in_container_is_not_owner (test_m1_package.F09AssetOwnerPreciseMatchTest.test_matching_text_in_body_but_not_in_container_is_not_owner) ... ok
+test_title_substring_is_not_owner (test_m1_package.F09AssetOwnerPreciseMatchTest.test_title_substring_is_not_owner) ... ok
+test_versions_container_is_owner (test_m1_package.F09AssetOwnerPreciseMatchTest.test_versions_container_is_owner) ... ok
+test_route_bounded_extract_rejects_bomb_before_read (test_m1_package.F11ZipStreamFirstTest.test_route_bounded_extract_rejects_bomb_before_read) ... ok
+test_route_reuses_validated_members (test_m1_package.F11ZipStreamFirstTest.test_route_reuses_validated_members) ... ok
+test_export_roundtrip_passes_schema (test_m1_package.IdFormatTest.test_export_roundtrip_passes_schema) ... ok
+test_server_generated_ids_match_schema (test_m1_package.IdFormatTest.test_server_generated_ids_match_schema) ... ok
+test_concurrent_same_key_one_project (test_m1_package.IdempotencyTest.test_concurrent_same_key_one_project) ... ok
+test_failed_takeover_concurrent_one_project (test_m1_package.IdempotencyTest.test_failed_takeover_concurrent_one_project) ... ok
+test_retry_same_dict_returns_done (test_m1_package.IdempotencyTest.test_retry_same_dict_returns_done) ... ok
+test_same_key_different_content_409 (test_m1_package.IdempotencyTest.test_same_key_different_content_409) ... ok
+test_same_key_same_content_returns_same_result (test_m1_package.IdempotencyTest.test_same_key_same_content_returns_same_result) ... ok
+test_fact_downgraded_to_derived_when_span_out_of_range (test_m1_package.ProvenanceTest.test_fact_downgraded_to_derived_when_span_out_of_range) ... ok
+test_fact_with_valid_span_kept (test_m1_package.ProvenanceTest.test_fact_with_valid_span_kept) ... ok
+test_verified_by_cleared (test_m1_package.ProvenanceTest.test_verified_by_cleared) ... ok
+test_old_hash_with_new_content_rejected (test_m1_package.R2MediumSourceKeyBypassTest.test_old_hash_with_new_content_rejected) ... ok
+test_stage_failure_cleans_staging (test_m1_package.R2MediumStagingCleanupTest.test_stage_failure_cleans_staging) ... ok
+test_crash_recovery_receipt_identical (test_m1_package.ReceiptTest.test_crash_recovery_receipt_identical) ... ok
+test_id_map_populated (test_m1_package.ReceiptTest.test_id_map_populated) ... ok
+test_receipt_matches_persisted (test_m1_package.ReceiptTest.test_receipt_matches_persisted) ... ok
+test_bad_shot_id_rejected (test_m1_package.SchemaTest.test_bad_shot_id_rejected) ... ok
+test_content_sha256_mismatch_rejected (test_m1_package.SchemaTest.test_content_sha256_mismatch_rejected) ... ok
+test_unknown_top_level_rejected (test_m1_package.SchemaTest.test_unknown_top_level_rejected) ... ok
+test_valid_package_ok (test_m1_package.SchemaTest.test_valid_package_ok) ... ok
+test_absolute_path_rejected (test_m1_package.ZipSafetyTest.test_absolute_path_rejected) ... ok
+test_backslash_rejected (test_m1_package.ZipSafetyTest.test_backslash_rejected) ... ok
+test_directory_with_unix_mode_accepted (test_m1_package.ZipSafetyTest.test_directory_with_unix_mode_accepted) ... ok
+test_disguised_extension_rejected (test_m1_package.ZipSafetyTest.test_disguised_extension_rejected) ... ok
+test_fifo_char_block_sock_rejected (test_m1_package.ZipSafetyTest.test_fifo_char_block_sock_rejected) ... ok
+test_lying_header_zip_bomb_rejected (test_m1_package.ZipSafetyTest.test_lying_header_zip_bomb_rejected) ... ok
+test_regular_file_with_unix_mode_accepted (test_m1_package.ZipSafetyTest.test_regular_file_with_unix_mode_accepted) ... ok
+test_symlink_rejected (test_m1_package.ZipSafetyTest.test_symlink_rejected) ... ok
+test_unix_mode_zip_imports_fully (test_m1_package.ZipSafetyTest.test_unix_mode_zip_imports_fully) ... ok
+test_zip_bomb_ratio_rejected (test_m1_package.ZipSafetyTest.test_zip_bomb_ratio_rejected) ... ok
+test_zip_slip_rejected (test_m1_package.ZipSafetyTest.test_zip_slip_rejected) ... ok
+test_idempotency_unique_on_principal_operation_key (test_m1_pg.DirectorMigrationTest.test_idempotency_unique_on_principal_operation_key) ... skipped 'TEST_DATABASE_URL 未設定'
+test_migration_is_idempotent (test_m1_pg.DirectorMigrationTest.test_migration_is_idempotent) ... skipped 'TEST_DATABASE_URL 未設定'
+test_tables_exist (test_m1_pg.DirectorMigrationTest.test_tables_exist) ... skipped 'TEST_DATABASE_URL 未設定'
+test_list_excludes_workspaces_not_in_allowlist (test_m1_rest.AllowlistListTest.test_list_excludes_workspaces_not_in_allowlist)
+§5.1：清單型 API 以 allowlist ∩ 成員資格過濾（mock，不需 DB）。 ... ok
+test_entity_upsert_and_list (test_m1_rest.DirectorRestTest.test_entity_upsert_and_list) ... ok
+test_import_dry_run_no_persist (test_m1_rest.DirectorRestTest.test_import_dry_run_no_persist) ... ok
+test_import_new_project_with_idempotency_key (test_m1_rest.DirectorRestTest.test_import_new_project_with_idempotency_key) ... ok
+test_patch_revision_409 (test_m1_rest.DirectorRestTest.test_patch_revision_409) ... ok
+test_projects_lists_are_isolated (test_m1_rest.DirectorRestTest.test_projects_lists_are_isolated) ... ok
+test_upsert_source_content_change_422 (test_m1_rest.F05RestSourceImmutableTest.test_upsert_source_content_change_422) ... ok
+test_media_served_and_traversal_rejected (test_m1_rest.MediaDirectorTest.test_media_served_and_traversal_rejected) ... ok
+test_source_metadata_update_revision_contract (test_m1_rest.R2High1SourceUpsertRevisionTest.test_source_metadata_update_revision_contract) ... /usr/local/Cellar/python@3.15/3.15.1/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py:374: ResourceWarning: unclosed file <_io.FileIO name=4 mode='wb+' closefd=True>
+  obj, end = self.scan_once(s, idx)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_delete_missing_expected_revision_still_422 (test_m1_rest.R2Medium3RevisionTypeTest.test_delete_missing_expected_revision_still_422) ... ok
+test_delete_non_integer_expected_revision_422 (test_m1_rest.R2Medium3RevisionTypeTest.test_delete_non_integer_expected_revision_422) ... ok
+test_import_zip_bomb_rejected_422 (test_m1_rest.ZipImportRestTest.test_import_zip_bomb_rejected_422) ... ok
+test_import_zip_multipart_success (test_m1_rest.ZipImportRestTest.test_import_zip_multipart_success) ... ok
+test_import_zip_slip_rejected_422 (test_m1_rest.ZipImportRestTest.test_import_zip_slip_rejected_422) ... ok
+test_multi_process_no_lost_update (test_m1_store.DirectorFileLockTest.test_multi_process_no_lost_update) ... ok
+test_invalid_id_and_namespace (test_m1_store.StoreDocumentTest.test_invalid_id_and_namespace) ... ok
+test_list_projects_ignores_director (test_m1_store.StoreDocumentTest.test_list_projects_ignores_director) ... ok
+test_missing_without_create_raises (test_m1_store.StoreDocumentTest.test_missing_without_create_raises) ... ok
+test_no_write_when_unchanged (test_m1_store.StoreDocumentTest.test_no_write_when_unchanged) ... ok
+test_roundtrip_and_rev (test_m1_store.StoreDocumentTest.test_roundtrip_and_rev) ... ok
+test_conflicting_duplicate_content_length_rejected (test_m2c_cimd_tls.CimdTransportTest.test_conflicting_duplicate_content_length_rejected) ... ok
+test_duplicate_empty_transfer_encoding_rejected (test_m2c_cimd_tls.CimdTransportTest.test_duplicate_empty_transfer_encoding_rejected)
+r5 反例：`chunked` ＋ 重複空 TE——最後一個空值曾蓋掉前值而回 200。 ... ok
+test_duplicate_identical_content_length_accepted (test_m2c_cimd_tls.CimdTransportTest.test_duplicate_identical_content_length_accepted) ... ok
+test_real_tls_expired_rejected (test_m2c_cimd_tls.CimdTransportTest.test_real_tls_expired_rejected) ... ok
+test_real_tls_hostname_mismatch_rejected (test_m2c_cimd_tls.CimdTransportTest.test_real_tls_hostname_mismatch_rejected) ... ok
+test_real_tls_self_signed_rejected (test_m2c_cimd_tls.CimdTransportTest.test_real_tls_self_signed_rejected) ... ok
+test_real_tls_valid_cert_accepted (test_m2c_cimd_tls.CimdTransportTest.test_real_tls_valid_cert_accepted) ... ok
+test_transfer_encoding_presence_rejected (test_m2c_cimd_tls.CimdTransportTest.test_transfer_encoding_presence_rejected)
+單一 TE 欄位（不論值）一律拒絕：metadata 回應不需要任何 TE。 ... ok
+test_modules_document_lock_order (test_m2c_lock_order.LockOrderTest.test_modules_document_lock_order)
+service.py／oauth.py 頂端必須寫出鎖順序表。 ... ok
+test_no_downstream_lock_before_user_lock (test_m2c_lock_order.LockOrderTest.test_no_downstream_lock_before_user_lock)
+所有 iam 模組：寫入帶 users FK 的表前必須先鎖 users（或有明確契約標記）。 ... ok
+test_scanner_catches_dynamic_sql_without_contract (test_m2c_lock_order.LockOrderTest.test_scanner_catches_dynamic_sql_without_contract)
+反例：動態 SQL 未宣告契約 → 視為違規。 ... ok
+test_scanner_catches_missing_user_lock (test_m2c_lock_order.LockOrderTest.test_scanner_catches_missing_user_lock)
+反例：掃描器能攔截「完全沒有 users 鎖就寫入帶 users FK 的表」。 ... ok
+test_scanner_catches_reverse_order (test_m2c_lock_order.LockOrderTest.test_scanner_catches_reverse_order)
+反例：掃描器確實能攔截「先鎖下游表才鎖 users」。 ... ok
+test_as_metadata (test_m2c_oauth.OauthM2cTest.test_as_metadata) ... skipped 'TEST_DATABASE_URL 未設定'
+test_authorize_issues_code_redirect (test_m2c_oauth.OauthM2cTest.test_authorize_issues_code_redirect) ... skipped 'TEST_DATABASE_URL 未設定'
+test_authorize_param_validation (test_m2c_oauth.OauthM2cTest.test_authorize_param_validation) ... skipped 'TEST_DATABASE_URL 未設定'
+test_authorize_pr_cannot_consume_other_users_pending (test_m2c_oauth.OauthM2cTest.test_authorize_pr_cannot_consume_other_users_pending)
+r4（M2C-01 P3）：A 的 consent pending 不得被 B 以 /oauth/authorize?pr= 消耗。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_authorize_requires_login (test_m2c_oauth.OauthM2cTest.test_authorize_requires_login) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cid_metadata_client (test_m2c_oauth.OauthM2cTest.test_cid_metadata_client) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_chunked_response_rejected_immediately (test_m2c_oauth.OauthM2cTest.test_cimd_chunked_response_rejected_immediately)
+r4 M2C-09：只接受 Content-Length；Transfer-Encoding: chunked 一律拒絕。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_connect_and_tls_budget_consumed_then_fails (test_m2c_oauth.OauthM2cTest.test_cimd_connect_and_tls_budget_consumed_then_fails)
+r4 M2C-09：connect／TLS handshake 消耗掉預算後，即使 body 正常也必須失敗。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_dns_returns_within_budget (test_m2c_oauth.OauthM2cTest.test_cimd_dns_returns_within_budget)
+r3 M2C-09：DNS 逾時不得讓呼叫端等完整解析時間。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_slow_drip_body_fails_within_budget (test_m2c_oauth.OauthM2cTest.test_cimd_slow_drip_body_fails_within_budget)
+r3/r4 M2C-09：body 須分塊讀取、每次讀取都受總期限約束。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_slow_drip_header_fails_within_budget (test_m2c_oauth.OauthM2cTest.test_cimd_slow_drip_header_fails_within_budget)
+r4 M2C-09：header slow-drip 也不得突破總期限。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_ssrf_dns_overall_deadline (test_m2c_oauth.OauthM2cTest.test_cimd_ssrf_dns_overall_deadline) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_ssrf_ip_filter (test_m2c_oauth.OauthM2cTest.test_cimd_ssrf_ip_filter) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_ssrf_multicast_reserved_link_local_blocked (test_m2c_oauth.OauthM2cTest.test_cimd_ssrf_multicast_reserved_link_local_blocked)
+r3 M2C-09 過濾回歸：Python 的 is_global 對 multicast（224/239、ffXX）為 True， ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_ssrf_resolve_and_scheme_guard (test_m2c_oauth.OauthM2cTest.test_cimd_ssrf_resolve_and_scheme_guard) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_ssrf_response_guard (test_m2c_oauth.OauthM2cTest.test_cimd_ssrf_response_guard) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_ssrf_shared_address_blocked (test_m2c_oauth.OauthM2cTest.test_cimd_ssrf_shared_address_blocked) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cimd_terminal_trailer_slow_drip_rejected_immediately (test_m2c_oauth.OauthM2cTest.test_cimd_terminal_trailer_slow_drip_rejected_immediately)
+r4 M2C-09：terminal trailer slow-drip 不得拖住呼叫端。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_code_expired (test_m2c_oauth.OauthM2cTest.test_code_expired) ... skipped 'TEST_DATABASE_URL 未設定'
+test_consent_concurrent_single_winner (test_m2c_oauth.OauthM2cTest.test_consent_concurrent_single_winner)
+M2C-01（真 PG 雙連線）：兩執行緒並行同意同一 pending → 恰 1 成功、1 code、1 grant。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_consent_expired_pending_not_approvable (test_m2c_oauth.OauthM2cTest.test_consent_expired_pending_not_approvable)
+M2C-01：過期 pending 不得同意／消耗（以交易內 expires_at 為準，非預先讀取）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_consent_pending_owner_isolation (test_m2c_oauth.OauthM2cTest.test_consent_pending_owner_isolation)
+M2C-01 P3：pending 屬建立者本人——其他使用者不得看到／同意／拒絕同一 pr。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_consent_required_before_code (test_m2c_oauth.OauthM2cTest.test_consent_required_before_code)
+未同意的 client 開授權 URL → 顯示同意頁、不發 code；同意後才發。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_consent_scope_expansion_requires_reconsent (test_m2c_oauth.OauthM2cTest.test_consent_scope_expansion_requires_reconsent)
+scope 擴大需再次同意；子集才可靜默授權。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_consume_reset_interleaving_no_live_refresh (test_m2c_oauth.OauthM2cTest.test_consume_reset_interleaving_no_live_refresh)
+M2C-05（真 PG 雙連線）：code 兌換與改密碼交錯 → 不得留下新 refresh。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_create_reset_invalidates_unexchanged_code (test_m2c_oauth.OauthM2cTest.test_create_reset_invalidates_unexchanged_code)
+M2C-05（真 PG）：create_reset 後舊 code 不得兌換。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_db_error_maps_to_503_without_detail (test_m2c_oauth.OauthM2cTest.test_db_error_maps_to_503_without_detail)
+oauth_http：DB 例外不得回傳例外字串 → 503＋中性錯誤（修 r3 映射）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_db_failure_maps_to_503_on_all_entrypoints (test_m2c_oauth.OauthM2cTest.test_db_failure_maps_to_503_on_all_entrypoints)
+r4（M2C-05）：真正被 retriable_tx 包住的 service 重試耗盡 → HTTP 503＋中性描述。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_deadlock_retried_once_then_succeeds (test_m2c_oauth.OauthM2cTest.test_deadlock_retried_once_then_succeeds)
+deadlock_detected → 有界重試一次並成功（不得把 DB 競態直接丟給呼叫端）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_disable_user_revokes_refresh (test_m2c_oauth.OauthM2cTest.test_disable_user_revokes_refresh) ... skipped 'TEST_DATABASE_URL 未設定'
+test_disable_user_revokes_unexchanged_code (test_m2c_oauth.OauthM2cTest.test_disable_user_revokes_unexchanged_code)
+預取 code → 停用 → 兌換失敗。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_exchange_x_change_password_leaves_no_live_token (test_m2c_oauth.OauthM2cTest.test_exchange_x_change_password_leaves_no_live_token)
+M2C-05（真 PG 雙連線）：exchange 停在發 token 前、一般 change_password 同時進行 ... skipped 'TEST_DATABASE_URL 未設定'
+test_exchange_x_create_reset_no_deadlock (test_m2c_oauth.OauthM2cTest.test_exchange_x_create_reset_no_deadlock)
+M2C-05（真 PG）：exchange 持 code、create_reset 同時進行 → 不得 deadlock。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_exchange_x_reset_redeem_no_deadlock (test_m2c_oauth.OauthM2cTest.test_exchange_x_reset_redeem_no_deadlock)
+M2C-05（真 PG）：exchange 持 code、reset redeem 同時進行 → 不得 deadlock。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_exchange_x_revoke_grant_leaves_no_live_token (test_m2c_oauth.OauthM2cTest.test_exchange_x_revoke_grant_leaves_no_live_token)
+M2C-01（真 PG 雙連線）：exchange 停在發 token 前、revoke_grant 同時進行 ... skipped 'TEST_DATABASE_URL 未設定'
+test_exchange_x_update_user_no_deadlock (test_m2c_oauth.OauthM2cTest.test_exchange_x_update_user_no_deadlock)
+M2C-05（真 PG）：exchange 持 code、update_user（改權限）同時進行 ... skipped 'TEST_DATABASE_URL 未設定'
+test_first_linking_concurrent_single_winner (test_m2c_oauth.OauthM2cTest.test_first_linking_concurrent_single_winner)
+M2C-04（真 PG 雙連線）：兩個不同 sub 的**完整** Google callback 並行首次綁定同一 ... skipped 'TEST_DATABASE_URL 未設定'
+test_full_flow_and_code_reuse (test_m2c_oauth.OauthM2cTest.test_full_flow_and_code_reuse) ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_email_verified_required (test_m2c_oauth.OauthM2cTest.test_google_email_verified_required)
+M2C-04：email_verified=false → 拒絕、不建 session。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_flow_full (test_m2c_oauth.OauthM2cTest.test_google_flow_full) ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_id_token_required_claims (test_m2c_oauth.OauthM2cTest.test_google_id_token_required_claims)
+M2C-08：id_token 必含 iss/aud/exp/iat/sub/nonce（缺 exp → 拒絕）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_same_email_diff_sub_rejected (test_m2c_oauth.OauthM2cTest.test_google_same_email_diff_sub_rejected)
+M2C-04：已綁定帳號只以 (iss,sub) 比對；同 email 不同 sub 不得登入已綁定帳號。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_state_concurrent_single_use (test_m2c_oauth.OauthM2cTest.test_google_state_concurrent_single_use)
+M2C-06（真 PG 雙連線）：同一 state/nonce 的兩個 callback 並行 → 恰一個 302、 ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_state_required_and_bound (test_m2c_oauth.OauthM2cTest.test_google_state_required_and_bound)
+M2C-06：空 state 或不符 cookie → 拒絕。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_state_single_use (test_m2c_oauth.OauthM2cTest.test_google_state_single_use)
+M2C-06（真 PG）：同 state/nonce 配兩個不同 Google code → 第二次 callback 必拒。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_google_unknown_email_rejected (test_m2c_oauth.OauthM2cTest.test_google_unknown_email_rejected) ... skipped 'TEST_DATABASE_URL 未設定'
+test_grant_covers_empty_scope_requires_consent (test_m2c_oauth.OauthM2cTest.test_grant_covers_empty_scope_requires_consent)
+M2C-01：無任何 grant 時，空 scope 也不得靜默授權（首次同意契約）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_x_change_password_no_deadlock (test_m2c_oauth.OauthM2cTest.test_login_x_change_password_no_deadlock)
+r4（M2C-05）：change_password 與 login 交錯 → 不得死鎖。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_migration_shape (test_m2c_oauth.OauthM2cTest.test_migration_shape) ... skipped 'TEST_DATABASE_URL 未設定'
+test_oauth_gate_disabled_by_default (test_m2c_oauth.OauthM2cTest.test_oauth_gate_disabled_by_default)
+OAUTH_ENABLED=false（預設）→ OAuth 端點 404。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_oauth_token_works_with_pat_disabled (test_m2c_oauth.OauthM2cTest.test_oauth_token_works_with_pat_disabled)
+PAT_ENABLED=false 但 OAUTH_ENABLED=true → OAuth token 仍可發放與 resolve。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_password_change_revokes_unexchanged_code (test_m2c_oauth.OauthM2cTest.test_password_change_revokes_unexchanged_code)
+預取 code → 改密碼 → 兌換失敗（未兌換的 authorization code 同步作廢）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_pat_revoke_x_change_password_no_deadlock (test_m2c_oauth.OauthM2cTest.test_pat_revoke_x_change_password_no_deadlock)
+r5（M2C-05）：PAT revoke × change_password 交錯 → 不得死鎖。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_refresh_client_id_required_and_must_match (test_m2c_oauth.OauthM2cTest.test_refresh_client_id_required_and_must_match)
+M2C-07：refresh grant 須驗證 client_id 與原 client 一致（省略或不符 → invalid_grant）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_refresh_family_cross_generation_race (test_m2c_oauth.OauthM2cTest.test_refresh_family_cross_generation_race)
+M2C-03（真 PG 雙連線）：descendant 輪替（rotate_refresh(b)）停在 commit 前、 ... skipped 'TEST_DATABASE_URL 未設定'
+test_refresh_rotation_and_reuse_revoke (test_m2c_oauth.OauthM2cTest.test_refresh_rotation_and_reuse_revoke) ... skipped 'TEST_DATABASE_URL 未設定'
+test_refresh_rotation_concurrent_single_winner (test_m2c_oauth.OauthM2cTest.test_refresh_rotation_concurrent_single_winner)
+M2C-03：兩執行緒並行用同一 refresh → 恰一個成功，另一個觸發 family 撤銷。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_reset_redeem_x_change_password_no_deadlock (test_m2c_oauth.OauthM2cTest.test_reset_redeem_x_change_password_no_deadlock)
+r4（M2C-05）：reset redeem 與 change_password 交錯 → 不得死鎖。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_resource_binding (test_m2c_oauth.OauthM2cTest.test_resource_binding) ... skipped 'TEST_DATABASE_URL 未設定'
+test_revoke_endpoint (test_m2c_oauth.OauthM2cTest.test_revoke_endpoint) ... skipped 'TEST_DATABASE_URL 未設定'
+test_revoke_grant_invalidates_unexchanged_code (test_m2c_oauth.OauthM2cTest.test_revoke_grant_invalidates_unexchanged_code)
+M2C-01（真 PG）：撤銷 grant 後，未兌換 code 不得再兌換（不留新 refresh）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_revoke_grant_revokes_refresh (test_m2c_oauth.OauthM2cTest.test_revoke_grant_revokes_refresh)
+撤銷 grant 後 refresh 失效。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_update_user_x_reset_redeem_no_deadlock (test_m2c_oauth.OauthM2cTest.test_update_user_x_reset_redeem_no_deadlock)
+r5（M2C-05）：update_user × reset redeem 交錯 → 不得死鎖。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_oauth_scopes_enforced_on_mcp (test_m2c_oauth.OauthMcpIntegrationTest.test_oauth_scopes_enforced_on_mcp) ... skipped 'TEST_DATABASE_URL 未設定'
+test_oauth_token_calls_mcp (test_m2c_oauth.OauthMcpIntegrationTest.test_oauth_token_calls_mcp) ... skipped 'TEST_DATABASE_URL 未設定'
+test_oauth_token_works_with_pat_disabled (test_m2c_oauth.OauthMcpIntegrationTest.test_oauth_token_works_with_pat_disabled)
+M2C-10：PAT_ENABLED=false 但 OAUTH_ENABLED=true → OAuth token 打 /mcp 仍 200。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_protected_resource_and_as_discovery (test_m2c_oauth.OauthMcpIntegrationTest.test_protected_resource_and_as_discovery)
+M2C-11：401 resource_metadata → protected-resource → AS metadata 一路 discovery 成功。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_director_route_routes_by_flag (test_m3_flags.M3FlagsTest.test_director_route_routes_by_flag) ... skipped 'TEST_DATABASE_URL 未設定'
+test_flag_defaults_and_parsing (test_m3_flags.M3FlagsTest.test_flag_defaults_and_parsing) ... skipped 'TEST_DATABASE_URL 未設定'
+test_legacy_assets_renamed (test_m3_flags.M3FlagsTest.test_legacy_assets_renamed) ... skipped 'TEST_DATABASE_URL 未設定'
+test_legacy_upgrade_banner_shown_when_v3_on (test_m3_flags.M3FlagsTest.test_legacy_upgrade_banner_shown_when_v3_on) ... skipped 'TEST_DATABASE_URL 未設定'
+test_legacy_write_gate (test_m3_flags.M3FlagsTest.test_legacy_write_gate) ... skipped 'TEST_DATABASE_URL 未設定'
+test_conversation_and_turn_rest (test_m3_rest.M3RestTest.test_conversation_and_turn_rest) ... skipped 'TEST_DATABASE_URL 未設定'
+test_from_legacy_auth_precedes_side_effects (test_m3_rest.M3RestTest.test_from_legacy_auth_precedes_side_effects)
+M3-r1 A：授權先於一切副作用——非成員 404 且來源檔零異動、未建立 dp； ... skipped 'TEST_DATABASE_URL 未設定'
+test_from_legacy_source_not_member_404_no_dp (test_m3_rest.M3RestTest.test_from_legacy_source_not_member_404_no_dp)
+M2C-02 P1：來源 legacy 專案的 workspace 呼叫端不可 read → 404（不洩漏存在性）， ... skipped 'TEST_DATABASE_URL 未設定'
+test_history_diff_facts_skill_routes (test_m3_rest.M3RestTest.test_history_diff_facts_skill_routes) ... skipped 'TEST_DATABASE_URL 未設定'
+test_template_apply_character_create_update (test_m3_rest.M3RestTest.test_template_apply_character_create_update)
+M3-r1 M3-08：範本套用角色——新增路徑移除來源 character_id/revision ... skipped 'TEST_DATABASE_URL 未設定'
+test_templates_routes_and_from_legacy (test_m3_rest.M3RestTest.test_templates_routes_and_from_legacy) ... skipped 'TEST_DATABASE_URL 未設定'
+test_discard_idempotent_and_partial (test_m3_services.M3P05DiscardTest.test_discard_idempotent_and_partial) ... ok
+test_discard_persists_receipt (test_m3_services.M3P05DiscardTest.test_discard_persists_receipt) ... ok
+test_discard_validation (test_m3_services.M3P05DiscardTest.test_discard_validation) ... ok
+test_partial_reapply_remaining_types_allowed (test_m3_services.M3P09ReapplyTest.test_partial_reapply_remaining_types_allowed) ... ok
+test_reapply_same_turn_rejected_no_duplicate_entities (test_m3_services.M3P09ReapplyTest.test_reapply_same_turn_rejected_no_duplicate_entities) ... ok
+test_receipt_single_write_rev_is_final (test_m3_services.M3P09ReapplyTest.test_receipt_single_write_rev_is_final) ... ok
+test_apply_strips_fact_confirmed_list_and_singleton (test_m3_services.M3R2FactConfirmedStripTest.test_apply_strips_fact_confirmed_list_and_singleton) ... ok
+test_confirm_api_still_grants_fact_confirmed_after_strip (test_m3_services.M3R2FactConfirmedStripTest.test_confirm_api_still_grants_fact_confirmed_after_strip) ... ok
+test_apply_proposal_atomic_batch_409 (test_m3_services.M3ServicesTest.test_apply_proposal_atomic_batch_409)
+M3-r1 M3-03：整批套用原子——第二項衝突 → 409（conflicts 逐項）、 ... ok
+test_apply_proposal_creates_entities_and_script (test_m3_services.M3ServicesTest.test_apply_proposal_creates_entities_and_script) ... ok
+test_apply_proposal_deleted_target_409_no_revive (test_m3_services.M3ServicesTest.test_apply_proposal_deleted_target_409_no_revive)
+M3-r2 M3-01：目標實體已刪除 → 409 target_deleted，不得復活。 ... ok
+test_apply_proposal_missing_base_stale_409 (test_m3_services.M3ServicesTest.test_apply_proposal_missing_base_stale_409)
+M3-r2 M3-01：proposal 缺 base（舊資料）→ 409 stale_proposal，不得套用。 ... ok
+test_apply_proposal_records_receipt (test_m3_services.M3ServicesTest.test_apply_proposal_records_receipt)
+M3-r1 M3-05（伺服端）：套用 proposal 後在 turn 記錄 applied_receipts ... ok
+test_apply_proposal_schema_validation_422_zero_write (test_m3_services.M3ServicesTest.test_apply_proposal_schema_validation_422_zero_write)
+M3-r1 M3-02：套用前完整驗證所有選取內容——任何一項不合法 → 422 且零寫入。 ... ok
+test_apply_proposal_stale_base_revision_not_overwrite (test_m3_services.M3ServicesTest.test_apply_proposal_stale_base_revision_not_overwrite)
+M3-r1 M3-01：proposal 產生時記錄各目標 base_revision；套用時逐一比對， ... ok
+test_confirm_facts (test_m3_services.M3ServicesTest.test_confirm_facts) ... ok
+test_conversation_create_list_get (test_m3_services.M3ServicesTest.test_conversation_create_list_get) ... ok
+test_entity_history_and_diff (test_m3_services.M3ServicesTest.test_entity_history_and_diff) ... ok
+test_envelope_schema_validation (test_m3_services.M3ServicesTest.test_envelope_schema_validation) ... ok
+test_history_cap_twenty (test_m3_services.M3ServicesTest.test_history_cap_twenty) ... ok
+test_parse_envelope_fallback_to_text (test_m3_services.M3ServicesTest.test_parse_envelope_fallback_to_text) ... ok
+test_proposal_base_captured_at_turn_creation (test_m3_services.M3ServicesTest.test_proposal_base_captured_at_turn_creation)
+M3-r2 M3-01：base 在建立 turn 當下擷取——模型等待期間的人工修改， ... ok
+test_singleton_revision_increments (test_m3_services.M3ServicesTest.test_singleton_revision_increments)
+M3-r1 M3-06：script／visual_bible 每次更新 revision＝鎖內既有值＋1（同清單實體）； ... ok
+test_skill_stale_detects_sha_change (test_m3_services.M3ServicesTest.test_skill_stale_detects_sha_change) ... ok
+test_start_turn_async_and_persisted (test_m3_services.M3ServicesTest.test_start_turn_async_and_persisted) ... ok
+test_turn_context_snapshot_model_input (test_m3_services.M3ServicesTest.test_turn_context_snapshot_model_input)
+M3-r1 M3-04：turn 建立時快照模型輸入——FIRST 的模型輸入只含 FIRST 及其 ... ok
+test_turn_model_failure_marks_failed (test_m3_services.M3ServicesTest.test_turn_model_failure_marks_failed) ... ok
+test_upgrade_from_legacy_idempotent (test_m3_services.M3ServicesTest.test_upgrade_from_legacy_idempotent)
+M3-r1 M3-07：草稿轉換以真實 _director_parse 輸出為準——script.body＝原劇本、 ... ok
+test_template_non_member_cannot_read (test_m3_services.M3TemplatesTest.test_template_non_member_cannot_read) ... skipped 'TEST_DATABASE_URL 未設定'
+test_template_save_list_apply_delete (test_m3_services.M3TemplatesTest.test_template_save_list_apply_delete) ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_bad_mail_from_still_201 (test_mail.MailRestTest.test_invite_bad_mail_from_still_201)
+M3-r2：MAIL_FROM 不合法 → 邀請仍 201、回應含 token、mail=disabled。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_mail_after_commit (test_mail.MailRestTest.test_invite_mail_after_commit)
+寄信時邀請列必須已提交（交易提交後才寄）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_mail_disabled_by_default (test_mail.MailRestTest.test_invite_mail_disabled_by_default) ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_mail_sent_token_in_body_not_audit (test_mail.MailRestTest.test_invite_mail_sent_token_in_body_not_audit) ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_multi_recipient_email_422 (test_mail.MailRestTest.test_invite_multi_recipient_email_422)
+M3-r2：多位址 email → 邀請建立 422（不寄信、不建立）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_no_base_url_note_and_admin_hint (test_mail.MailRestTest.test_invite_no_base_url_note_and_admin_hint) ... skipped 'TEST_DATABASE_URL 未設定'
+test_invite_smtp_failure_still_201_audit_failed (test_mail.MailRestTest.test_invite_smtp_failure_still_201_audit_failed) ... skipped 'TEST_DATABASE_URL 未設定'
+test_register_notice_to_active_admins (test_mail.MailRestTest.test_register_notice_to_active_admins) ... skipped 'TEST_DATABASE_URL 未設定'
+test_reset_mail_one_hour_note (test_mail.MailRestTest.test_reset_mail_one_hour_note) ... skipped 'TEST_DATABASE_URL 未設定'
+test_assembly_exception_failed_not_raise (test_mail.MailerTest.test_assembly_exception_failed_not_raise)
+M3-r2：EmailMessage 組裝任何例外 → failed＋audit，不得 raise。 ... ok
+test_disabled_by_default_no_smtp (test_mail.MailerTest.test_disabled_by_default_no_smtp) ... ok
+test_header_injection_sanitized (test_mail.MailerTest.test_header_injection_sanitized) ... ok
+test_invalid_mail_from_disabled (test_mail.MailerTest.test_invalid_mail_from_disabled)
+M3-r2：MAIL_FROM 有設但不合法（含換行等）→ disabled（不寄）。 ... ok
+test_invalid_recipient_failed (test_mail.MailerTest.test_invalid_recipient_failed) ... ok
+test_missing_smtp_config_disabled (test_mail.MailerTest.test_missing_smtp_config_disabled) ... ok
+test_multi_recipient_rejected_no_send (test_mail.MailerTest.test_multi_recipient_rejected_no_send)
+M3-r2：多地址／引號樣本 → failed、不寄、audit invalid_recipient。 ... ok
+test_no_password_in_send_path (test_mail.MailerTest.test_no_password_in_send_path) ... ok
+test_send_many_aggregation (test_mail.MailerTest.test_send_many_aggregation) ... ok
+test_send_message_single_addr_list (test_mail.MailerTest.test_send_message_single_addr_list)
+M3-r2：send_message 必須明確帶單一地址名單（不靠 msg['To'] 解析）。 ... ok
+test_smtp_failure_failed_with_error_class (test_mail.MailerTest.test_smtp_failure_failed_with_error_class) ... ok
+test_success_starttls_login_stripped_password (test_mail.MailerTest.test_success_starttls_login_stripped_password) ... ok
+test_http_error_mapped_to_jsonrpc_error (test_mcp_stdio.StdioProxyTest.test_http_error_mapped_to_jsonrpc_error) ... /Users/sky/REACH-AI-Video-Studio/.venv/lib/python3.15/site-packages/anyio/streams/memory.py:207: ResourceWarning: Unclosed <MemoryObjectReceiveStream at 1f5899a90>
+  warnings.warn(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_notification_not_responded (test_mcp_stdio.StdioProxyTest.test_notification_not_responded) ... /Users/sky/REACH-AI-Video-Studio/.venv/lib/python3.15/site-packages/anyio/streams/memory.py:207: ResourceWarning: Unclosed <MemoryObjectReceiveStream at 1f709a210>
+  warnings.warn(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_request_forwarded_with_bearer (test_mcp_stdio.StdioProxyTest.test_request_forwarded_with_bearer) ... /Users/sky/REACH-AI-Video-Studio/.venv/lib/python3.15/site-packages/anyio/streams/memory.py:207: ResourceWarning: Unclosed <MemoryObjectReceiveStream at 1fa456520>
+  warnings.warn(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_create_and_get_project (test_mcp_tools.McpToolsSdkTest.test_create_and_get_project) ... skipped 'TEST_DATABASE_URL 未設定'
+test_import_package_idempotent (test_mcp_tools.McpToolsSdkTest.test_import_package_idempotent) ... skipped 'TEST_DATABASE_URL 未設定'
+test_scope_enforced_and_not_found (test_mcp_tools.McpToolsSdkTest.test_scope_enforced_and_not_found) ... skipped 'TEST_DATABASE_URL 未設定'
+test_toolcall_audited (test_mcp_tools.McpToolsSdkTest.test_toolcall_audited) ... skipped 'TEST_DATABASE_URL 未設定'
+test_tools_list_has_p0 (test_mcp_tools.McpToolsSdkTest.test_tools_list_has_p0) ... skipped 'TEST_DATABASE_URL 未設定'
+test_mcp_gate_respects_pat_enabled (test_mcp_tools.R2Auth02PatDisabledTest.test_mcp_gate_respects_pat_enabled) ... ok
+test_create_and_get_project (test_mcp_tools.R2Auth03IdemReplayReauthzTest.test_create_and_get_project) ... skipped 'TEST_DATABASE_URL 未設定'
+test_import_package_idempotent (test_mcp_tools.R2Auth03IdemReplayReauthzTest.test_import_package_idempotent) ... skipped 'TEST_DATABASE_URL 未設定'
+test_replay_after_membership_removed (test_mcp_tools.R2Auth03IdemReplayReauthzTest.test_replay_after_membership_removed) ... skipped 'TEST_DATABASE_URL 未設定'
+test_scope_enforced_and_not_found (test_mcp_tools.R2Auth03IdemReplayReauthzTest.test_scope_enforced_and_not_found) ... skipped 'TEST_DATABASE_URL 未設定'
+test_toolcall_audited (test_mcp_tools.R2Auth03IdemReplayReauthzTest.test_toolcall_audited) ... skipped 'TEST_DATABASE_URL 未設定'
+test_tools_list_has_p0 (test_mcp_tools.R2Auth03IdemReplayReauthzTest.test_tools_list_has_p0) ... skipped 'TEST_DATABASE_URL 未設定'
+test_static_no_forbidden_imports (test_mcp_tools.StaticBoundaryTest.test_static_no_forbidden_imports) ... ok
+test_missing_shots_returns_empty (test_pipeline.TimelineTest.test_missing_shots_returns_empty)
+缺 shots 的專案（新版工作台流程）→ 空 timeline，不拋 KeyError。 ... ok
+test_shots_built (test_pipeline.TimelineTest.test_shots_built) ... ok
+test_mock_chat_active_in_development (test_providers_mock.MockChatGatingTest.test_mock_chat_active_in_development) ... ok
+test_mock_chat_active_in_test (test_providers_mock.MockChatGatingTest.test_mock_chat_active_in_test) ... ok
+test_mock_chat_ignored_in_production (test_providers_mock.MockChatGatingTest.test_mock_chat_ignored_in_production)
+APP_ENV=production：mock 變數被忽略，照常走 Provider（_post 恰好 1 次）。 ... providers: REACH_MOCK_CHAT 已忽略（APP_ENV 非 development/test）
+ok
+test_anonymous_private_not_leaked (test_pub01_public_browse.Pub01PublicBrowseTest.test_anonymous_private_not_leaked) ... skipped 'TEST_DATABASE_URL 未設定'
+test_anonymous_read_does_not_persist_migration (test_pub01_public_browse.Pub01PublicBrowseTest.test_anonymous_read_does_not_persist_migration)
+r1 P2：匿名讀 public 不得觸發惰性遷移落盤（store.load_project 的升級寫回）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_anonymous_read_rate_limited (test_pub01_public_browse.Pub01PublicBrowseTest.test_anonymous_read_rate_limited) ... skipped 'TEST_DATABASE_URL 未設定'
+test_anonymous_reads_public_project_end_to_end (test_pub01_public_browse.Pub01PublicBrowseTest.test_anonymous_reads_public_project_end_to_end) ... skipped 'TEST_DATABASE_URL 未設定'
+test_anonymous_writes_all_401_login_required (test_pub01_public_browse.Pub01PublicBrowseTest.test_anonymous_writes_all_401_login_required) ... skipped 'TEST_DATABASE_URL 未設定'
+test_cache_headers_on_public_read_routes (test_pub01_public_browse.Pub01PublicBrowseTest.test_cache_headers_on_public_read_routes)
+r1 P2：列表／詳情／媒體檔——private, no-store＋Vary: Cookie, Authorization。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_media_symlink_escape_blocked (test_pub01_public_browse.Pub01PublicBrowseTest.test_media_symlink_escape_blocked)
+r1 P2：媒體路由用既有 _MEDIA_NAME＋resolve＋symlink containment（_media_file_ok 同套）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_media_traversal_and_cross_project_blocked (test_pub01_public_browse.Pub01PublicBrowseTest.test_media_traversal_and_cross_project_blocked) ... skipped 'TEST_DATABASE_URL 未設定'
+test_member_roles_keep_write_on_own_public_project (test_pub01_public_browse.Pub01PublicBrowseTest.test_member_roles_keep_write_on_own_public_project)
+公開不降級：owner/editor 對自己 public 專案仍是可寫（can_write=True）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_missing_visibility_is_private_and_anonymous_404 (test_pub01_public_browse.Pub01PublicBrowseTest.test_missing_visibility_is_private_and_anonymous_404) ... skipped 'TEST_DATABASE_URL 未設定'
+test_nonmember_public_readonly_private_404 (test_pub01_public_browse.Pub01PublicBrowseTest.test_nonmember_public_readonly_private_404) ... skipped 'TEST_DATABASE_URL 未設定'
+test_owner_toggle_audited_idempotent_and_reversible (test_pub01_public_browse.Pub01PublicBrowseTest.test_owner_toggle_audited_idempotent_and_reversible) ... skipped 'TEST_DATABASE_URL 未設定'
+test_pub_read_window_is_the_actual_window (test_pub01_public_browse.Pub01PublicBrowseTest.test_pub_read_window_is_the_actual_window)
+r1 P3：PUB_READ_WINDOW 必須接進 _rate_limited（pubread bucket 的實際視窗）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_rate_limit_covers_list_and_media (test_pub01_public_browse.Pub01PublicBrowseTest.test_rate_limit_covers_list_and_media) ... skipped 'TEST_DATABASE_URL 未設定'
+test_viewer_cannot_toggle (test_pub01_public_browse.Pub01PublicBrowseTest.test_viewer_cannot_toggle) ... skipped 'TEST_DATABASE_URL 未設定'
+test_development_works (test_reach_mcp_guard.ReachMcpGuardTest.test_development_works) ... ok
+test_explicit_opt_in_allows_with_warning (test_reach_mcp_guard.ReachMcpGuardTest.test_explicit_opt_in_allows_with_warning) ... ok
+test_refuses_in_multi_user_production (test_reach_mcp_guard.ReachMcpGuardTest.test_refuses_in_multi_user_production) ... ok
+test_single_user_without_db_still_works (test_reach_mcp_guard.ReachMcpGuardTest.test_single_user_without_db_still_works) ... ok
+test_clean_fm_unchanged (test_repair_skill_escapes.TestDemotedFrontmatter.test_clean_fm_unchanged) ... ok
+test_no_fm_unchanged (test_repair_skill_escapes.TestDemotedFrontmatter.test_no_fm_unchanged) ... ok
+test_orphan_opening_dropped (test_repair_skill_escapes.TestDemotedFrontmatter.test_orphan_opening_dropped) ... ok
+test_body_key_lines_untouched (test_repair_skill_escapes.TestDemotedOldKeys.test_body_key_lines_untouched) ... ok
+test_hash_prefixed_name_and_plain_keys (test_repair_skill_escapes.TestDemotedOldKeys.test_hash_prefixed_name_and_plain_keys) ... ok
+test_no_debris_unchanged (test_repair_skill_escapes.TestDemotedOldKeys.test_no_debris_unchanged) ... ok
+test_no_fm_unchanged (test_repair_skill_escapes.TestDemotedOldKeys.test_no_fm_unchanged) ... ok
+test_plain_name_key (test_repair_skill_escapes.TestDemotedOldKeys.test_plain_name_key) ... ok
+test_repair_text_idempotent (test_repair_skill_escapes.TestDemotedOldKeys.test_repair_text_idempotent) ... ok
+test_double (test_repair_skill_escapes.TestEolBackslash.test_double) ... ok
+test_escaped_punct_at_eol (test_repair_skill_escapes.TestEolBackslash.test_escaped_punct_at_eol) ... ok
+test_normal_line_untouched (test_repair_skill_escapes.TestEolBackslash.test_normal_line_untouched) ... ok
+test_single (test_repair_skill_escapes.TestEolBackslash.test_single) ... ok
+test_full_set (test_repair_skill_escapes.TestEscapedPunctuation.test_full_set) ... ok
+test_multiline (test_repair_skill_escapes.TestEscapedPunctuation.test_multiline) ... ok
+test_fence_content_untouched (test_repair_skill_escapes.TestFenceProtection.test_fence_content_untouched) ... ok
+test_fence_with_language_tag (test_repair_skill_escapes.TestFenceProtection.test_fence_with_language_tag) ... ok
+test_many_fences_regression (test_repair_skill_escapes.TestFenceProtection.test_many_fences_regression) ... ok
+test_escaped_backtick_not_in_set (test_repair_skill_escapes.TestInlineCodeProtection.test_escaped_backtick_not_in_set) ... ok
+test_inline_at_line_end (test_repair_skill_escapes.TestInlineCodeProtection.test_inline_at_line_end) ... ok
+test_inline_span_untouched (test_repair_skill_escapes.TestInlineCodeProtection.test_inline_span_untouched) ... ok
+test_two_spans_on_line (test_repair_skill_escapes.TestInlineCodeProtection.test_two_spans_on_line) ... ok
+test_arrow_command_kept (test_repair_skill_escapes.TestLatexPreserved.test_arrow_command_kept) ... ok
+test_backslash_letter_untouched (test_repair_skill_escapes.TestLatexPreserved.test_backslash_letter_untouched) ... ok
+test_body_description_line_untouched (test_repair_skill_escapes.TestMergedFrontmatterLines.test_body_description_line_untouched) ... ok
+test_folded_scalar_prefix (test_repair_skill_escapes.TestMergedFrontmatterLines.test_folded_scalar_prefix) ... ok
+test_merged_key_split (test_repair_skill_escapes.TestMergedFrontmatterLines.test_merged_key_split) ... ok
+test_default_canvas_placeholder_n1_is_not_in_production (test_router_contract.RouterContractTest.test_default_canvas_placeholder_n1_is_not_in_production)
+D2 前提鎖定：_default_canvas 的佔位 N1 為空 prompt 且無 output——S2 的製作判定不得把它算進「製作中」。 ... ok
+test_get_api_projects_is_read_only (test_router_contract.RouterContractTest.test_get_api_projects_is_read_only)
+R8：呼叫 GET /api/projects 前後，專案檔逐位元組相同（純讀、無 mutate）。 ... ok
+test_last_workspace_canvas_deleted_falls_through (test_router_contract.RouterContractTest.test_last_workspace_canvas_deleted_falls_through) ... skipped 'R3 路由未實作（S2）；契約先行：last_workspace=canvas 但 canvas 內容已刪 → 判定失效 → 下探 R4/R5'
+test_repeated_open_same_workspace_keeps_mtime (test_router_contract.RouterContractTest.test_repeated_open_same_workspace_keeps_mtime) ... skipped 'R3 last_workspace 寫入未實作（S2）；契約先行：值相同時重複開啟同一工作區 → 專案檔 mtime 不變'
+test_concurrent_creates_make_single_row (test_s2_personal_ws.PersonalWorkspaceTest.test_concurrent_creates_make_single_row)
+兩個連線同時「首次」get-or-create（Barrier 同起跑）→ 只 1 列、兩者取回同一 workspace_id。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_first_create_succeeds_with_owner_member (test_s2_personal_ws.PersonalWorkspaceTest.test_first_create_succeeds_with_owner_member) ... skipped 'TEST_DATABASE_URL 未設定'
+test_login_creates_personal_workspace (test_s2_personal_ws.PersonalWorkspaceTest.test_login_creates_personal_workspace)
+登入成功路徑會自動確保個人工作區存在（設計 §2.2 初建入口）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_repeated_calls_idempotent (test_s2_personal_ws.PersonalWorkspaceTest.test_repeated_calls_idempotent) ... skipped 'TEST_DATABASE_URL 未設定'
+test_migration_backfills_shot_identity (test_shot_identity.ShotIdentityTest.test_migration_backfills_shot_identity)
+#8 舊專案缺 shot_id/video/audio/*_versions → load_project 惰性回填且欄位齊備。 ... ok
+test_migration_derives_active_from_file (test_shot_identity.ShotIdentityTest.test_migration_derives_active_from_file)
+有版本但缺 active 指標 → 由 file 對應（取最後一筆）補 active，不改版本數。 ... ok
+test_migration_idempotent_no_duplicate_legacy (test_shot_identity.ShotIdentityTest.test_migration_idempotent_no_duplicate_legacy)
+legacy 版本回填冪等：多次 load 不重複建版本、active 指標不漂移。 ... ok
+test_migration_preserves_existing_shot_id (test_shot_identity.ShotIdentityTest.test_migration_preserves_existing_shot_id)
+已有 shot_id 的專案再 load 不應重編 shot_id（已落盤不漂移）。 ... ok
+test_shot_id_stable_across_loads (test_shot_identity.ShotIdentityTest.test_shot_id_stable_across_loads)
+#9 多次 load_project 得同一 shot_id（不漂移）。 ... ok
+test_capabilities_cover_dimensions (test_skill.SkillTest.test_capabilities_cover_dimensions) ... ok
+test_skill_links_resolve_and_no_secrets (test_skill.SkillTest.test_skill_links_resolve_and_no_secrets) ... ok
+test_vfx_presets_complete (test_skill.SkillTest.test_vfx_presets_complete) ... ok
+test_folded_scalar_parsed (test_skill_detail.SafeLoadFrontmatterTest.test_folded_scalar_parsed) ... ok
+test_literal_block_parsed (test_skill_detail.SafeLoadFrontmatterTest.test_literal_block_parsed) ... ok
+test_non_dict_and_empty_fm_rejected (test_skill_detail.SafeLoadFrontmatterTest.test_non_dict_and_empty_fm_rejected) ... ok
+test_python_object_tag_rejected_not_executed (test_skill_detail.SafeLoadFrontmatterTest.test_python_object_tag_rejected_not_executed) ... ok
+test_quoted_colon_parsed (test_skill_detail.SafeLoadFrontmatterTest.test_quoted_colon_parsed) ... ok
+test_safe_load_called_with_fm_body (test_skill_detail.SafeLoadFrontmatterTest.test_safe_load_called_with_fm_body) ... ok
+test_bom_parsed (test_skill_detail.SkillDetailFrontmatterTest.test_bom_parsed) ... ok
+test_category_from_frontmatter_metadata (test_skill_detail.SkillDetailFrontmatterTest.test_category_from_frontmatter_metadata) ... ok
+test_crlf_parsed (test_skill_detail.SkillDetailFrontmatterTest.test_crlf_parsed) ... ok
+test_lf_long_chinese_description_parsed (test_skill_detail.SkillDetailFrontmatterTest.test_lf_long_chinese_description_parsed) ... ok
+test_name_consistent_no_mismatch (test_skill_detail.SkillDetailFrontmatterTest.test_name_consistent_no_mismatch) ... ok
+test_name_mismatch_flagged (test_skill_detail.SkillDetailFrontmatterTest.test_name_mismatch_flagged) ... ok
+test_no_frontmatter_returns_empty_dict (test_skill_detail.SkillDetailFrontmatterTest.test_no_frontmatter_returns_empty_dict) ... ok
+test_analyze_counts_effective_chars_and_chapters (test_skl01_chaoge_tools.AnalyzeGateTest.test_analyze_counts_effective_chars_and_chapters) ... ok
+test_analyze_ignores_punctuation_and_space (test_skl01_chaoge_tools.AnalyzeGateTest.test_analyze_ignores_punctuation_and_space) ... ok
+test_chapter_count_forces_project_map (test_skl01_chaoge_tools.AnalyzeGateTest.test_chapter_count_forces_project_map) ... ok
+test_five_levels_and_boundaries (test_skl01_chaoge_tools.AnalyzeGateTest.test_five_levels_and_boundaries) ... ok
+test_accepts_payload_dict_form (test_skl01_chaoge_tools.EstimateTimelineTest.test_accepts_payload_dict_form) ... ok
+test_ceils_to_tenth (test_skl01_chaoge_tools.EstimateTimelineTest.test_ceils_to_tenth) ... ok
+test_dialogue_rate_and_breath (test_skl01_chaoge_tools.EstimateTimelineTest.test_dialogue_rate_and_breath) ... ok
+test_max_not_sum (test_skl01_chaoge_tools.EstimateTimelineTest.test_max_not_sum) ... ok
+test_over_8s_warning (test_skl01_chaoge_tools.EstimateTimelineTest.test_over_8s_warning) ... ok
+test_rejects_bad_action_class_and_negative (test_skl01_chaoge_tools.EstimateTimelineTest.test_rejects_bad_action_class_and_negative) ... ok
+test_summary_and_recommended_episodes (test_skl01_chaoge_tools.EstimateTimelineTest.test_summary_and_recommended_episodes) ... ok
+test_transition_added_on_top (test_skl01_chaoge_tools.EstimateTimelineTest.test_transition_added_on_top) ... ok
+test_extras_listed_by_api_shape (test_skl01_skill_entry.SkillEntryTest.test_extras_listed_by_api_shape) ... ok
+test_meta_json_fields (test_skl01_skill_entry.SkillEntryTest.test_meta_json_fields) ... ok
+test_reference_files_present (test_skl01_skill_entry.SkillEntryTest.test_reference_files_present) ... ok
+test_scanned_by_skill_dirs (test_skl01_skill_entry.SkillEntryTest.test_scanned_by_skill_dirs) ... ok
+test_simplified_variant_kept (test_skl01_skill_entry.SkillEntryTest.test_simplified_variant_kept) ... ok
+test_skill_md_frontmatter_minimal (test_skl01_skill_entry.SkillEntryTest.test_skill_md_frontmatter_minimal) ... ok
+test_traditional_conversion_tokens (test_skl01_skill_entry.SkillEntryTest.test_traditional_conversion_tokens) ... ok
+test_dry_run_does_not_write (test_skl01_storyboard_import.ImportServiceTest.test_dry_run_does_not_write) ... ok
+test_entity_conflict_409_zero_write (test_skl01_storyboard_import.ImportServiceTest.test_entity_conflict_409_zero_write) ... ok
+test_expected_revision_mismatch_409_zero_write (test_skl01_storyboard_import.ImportServiceTest.test_expected_revision_mismatch_409_zero_write) ... ok
+test_import_into_existing_bumps_project_rev (test_skl01_storyboard_import.ImportServiceTest.test_import_into_existing_bumps_project_rev) ... ok
+test_import_into_new_project (test_skl01_storyboard_import.ImportServiceTest.test_import_into_new_project) ... ok
+test_invalid_text_422 (test_skl01_storyboard_import.ImportServiceTest.test_invalid_text_422) ... ok
+test_non_member_404 (test_skl01_storyboard_import.ImportServiceTest.test_non_member_404) ... ok
+test_overwrite_records_history_for_restore (test_skl01_storyboard_import.ImportServiceTest.test_overwrite_records_history_for_restore) ... ok
+test_assets_map_to_characters_and_scenes (test_skl01_storyboard_import.ParseTest.test_assets_map_to_characters_and_scenes) ... ok
+test_block_mode_parses_shots_fields (test_skl01_storyboard_import.ParseTest.test_block_mode_parses_shots_fields) ... ok
+test_garbage_raises (test_skl01_storyboard_import.ParseTest.test_garbage_raises) ... ok
+test_ids_match_schema_pattern (test_skl01_storyboard_import.ParseTest.test_ids_match_schema_pattern) ... ok
+test_lock_marker_preserved (test_skl01_storyboard_import.ParseTest.test_lock_marker_preserved) ... ok
+test_no_prop_entities_structurally (test_skl01_storyboard_import.ParseTest.test_no_prop_entities_structurally) ... ok
+test_proposal_validates_against_package_schema (test_skl01_storyboard_import.ParseTest.test_proposal_validates_against_package_schema) ... ok
+test_roster_line_registers_characters (test_skl01_storyboard_import.ParseTest.test_roster_line_registers_characters) ... ok
+test_table_mode_parses (test_skl01_storyboard_import.ParseTest.test_table_mode_parses) ... ok
+test_table_unknown_tag_warns (test_skl01_storyboard_import.ParseTest.test_table_unknown_tag_warns) ... ok
+test_unknown_asset_tag_warns_not_created (test_skl01_storyboard_import.ParseTest.test_unknown_asset_tag_warns_not_created) ... ok
+test_route_imports_and_creates_project (test_skl01_storyboard_import.RestRouteTest.test_route_imports_and_creates_project) ... ok
+test_route_rejects_garbage_422 (test_skl01_storyboard_import.RestRouteTest.test_route_rejects_garbage_422) ... ok
+test_api_searchable_and_cover (test_skl01_topdown.TopdownBlockingTest.test_api_searchable_and_cover) ... ok
+test_bundled_unittest_suite_passes (test_skl01_topdown.TopdownBlockingTest.test_bundled_unittest_suite_passes) ... ok
+test_detail_frontmatter_table_shape (test_skl01_topdown.TopdownBlockingTest.test_detail_frontmatter_table_shape) ... ok
+test_frontmatter_identity (test_skl01_topdown.TopdownBlockingTest.test_frontmatter_identity) ... ok
+test_meta_json_fields (test_skl01_topdown.TopdownBlockingTest.test_meta_json_fields) ... ok
+test_scanned_with_category (test_skl01_topdown.TopdownBlockingTest.test_scanned_with_category) ... ok
+test_skill_links_resolve (test_skl01_topdown.TopdownBlockingTest.test_skill_links_resolve) ... ok
+test_skill_load_does_not_execute_scripts (test_skl01_topdown.TopdownBlockingTest.test_skill_load_does_not_execute_scripts) ... ok
+test_guard_admin_bypass_and_member_redacted (test_skl02_skill_access.LeakGuardTest.test_guard_admin_bypass_and_member_redacted) ... SKL-02b redacted 1 skill span(s) slug=locked user=1
+ok
+test_long_copy_redacted (test_skl02_skill_access.LeakGuardTest.test_long_copy_redacted) ... ok
+test_short_template_reuse_kept (test_skl02_skill_access.LeakGuardTest.test_short_template_reuse_kept) ... ok
+test_whitespace_tricks_still_caught (test_skl02_skill_access.LeakGuardTest.test_whitespace_tricks_still_caught) ... ok
+test_anonymous_blocked_on_locked (test_skl02_skill_access.SkillAccessTest.test_anonymous_blocked_on_locked) ... ok
+test_mcp_skill_read_blocked_for_member (test_skl02_skill_access.SkillAccessTest.test_mcp_skill_read_blocked_for_member) ... ok
+test_open_skill_readable (test_skl02_skill_access.SkillAccessTest.test_open_skill_readable) ... ok
+test_policy (test_skl02_skill_access.SkillAccessTest.test_policy) ... ok
+test_body_unchanged_vs_base (test_skl04a_name_alignment.LegacyNameTest.test_body_unchanged_vs_base)
+fm 閉欄之後的正文 = SKL-04E 基準（08bdb6f）套用批准的品牌映射。 ... ok
+test_current_sha_matches_map (test_skl04a_name_alignment.LegacyNameTest.test_current_sha_matches_map)
+映射表的 sha256_after 必須等於 SKL-04A 當下的檔案內容（歷史快照）。 ... ok
+test_every_row_has_before_after_sha (test_skl04a_name_alignment.LegacyNameTest.test_every_row_has_before_after_sha) ... ok
+test_map_has_28_applied_rows (test_skl04a_name_alignment.LegacyNameTest.test_map_has_28_applied_rows) ... ok
+test_old_name_preserved_in_metadata (test_skl04a_name_alignment.LegacyNameTest.test_old_name_preserved_in_metadata) ... ok
+test_no_meta_json_in_diff (test_skl04a_name_alignment.MetaJsonUntouchedTest.test_no_meta_json_in_diff) ... ok
+test_no_name_mismatch (test_skl04a_name_alignment.NameAlignmentTest.test_no_name_mismatch) ... ok
+test_skill_dir_count_unchanged (test_skl04a_name_alignment.NameAlignmentTest.test_skill_dir_count_unchanged) ... ok
+test_all_skills_have_parseable_frontmatter (test_skl04b2_regression.ManualSelectionRegressionTest.test_all_skills_have_parseable_frontmatter) ... ok
+test_invalid_slug_rejected (test_skl04b2_regression.ManualSelectionRegressionTest.test_invalid_slug_rejected)
+不存在的 slug 維持既有錯誤處理（_director_settings 會清空）。 ... ok
+test_manga_body_byte_identical_vs_head (test_skl04b2_regression.ManualSelectionRegressionTest.test_manga_body_byte_identical_vs_head)
+新增 frontmatter 後，原始正文必須 byte-identical。 ... ok
+test_manga_original_keys_preserved (test_skl04b2_regression.ManualSelectionRegressionTest.test_manga_original_keys_preserved)
+manga-male-lead-profiler 原始鍵值與參數不得遺失。 ... ok
+test_mcp_skill_list_contract (test_skl04b2_regression.ManualSelectionRegressionTest.test_mcp_skill_list_contract)
+MCP skill_list 維持既有資料契約（slug／category／name／summary／restricted）。 ... ok
+test_name_equals_slug_for_all (test_skl04b2_regression.ManualSelectionRegressionTest.test_name_equals_slug_for_all) ... ok
+test_no_skill_references_rewritten (test_skl04b2_regression.ManualSelectionRegressionTest.test_no_skill_references_rewritten)
+不得為消除 stale 警告而自動改寫既有專案引用。 ... ok
+test_skill_dirs_count (test_skl04b2_regression.ManualSelectionRegressionTest.test_skill_dirs_count) ... ok
+test_skill_file_sha_mechanism (test_skl04b2_regression.ManualSelectionRegressionTest.test_skill_file_sha_mechanism)
+director._skill_file_sha 對新增 frontmatter 的 Skill 仍能取到 sha256。 ... ok
+test_skill_prompt_reads_full_body (test_skl04b2_regression.ManualSelectionRegressionTest.test_skill_prompt_reads_full_body)
+_skill_prompt() 正常讀取完整 SKILL.md，且不重複注入 frontmatter。 ... ok
+test_valid_slug_selectable (test_skl04b2_regression.ManualSelectionRegressionTest.test_valid_slug_selectable)
+合法 slug 可正常選擇（_director_settings 的驗證邏輯）。 ... ok
+test_anime_battle_durations_supported_by_body (test_skl04b2_regression.SemanticChangeDisplayTest.test_anime_battle_durations_supported_by_body)
+15／30／60 秒必須在正文有證據；10 秒不得宣稱。 ... ok
+test_api_list_returns_all_four (test_skl04b2_regression.SemanticChangeDisplayTest.test_api_list_returns_all_four) ... ok
+test_description_matches_manifest_and_body (test_skl04b2_regression.SemanticChangeDisplayTest.test_description_matches_manifest_and_body) ... ok
+test_detail_page_loads (test_skl04b2_regression.SemanticChangeDisplayTest.test_detail_page_loads) ... ok
+test_meta_desc_tc_preserved (test_skl04b2_regression.SemanticChangeDisplayTest.test_meta_desc_tc_preserved)
+meta.json 原有 desc_tc 不得被修改。 ... ok
+test_no_conflicting_descriptions_in_ui (test_skl04b2_regression.SemanticChangeDisplayTest.test_no_conflicting_descriptions_in_ui)
+若 UI 同時顯示兩種互相矛盾的描述 → 需 Finding（此處僅檢查並記錄）。 ... ok
+test_no_unsupported_capability_claim (test_skl04b2_regression.SemanticChangeDisplayTest.test_no_unsupported_capability_claim)
+不得宣稱正文未支持的媒體生成能力。 ... ok
+test_connect_timeout_passed (test_stab01_stability.DbTimeoutTest.test_connect_timeout_passed) ... ok
+test_cancelled_while_queued_skips_gpu (test_stab01_stability.GpuSlotTest.test_cancelled_while_queued_skips_gpu) ... ok
+test_default_single_slot (test_stab01_stability.GpuSlotTest.test_default_single_slot) ... ok
+test_local_generation_serialized (test_stab01_stability.GpuSlotTest.test_local_generation_serialized) ... ok
+test_only_local_active_jobs_marked_error (test_stab01_stability.RecoverOrphanTest.test_only_local_active_jobs_marked_error) ... ok
+test_multi_process_no_lost_update (test_store_flock.FileLockTest.test_multi_process_no_lost_update) ... ok
+test_reentrant_in_same_thread_does_not_deadlock (test_store_flock.FileLockTest.test_reentrant_in_same_thread_does_not_deadlock) ... ok
+test_threads_and_lock_released (test_store_flock.FileLockTest.test_threads_and_lock_released) ... ok
+test_allowlist_workspace_isolation (test_tokens_iam.TokensIamTest.test_allowlist_workspace_isolation) ... skipped 'TEST_DATABASE_URL 未設定'
+test_audience_enforced_strict (test_tokens_iam.TokensIamTest.test_audience_enforced_strict) ... skipped 'TEST_DATABASE_URL 未設定'
+test_audit_has_no_plaintext (test_tokens_iam.TokensIamTest.test_audit_has_no_plaintext) ... skipped 'TEST_DATABASE_URL 未設定'
+test_bearer_on_page_rejected (test_tokens_iam.TokensIamTest.test_bearer_on_page_rejected) ... skipped 'TEST_DATABASE_URL 未設定'
+test_change_password_revokes_tokens (test_tokens_iam.TokensIamTest.test_change_password_revokes_tokens) ... skipped 'TEST_DATABASE_URL 未設定'
+test_create_pat_rejects_nonmember_workspace (test_tokens_iam.TokensIamTest.test_create_pat_rejects_nonmember_workspace) ... skipped 'TEST_DATABASE_URL 未設定'
+test_create_pat_rejects_unknown_audience (test_tokens_iam.TokensIamTest.test_create_pat_rejects_unknown_audience) ... skipped 'TEST_DATABASE_URL 未設定'
+test_create_pat_rejects_unknown_scope (test_tokens_iam.TokensIamTest.test_create_pat_rejects_unknown_scope) ... skipped 'TEST_DATABASE_URL 未設定'
+test_disable_user_revokes_tokens (test_tokens_iam.TokensIamTest.test_disable_user_revokes_tokens) ... skipped 'TEST_DATABASE_URL 未設定'
+test_expired_token_fails (test_tokens_iam.TokensIamTest.test_expired_token_fails) ... skipped 'TEST_DATABASE_URL 未設定'
+test_gate_bearer_on_director_and_missing_scope (test_tokens_iam.TokensIamTest.test_gate_bearer_on_director_and_missing_scope) ... skipped 'TEST_DATABASE_URL 未設定'
+test_gate_rejects_bad_tokens (test_tokens_iam.TokensIamTest.test_gate_rejects_bad_tokens) ... skipped 'TEST_DATABASE_URL 未設定'
+test_pat_disabled (test_tokens_iam.TokensIamTest.test_pat_disabled) ... skipped 'TEST_DATABASE_URL 未設定'
+test_project_read_scope_separates_lists (test_tokens_iam.TokensIamTest.test_project_read_scope_separates_lists) ... skipped 'TEST_DATABASE_URL 未設定'
+test_projects_list_honors_allowlist (test_tokens_iam.TokensIamTest.test_projects_list_honors_allowlist) ... skipped 'TEST_DATABASE_URL 未設定'
+test_projects_list_public_also_allowlisted (test_tokens_iam.TokensIamTest.test_projects_list_public_also_allowlisted) ... skipped 'TEST_DATABASE_URL 未設定'
+test_r2_auth01_bearer_scheme_case_insensitive (test_tokens_iam.TokensIamTest.test_r2_auth01_bearer_scheme_case_insensitive)
+AUTH-01：scheme 大小寫不敏感；認得 Bearer 後驗證失敗一律 401，不回退 Cookie。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_r2_auth04_admin_reset_revokes_pat (test_tokens_iam.TokensIamTest.test_r2_auth04_admin_reset_revokes_pat)
+AUTH-04：管理員發起密碼重設 → 同交易撤銷目標全部 PAT。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_r2_auth05_projects_list_jobs_scoped (test_tokens_iam.TokensIamTest.test_r2_auth05_projects_list_jobs_scoped)
+AUTH-05：/api/projects 的 jobs 須另外要求 job:read（PAT scope 限縮）。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_r2_auth06_self_revoke_strict (test_tokens_iam.TokensIamTest.test_r2_auth06_self_revoke_strict)
+AUTH-06：self 撤銷端點嚴格限本人；admin 不得經此端點撤他人 token。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_r2_auth07_create_with_mcp_audience (test_tokens_iam.TokensIamTest.test_r2_auth07_create_with_mcp_audience)
+AUTH-07：公開建立流程可指定 audience（白名單驗證），未知值 422。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_r2_auth08_cli_management_uses_session_only (test_tokens_iam.TokensIamTest.test_r2_auth08_cli_management_uses_session_only)
+AUTH-08：CLI token 管理（login＋後續請求）全程不帶 Bearer；結束後恢復。 ... skipped 'TEST_DATABASE_URL 未設定'
+test_resolve_happy_and_failures (test_tokens_iam.TokensIamTest.test_resolve_happy_and_failures) ... skipped 'TEST_DATABASE_URL 未設定'
+test_token_management_endpoints (test_tokens_iam.TokensIamTest.test_token_management_endpoints) ... skipped 'TEST_DATABASE_URL 未設定'
+test_active_pointer_change_does_not_change_hash (test_wb_resync.ContentHashManagedFieldsTest.test_active_pointer_change_does_not_change_hash) ... ok
+test_creative_change_changes_hash (test_wb_resync.ContentHashManagedFieldsTest.test_creative_change_changes_hash) ... ok
+test_thumbnail_change_does_not_change_hash (test_wb_resync.ContentHashManagedFieldsTest.test_thumbnail_change_does_not_change_hash) ... ok
+test_diverged_config_group_not_mixed (test_wb_resync.WbResyncTest.test_diverged_config_group_not_mixed)
+F11 相依群組任一分歧 → 整組保留 Canvas 端，來源新 model 不混入。 ... ok
+test_edit_shots_then_resend_updates_in_place (test_wb_resync.WbResyncTest.test_edit_shots_then_resend_updates_in_place) ... ok
+test_insert_shot_does_not_rebind_neighbor_nodes (test_wb_resync.WbResyncTest.test_insert_shot_does_not_rebind_neighbor_nodes)
+F04 前面插入新 shot 重送時，不按位置覆寫已綁定到別鏡的節點。 ... ok
+test_resync_preserves_outputs_and_compose (test_wb_resync.WbResyncTest.test_resync_preserves_outputs_and_compose) ... ok
+test_resync_targets_record_node_not_self_defined_copy (test_wb_resync.WbResyncTest.test_resync_targets_record_node_not_self_defined_copy)
+F04 shot↔node 對應限於此次 record 節點，不把畫布上的自訂／實驗副本當 canonical。 ... ok
+test_ingest_carries_workbench_image (test_wb_resync.WorkbenchImageCarryTest.test_ingest_carries_workbench_image) ... ok
+test_resync_fills_empty_node_from_shot_image (test_wb_resync.WorkbenchImageCarryTest.test_resync_fills_empty_node_from_shot_image)
+先送 Canvas（此時沒圖）→ 工坊產圖 → 再送：空節點補上縮圖。 ... ok
+test_resync_keeps_canvas_output_over_shot_image (test_wb_resync.WorkbenchImageCarryTest.test_resync_keeps_canvas_output_over_shot_image)
+畫布已生成更晚的圖 → 同步不應被工坊舊縮圖覆蓋。 ... ok
+test_copy_to_project_keeps_source (test_workbench.WorkbenchApiTest.test_copy_to_project_keeps_source) ... ok
+test_current_mode_appends_and_is_idempotent (test_workbench.WorkbenchApiTest.test_current_mode_appends_and_is_idempotent) ... ok
+test_document_registered_and_status_transitions (test_workbench.WorkbenchApiTest.test_document_registered_and_status_transitions) ... ok
+test_list_shape (test_workbench.WorkbenchApiTest.test_list_shape) ... ok
+test_move_to_project_explicit_move (test_workbench.WorkbenchApiTest.test_move_to_project_explicit_move) ... ok
+test_new_project_default_is_copy (test_workbench.WorkbenchApiTest.test_new_project_default_is_copy) ... ok
+test_other_mode_copies_cross_project_and_idempotent (test_workbench.WorkbenchApiTest.test_other_mode_copies_cross_project_and_idempotent) ... ok
+test_other_mode_old_schema_source_is_idempotent (test_workbench.WorkbenchApiTest.test_other_mode_old_schema_source_is_idempotent)
+舊 schema 來源（session 無 document/rev）直接跨專案送入兩次，不得重複建立節點。 ... ok
+test_put_conflict_rejects_stale_rev (test_workbench.WorkbenchApiTest.test_put_conflict_rejects_stale_rev) ... ok
+test_rename_title (test_workbench.WorkbenchApiTest.test_rename_title) ... ok
+test_to_project_preview_shape (test_workbench.WorkbenchApiTest.test_to_project_preview_shape) ... ok
+test_to_project_without_shots_rejected (test_workbench.WorkbenchApiTest.test_to_project_without_shots_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 711 tests in 56.904s
+
+OK (skipped=218)

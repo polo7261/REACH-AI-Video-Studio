@@ -1,0 +1,31 @@
+test_approved_mapping_accepted (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_approved_mapping_accepted)
+批准的映射輸出必須與守衛預期完全一致（正向案例）。 ... ok
+test_content_deletion_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_content_deletion_rejected)
+內容刪除必須不成立（映射只替換、不刪行）。 ... ok
+test_cross_brand_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_cross_brand_rejected)
+Lib navo pro → REACH Image 必須不成立。 ... ok
+test_no_space_variant_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_no_space_variant_rejected)
+`REACHImage`（漏空格）不是批准映射的輸出。 ... ok
+test_param_change_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_param_change_rejected)
+模型參數變更（--model 值替換成另一品牌）必須不成立。 ... ok
+test_provenance_renamed_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_provenance_renamed_rejected)
+LibTV → REACH Image 必須不成立（provenance 不得改寫）。 ... ok
+test_reverse_mapping_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_reverse_mapping_rejected)
+反向（REACH → Lib）必須不成立。 ... ok
+test_wrong_target_rejected (tests.test_skl04a_name_alignment.BrandMapGuardTest.test_wrong_target_rejected)
+Lib Image → REACH Nano2 之類的錯誤映射必須不成立。 ... ok
+test_body_unchanged_vs_base (tests.test_skl04a_name_alignment.LegacyNameTest.test_body_unchanged_vs_base)
+fm 閉欄之後的正文 = SKL-04E 基準（08bdb6f）套用批准的品牌映射。 ... ok
+test_current_sha_matches_map (tests.test_skl04a_name_alignment.LegacyNameTest.test_current_sha_matches_map)
+映射表的 sha256_after 必須等於 SKL-04A 當下的檔案內容（歷史快照）。 ... ok
+test_every_row_has_before_after_sha (tests.test_skl04a_name_alignment.LegacyNameTest.test_every_row_has_before_after_sha) ... ok
+test_map_has_28_applied_rows (tests.test_skl04a_name_alignment.LegacyNameTest.test_map_has_28_applied_rows) ... ok
+test_old_name_preserved_in_metadata (tests.test_skl04a_name_alignment.LegacyNameTest.test_old_name_preserved_in_metadata) ... ok
+test_no_meta_json_in_diff (tests.test_skl04a_name_alignment.MetaJsonUntouchedTest.test_no_meta_json_in_diff) ... ok
+test_no_name_mismatch (tests.test_skl04a_name_alignment.NameAlignmentTest.test_no_name_mismatch) ... ok
+test_skill_dir_count_unchanged (tests.test_skl04a_name_alignment.NameAlignmentTest.test_skill_dir_count_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 34.564s
+
+OK

@@ -1,0 +1,31 @@
+=========== SKL-04E r4 隔離執行器 ===========
+▶ 執行開始   : 2026-12-05T22:20:56+0800
+▶ run_id     : skl04e-r4-20261205215724-1073744270
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E-R4
+▶ candidate  : git a8bc2110be360a3873c64979b0503eb8f5b3fda9（tree 7c79ac022a1dfe6b08cd768678a3c4ef462e980a，clean）
+▶ 執行器     : tools/skl04_test_env.sh（sha256 ac9f73a3231d9d2619fe04a3d968075af24819d9fbc054b0a80596fe9bd1cefd）
+▶ 指令       : pytest tests/test_m3_rest.py::M3RestTest -v
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-data-Y9Og0XkJ
+▶ 隔離 DB    : 容器 skl04e-pg-skl04e-r4-20261205215724-1073744270（cid b0a956c827f18a7a261c0584079f122cb8d75c978c6340006bba7660ca957510，labels skl04e.run_id=skl04e-r4-20261205215724-1073744270）（127.0.0.1:61926/skl04e_test_skl04e_r4_20261205215724_1073744270，user skl04e_runner）
+▶ DB 身分    : 驗證通過（db/user/port 一致；正式 DB 不可見）
+▶ N2 HOME/XDG : 探針通過（隔離 HOME＋XDG 三目錄；NETRC 未繼承）
+▶ 憑證隔離   : 探針通過（24 個憑證名皆未進入子程序）
+▶ 執行       : pytest tests/test_m3_rest.py::M3RestTest -v
+=============================================
+============================= test session starts ==============================
+platform darwin -- Python 3.15.1, pytest-9.2.0, pluggy-1.7.0 -- /Users/sky/REACH-AI-Video-Studio/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /Users/sky/REACH-AI-Video-Studio-SKL04E-R4
+plugins: anyio-4.16.0
+collecting ... collected 6 items
+
+tests/test_m3_rest.py::M3RestTest::test_conversation_and_turn_rest PASSED [ 16%]
+tests/test_m3_rest.py::M3RestTest::test_from_legacy_auth_precedes_side_effects PASSED [ 33%]
+tests/test_m3_rest.py::M3RestTest::test_from_legacy_source_not_member_404_no_dp PASSED [ 50%]
+tests/test_m3_rest.py::M3RestTest::test_history_diff_facts_skill_routes PASSED [ 66%]
+tests/test_m3_rest.py::M3RestTest::test_template_apply_character_create_update PASSED [ 83%]
+tests/test_m3_rest.py::M3RestTest::test_templates_routes_and_from_legacy PASSED [100%]
+
+============================== 6 passed in 2.70s ===============================
+▶ 測試結束   : 2026-12-05T22:21:02+0800（exit code 0）
+▶ cleanup    : 完成（rc=0）

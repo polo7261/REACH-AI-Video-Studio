@@ -13,7 +13,7 @@ description: "為跨境電商商品策劃、製作和質檢 30 秒內的本地�
 video_model: Seedance 2.5
 video_model_fallback: forbidden
 image_model_priority:
-  - Lib Image
+  - REACH Image
   - Seedream
   - other capable image model
 max_single_video_duration_seconds: 30
@@ -21,7 +21,7 @@ default_aspect_ratio: "9:16"
 ```
 
 - 所有影片只使用 `Seedance 2.5`。模型不可用時停止影片生成，說明阻塞，不得靜默換模。
-- 圖片優先使用 `Lib Image`，其次 `Seedream`；只有二者不可用或任務明顯不適合時才選其他圖片模型，並記錄原因。
+- 圖片優先使用 `REACH Image`，其次 `Seedream`；只有二者不可用或任務明顯不適合時才選其他圖片模型，並記錄原因。
 - 將 30 秒視為本 Skill 的硬上限。平臺或當前模型入口限制更短時，遵循更短上限。
 - 預設製作一條 15–25 秒、9:16、豎屏、移動端優先的廣告；只有內容確實需要時才擴充套件到 30 秒。
 

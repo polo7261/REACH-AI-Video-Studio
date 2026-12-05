@@ -1,0 +1,245 @@
+=========== SKL-04E r4 隔離執行器 ===========
+▶ 執行開始   : 2026-12-05T22:03:46+0800
+▶ run_id     : skl04e-r4-20261205215724-1073744270
+▶ worktree   : /Users/sky/REACH-AI-Video-Studio-SKL04E-R4
+▶ candidate  : git a8bc2110be360a3873c64979b0503eb8f5b3fda9（tree 7c79ac022a1dfe6b08cd768678a3c4ef462e980a，clean）
+▶ 執行器     : tools/skl04_test_env.sh（sha256 ac9f73a3231d9d2619fe04a3d968075af24819d9fbc054b0a80596fe9bd1cefd）
+▶ 指令       : pytest tests/ -q -rs
+▶ DATA_DIR   : /var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl04-data-uKIyJtLc
+▶ DB 模式    : 無 DB（連線變數不繼承）
+▶ N2 HOME/XDG : 探針通過（隔離 HOME＋XDG 三目錄；NETRC 未繼承）
+▶ 憑證隔離   : 探針通過（24 個憑證名皆未進入子程序）
+▶ 執行       : pytest tests/ -q -rs
+=============================================
+.....................................sssssssssss........................ [  9%]
+........................................................................ [ 18%]
+........................ssssssssssssssssssssssssssssssssssssssssssssssss [ 27%]
+sssssssss..........ss................................................... [ 37%]
+.........................sss.................................sssssssssss [ 46%]
+sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss..... [ 55%]
+...............ss....................sssssssss....sssss.ssssss.....s [ 64%]
+ssssssssssssss.................................ssssss................... [ 73%]
+........................................................................ [ 82%]
+....................................................................ssss [ 92%]
+.............ssssssssssssssssssssssss.......................             [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_authz_matrix.py:360: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:294: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:854: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:794: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:234: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:222: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:328: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:271: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:243: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:314: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_authz_matrix.py:832: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:334: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:90: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:64: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:414: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:219: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:405: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:552: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:558: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:205: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:311: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:86: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:317: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:233: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:386: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:243: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:238: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:471: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:423: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:225: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:577: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:184: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:429: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:446: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:456: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:436: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:255: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:103: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:324: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:330: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:82: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:573: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:489: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:343: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:544: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:582: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:303: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:273: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:280: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:288: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:296: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:144: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:173: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:191: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:375: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:348: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:368: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:356: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:509: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:503: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:523: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:530: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:539: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:397: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:479: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:247: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:569: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_iam.py:565: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m1_crossproject.py:71: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m1_crossproject.py:79: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m1_pg.py:36: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m1_pg.py:48: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m1_pg.py:31: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:235: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:295: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:260: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1227: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:250: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:447: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1575: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1605: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1512: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1552: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1563: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1501: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:476: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1620: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:482: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:494: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1496: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1590: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:337: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:611: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:679: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:645: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:538: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:568: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:846: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:835: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1164: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1353: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1146: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1791: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1826: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1056: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1102: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1122: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1035: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1077: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:800: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:309: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1649: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1720: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1703: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1666: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1467: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1683: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1442: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1763: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:640: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1418: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:218: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:516: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:524: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1815: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1180: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:416: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:697: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:358: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:383: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1392: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:348: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:436: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:596: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:582: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1205: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1945: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1939: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1954: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m2c_oauth.py:1960: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_flags.py:83: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_flags.py:70: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_flags.py:136: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_flags.py:124: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_flags.py:100: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_rest.py:79: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_rest.py:298: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_rest.py:248: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_rest.py:118: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_rest.py:152: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_rest.py:201: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_services.py:651: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_m3_services.py:627: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:293: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:323: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:260: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:237: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:285: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:308: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:270: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:372: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mail.py:344: TEST_DATABASE_URL 未設定
+SKIPPED [2] tests/test_mcp_tools.py:178: TEST_DATABASE_URL 未設定
+SKIPPED [2] tests/test_mcp_tools.py:188: TEST_DATABASE_URL 未設定
+SKIPPED [2] tests/test_mcp_tools.py:208: TEST_DATABASE_URL 未設定
+SKIPPED [2] tests/test_mcp_tools.py:221: TEST_DATABASE_URL 未設定
+SKIPPED [2] tests/test_mcp_tools.py:154: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_mcp_tools.py:279: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:174: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:336: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:310: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:150: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:194: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:375: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:356: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:293: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:249: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:131: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:223: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:257: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:388: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:321: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_pub01_public_browse.py:286: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_router_contract.py:59: R3 路由未實作（S2）；契約先行：last_workspace=canvas 但 canvas 內容已刪 → 判定失效 → 下探 R4/R5
+SKIPPED [1] tests/test_router_contract.py:55: R3 last_workspace 寫入未實作（S2）；契約先行：值相同時重複開啟同一工作區 → 專案檔 mtime 不變
+SKIPPED [1] tests/test_s2_personal_ws.py:65: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_s2_personal_ws.py:39: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_s2_personal_ws.py:104: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_s2_personal_ws.py:92: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_skl04e_verify07_usage.py:252: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_skl04e_verify07_usage.py:293: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_skl04e_verify07_usage.py:282: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_skl04e_verify07_usage.py:267: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:238: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:121: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:293: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:158: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:276: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:312: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:130: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:303: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:268: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:114: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:136: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:149: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:282: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:165: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:174: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:203: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:337: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:348: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:359: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:378: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:396: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:416: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:98: TEST_DATABASE_URL 未設定
+SKIPPED [1] tests/test_tokens_iam.py:323: TEST_DATABASE_URL 未設定
+554 passed, 222 skipped, 4 subtests passed in 422.86s (0:07:02)
+▶ 測試結束   : 2026-12-05T22:10:51+0800（exit code 0）
+▶ cleanup    : 完成（rc=0）

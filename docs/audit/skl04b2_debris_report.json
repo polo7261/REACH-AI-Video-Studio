@@ -1,0 +1,43 @@
+{
+  "task": "SKL-04B2-debris",
+  "slug": "lighting-weather-conditions",
+  "category": "專業影視",
+  "classification": "RECOVERED",
+  "git_sha_at_fix": "3bef82c5b2ca508602632674172f89cb87ec3ad3",
+  "sha256_before": "7ca42a617f08dec11539cdd5a57b85a43b9759c066b0ea585c9caa3dbc4bd3cf",
+  "sha256_after": "f1d0747ebefb0ca05ef5ab724fd4cdd269ef34c177d4b690d3993b3e1b69e403",
+  "debris_lines": "L1–L4",
+  "debris_content_original": "---\n\n## name: lighting-time-weather-skill description: 對已有場景底圖先做可行性分析，再在使用者選擇後透過圖生圖（image-to-image）生成物理可信的時段、天氣、室內外光照與攝影作品/影視劇照成片效果，同時鎖定機位、構圖、人物、物體和原生細節。適用於日出、白天、黃金時刻、日落、藍調時刻、夜晚、晴天、陰天、雨、霧、雪及有動機的室內光影調整；尤其適用於要求場景一致性與影視級光影的任務。不用於從零建立場景、自由重設場景內容或大規模替換季節植被。\n",
+  "body_start_line": 5,
+  "body_start_marker": "# 光影時刻與天氣skill（V1.00）",
+  "field_recovery_map": [
+    {
+      "field": "name",
+      "from": "## name: lighting-time-weather-skill",
+      "to": "name: lighting-weather-conditions",
+      "note": "對齊目錄 slug"
+    },
+    {
+      "field": "description",
+      "from": "殘骸行 description: 段落",
+      "to": "頂層 description",
+      "note": "逐字保留"
+    },
+    {
+      "field": "metadata.legacy_name",
+      "from": "（原 name 值）",
+      "to": "lighting-time-weather-skill",
+      "note": "原始名稱保存"
+    }
+  ],
+  "excluded_debris": [
+    "L1 孤立 '---' 開欄（無對應閉欄，非有效 frontmatter）",
+    "L2/L4 空行"
+  ],
+  "body_integrity": {
+    "byte_identical": true,
+    "markdown_headings": 13,
+    "verified": "真正文（自 L5 起）與修復前完全相同"
+  },
+  "manual_ruling": "殘骸與正文邊界清晰（L5 為 markdown H1 標題），社長 2026-12-05 批准無損修復"
+}
