@@ -117,6 +117,7 @@ class N1DataDirFailClosedTest(unittest.TestCase):
         env = dict(os.environ)
         # r7（F2）：以 SKL04_MKTEMP_BIN（絕對路徑）注入 stub——PATH stub 不再被信任
         env["SKL04_MKTEMP_BIN"] = str(stub / "mktemp")
+        env["tmpd"] = str(tmp)  # stub 的 privroot 交換檔用
         return subprocess.run(["bash", str(EXEC), *EXPECT_ARGS, "--", *PROBE],
                               cwd=ROOT, env=env, capture_output=True,
                               text=True, timeout=120, encoding="utf-8", errors="replace"), preexisting
@@ -157,7 +158,7 @@ class N1DataDirFailClosedTest(unittest.TestCase):
 
     def test_nonexistent_path_aborts(self):
         r, _ = self._run_with_mktemp("nonexistent")
-        self._assert_aborted(r, "目錄不存在", "DATA_DIR 不存在")
+        self._assert_aborted(r, "目錄不存在（r7：F2 守衛先攔 PRIVROOT 外路徑）", "不在本輪私有暫存根內")
 
     def test_good_mktemp_passes_and_runs(self):
         """正向控制：stub mktemp（SKL04_MKTEMP_BIN 注入）模擬合法 mktemp 語意
