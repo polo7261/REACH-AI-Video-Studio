@@ -842,7 +842,7 @@
           "source_path": "skill/分鏡前期/action-previs/SKILL.md"
         }
       },
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 10,
@@ -990,8 +990,8 @@
           "source_path": "skill/劇本喜劇/ai-film-script-builder/SKILL.md"
         },
         {
-          "line": 58,
-          "quote": "影片提示詞",
+          "line": 1538,
+          "quote": "AI影片提示詞生成",
           "source_path": "skill/劇本喜劇/ai-film-script-builder/SKILL.md"
         }
       ],
@@ -1033,6 +1033,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 9 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
         "side_effects_unknown"
@@ -1045,20 +1046,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 16,
-          "quote": "核心目標是完成“使用者素材與創作權確認 + 喜劇人格 + 中文脫口秀裸稿 + 使用者文案確認 + 模特場景資產 + 表演節奏 + 影片提示詞”的閉環。內容先於視覺資產；文稿不過關時必須停下來改稿，不得用精美畫面掩蓋不可用的文字。",
-          "source_path": "skill/自媒體口播/ai-model-talkshow-producer/SKILL.md"
-        },
-        {
-          "line": 24,
-          "quote": "- 生成最終影片節點提示詞和資產引用策略時，必須使用 `references/video-reference-policy.md`。",
-          "source_path": "skill/自媒體口播/ai-model-talkshow-producer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -1266,8 +1257,8 @@
           "source_path": "skill/動畫動漫/amano-90s-ethereal-stylizer/SKILL.md"
         },
         {
-          "line": 22,
-          "quote": "4. **生成提示詞/分鏡**：依據視覺語法生成中英雙語 Prompt，並針對影片需求產出 8 列分鏡腳本。",
+          "line": 26,
+          "quote": "- **Prompt 產出**：包含風格總綱句的中英雙語成片 Prompt，強制加入反向詞庫以壓制寫實羽毛和甜美網紅臉。",
           "source_path": "skill/動畫動漫/amano-90s-ethereal-stylizer/SKILL.md"
         }
       ],
@@ -1373,6 +1364,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 494 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -1384,15 +1376,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "階段 A：3–6 個喜劇方案，每個含模式、一句話反轉概念、主要人物、最荒唐的視覺化動作、結尾包袱、喜劇強度 1–5 級。階段 B：30 秒完整短劇，含故事一句話概括、時間軸與逐鏡頭動作、全角色原聲臺詞、音效與剪輯節奏、結尾反轉、商品陳列與店鋪空間設定，以及第一人稱 POV 版和第三人稱電影版的完整鏡頭安排。階段 C：兩套可獨立複製的影片提示詞成品，逐鏡寫出時間區間、景別運鏡、人物位置、畫面動作鏈、",
-          "source_path": "skill/電商帶貨/ancient-absurd-drama-marketer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -1425,6 +1412,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 329 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -1436,15 +1424,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "一份可直接生成古代監控風格影片的劇本、錨點清單與分鏡提示詞，併合成帶清晰時間碼與機位ID字幕的成片。",
-          "source_path": "skill/劇本喜劇/ancient-cctv-creative-video/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -1477,6 +1460,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 6 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -1488,20 +1472,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 42,
-          "quote": "- Costume changes encoded in storyboard prompts, but face reference remains constant",
-          "source_path": "skill/短劇漫劇/ancient-time-travel-film-creator/SKILL.md"
-        },
-        {
-          "line": 65,
-          "quote": "- Each frame links to: character references + scene anchors + shot-specific prompt",
-          "source_path": "skill/短劇漫劇/ancient-time-travel-film-creator/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -1656,11 +1630,6 @@
         {
           "line": 218,
           "quote": "   確認後輸出一份「鎖定選擇清單」，後續圖片與影片 prompt 嚴格按清單執行。若使用者選擇有人模式但漏填形象細節，先按同一輪裡的「你幫我定」自動補全為自然上鏡、日常休閒、不浮誇的模特設定，不要二次打斷追問。",
-          "source_path": "skill/廣告TVC/apple-style/SKILL.md"
-        },
-        {
-          "line": 325,
-          "quote": "- 一條 prompt 用一種主語言整條交付（示例用中文，Seedance/即夢 原生友好），需要時附英文映象；包在可複製程式碼塊。**每條 = 一個 15s 片段，不做單鏡頭逐個生成。**",
           "source_path": "skill/廣告TVC/apple-style/SKILL.md"
         }
       ],
@@ -1911,7 +1880,7 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 104,
@@ -2043,11 +2012,6 @@
           "line": 43,
           "quote": "6. 寫時間戳提示詞時讀取 `references/timeline-patterns.md`。",
           "source_path": "skill/電商帶貨/beauty-blogger-reviewer/SKILL.md"
-        },
-        {
-          "line": 265,
-          "quote": "8. 按照下方“自檢”逐項檢查生成的提示詞，修復全部問題後再交付。",
-          "source_path": "skill/電商帶貨/beauty-blogger-reviewer/SKILL.md"
         }
       ],
       "needs_review_fields": [
@@ -2109,6 +2073,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 7477 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -2121,21 +2086,11 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 10,
-          "quote": "`流程：服裝解析+模特設定→服裝白底圖(打底+目標)/預設近景人物三檢視(如無使用者模特)→場景圖→動作指令碼→影片Prompt（無聲）→BGM合成`",
-          "source_path": "skill/電商帶貨/blogger-outfit-video/SKILL.md"
-        },
-        {
-          "line": 76,
-          "quote": "`③（僅Case B，選擇\"AI自動匹配模特\"時需要）近景人物三檢視：白底、正/側/背三視角胸像（不做全身，生成Prompt內用\"胸像\"作為精準景別描述），呈現STEP1預設真實模特庫設定的五官/髮型/膚質。`",
-          "source_path": "skill/電商帶貨/blogger-outfit-video/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -2160,7 +2115,7 @@
       "skill_id": "blogger-outfit-video",
       "source_hash": "sha256:32d29910c8a299c33ccee31983f856845dc1c9c307dcf074552d137206106f9a",
       "source_path": "skill/電商帶貨/blogger-outfit-video/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "boarding-pass-travel-transition": {
       "category": "自媒體口播",
@@ -2346,8 +2301,13 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 28,
-          "quote": "- **結構化表達**：嚴格遵循專案基礎、創意概念、畫面構思、文案層級、色彩規範、版式佈局、系列延展、落地備註及 Prompt 模組輸出。",
+          "line": 10,
+          "quote": "本技能旨在為品牌活動、新品發表、節日行銷等場景提供系統性的主視覺（Key Visual, KV）海報策劃方案。透過結構化的創意推導，幫助使用者明確視覺風格、文案層級和畫面佈局，並提供可直接用於 AI 繪畫的視覺參考提示詞（Prompt）。",
+          "source_path": "skill/廣告TVC/brand-kv-poster/SKILL.md"
+        },
+        {
+          "line": 24,
+          "quote": "5. **Prompt 生成**：根據策劃內容，生成適配不同尺寸的文生圖提示詞，供視覺參考使用。",
           "source_path": "skill/廣告TVC/brand-kv-poster/SKILL.md"
         }
       ],
@@ -2510,7 +2470,7 @@
           "source_path": "skill/通用技能/canghe-seedance-video/SKILL.md"
         }
       },
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 30,
@@ -2667,7 +2627,7 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 16,
@@ -3377,6 +3337,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 7 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -3388,20 +3349,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"Create platform real-person photographic character turnaround/reference sheets from a supplied image or character description. Use when the user asks for a character sheet, turnaround, model sheet, expression/angle reference, or 人設圖, especially the left-three-right-four composition wit",
-          "source_path": "skill/動畫動漫/character-turnaround-generator/SKILL.md"
-        },
-        {
-          "line": 14,
-          "quote": "1. Accept the user's reference image(s), description, or both. Do not require a separate prompt-writing step.",
-          "source_path": "skill/動畫動漫/character-turnaround-generator/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -3482,6 +3433,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 298 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -3493,20 +3445,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"一句題材，直出劇本、分鏡、美術資產與逐鏡提示詞，拿到手就能開拍\"",
-          "source_path": "skill/專業影視/cinema-character-storyboarder/SKILL.md"
-        },
-        {
-          "line": 16,
-          "quote": "一句題材，直出劇本、分鏡、美術資產與逐鏡提示詞，拿到手就能開",
-          "source_path": "skill/專業影視/cinema-character-storyboarder/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -3563,11 +3505,6 @@
           "line": 60,
           "quote": "- 標註文字**逐格寫進 prompt**，與畫面描述同格並列，保證圖文一一對應。",
           "source_path": "skill/分鏡前期/cinema-storyboard-grid-creator/SKILL.md"
-        },
-        {
-          "line": 87,
-          "quote": "當檢測到【文字劇情（影像可選）】時，按以下邏輯構建提示詞並生成影像（**無需輸出文字規劃**）：",
-          "source_path": "skill/分鏡前期/cinema-storyboard-grid-creator/SKILL.md"
         }
       ],
       "needs_review_fields": [
@@ -3604,6 +3541,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 494 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -3615,15 +3553,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "一份結構化視覺錨點文件：專案風格總綱 + 角色/場景/道具三張錨點表，每項包含核心特徵、服裝道具細節、多視角提示語和可直接複製貼上的完整prompt；如當前環境接入了可用的生圖工具，還會直接跑出對應的定妝圖，供後續所有分鏡生成複用同一套人設與場景基準。",
-          "source_path": "skill/短劇漫劇/cinematic-anchor-visualizer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -3784,8 +3717,8 @@
           "source_path": "skill/專業影視/cinematic-film-director/SKILL.md"
         },
         {
-          "line": 33,
-          "quote": "### 🚦 階段二：資產提示詞輸出（執行生成）",
+          "line": 36,
+          "quote": "2. **定義「 @全域性風格資產 」**：正式提煉並輸出全片的視覺美學與色彩基調提示詞（包含色彩、光影、年代、膠片顆粒感等）。",
           "source_path": "skill/專業影視/cinematic-film-director/SKILL.md"
         }
       ],
@@ -3823,6 +3756,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 15631 字、有 3 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -3841,21 +3775,11 @@
           "source_path": "skill/視覺風格/cinematic-image-transformer/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 22,
-          "quote": "### Framework 2: Style-Driven Prompt Architecture",
-          "source_path": "skill/視覺風格/cinematic-image-transformer/SKILL.md"
-        },
-        {
-          "line": 43,
-          "quote": "Different AI models have fundamentally different prompt processing capabilities. This framework ensures prompt structure matches model architecture:",
-          "source_path": "skill/視覺風格/cinematic-image-transformer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -3880,7 +3804,7 @@
       "skill_id": "cinematic-image-transformer",
       "source_hash": "sha256:2d1d46ab54b26308dec9ce27ebac12e9b3da0890792b0b2f014284c1f605a98f",
       "source_path": "skill/視覺風格/cinematic-image-transformer/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "cinematic-motion-realism": {
       "category": "分鏡前期",
@@ -3940,6 +3864,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 4388 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
@@ -3953,21 +3878,11 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"Design, rewrite, diagnose, and quality-check camera-language prompts for AI films and videos. Use when a user needs shot angles, camera height, lens and perspective, framing, camera movement, blocking-to-camera timing, shot transitions, or a coherent shot list; do not activate for gene",
-          "source_path": "skill/分鏡前期/cinematic-shot-designer/SKILL.md"
-        },
-        {
-          "line": 15,
-          "quote": "- **Prompt diagnosis or rewrite:** preserve the user's story, characters, reference bindings, dialogue, duration, aspect ratio, and chosen model. Identify camera conflicts before rewriting.",
-          "source_path": "skill/分鏡前期/cinematic-shot-designer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -4002,7 +3917,7 @@
       "skill_id": "cinematic-shot-designer",
       "source_hash": "sha256:5c7f0eea422d3a98ea2be0ba12e48ee04f971c1086ef4c582602bab482a96b27",
       "source_path": "skill/分鏡前期/cinematic-shot-designer/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "cinematic-shot-planner": {
       "category": "廣告TVC",
@@ -4010,6 +3925,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 347 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_negative_trigger"
       ],
       "input_types_evidence": [],
@@ -4020,15 +3936,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "電影級Camera Plan、專業運鏡方案、Camera Path、九宮格Camera Storyboard、AI影片生成Prompt及15秒連續影片，可擴展為30秒、60秒等多段連續影片。",
-          "source_path": "skill/廣告TVC/cinematic-shot-planner/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers"
       ],
       "negative_triggers": [],
@@ -4238,6 +4149,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 29 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_negative_trigger"
       ],
       "input_types_evidence": [],
@@ -4254,20 +4166,10 @@
           "source_path": "skill/分鏡前期/cinematic-storyboard-upgrader/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 456,
-          "quote": "- 生圖提示詞",
-          "source_path": "skill/分鏡前期/cinematic-storyboard-upgrader/SKILL.md"
-        },
-        {
-          "line": 457,
-          "quote": "- 圖生影片提示詞",
-          "source_path": "skill/分鏡前期/cinematic-storyboard-upgrader/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers"
       ],
       "negative_triggers": [],
@@ -4389,13 +4291,13 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 22,
-          "quote": "不要只停留在主 Skill；凡是進入具體創作、資產、提示詞或交付，都必須讀取“主路由表”列出的精確子 Agent 檔案。`subskills/` 裡的檔案是規則參考，不是子 Agent 入口；除非子 Agent 點名某個精確檔案，不要直接把 guide 檔案當入口。",
+          "line": 73,
+          "quote": "這個子 Skill 負責讓使用者選擇 Seedance2.0 系列具體模型和解析度，並按固定格式寫完整提示詞。",
           "source_path": "skill/旅拍生活/cinematic-travel-vlog-maker/SKILL.md"
         },
         {
-          "line": 73,
-          "quote": "這個子 Skill 負責讓使用者選擇 Seedance2.0 系列具體模型和解析度，並按固定格式寫完整提示詞。",
+          "line": 177,
+          "quote": "- 需要旁白時，必須先給出詳細音色設計提示詞，等待使用者確認或調整後再生成。",
           "source_path": "skill/旅拍生活/cinematic-travel-vlog-maker/SKILL.md"
         }
       ],
@@ -4458,7 +4360,7 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 738,
@@ -4637,6 +4539,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 11 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -4648,20 +4551,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 104,
-          "quote": "> - 是否需要調整某個分鏡的提示詞重新生成？\"",
-          "source_path": "skill/電影美學/cinematic-xianxia-cg-creator/SKILL.md"
-        },
-        {
-          "line": 112,
-          "quote": "3. 附完整提示詞、分鏡圖集、生成引數記錄",
-          "source_path": "skill/電影美學/cinematic-xianxia-cg-creator/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -4694,6 +4587,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 740 字、二級段落 0 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -4705,15 +4599,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 31,
-          "quote": "- **一致性鎖死**：角色登場後的所有分鏡必須在 Prompt 首句複述定妝圖特徵。",
-          "source_path": "skill/短劇漫劇/clay-style-ensemble-manga-video/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -4972,13 +4861,13 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 43,
-          "quote": "- 使用者只要一條提示詞時，不輸出完整資產庫和完整分鏡。",
+          "line": 56,
+          "quote": "- **E 只要提示詞**：內部完成判斷，只輸出所需提示詞和必要反向詞。",
           "source_path": "skill/視覺風格/cthulhu-horror-titan-director/SKILL.md"
         },
         {
-          "line": 56,
-          "quote": "- **E 只要提示詞**：內部完成判斷，只輸出所需提示詞和必要反向詞。",
+          "line": 117,
+          "quote": "適用於一個完整概念。輸出需求理解、推薦創意、所需資產、圖片或影片提示詞、關鍵稽核項。",
           "source_path": "skill/視覺風格/cthulhu-horror-titan-director/SKILL.md"
         }
       ],
@@ -5186,11 +5075,6 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 3,
-          "quote": "description: \"Design reproducible cinematography plans from story intention using motivated light, restrained camera movement, controlled exposure, and spatial continuity. Use for scene breakdowns, shot design, lighting plans, AI image or video prompts, and reviews that need naturalistic narrative p",
-          "source_path": "skill/分鏡前期/deakins-lighting-narrative/SKILL.md"
-        },
-        {
           "line": 64,
           "quote": "### 5. 轉譯為生成提示詞",
           "source_path": "skill/分鏡前期/deakins-lighting-narrative/SKILL.md"
@@ -5311,11 +5195,6 @@
         {
           "line": 37,
           "quote": "- 影片Prompt生成",
-          "source_path": "skill/廣告TVC/director-storyboard-planner/SKILL.md"
-        },
-        {
-          "line": 504,
-          "quote": "這裡不是生成Prompt。",
           "source_path": "skill/廣告TVC/director-storyboard-planner/SKILL.md"
         }
       ],
@@ -5673,11 +5552,6 @@
         {
           "line": 41,
           "quote": "5. 輸出每個角色的完整AI繪圖提示詞。",
-          "source_path": "skill/廣告TVC/drama-character-visual-generator/SKILL.md"
-        },
-        {
-          "line": 130,
-          "quote": "如果劇本中有多個角色，必須拆分成多個獨立角色提示詞，每個角色單獨輸出。",
           "source_path": "skill/廣告TVC/drama-character-visual-generator/SKILL.md"
         }
       ],
@@ -6197,6 +6071,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 6 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
         "side_effects_unknown"
@@ -6209,20 +6084,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: Convert scene blocking, character positions, movement paths, and camera placement into a concise Midjourney prompt for 16:9 3D color-coded white-model previs diagrams with grid, labels, arrows, and camera markers. Use for director blocking, staging, shot-planning, character movement, ca",
-          "source_path": "skill/分鏡前期/f-3d-blocking-previs/SKILL.md"
-        },
-        {
-          "line": 12,
-          "quote": "Use this skill when the user needs a **3D blocking / staging / previs reference prompt**: who stands where, where they face, how they move, and where the camera is. The output is not a finished illustration prompt; it is a clear technical diagram prompt for a 16:9 color-coded white-model scene.",
-          "source_path": "skill/分鏡前期/f-3d-blocking-previs/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -6735,6 +6600,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 459 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -6746,20 +6612,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 10,
-          "quote": "使用者要創作並製作爆款女頻短劇成片（重生復仇、豪門千金、古裝虐戀、先婚後愛、萌寶甜寵、穿書女配、仙俠虐戀等），需要從劇本或靈感出發完成編劇框架、生圖資產、量化鏡頭逐鏡表提示詞、運鏡判定、站位錨方案與 Seedance 2.5 實拍工序時使用。",
-          "source_path": "skill/專業影視/female-drama-filming-workflow/SKILL.md"
-        },
-        {
-          "line": 14,
-          "quote": "劇作導演工作臺本：題材定位、爆款元素速查、人物小傳、分集大綱、單集劇本、AI 生圖資產提示詞（人物／場景／道具三風格全套，含六區佈局與逐字英文模板）、導演闡述（含運鏡判定與站位錨方案）、四段式影片段落提示詞、規範性自檢表；外加站位錨搭建方案與生成工序清單。",
-          "source_path": "skill/專業影視/female-drama-filming-workflow/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -6802,7 +6658,7 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 64,
@@ -6908,6 +6764,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 2637 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -6926,16 +6783,11 @@
           "source_path": "skill/短劇漫劇/first-scene-starter/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 24,
-          "quote": "| 逐鏡影片文字提示 | `skills/short-drama-video-prompts/SKILL.md` |",
-          "source_path": "skill/短劇漫劇/first-scene-starter/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -6977,7 +6829,7 @@
       "skill_id": "first-scene-starter",
       "source_hash": "sha256:d937bf2e69a18ddbc11ea0a6702b301877f996a4a2a8131d9d59cf5f2b0468b3",
       "source_path": "skill/短劇漫劇/first-scene-starter/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "football-classic-moments": {
       "category": "分鏡前期",
@@ -7215,6 +7067,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 9 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -7226,20 +7079,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 75,
-          "quote": "Split a Generation Clip whenever it asks for multiple camera angles, multiple complex actions, a major VFX change plus action, or a hidden cut that the platform cannot reliably perform. Do not treat a long prompt as a substitute for editorial structure.",
-          "source_path": "skill/動畫動漫/game-trailer-director/SKILL.md"
-        },
-        {
-          "line": 102,
-          "quote": "- **“只要劇情”**: Output scenes in prose, with no shot table or prompt language.",
-          "source_path": "skill/動畫動漫/game-trailer-director/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -7272,6 +7115,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 16581 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -7284,16 +7128,11 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 114,
-          "quote": "方案二（使用者定製角色）：使用者上傳個人照片（僅作創意參考）。多模態分析只提取性別與大概形象/氣質（如：性別、大致年齡範圍、面部大致輪廓或核心神態眼神），不描述或提取髮型、妝容、服裝穿著、配飾等具體細節——生圖階段由 ImageToImage 視覺參考路徑（reference_nodes 圖生圖）自適應提煉這些細節，無需在提示詞中生硬規定。輸出極簡英文特徵詞，例如：A Hispanic male in his 20s, with sharp facial features and determined eyes。強調將使用者現實基礎形象抽象為\"該風格 3D 遊戲角色、第三人稱遊戲實機、UE 渲",
-          "source_path": "skill/遊戲運動/gameplay-pv-builder/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -7324,7 +7163,7 @@
       "skill_id": "gameplay-pv-builder",
       "source_hash": "sha256:e334682b25ba58b30699e39a487997e4d67fdd91ef7b602915648f33aa6ec322",
       "source_path": "skill/遊戲運動/gameplay-pv-builder/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "gatsby-artdeco-style": {
       "category": "視覺風格",
@@ -7360,11 +7199,6 @@
         {
           "line": 24,
           "quote": "有上傳素材時逐項分析：① **色彩對齊**：提取主色調，判斷是否接近金色懷舊色盤，輸出與目標色盤偏差供提示詞校正。② **光影風格識別**：Golden Hour 逆光/體積光丁達爾/Anamorphic 水平光斑/淺景深是否具備，缺失則列入補足清單。③ **鏡頭語言識別**：畫幅/景別/運鏡型別作分鏡基線。④ **人物/場景元素提取**：服裝髮型妝容、建築陳設年代感、標誌性道具 → 結構化描述直接用於 key_element。⑤ **時代感核查**：排除破壞 1920s–1950s 的現代元素（手機/LED/現代建築/當代車型），存在則排除或推至虛化背景。⑥ **Americana 公路元素",
-          "source_path": "skill/視覺風格/gatsby-artdeco-style/SKILL.md"
-        },
-        {
-          "line": 90,
-          "quote": "- **語言**：中文互動時提示詞正文中文書寫；臺詞/旁白按 Spec 輸出語言保留原文。",
           "source_path": "skill/視覺風格/gatsby-artdeco-style/SKILL.md"
         }
       ],
@@ -7931,6 +7765,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 11053 字、有 3 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -7943,21 +7778,11 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 22,
-          "quote": "Critical rule: All shot generation prompts MUST reference the corresponding anchor(s) via node_key placeholders (e.g., `{{i-xxxxxx}}`) to trigger visual inheritance.",
-          "source_path": "skill/廣告TVC/high-impact-car-tvc/SKILL.md"
-        },
-        {
-          "line": 80,
-          "quote": "1. **A1 Three-View Reference**: Prompt structure = `[product name] + [key visual attributes from user input] + three-view layout (front, side, 45-degree angle) + high-resolution product photography style + [brand-specific details if known]`. Generate single image, present to user, await Gate 2 appro",
-          "source_path": "skill/廣告TVC/high-impact-car-tvc/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -7988,7 +7813,7 @@
       "skill_id": "high-impact-car-tvc",
       "source_hash": "sha256:7c96141fdc06e538f13679f1a2b877078b13e413da462f3be7e156bc7b1543b4",
       "source_path": "skill/廣告TVC/high-impact-car-tvc/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "high-md-flow": {
       "category": "廣告TVC",
@@ -8694,8 +8519,8 @@
           "source_path": "skill/通用技能/image-prompt-reverse/SKILL.md"
         },
         {
-          "line": 34,
-          "quote": "- 全部提示詞、檔案正文和交付說明使用中文；圖片中必須逐字保留的英文、品牌名或專有文字可原樣轉錄。",
+          "line": 35,
+          "quote": "- 本 Skill 只輸出中文文字提示詞，不生成圖片、影象 URL、Base64 或圖片 Markdown。若使用者要求生圖，明確說明：“此 Skill 僅輸出中文文字提示詞，不生成圖片。如需生成圖片，請將提示詞複製到 AI 繪圖工具中使用。”",
           "source_path": "skill/通用技能/image-prompt-reverse/SKILL.md"
         }
       ],
@@ -8816,8 +8641,8 @@
           "source_path": "skill/通用技能/industrial-furniture-designer/SKILL.md"
         },
         {
-          "line": 33,
-          "quote": "所有生成的圖像提示詞必須強制導向工業級產品攝影輸出，拒絕一切劣質3D渲染感或模糊結構。",
+          "line": 114,
+          "quote": "   - 如果使用者選擇【功能一】（文生圖），直接輸出一段中文超寫實提示詞。",
           "source_path": "skill/通用技能/industrial-furniture-designer/SKILL.md"
         }
       ],
@@ -8933,7 +8758,7 @@
           "source_path": "skill/動畫動漫/ink-wash-wuxia-animator/SKILL.md"
         }
       },
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 12,
@@ -9597,6 +9422,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 9 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
         "side_effects_unknown"
@@ -9615,20 +9441,16 @@
           "source_path": "skill/視覺風格/lighting-time-weather-skill-v1-00/SKILL.md"
         }
       },
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 62,
-          "quote": "6. **執行拒收門。** 保真失敗時，回退到更輕的變化或原圖；不要用更多提示詞掩蓋失敗。",
-          "source_path": "skill/視覺風格/lighting-time-weather-skill-v1-00/SKILL.md"
-        },
-        {
-          "line": 68,
-          "quote": "- 成片選擇、景深、材質保護、提示詞組織、驗收：讀 [finish-and-qa.md](references/finish-and-qa.md)。",
+          "line": 95,
+          "quote": "- 底圖已滿足目標狀態時，選擇不生成或極輕的成片調整；不要為了顯示變化而強行生成。",
           "source_path": "skill/視覺風格/lighting-time-weather-skill-v1-00/SKILL.md"
         }
       ],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -9678,6 +9500,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 9 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -9700,20 +9523,16 @@
           "source_path": "skill/專業影視/lighting-weather-conditions/SKILL.md"
         }
       },
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 63,
-          "quote": "6. **執行拒收門。** 保真失敗時，回退到更輕的變化或原圖；不要用更多提示詞掩蓋失敗。",
-          "source_path": "skill/專業影視/lighting-weather-conditions/SKILL.md"
-        },
-        {
-          "line": 95,
-          "quote": "- 若某效果必須依靠新增紋理才可見，降低或取消該效果。不要靠延長負面提示詞“修復”失敗圖。",
+          "line": 96,
+          "quote": "- 底圖已滿足目標狀態時，選擇不生成或極輕的成片調整；不要為了顯示變化而強行生成。",
           "source_path": "skill/專業影視/lighting-weather-conditions/SKILL.md"
         }
       ],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -9914,7 +9733,7 @@
           "source_path": "skill/動畫動漫/mahou-shoujo-90s/SKILL.md"
         }
       },
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 11,
@@ -10063,7 +9882,7 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 14,
@@ -10289,11 +10108,6 @@
           "line": 3,
           "quote": "description: \"一套疊加在任意人物生成任務上的表演寫作框架，以七條原則（肌肉動作取代情緒形容詞、單側化與未完成、量化生理指標、剋制與中斷、層級遞進加時間軸、臺詞作為觸發器、全域性防 AI 味約束）約束圖片／影片提示詞中的微表情寫作。使用於生成含人物的提示詞且希望表演像真人，或需把劇情與臺詞落成有時間刻度的分鏡時；本身不產出內容。\"",
           "source_path": "skill/劇本喜劇/micro-expression-performance-framer/SKILL.md"
-        },
-        {
-          "line": 8,
-          "quote": "一套約束 Agent 如何在任何含人物的圖片/影片提示詞中書寫表演的底層框架。它不產出內容本身，而是疊加在任意人物生成任務之上的寫作準則：換任何人物、任何鏡頭、任何故事、任何臺詞數量（零句到多句）都直接套用。",
-          "source_path": "skill/劇本喜劇/micro-expression-performance-framer/SKILL.md"
         }
       ],
       "needs_review_fields": [
@@ -10495,6 +10309,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 384 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_negative_trigger"
       ],
       "input_types_evidence": [],
@@ -10505,15 +10320,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "一張空間與風格一致的場景多視角資料卡，附簡明場景分析、方向基準、生成設定和完整提示詞。標明未知背面等合理補全項，生成後檢查視角關係、主光、道具及實際尺寸；支援少量功能標註或純畫面模式，不自動生成影片。",
-          "source_path": "skill/廣告TVC/multi-angle-scene-reference/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers"
       ],
       "negative_triggers": [],
@@ -11296,6 +11106,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 299 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -11307,20 +11118,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"劇本/小說轉 AI 影片導演提示詞\"",
-          "source_path": "skill/劇本喜劇/novel-to-video-converter/SKILL.md"
-        },
-        {
-          "line": 10,
-          "quote": "當使用者需要把劇本、小說或故事梗概轉成可拍攝的 AI 影片導演提示詞（分鏡、運鏡、表演、臺詞、聲音）時使用。",
-          "source_path": "skill/劇本喜劇/novel-to-video-converter/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -11684,6 +11485,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 425 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -11695,15 +11497,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "每張圖一條10秒以上多分鏡動態影片，中式仙俠IMAX風：乾淨明亮、飄逸大氣、衣物自然飄動、全元素真實攝影材質、影視級特效、無文字標題、無繪畫效果。附成圖、提示詞、風格精煉詞與分鏡說明。一張圖只生成一條10s的影片，不管有多少分鏡。",
-          "source_path": "skill/專業影視/oriental-fantasy-movie-cloner/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -11788,6 +11585,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 244 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -11799,15 +11597,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "創意方案、連續分鏡與影像/影片提示詞，支援後續生成與修改。",
-          "source_path": "skill/專業影視/oriental-pastoral-cinematographer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -12155,7 +11948,9 @@
       "execution_type": "workflow",
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 6 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
-      "gap_flags": [],
+      "gap_flags": [
+        "media_unknown"
+      ],
       "input_types_evidence": [],
       "io_capability": {
         "external_api": "absent",
@@ -12164,16 +11959,16 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 84,
-          "quote": "3. **生成影像**：呼叫影像生成模型，將上述策略轉化為高質量提示詞，生成 2~4 張影像。",
+          "line": 92,
+          "quote": "- **不生成卡通、插畫、二次元、動漫風格**，即使使用者描述中帶有相關詞彙，也要提示使用者這個 Skill 不適用，並建議換用其他工具。",
           "source_path": "skill/動畫動漫/photorealistic-portrait-generator/SKILL.md"
         }
       ],
       "needs_review_fields": [
-        "human_review"
+        "media_capability"
       ],
       "negative_triggers": [
         {
@@ -12241,13 +12036,8 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 3,
-          "quote": "description: Use when the user wants to create a custom photorealistic human portrait prompt from age, gender, facial traits, temperament, clothing, pose, or photographic style without relying on a reference image.",
-          "source_path": "skill/分鏡前期/photorealistic-portrait-prompt/SKILL.md"
-        },
-        {
-          "line": 5,
-          "quote": "  legacy_name: \"photorealistic-portrait-prompts\"",
+          "line": 2,
+          "quote": "name: photorealistic-portrait-prompt",
           "source_path": "skill/分鏡前期/photorealistic-portrait-prompt/SKILL.md"
         }
       ],
@@ -12284,6 +12074,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 7 個二級段落（≥6 視為多階段產物）與 11 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -12295,20 +12086,16 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 87,
-          "quote": "提示詞中必須包含面部特徵詳細描述：",
-          "source_path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.md"
-        },
-        {
-          "line": 93,
-          "quote": "影片提示詞中面部鎖定規範：「角色面部特徵嚴格鎖定，參考 {{角色正面節點}} 和 {{角色側面節點}} 的面部造型，不得隨鏡頭角度改變面部特徵」",
+          "line": 191,
+          "quote": "影片生成階段只生成音效和對話，不生成背景音樂。",
           "source_path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.md"
         }
       ],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -12352,6 +12139,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 9688 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -12370,16 +12158,11 @@
           "source_path": "skill/廣告TVC/pocari-commercial-director-0/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 265,
-          "quote": "目標：以確認後的分鏡圖為基礎，生成純英文攝影級影片提示詞 + 運動強度量化。連續輸出，無需使用者確認。",
-          "source_path": "skill/廣告TVC/pocari-commercial-director-0/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -12404,7 +12187,7 @@
       "skill_id": "pocari-commercial-director-0",
       "source_hash": "sha256:d847bc025a7bb005168e167a8471e631ca8c56851423ee473829148bdc6b6720",
       "source_path": "skill/廣告TVC/pocari-commercial-director-0/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "pop-music-video": {
       "category": "MV音樂",
@@ -12551,13 +12334,8 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 26,
-          "quote": "設計帶硬體與文字整合的產品廣告時，必須主動引導 prompt 規避以下常見 AI 瑕疵：",
-          "source_path": "skill/廣告TVC/premium-marketing-poster/SKILL.md"
-        },
-        {
-          "line": 60,
-          "quote": "把 prompt 邏輯上拆成以下獨立分段，幫助模型正確構建佈局與美學要求：",
+          "line": 24,
+          "quote": "## 技術與寫實清單（場景專屬工藝·內聯，主動在 prompt 裡規避 AI 常見瑕疵）",
           "source_path": "skill/廣告TVC/premium-marketing-poster/SKILL.md"
         }
       ],
@@ -12610,8 +12388,8 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 3,
-          "quote": "description: \"充當精品短劇導演，將粗糙的劇本、劇情 brief 或母分鏡轉化為可直接餵給 AI 影片模型的 .md 分鏡檔案，涵蓋時長核算、空間座標、鏡頭調度、打鬥設計與光影系統；每鏡提示詞只寫物理事實，並對照 57 條鐵律自檢，輸出 16:9、4K、24fps 規格。\"",
+          "line": 21,
+          "quote": "4. **提示詞生成**：為每鏡生成包含“起幅狀態+主體動作+景別機位+光影材質”的純中文提示詞。",
           "source_path": "skill/電商帶貨/premium-short-drama-director/SKILL.md"
         }
       ],
@@ -12824,6 +12602,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 8 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_negative_trigger"
       ],
       "input_types_evidence": [],
@@ -12834,20 +12613,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 129,
-          "quote": "- 防崩壞：避免穿模/手指畸形/關節扭曲的提示詞策略",
-          "source_path": "skill/分鏡前期/professional-storyboard-script-builder/SKILL.md"
-        },
-        {
-          "line": 137,
-          "quote": "- 禁穿模崩壞（AI生成提示詞需防崩壞設計）",
-          "source_path": "skill/分鏡前期/professional-storyboard-script-builder/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers"
       ],
       "negative_triggers": [],
@@ -12885,6 +12654,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 14925 字、有 7 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -12897,21 +12667,11 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 22,
-          "quote": "**Style Lock Enforcement**: Create a master style reference document. Every segment generation prompt must explicitly reference this document. Any deviation triggers regeneration.",
-          "source_path": "skill/廣告TVC/projector-c4d-ecommerce-video/SKILL.md"
-        },
-        {
-          "line": 115,
-          "quote": "- Each segment prompt must:",
-          "source_path": "skill/廣告TVC/projector-c4d-ecommerce-video/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -12936,7 +12696,7 @@
       "skill_id": "projector-c4d-ecommerce-video",
       "source_hash": "sha256:b73e38769e3ec3c202b88b08625beb1852229996da96950620356ea28108db16",
       "source_path": "skill/廣告TVC/projector-c4d-ecommerce-video/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "promo-video-0": {
       "category": "視覺風格",
@@ -12944,6 +12704,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 1785 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
         "side_effects_unknown"
@@ -12956,15 +12717,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 12,
-          "quote": "不同於 base-skill 的「純傳話」定位，本 skill **允許在選風格這一步做本地創意工作**（使用者明確要求）。但一旦風格選定，後續每一步的 prompt 依然按 base-skill 的規矩組裝：只帶使用者目標 + 選中風格 + OSS URL / 上一步產物，不堆質量詞、不自拆分鏡（分鏡由 平台後端出）。",
-          "source_path": "skill/視覺風格/promo-video-0/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -13080,7 +12836,7 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "partial",
+      "media_capability": "yes",
       "media_evidence": [
         {
           "line": 20,
@@ -13276,6 +13032,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 5276 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
@@ -13289,21 +13046,11 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 16,
-          "quote": "Read [style-spec.md](references/style-spec.md) before authoring the prompt. Read [evaluation-rubric.md](references/evaluation-rubric.md) before judging any output.",
-          "source_path": "skill/視覺風格/rn-niulai-style-image/SKILL.md"
-        },
-        {
-          "line": 69,
-          "quote": "- final prompt or prompt template;",
-          "source_path": "skill/視覺風格/rn-niulai-style-image/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -13339,7 +13086,7 @@
       "skill_id": "rn-niulai-style-image",
       "source_hash": "sha256:47785c3f5e614a882acfa05d7f2876f4fd88b83389cc26f6df2da24245129518",
       "source_path": "skill/視覺風格/rn-niulai-style-image/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "scene-grid-layout": {
       "category": "短劇漫劇",
@@ -13464,11 +13211,6 @@
           "line": 3,
           "quote": "description: \"解析短劇劇本，為劇本中所有對話角色與無臺詞群演（含僅出场無對話的路人、傭人、背景群演、無名龍套）逐一產出獨立的全身立繪提示詞（正向＋專屬負面），可批次複製；統一固定全身正面、190cm 九頭身、純灰背景、無表情、左側全身三視圖加右側面部特寫的構圖，並禁止明星臉與真實人物復刻。\"",
           "source_path": "skill/短劇漫劇/script-character-portrait-builder/SKILL.md"
-        },
-        {
-          "line": 15,
-          "quote": "7. 提示詞結構標準化，多角色分開獨立輸出，格式清晰可批次複製；",
-          "source_path": "skill/短劇漫劇/script-character-portrait-builder/SKILL.md"
         }
       ],
       "needs_review_fields": [
@@ -13504,6 +13246,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 847 字、有 0 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -13516,21 +13259,17 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 3,
-          "quote": "description: \"為影視專案前期開發的劇本進行逐場解析、導演診斷、授權修訂與版本鎖定，排查敘事矛盾並確保連續性；適用短片、電影、劇集及廣告敘事片，支援 DOCX／PDF／FDX／Markdown／TXT。專注劇本邏輯與文學屬性，不涉及視覺風格、分鏡或影片生成提示詞。\"",
-          "source_path": "skill/廣告TVC/script-diagnosis-polisher/SKILL.md"
-        },
-        {
-          "line": 30,
-          "quote": "- 本 Skill 專注於劇本邏輯與文學屬性，不涉及視覺風格、分鏡或影片生成提示詞。",
+          "line": 24,
+          "quote": "- **全量輸出**：所有分析報告與改稿內容直接在對話方塊輸出，不生成外部檔案，確保內容可追溯。",
           "source_path": "skill/廣告TVC/script-diagnosis-polisher/SKILL.md"
         }
       ],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -13555,7 +13294,7 @@
       "skill_id": "script-diagnosis-polisher",
       "source_hash": "sha256:7b726027695efaa04759428730b9e5ba545836021e9d16db0ce5712d7e892e51",
       "source_path": "skill/廣告TVC/script-diagnosis-polisher/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "script-optimizer": {
       "category": "劇本喜劇",
@@ -13899,6 +13638,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 780 字、二級段落 1 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -13916,20 +13656,10 @@
           "source_path": "skill/分鏡前期/seedance-video-face-swapper/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"把一段源影片與 1~2 張參考圖反推成可直接貼進 Seedance 2.5 的中文提示詞，鎖定參考圖五官完成換人復刻\"",
-          "source_path": "skill/分鏡前期/seedance-video-face-swapper/SKILL.md"
-        },
-        {
-          "line": 8,
-          "quote": "把「**1 段源影片 + 1~2 張參考圖**」變成一條可直接貼上進 Seedance 2.5（或 Seedance 2.0 Fast）的中文提示詞。核心四件事：",
-          "source_path": "skill/分鏡前期/seedance-video-face-swapper/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -14442,7 +14172,9 @@
       "execution_type": "workflow",
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 37 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
-      "gap_flags": [],
+      "gap_flags": [
+        "media_unknown"
+      ],
       "input_types_evidence": [],
       "io_capability": {
         "external_api": "absent",
@@ -14451,16 +14183,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 919,
-          "quote": "# 最終圖片生成提示詞規則",
-          "source_path": "skill/專業影視/senior-character-casting/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
-        "human_review"
+        "media_capability"
       ],
       "negative_triggers": [
         {
@@ -14509,6 +14235,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 7 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -14520,20 +14247,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"把上美影（上海美術電影製片廠）工筆重彩美學——鐵線描墨線、京劇青衣妝感、平塗上色、隨類賦彩——作為固定風格字首附加到影像或影片生成節點的 prompt。適用於古典題材的角色三視圖、場景、道具設定圖、分鏡關鍵幀與動畫影片生成；避免混入寫實光影、賽璐璐高光、日系動漫線條與 3D 渲染質感。\"",
-          "source_path": "skill/動畫動漫/shanghai-animation-heavy-color-style/SKILL.md"
-        },
-        {
-          "line": 59,
-          "quote": "在影像或影片生成節點的 prompt 中，將以下風格描述作為**固定字首**附加：",
-          "source_path": "skill/動畫動漫/shanghai-animation-heavy-color-style/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -15003,6 +14720,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 10 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
         "side_effects_unknown"
@@ -15021,20 +14739,16 @@
           "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
         }
       },
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 23,
-          "quote": "提示詞寫完、job 確認過、adapter 返回成功，都不等於素材可用；本階段只認當前能開啟的檔案位元組。",
-          "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
-        },
-        {
-          "line": 28,
-          "quote": "`劇集/<EP>/分鏡.md` 與 `影片提示詞.md` 是鏡序和職責的來源。剪輯可以**取捨**它們，不能**改寫**",
+          "line": 86,
+          "quote": "- **不生成新素材。** 需要補拍、重出、換參考圖，回 `$short-drama-produce`；需要改提示詞，",
           "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
         }
       ],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -15191,6 +14905,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 3539 字、有 11 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger",
@@ -15215,16 +14930,17 @@
           "source_path": "skill/短劇漫劇/short-drama-knowhow/SKILL.md"
         }
       },
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 47,
-          "quote": "角色、場景、道具與連續性 → 圖片提示詞 → 分鏡與關鍵幀文字 → 影片提示詞 → 審查、修訂和交付說明。",
+          "line": 19,
+          "quote": "分鏡/關鍵幀文字、影片提示詞、審查與修訂記錄；不生成、渲染、下載或檢查影象、音訊或影片。",
           "source_path": "skill/短劇漫劇/short-drama-knowhow/SKILL.md"
         }
       ],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers",
         "side_effects"
@@ -15266,7 +14982,7 @@
       "skill_id": "short-drama-knowhow",
       "source_hash": "sha256:6bfd530be17d3d92caae3121151bd5fbfa51052af1d5a221d729e702a9283d2b",
       "source_path": "skill/短劇漫劇/short-drama-knowhow/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "short-drama-novel-analyze": {
       "category": "短劇漫劇",
@@ -15407,8 +15123,8 @@
           "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md"
         },
         {
-          "line": 43,
-          "quote": "1. 建立一個有邊界的 job：一種 modality、明確數量、完整 prompt/spec、參考檔案、引數、輸出路徑和 adapter profile。",
+          "line": 44,
+          "quote": "2. 執行 `prepare`，把返回的完整預覽展示給創作者，尤其是數量、prompt、source entry、",
           "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md"
         }
       ],
@@ -15799,11 +15515,6 @@
           "line": 3,
           "quote": "description: 編寫或修訂可拍攝的中文短劇、漫劇單集 Markdown 劇本，也負責保留作者原文地規範化現成劇本。使用者提出“寫/改一集短劇”“把大綱寫成劇本”“最佳化場景/對白”“去模板感”“去 AI 味潤色”“續寫下一集”或提供劇本要求進入後續製作時使用；不負責資產、分鏡、媒體提示詞或終審。",
           "source_path": "skill/短劇漫劇/short-drama-write/SKILL.md"
-        },
-        {
-          "line": 85,
-          "quote": "估時前區分計數口徑：`dialogue_characters` 包含標點，影片提示詞中的參考語速按可發聲字數計算。",
-          "source_path": "skill/短劇漫劇/short-drama-write/SKILL.md"
         }
       ],
       "needs_review_fields": [
@@ -15994,6 +15705,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 8 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -16011,20 +15723,16 @@
           "source_path": "skill/通用技能/shot-frame-decomposer/SKILL.md"
         }
       },
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 45,
-          "quote": "- **A 提示詞要求：** 明確寫入“原始劇照用於空間幾何與環境身份參考；重建主體尚未進入時自然成立的場景狀態；不要複製只服務於原圖主體和戲劇情緒的對焦、布光、調色或特效”。",
-          "source_path": "skill/通用技能/shot-frame-decomposer/SKILL.md"
-        },
-        {
-          "line": 65,
-          "quote": "- **提示詞要求：** 明確寫入“空間與構圖以 A 為準、光影與天氣以原始劇照為準、配色嚴格以色彩控制卡為準”；不得只寫“same composition”“cinematic color”或“match the mood”等泛化措辭代替三者的職責。",
+          "line": 12,
+          "quote": "本版本只生成 `A 空間基底幀 + B 氛圍建立幀 + 獨立色彩控制卡`。不生成主體幀、關係幀、狀態變化幀或人物替換幀。",
           "source_path": "skill/通用技能/shot-frame-decomposer/SKILL.md"
         }
       ],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -16567,6 +16275,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 9 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -16584,15 +16293,10 @@
           "source_path": "skill/廣告TVC/storyboard-scene-creator/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 83,
-          "quote": "2. 每段 prompt 寫入：**該鏡的畫面 / 動作 / 景別 / 焦段 / 運鏡 / 光線 / 情緒** + **真實皮膚質感**（自然毛孔、膚色層次、剋制高光，嚴禁塑膠感 / 蠟像感 / 過度磨皮的 AI 假臉）。",
-          "source_path": "skill/廣告TVC/storyboard-scene-creator/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -16636,6 +16340,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 6 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -16647,15 +16352,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 23,
-          "quote": "- 末尾附「可複用資產清單」：本片可直接複用的MJ提示詞 × N、BGM類型 × N、鉤子模板 × 1",
-          "source_path": "skill/短劇漫劇/storyboard-script-generator/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -16863,6 +16563,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 7 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -16874,20 +16575,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 3,
-          "quote": "description: \"產出達利式超現實主義空間藝術風格的內容：從夢境邏輯故事腳本、空間分鏡表、意象資產錨點文件，到中英對照 AI 提示詞與剪輯指導建議的完整文字方案；需使用者先給出核心意象、空間基調、情緒氛圍與參考美學方向。本 Skill 只負責腳本、分鏡與提示詞的內容創作輸出，不執行實際影片生成。\"",
-          "source_path": "skill/專業影視/surrealist-spatial-cinema/SKILL.md"
-        },
-        {
-          "line": 8,
-          "quote": "- **只負責**：超現實主義空間電影美學風格的內容創作——從故事腳本到空間分鏡到提示詞的全流程輸出，聚焦夢境邏輯的空間敘事、非理性視覺語言和電影級美學質感",
-          "source_path": "skill/專業影視/surrealist-spatial-cinema/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -17111,6 +16802,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 470 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -17122,15 +16814,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "包含定妝圖及完整脫口秀文案（帶氣口節奏標註）、分鏡腳本、舞台視覺全案（場景 + 佈光 + 道具）、兩套可直接複製的生成影片提示詞（標準版 + 商單極致版）、分層沉浸式音效方案、字幕規範、3 個爆款標題、10 個話題標籤及發布最佳化建議，拿到即可直接落地生成。",
-          "source_path": "skill/廣告TVC/talkshow-stage-video-producer/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -17860,6 +17547,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 463 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_negative_trigger"
       ],
       "input_types_evidence": [],
@@ -17870,15 +17558,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "預設輸出完整導演方案：導演方案＋素材對應表＋連續性與禁止項＋一段複製即用的 Seedance 2.5 最終提示詞。也可指定只要提示詞、只要可拍攝影片腳本、只診斷現有提示詞、或按原結構改寫。只產出策劃文字，不直接生成影片。",
-          "source_path": "skill/動畫動漫/video-creative-director/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers"
       ],
       "negative_triggers": [],
@@ -18404,6 +18087,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 18 個二級段落（≥6 視為多階段產物）與 5 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -18415,15 +18099,16 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 445,
-          "quote": "## 八、圖像生成提示詞模板",
+          "line": 309,
+          "quote": "- 不生成重複人物",
           "source_path": "skill/視覺風格/viral-cover-replicator/SKILL.md"
         }
       ],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -18462,6 +18147,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文有 17 個二級段落（≥6 視為多階段產物）與 0 個 Phase/Step",
       "gap_flags": [
+        "media_unknown",
         "no_negative_trigger"
       ],
       "input_types_evidence": [],
@@ -18478,15 +18164,10 @@
           "source_path": "skill/廣告TVC/viral-script-architect/SKILL.md"
         }
       },
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 381,
-          "quote": "- 圖片Prompt",
-          "source_path": "skill/廣告TVC/viral-script-architect/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers"
       ],
       "negative_triggers": [],
@@ -18593,11 +18274,6 @@
           "line": 10,
           "quote": "適合短影片創作者、短劇博主快速打造抖音 / 快手等平臺流量型 AI 短劇。使用者僅有故事點子、簡短劇情構思，需要一站式產出符合短影片流量邏輯、可直接進行 AI 繪圖與剪輯成片的全套短劇素材，自動完成劇本最佳化、鏡頭拆分、畫面提示詞生成，省去手動寫分鏡、構思畫面描述的繁瑣流程。",
           "source_path": "skill/短劇漫劇/viral-short-drama-plotter/SKILL.md"
-        },
-        {
-          "line": 14,
-          "quote": "符合短影片流量規則的分集短劇完整劇本、逐鏡頭分鏡清單、每個鏡頭配套 AI 繪畫正向與反向提示詞、可直接複製使用的配音臺詞文稿、字幕斷句排版方案，全部素材支援直接匯入剪輯工具製作短劇成片。",
-          "source_path": "skill/短劇漫劇/viral-short-drama-plotter/SKILL.md"
         }
       ],
       "needs_review_fields": [
@@ -18654,13 +18330,13 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 73,
-          "quote": "故事板表格（含鏡號、時間、畫面描述、畫面風格、敘事內容、景別、攝像機角度、攝像機運動、焦距與景深、光線、背景音樂、人聲/音效、影象生成提示詞、影片生成提示詞、關鍵幀）將自動輸出到畫布，無需另行整理。",
+          "line": 93,
+          "quote": "- 拉片故事板中，若某鏡頭的「影象生成提示詞」包含平面設計描述（字型排版、Logo、圖形、色塊、動態文字等），在改寫該鏡頭的「影片生成提示詞」時，**必須將影象生成提示詞中的平面設計細節完整融合進去**，確保影片模型能直接按此精度生成，不單獨走設計工具。",
           "source_path": "skill/視覺風格/viral-video-replicator/SKILL.md"
         },
         {
-          "line": 93,
-          "quote": "- 拉片故事板中，若某鏡頭的「影象生成提示詞」包含平面設計描述（字型排版、Logo、圖形、色塊、動態文字等），在改寫該鏡頭的「影片生成提示詞」時，**必須將影象生成提示詞中的平面設計細節完整融合進去**，確保影片模型能直接按此精度生成，不單獨走設計工具。",
+          "line": 151,
+          "quote": "完成取整後，將 Step 1 收集的影片比例和清晰度寫入所有片段的 Prompt，輸出合併方案。",
           "source_path": "skill/視覺風格/viral-video-replicator/SKILL.md"
         }
       ],
@@ -18875,6 +18551,7 @@
       "execution_type_manual_verified": true,
       "execution_type_reason": "正文僅 380 字、二級段落 3 個，屬單一產物",
       "gap_flags": [
+        "media_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
       ],
@@ -18886,15 +18563,10 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
-      "media_evidence": [
-        {
-          "line": 14,
-          "quote": "10張角色卡、3段各10秒的影片、1首純器樂，以及30秒無字幕無配音成片預覽；附完整提示詞、中文節點註解和版本狀態清單。生成一致性需逐鏡檢查。",
-          "source_path": "skill/旅拍生活/wedding-movie-multigenerational-creator/SKILL.md"
-        }
-      ],
+      "media_capability": "unknown",
+      "media_evidence": [],
       "needs_review_fields": [
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -19066,13 +18738,8 @@
       "media_capability": "no",
       "media_evidence": [
         {
-          "line": 3,
-          "quote": "description: \"將影片轉成紅白模提示詞，製作成影片參考素材。\"",
-          "source_path": "skill/動畫動漫/white-clay-video-prompt-builder/SKILL.md"
-        },
-        {
-          "line": 10,
-          "quote": "將影片轉成紅白模提示詞，製作成影片參考素材。",
+          "line": 2,
+          "quote": "name: white-clay-video-prompt-builder",
           "source_path": "skill/動畫動漫/white-clay-video-prompt-builder/SKILL.md"
         }
       ],
@@ -19472,6 +19139,7 @@
       "execution_type_manual_verified": false,
       "execution_type_reason": "正文 1225 字、有 3 個標題，但未見 router/workflow 充分證據",
       "gap_flags": [
+        "media_unknown",
         "execution_type_unknown",
         "no_positive_trigger",
         "no_negative_trigger"
@@ -19484,21 +19152,17 @@
         "write": "absent"
       },
       "io_evidence": {},
-      "media_capability": "no",
+      "media_capability": "unknown",
       "media_evidence": [
         {
-          "line": 3,
-          "quote": "description: 建立全能參考影片節點、連線素材並整理提示詞，不執行生成。",
-          "source_path": "skill/短劇漫劇/xuanhuan-scene-decomposer/SKILL.md"
-        },
-        {
-          "line": 46,
-          "quote": "每個影片節點的提示詞只能包含以下三部分：",
+          "line": 20,
+          "quote": "6. 不生成、修改或執行任何圖片、音訊和影片。",
           "source_path": "skill/短劇漫劇/xuanhuan-scene-decomposer/SKILL.md"
         }
       ],
       "needs_review_fields": [
         "execution_type",
+        "media_capability",
         "negative_triggers",
         "positive_triggers"
       ],
@@ -19523,7 +19187,7 @@
       "skill_id": "xuanhuan-scene-decomposer",
       "source_hash": "sha256:621362188419f56cd275ef8cdfb6401d56ea8156a90c444b29b1b32539031b7a",
       "source_path": "skill/短劇漫劇/xuanhuan-scene-decomposer/SKILL.md",
-      "verification_status": "needs_review"
+      "verification_status": "unknown"
     },
     "y2k-jelly-aesthetic-director": {
       "category": "視覺風格",

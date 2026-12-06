@@ -29,7 +29,7 @@
   },
   "gap_flags": {
     "execution_type_unknown": 55,
-    "media_unknown": 48,
+    "media_unknown": 97,
     "no_negative_trigger": 285,
     "no_positive_trigger": 252,
     "side_effects_unknown": 60
@@ -42,15 +42,15 @@
     "io.write": 76
   },
   "media_capability": {
-    "no": 188,
-    "partial": 59,
-    "unknown": 48,
-    "yes": 2
+    "no": 139,
+    "partial": 49,
+    "unknown": 97,
+    "yes": 12
   },
-  "media_unknown_non_atomic": 18,
-  "media_unknown_total": 48,
-  "media_unknown_with_side_unknown": 8,
-  "media_unknown_without_side_unknown": 40,
+  "media_unknown_non_atomic": 51,
+  "media_unknown_total": 97,
+  "media_unknown_with_side_unknown": 16,
+  "media_unknown_without_side_unknown": 81,
   "non_atomic_total": 232,
   "relations": {
     "bidirectional_pairs": [
@@ -114,7 +114,7 @@
   "skill_tree": "ba297a9aad88a1175cb1b9290d06c351974e5b91",
   "total_skills": 297,
   "verification_status": {
-    "needs_review": 296,
-    "unknown": 1
+    "needs_review": 284,
+    "unknown": 13
   }
 }

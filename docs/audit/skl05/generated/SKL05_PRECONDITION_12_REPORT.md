@@ -18,12 +18,12 @@
 | execution_type = `router` | 3 |
 | execution_type = `unknown` | 55 |
 | execution_type = `workflow` | 174 |
-| media_capability = `no` | 188 |
-| media_capability = `partial` | 59 |
-| media_capability = `unknown` | 48 |
-| media_capability = `yes` | 2 |
-| verification_status = `needs_review` | 296 |
-| verification_status = `unknown` | 1 |
+| media_capability = `no` | 139 |
+| media_capability = `partial` | 49 |
+| media_capability = `unknown` | 97 |
+| media_capability = `yes` | 12 |
+| verification_status = `needs_review` | 284 |
+| verification_status = `unknown` | 13 |
 | 可自動執行（execution_gate=auto_executable） | 0 |
 | 需使用者確認後執行 | 0 |
 | 不可執行（未達 verified） | 297 |
@@ -41,7 +41,7 @@
 | io.read | 67 |
 | io.write | 76 |
 
-> 注意：`media_capability=unknown` 共 48 筆，其中 8 筆帶 `side_effects.unknown=present`、40 筆沒有。**不論哪一類都不得被視為「安全」或「不需確認」**：前者風險未知，後者只是「未見明文副作用」，不是「已證明無副作用」。
+> 注意：`media_capability=unknown` 共 97 筆，其中 16 筆帶 `side_effects.unknown=present`、81 筆沒有。**不論哪一類都不得被視為「安全」或「不需確認」**：前者風險未知，後者只是「未見明文副作用」，不是「已證明無副作用」。
 
 ### 1.3 關係邊
 
@@ -68,7 +68,7 @@
 | 旗標 | Skill 數 |
 | --- | --- |
 | `execution_type_unknown` | 55 |
-| `media_unknown` | 48 |
+| `media_unknown` | 97 |
 | `no_negative_trigger` | 285 |
 | `no_positive_trigger` | 252 |
 | `side_effects_unknown` | 60 |

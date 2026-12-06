@@ -133,26 +133,48 @@ def classify_media(skill: dict) -> tuple[str, list[dict], list[str]]:
                 EXPLICIT_GEN.search(line) and re.search(r"(生成|出圖|出三檢視)", line)
             ):
                 tool_lines.append((n, line, "script_or_builtin"))
-    # 只交付提示詞：
-    prompt_lines = [(n, line) for n, line in enumerate(L, start=1) if PROMPT_NOUN.search(line)]
-    # 明確禁止：只有「負向陳述」的行
-    neg_lines = [(n, line) for n, line in enumerate(L, start=1) if NEGATE.search(line)]
+    # 只交付提示詞（收斂規則，避免互相干擾）：
+    #   (1) 該行是「輸出/交付 提示詞」的句子（排除輸入參數）；
+    #   (2) 或 Skill 名稱/標題以「提示詞」為主體，且整檔沒有任何可執行呼叫。
+    INPUT_PROMPT = re.compile(r"`prompt`\s*\||輸入(的)?(文本|文字)?提示詞|根據.{0,12}提示詞生成")
+    OUTPUT_PROMPT = re.compile(
+        r"(產出|交付|輸出|寫|給|提供|整理成|轉換成).{0,30}(提示詞|prompt)"
+        r"|(提示詞|prompt)\s*生成"
+        r"|^\s*[#>|-].{0,12}(輸出|交付|生成).{0,8}(提示詞|prompt)\s*$",
+        re.I,
+    )
+    prompt_lines = [
+        (n, line) for n, line in enumerate(L, start=1)
+        if OUTPUT_PROMPT.search(line) and not INPUT_PROMPT.search(line)
+    ]
+    if not prompt_lines and not tool_lines:
+        name_is_prompt = bool(re.search(r"prompt", sid, re.I))
+        title_is_prompt = any(
+            line.strip() == "AI影片提示詞生成" or re.match(r"^\s*[#>|-]\s*(AI\s*)?(影片|圖片|圖像)?提示詞(生成|輸出|寫作)?\s*$", line)
+            for line in L
+        )
+        if name_is_prompt or title_is_prompt:
+            for n, line in enumerate(L, start=1):
+                if PROMPT_NOUN.search(line):
+                    prompt_lines.append((n, line))
+                    break
+    neg_lines = [(n, line) for n, line in enumerate(L, start=1)
+                 if re.search(r"不生成|不呼叫外部|不產生媒體", line)]
 
-    has_call = bool(tool_lines)
-    has_prompt = bool(prompt_lines)
-
+    # 判定媒體能力
+    has_call, has_prompt = bool(tool_lines), bool(prompt_lines)
     if has_call and has_prompt:
         media = "partial"
         reasons.append("同檔同時含可執行呼叫與提示詞生成")
     elif has_call:
         media = "yes"
-        reasons.append("正文含可執行呼叫，未見同檔提示詞生成")
+        reasons.append("正文含可執行呼叫，未見提示詞交付")
     elif has_prompt:
         media = "no"
         reasons.append("只交付提示詞，未見可執行呼叫")
     else:
         media = "unknown"
-        reasons.append("正文未見生成工具或提示詞詞彙")
+        reasons.append("正文未見生成工具或提示詞交付")
 
     # 證據選擇：
     #   - 可執行呼叫：優先「實際呼叫行」（含動詞或腳本/內建生圖），其次標題行
