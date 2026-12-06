@@ -49,8 +49,10 @@
     "original_11_from_4d003af",
     "r01_new",
     "r6_scope_fix: base 回復 4d003af，併入 a22b0a8/38c0a5b/2278b8b 新增的 tests/test_skl05_negative_tests_artifact.py 與 r6 修正檔（tools/skl05_validate_data.py、tools/skl05_negative_tests.py、本 manifest）",
-    "r6_scope_fix: scope.committed 限縮為管轄路徑（docs/audit/skl05/**、tools/skl05_*、tests/test_skl05_*、skill/**），scope.forbidden 維持全域"
+    "r6_scope_fix: scope.committed 限縮為管轄路徑（docs/audit/skl05/**、tools/skl05_*、tests/test_skl05_*、skill/**），scope.forbidden 維持全域",
+    "r7_candidate_pin: candidate=b863d08 標記 SKL-05 最後交付的 commit，驗證器與負向測試預設比對 base..candidate；之後 SKL-05 若有修改，必須同步更新此欄位（本次 r7 修正檔本身無法寫入自己的 hash）"
   ],
   "previous_r01_manifest_note": "R01 當時以 a1fb154 為 base；R02 起固定以 4d003af 為 base，避免把已審過的 R01 交付重複列管。",
-  "schema_version": "1.0.0"
+  "schema_version": "1.0.0",
+  "candidate": "b863d089a50f5ba3b6e8d308f4f42f9eaa3e640b"
 }

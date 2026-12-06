@@ -564,9 +564,13 @@ def check_stats(res: Result) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="4d003af163dec4da9d864f5449edb8cd445d8c99")
-    ap.add_argument("--candidate", default="HEAD")
+    # r7：candidate 預設取 change_manifest.candidate（SKL-05 最後交付的 commit），
+    # 沒有這個欄位才退回 HEAD；明確傳入 --candidate 時以傳入值為準。
+    ap.add_argument("--candidate", default=None,
+                    help="預設取 change_manifest.candidate，無此欄位則 HEAD")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+    candidate = args.candidate or load_manifest().get("candidate") or "HEAD"
 
     res = Result()
     rc, _ = run_git("rev-parse", "--verify", "HEAD")
@@ -578,8 +582,8 @@ def main() -> int:
     dec = json.loads(DECISIONS.read_text(encoding="utf-8"))
 
     checks = [
-        ("git", lambda: (check_git_identity(res, args.base, args.candidate))),
-        ("scope", lambda: (check_scope_committed(res, args.base, args.candidate),
+        ("git", lambda: (check_git_identity(res, args.base, candidate))),
+        ("scope", lambda: (check_scope_committed(res, args.base, candidate),
                            check_scope_worktree(res))),
         ("integrity", lambda: (check_skill_integrity(res, ex), check_decision_hash_binding(res, ex, dec))),
         ("schema", lambda: check_schema(res, ex, dec)),

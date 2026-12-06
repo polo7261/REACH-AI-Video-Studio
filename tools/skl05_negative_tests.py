@@ -56,6 +56,22 @@ BUILDER = "tools/skl05_build_registry.py"
 CHECK_LINE = re.compile(r"^CHECK\s+(\S+)\s+(PASS|FAIL)\s+(\S+)")
 # change_manifest 的 base（驗證器與 fixture 都以此比較）
 MANIFEST_BASE = "4d003af163dec4da9d864f5449edb8cd445d8c99"
+CHANGE_MANIFEST = ROOT / "docs" / "audit" / "skl05" / "source" / "change_manifest.json"
+
+
+def manifest_candidate() -> str:
+    """change_manifest.candidate（SKL-05 最後交付的 commit）；沒有這個欄位才退回 HEAD（r7）。"""
+    try:
+        return json.loads(CHANGE_MANIFEST.read_text(encoding="utf-8")).get("candidate") or "HEAD"
+    except (OSError, json.JSONDecodeError):
+        return "HEAD"
+
+
+# r7：控制組固定比對 manifest.candidate（與 validator 預設一致），
+# 管轄外的合併（如 M4 改 app.py）不會影響控制組；
+# 注入後的驗證一律以 HEAD 比對，注入的 commit 才會進入 base..candidate 差集。
+CONTROL_CANDIDATE = manifest_candidate()
+INJECTED_CANDIDATE = "HEAD"
 
 
 # ---------------------------------------------------------------------------
@@ -144,12 +160,14 @@ def case(
     """
     repo = fresh_case(tpl, tmp, name)
     # fixture 的 base 必須與 change_manifest 的 base 一致（4d003af）：
-    # clone 帶完整歷史，因此 base..HEAD 就是 baseline 之後的受檢變更。
+    # clone 帶完整歷史，因此 base..candidate 就是 baseline 之後的受檢變更。
     base = MANIFEST_BASE if use_base else None
     extra = ["--base", base] if base else []
+    ctl_extra = [*extra, "--candidate", CONTROL_CANDIDATE]
+    inj_extra = [*extra, "--candidate", INJECTED_CANDIDATE]
 
     # 1) 控制組
-    ctl_rc, ctl_out, ctl_st = validate(repo, *extra)
+    ctl_rc, ctl_out, ctl_st = validate(repo, *ctl_extra)
     control_ok = ctl_rc == 0 and not fail_lines(ctl_out)
     if not control_ok:
         return {
@@ -170,7 +188,7 @@ def case(
         rebuild_error = None
 
     # 4) 驗證
-    inj_rc, inj_out, inj_st = validate(repo, *extra)
+    inj_rc, inj_out, inj_st = validate(repo, *inj_extra)
     actual = [(cid, inj_st[cid][1]) for cid, _ in expectation if cid in inj_st and inj_st[cid][0] == "FAIL"]
     missing = [e for e in expectation if e not in actual]
     ok = inj_rc != 0 and not missing
@@ -367,13 +385,13 @@ def case_18(tpl, tmp):
     # 特例：此案注入後**不重建**（重建會抹去污染）；由 case() 的 rebuild 參數控制
     repo = fresh_case(tpl, tmp, "18_stats_mismatch")
     base = MANIFEST_BASE
-    ctl_rc, ctl_out, ctl_st = validate(repo, "--base", base)
+    ctl_rc, ctl_out, ctl_st = validate(repo, "--base", base, "--candidate", CONTROL_CANDIDATE)
     if ctl_rc != 0 or fail_lines(ctl_out):
         return {"case": "18_stats_mismatch", "verdict": "INVALID_FIXTURE", "control_ok": False,
                 "control": {"exit": ctl_rc, "failed": fail_lines(ctl_out)[:6]},
                 "expected": ["stats.consistency=E_STATS_DRIFT"], "actual": None}
     inj(repo)
-    rc, out, st = validate(repo, "--base", base)
+    rc, out, st = validate(repo, "--base", base, "--candidate", INJECTED_CANDIDATE)
     hit = st.get("stats.consistency")
     ok = rc != 0 and hit is not None and hit[0] == "FAIL" and hit[1] == "E_STATS_DRIFT"
     return {"case": "18_stats_mismatch", "control_ok": True, "control": {"exit": ctl_rc},
@@ -472,10 +490,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", type=int, default=None)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--candidate", default=None,
+                    help="覆寫 candidate（預設：控制組取 change_manifest.candidate，"
+                         "注入後取 HEAD；r7）")
     ap.add_argument("--write-artifact", action="store_true",
                     help="更新 docs/audit/skl05/generated/negative_test_results.json"
                          "（預設不寫 repo；設 $REACH_DATA_DIR 時改寫該目錄）")
     args = ap.parse_args()
+    global CONTROL_CANDIDATE, INJECTED_CANDIDATE
+    if args.candidate:
+        CONTROL_CANDIDATE = args.candidate
+        INJECTED_CANDIDATE = args.candidate
 
     selected = [fn for fn in CASES if args.case is None or int(fn.__name__.split("_")[1]) == args.case]
     tmp = Path(tempfile.mkdtemp(prefix="skl05-r02-neg-"))
