@@ -58,7 +58,7 @@ exit=0
 
 ---
 
-## 3. 20 個隔離負向測試
+## 3. 21 個隔離負向測試
 
 執行方式：`python3 tools/skl05_negative_tests.py`
 
@@ -88,6 +88,7 @@ exit=0
 | 18 | 統計與 JSON 不一致 | `total_skills = 999` | 拒絕 | 1 | `[stats] registry 與 generated/ 一致` |
 | 19 | 重複關係邊 | 複製 `edges[0]` | 拒絕 | 1 | `[relations] 無重複邊` |
 | 20 | 未知副作用可自動執行 | unknown side effect → verified/atomic/no | 拒絕 | 1 | `[state] 狀態轉換合法` |
+| 21 | verified 但無人工審查簽核 | 清空 `human_review` 後 verified | 拒絕 | 1 | `[state] 狀態轉換合法` / `[state] verified 皆有有效人工審查紀錄` |
 
 完整輸出與命中訊息：`generated/negative_test_results.json`。
 
