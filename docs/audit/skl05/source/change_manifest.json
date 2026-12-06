@@ -1,5 +1,5 @@
 {
-  "base": "a1fb1545fb7edfd83fd6f91b02710aa0d56529ad",
+  "base": "4d003af163dec4da9d864f5449edb8cd445d8c99",
   "changed": [
     "codex-audits/skl05-pr01-independent-audit-2026-12-06.md",
     "codex-audits/skl05-pr01-second-round-SHA256SUMS.txt",
@@ -17,11 +17,8 @@
     "docs/audit/skl05/generated/SKL05_RELATION_MATRIX.md",
     "docs/audit/skl05/generated/negative_test_results.json",
     "docs/audit/skl05/generated/registry_stats.json",
-    "docs/audit/skl05/skill_capabilities.json",
-    "docs/audit/skl05/skill_conflicts_verified.json",
     "docs/audit/skl05/skill_relationships.json",
     "docs/audit/skl05/skill_schema.json",
-    "docs/audit/skl05/skill_triggers.json",
     "docs/audit/skl05/source/change_manifest.json",
     "docs/audit/skl05/source/codex_relation_disposition_63.csv",
     "docs/audit/skl05/source/extract.json",
@@ -37,7 +34,7 @@
     "tools/skl05_rebuild_decisions.py",
     "tools/skl05_validate_data.py"
   ],
-  "note": "SKL-05-R01 授權變更清單：自 Base a1fb154 到 Fixed Candidate 的全部變更。驗證器逐檔比對；任何未列出的變更視為越權。",
+  "note": "SKL-05-R02 授權變更清單：自 Rejected Candidate 4d003af 到 Fixed Candidate 的全部變更（含 R01 已交付部分）。驗證器逐檔比對；任何未列出的變更視為越權。",
   "notes": {
     "original_11_from_4d003af": [
       "docs/audit/skl05/README.md",
@@ -69,5 +66,6 @@
       "tools/skl05_validate_data.py"
     ]
   },
+  "previous_r01_manifest_note": "R01 當時以 a1fb154 為 base；R02 起固定以 4d003af 為 base，避免把已審過的 R01 交付重複列管。",
   "schema_version": "1.0.0"
 }

@@ -134,7 +134,8 @@ def case(
     expectation: [(check_id, error_code), ...]；注入後必須全部出現。
     """
     repo = fresh_case(tpl, tmp, name)
-    base = run_git(repo, "rev-parse", "HEAD") if use_base else None
+    # fixture 的 base 必須是「上一個 commit」，candidate=HEAD，才能觀察到本案例的 commit 注入
+    base = run_git(repo, "rev-parse", "HEAD~1") if use_base else None
     extra = ["--base", base] if base else []
 
     # 1) 控制組
@@ -353,7 +354,7 @@ def case_18(tpl, tmp):
         patch_json(repo, "docs/audit/skl05/generated/registry_stats.json", f)
     # 特例：此案注入後**不重建**（重建會抹去污染）；由 case() 的 rebuild 參數控制
     repo = fresh_case(tpl, tmp, "18_stats_mismatch")
-    base = run_git(repo, "rev-parse", "HEAD")
+    base = run_git(repo, "rev-parse", "HEAD~1")
     ctl_rc, ctl_out, ctl_st = validate(repo, "--base", base)
     if ctl_rc != 0 or fail_lines(ctl_out):
         return {"case": "18_stats_mismatch", "verdict": "INVALID_FIXTURE", "control_ok": False,

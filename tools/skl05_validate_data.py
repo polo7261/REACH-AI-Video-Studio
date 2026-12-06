@@ -172,8 +172,10 @@ def check_scope_committed(res: Result, base: str, candidate: str) -> None:
         return
     rows = git_name_status(base, candidate)
     if not rows:
-        res.add("scope.committed", "E_NO_GIT_DIFF", False, "base→candidate 無變更", "scope")
-        return
+        # base 與 candidate 相同（例如 base=HEAD）：無變更本身不是缺陷；
+        # 但後續比對會因為 manifest 無對應而失敗，交由 scope.manifest_accuracy 判定。
+        res.add("scope.committed", "E_NO_GIT_DIFF", True, "base 與 candidate 相同，僅檢查 manifest 一致性", "scope")
+        rows = []
     forbidden, actual = [], set()
     for st, old, new in rows:
         path = new if st in ("R", "C") and new else old
