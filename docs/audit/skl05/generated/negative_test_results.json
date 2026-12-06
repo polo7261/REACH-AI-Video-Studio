@@ -1,8 +1,55 @@
 {
   "results": [
     {
-      "actual": [],
-      "case": "07_fake_source_hash",
+      "actual": [
+        "scope.forbidden=E_SCOPE_FORBIDDEN",
+        "scope.committed=E_UNMANIFESTED_CHANGE"
+      ],
+      "case": "01_committed_scope_violation",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "scope.forbidden=E_SCOPE_FORBIDDEN",
+        "scope.committed=E_UNMANIFESTED_CHANGE"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "scope.committed=E_UNMANIFESTED_CHANGE",
+          "scope.forbidden=E_SCOPE_FORBIDDEN"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "scope.worktree=E_WORKTREE_DIRTY"
+      ],
+      "case": "02_uncommitted_scope_violation",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "scope.worktree=E_WORKTREE_DIRTY"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "integrity.skill_tree=E_SKILL_TREE_MISMATCH"
+      ],
+      "case": "03_skill_body_modified",
       "control": {
         "exit": 0
       },
@@ -14,10 +61,507 @@
         "builder_error": null,
         "exit": 1,
         "failed_checks": [
+          "integrity.skill_tree=E_SKILL_TREE_MISMATCH",
+          "scope.committed=E_UNMANIFESTED_CHANGE",
+          "scope.forbidden=E_SCOPE_FORBIDDEN"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "integrity.skill_tree=E_SKILL_TREE_MISMATCH"
+      ],
+      "case": "04_skill_deleted",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "integrity.skill_tree=E_SKILL_TREE_MISMATCH"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "integrity.skill_tree=E_SKILL_TREE_MISMATCH",
+          "scope.committed=E_UNMANIFESTED_CHANGE",
+          "scope.deletions=E_UNAUTHORIZED_DELETE",
+          "scope.forbidden=E_SCOPE_FORBIDDEN"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "coverage.total=E_SKILL_COUNT",
+        "coverage.unique_ids=E_DUPLICATE_SKILL_ID"
+      ],
+      "case": "05_duplicate_skill_id",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "coverage.total=E_SKILL_COUNT",
+        "coverage.unique_ids=E_DUPLICATE_SKILL_ID"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "coverage.total=E_SKILL_COUNT",
+          "coverage.unique_ids=E_DUPLICATE_SKILL_ID",
           "scope.worktree=E_WORKTREE_DIRTY"
         ]
       },
-      "verdict": "FAIL"
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "coverage.decisions_join=E_DECISIONS_EXTRACT_MISMATCH"
+      ],
+      "case": "06_missing_skill",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "coverage.decisions_join=E_DECISIONS_EXTRACT_MISMATCH"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：FAIL  缺少 skill：a24-cinematic-aesthetic\n",
+        "exit": 1,
+        "failed_checks": [
+          "coverage.decisions_join=E_DECISIONS_EXTRACT_MISMATCH",
+          "schema.decisions=E_SCHEMA_TYPE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "integrity.decisions_hashes=E_HASH_MISMATCH"
+      ],
+      "case": "07_fake_source_hash",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "integrity.decisions_hashes=E_HASH_MISMATCH"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "integrity.decisions_hashes=E_HASH_MISMATCH",
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "evidence.line_ref=E_EVIDENCE_LINE_INVALID"
+      ],
+      "case": "08_wrong_evidence_line",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "evidence.line_ref=E_EVIDENCE_LINE_INVALID"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：FAIL  idol-mv.media_evidence: 行號 99999 不存在於 idol-mv\n",
+        "exit": 1,
+        "failed_checks": [
+          "evidence.line_ref=E_EVIDENCE_LINE_INVALID",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "evidence.quote_ref=E_EVIDENCE_QUOTE_MISMATCH"
+      ],
+      "case": "09_quote_mismatch",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "evidence.quote_ref=E_EVIDENCE_QUOTE_MISMATCH"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：FAIL  idol-mv.media_evidence: 引文 `這段文字不在原文中` 不在 idol-mv 第 10 行\n",
+        "exit": 1,
+        "failed_checks": [
+          "evidence.quote_ref=E_EVIDENCE_QUOTE_MISMATCH",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "relations.targets=E_EDGE_TARGET_UNKNOWN"
+      ],
+      "case": "10_missing_edge_target",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "relations.targets=E_EDGE_TARGET_UNKNOWN"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：FAIL  edges[0].to 不存在：does-not-exist-skill\n",
+        "exit": 1,
+        "failed_checks": [
+          "evidence.edge_scope=E_EDGE_EVIDENCE_OUT_OF_SCOPE",
+          "relations.targets=E_EDGE_TARGET_UNKNOWN",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "relations.types=E_EDGE_TYPE_INVALID"
+      ],
+      "case": "11_illegal_relation_type",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "relations.types=E_EDGE_TYPE_INVALID"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "relations.types=E_EDGE_TYPE_INVALID",
+          "schema.relations=E_SCHEMA_TYPE",
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "schema.decisions=E_SCHEMA_REQUIRED"
+      ],
+      "case": "12_missing_required_field",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "schema.decisions=E_SCHEMA_REQUIRED"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：, in build\n    stats = build_stats(src, dec, refs)\n  File \"/private/var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl05-r02-neg-es8uhoie/12_missing_required_field/tools/skl05_build_registry.py\", line 192, in build_stats\n    [f\"media.{m}\" for s in skills for _, m in [(0, s[\"media_capability\"])]]\n                                                   ~^^^^^^^^^^^^^^^^^^^^\nKeyError: 'media_capability'\n",
+        "exit": 1,
+        "failed_checks": [
+          "schema.decisions=E_SCHEMA_REQUIRED",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "schema.decisions=E_SCHEMA_TYPE"
+      ],
+      "case": "13_wrong_field_type",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "schema.decisions=E_SCHEMA_TYPE"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：ity\"] for s in skills]),\n                        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl05-r02-neg-es8uhoie/13_wrong_field_type/tools/skl05_build_registry.py\", line 154, in count_dict\n    return dict(sorted(c.items()))\n                ~~~~~~^^^^^^^^^^^\nTypeError: '<' not supported between instances of 'int' and 'str'\n",
+        "exit": 1,
+        "failed_checks": [
+          "schema.decisions=E_SCHEMA_TYPE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "state.transition=E_UNKNOWN_TO_VERIFIED"
+      ],
+      "case": "14_unknown_marked_verified",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "state.transition=E_UNKNOWN_TO_VERIFIED"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW",
+          "state.transition=E_UNKNOWN_TO_VERIFIED"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "state.pending=E_VERIFIED_WITH_PENDING_FIELDS"
+      ],
+      "case": "15_needs_review_marked_verified",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "state.pending=E_VERIFIED_WITH_PENDING_FIELDS"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW",
+          "state.pending=E_VERIFIED_WITH_PENDING_FIELDS",
+          "state.transition=E_UNKNOWN_TO_VERIFIED",
+          "state.verification=E_VERIFIED_WITHOUT_EVIDENCE"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "state.verification=E_VERIFIED_WITHOUT_EVIDENCE"
+      ],
+      "case": "16_verified_without_evidence",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "state.verification=E_VERIFIED_WITHOUT_EVIDENCE"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW",
+          "state.transition=E_UNKNOWN_TO_VERIFIED",
+          "state.verification=E_VERIFIED_WITHOUT_EVIDENCE"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "relations.cycles=E_DEPENDENCY_CYCLE"
+      ],
+      "case": "17_dependency_cycle",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "relations.cycles=E_DEPENDENCY_CYCLE"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "relations.cycles=E_DEPENDENCY_CYCLE",
+          "relations.prerequisite_scope=E_PREREQUISITE_WITHOUT_CONDITION",
+          "schema.relations=E_SCHEMA_REQUIRED",
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "stats.consistency=E_STATS_DRIFT"
+      ],
+      "case": "18_stats_mismatch",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "stats.consistency=E_STATS_DRIFT"
+      ],
+      "injected": {
+        "exit": 1,
+        "failed_checks": [
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ],
+        "stats_check": [
+          "FAIL",
+          "E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "relations.duplicates=E_EDGE_DUPLICATE"
+      ],
+      "case": "19_duplicate_relation_edge",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "relations.duplicates=E_EDGE_DUPLICATE"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "relations.disposition_consistency=E_DISPOSITION_STALE",
+          "relations.duplicates=E_EDGE_DUPLICATE",
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE"
+      ],
+      "case": "20_unknown_side_effect_executable",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW",
+          "state.transition=E_UNKNOWN_TO_VERIFIED",
+          "state.verification=E_VERIFIED_WITHOUT_EVIDENCE"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW"
+      ],
+      "case": "21_verified_without_human_review",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "evidence.ownership=E_EVIDENCE_FOREIGN_SKILL"
+      ],
+      "case": "22_cross_skill_evidence_ownership",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "evidence.ownership=E_EVIDENCE_FOREIGN_SKILL"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "evidence.ownership=E_EVIDENCE_FOREIGN_SKILL",
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "evidence.edge_scope=E_EDGE_EVIDENCE_OUT_OF_SCOPE"
+      ],
+      "case": "23_edge_evidence_out_of_scope",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "evidence.edge_scope=E_EDGE_EVIDENCE_OUT_OF_SCOPE"
+      ],
+      "injected": {
+        "builder_error": "builder 失敗：FAIL  edges[0] 證據位於 ugc-video-sales-script，不是邊的兩端，也不是所屬入口 Skill\n",
+        "exit": 1,
+        "failed_checks": [
+          "evidence.edge_scope=E_EDGE_EVIDENCE_OUT_OF_SCOPE",
+          "scope.worktree=E_WORKTREE_DIRTY",
+          "stats.consistency=E_STATS_DRIFT"
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "actual": [
+        "relations.disposition_coverage=E_DISPOSITION_UNCOVERED"
+      ],
+      "case": "24_disposition_coverage_gap",
+      "control": {
+        "exit": 0
+      },
+      "control_ok": true,
+      "expected": [
+        "relations.disposition_coverage=E_DISPOSITION_UNCOVERED"
+      ],
+      "injected": {
+        "builder_error": null,
+        "exit": 1,
+        "failed_checks": [
+          "relations.disposition_coverage=E_DISPOSITION_UNCOVERED",
+          "scope.worktree=E_WORKTREE_DIRTY"
+        ]
+      },
+      "verdict": "PASS"
     }
   ],
   "schema_version": "2.0.0"
