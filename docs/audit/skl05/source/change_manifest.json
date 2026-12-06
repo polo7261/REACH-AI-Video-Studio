@@ -2,6 +2,7 @@
  "base": "3096bc90cd0b8a8797587cdf5ce7a04cf52c9849",
  "changed": [
   "docs/audit/skl05/README.md",
+  "docs/audit/skl05/generated/negative_test_results.json",
   "docs/audit/skl05/source/change_manifest.json",
   "tests/test_skl05_negative_tests_artifact.py",
   "tools/skl05_check_doc_consistency.py",
