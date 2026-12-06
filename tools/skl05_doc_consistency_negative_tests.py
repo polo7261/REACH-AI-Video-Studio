@@ -130,9 +130,10 @@ def c_missing_value(tmp: Path) -> dict:
 
 def c_conflicting(tmp: Path) -> dict:
     def mutate(t: str) -> str:
-        m = re.search(r"^主驗證器\s*\|[^\n]*$", t, re.M)
+        m = re.search(r"^\|\s*主驗證器\s*\|[^\n]*$", t, re.M)
         assert m, "找不到現行宣稱行"
-        return t + "\n" + m.group(0).replace("42/42", "40/42") + "\n"
+        dup = m.group(0).replace("42/42", "40/42")
+        return t + "\n" + dup + "\n"
     return verdict("05_conflicting_current_values", tmp, mutate, expect_fail=True)
 
 

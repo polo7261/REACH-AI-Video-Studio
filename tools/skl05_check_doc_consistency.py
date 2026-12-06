@@ -176,7 +176,7 @@ def runtime_validator_count() -> tuple[int, int, int]:
     return (passed, len(items), proc.returncode)
 
 
-CLAIM_RE = re.compile(r"主驗證器\s*\|\s*\*\*(\d+)\s*/\s*(\d+)")
+CLAIM_RE = re.compile(r"^\s*\|\s*主驗證器\s*\|\s*\*\*(\d+)\s*/\s*(\d+)|主驗證器\s*\*\*(\d+)\s*/\s*(\d+)", re.M)
 
 
 def check_validator_claim(rep: Report) -> None:
