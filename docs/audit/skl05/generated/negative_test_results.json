@@ -1,28 +1,23 @@
 {
   "results": [
     {
-      "actual": [
-        "state.transition=E_UNKNOWN_TO_VERIFIED"
-      ],
-      "case": "14_unknown_marked_verified",
+      "actual": [],
+      "case": "07_fake_source_hash",
       "control": {
         "exit": 0
       },
       "control_ok": true,
       "expected": [
-        "state.transition=E_UNKNOWN_TO_VERIFIED"
+        "integrity.skill_tree=E_SKILL_TREE_MISMATCH"
       ],
       "injected": {
         "builder_error": null,
         "exit": 1,
         "failed_checks": [
-          "gate.unknown_side_effects=E_UNKNOWN_SIDE_EFFECT_EXECUTABLE",
-          "scope.worktree=E_WORKTREE_DIRTY",
-          "state.human_review=E_VERIFIED_WITHOUT_HUMAN_REVIEW",
-          "state.transition=E_UNKNOWN_TO_VERIFIED"
+          "scope.worktree=E_WORKTREE_DIRTY"
         ]
       },
-      "verdict": "PASS"
+      "verdict": "FAIL"
     }
   ],
   "schema_version": "2.0.0"

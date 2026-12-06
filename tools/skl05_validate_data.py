@@ -271,6 +271,14 @@ def check_schema(res: Result, ex: dict, dec: dict) -> None:
                          {**SCHEMA["$defs"]["conflict_document"], "_name": "conflict_document"}, "schema")
 
 
+def check_decision_hash_binding(res: Result, ex: dict, dec: dict) -> None:
+    """decisions 的 source_hash 必須等於 extract 的 source_hash（證據所有權的一部分）。"""
+    hashes = {s["skill_id"]: s["source_hash"] for s in ex["skills"]}
+    bad = [f"{sid}: decisions hash 與 extract 不同" for sid, d in dec["skills"].items()
+           if d.get("source_hash") != hashes.get(sid)]
+    res.add("integrity.decisions_hashes", "E_HASH_MISMATCH", not bad, "; ".join(bad[:5]), "integrity")
+
+
 def check_evidence(res: Result, ex: dict, dec: dict) -> None:
     """逐字回指 + 所有權（source_path 必須屬於該 Skill）。"""
     sid_by_path = {s["source_path"]: s["skill_id"] for s in ex["skills"]}
@@ -552,7 +560,7 @@ def main() -> int:
         ("git", lambda: (check_git_identity(res, args.base, args.candidate))),
         ("scope", lambda: (check_scope_committed(res, args.base, args.candidate),
                            check_scope_worktree(res))),
-        ("integrity", lambda: check_skill_integrity(res, ex)),
+        ("integrity", lambda: (check_skill_integrity(res, ex), check_decision_hash_binding(res, ex, dec))),
         ("schema", lambda: check_schema(res, ex, dec)),
         ("evidence", lambda: (check_evidence(res, ex, dec), check_edge_evidence(res, ex, dec))),
         ("relations", lambda: (check_relations(res, ex, dec), check_dispositions(res, dec))),

@@ -247,7 +247,7 @@ def case_07(tpl, tmp):
             d["skills"]["idol-mv"]["source_hash"] = "sha256:" + "0" * 64
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
     return case("07_fake_source_hash", tpl, tmp,
-                [("integrity.skill_tree", "E_SKILL_TREE_MISMATCH")], inj)
+                [("integrity.decisions_hashes", "E_HASH_MISMATCH")], inj)
 
 
 def case_08(tpl, tmp):
