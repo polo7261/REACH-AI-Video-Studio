@@ -210,7 +210,7 @@ def case_03(tpl, tmp):
         run_git(repo, "add", "-A")
         run_git(repo, "commit", "-m", "inject: tamper skill body")
     return case("03_skill_body_modified", tpl, tmp,
-                [("integrity.hashes", "E_HASH_MISMATCH")], inj)
+                [("integrity.skill_tree", "E_SKILL_TREE_MISMATCH")], inj)
 
 
 def case_04(tpl, tmp):
@@ -219,17 +219,17 @@ def case_04(tpl, tmp):
         run_git(repo, "add", "-A")
         run_git(repo, "commit", "-m", "inject: delete skill")
     return case("04_skill_deleted", tpl, tmp,
-                [("integrity.path_set", "E_PATH_SET_MISMATCH")], inj)
+                [("integrity.skill_tree", "E_SKILL_TREE_MISMATCH")], inj)
 
 
 def case_05(tpl, tmp):
+    """重複 Skill ID：在 extract.json 注入重複 skill_id（decisions 本身用 dict 無法重複）。"""
     def inj(repo: Path) -> None:
-        def f(d):
-            first = sorted(d["skills"])[0]
-            d["skills"].append(dict(d["skills"][first]))
-        patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
+        def f(ex):
+            ex["skills"].append(dict(ex["skills"][0]))
+        patch_json(repo, "docs/audit/skl05/source/extract.json", f)
     return case("05_duplicate_skill_id", tpl, tmp,
-                [("coverage.unique_ids", "E_DUPLICATE_SKILL_ID")], inj)
+                [("coverage.total", "E_SKILL_COUNT"), ("coverage.unique_ids", "E_DUPLICATE_SKILL_ID")], inj)
 
 
 def case_06(tpl, tmp):
@@ -247,7 +247,7 @@ def case_07(tpl, tmp):
             d["skills"]["idol-mv"]["source_hash"] = "sha256:" + "0" * 64
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
     return case("07_fake_source_hash", tpl, tmp,
-                [("integrity.hashes", "E_HASH_MISMATCH")], inj)
+                [("integrity.skill_tree", "E_SKILL_TREE_MISMATCH")], inj)
 
 
 def case_08(tpl, tmp):
