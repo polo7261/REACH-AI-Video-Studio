@@ -173,7 +173,7 @@ def case(
         "control": {"exit": ctl_rc},
         "injected": {
             "exit": inj_rc,
-            "failed_checks": [f"{cid}={st[cid][1]}" for cid in sorted(inj_st) if inj_st[cid][0] == "FAIL"],
+            "failed_checks": [f"{cid}={inj_st[cid][1]}" for cid in sorted(inj_st) if inj_st[cid][0] == "FAIL"],
             "builder_error": rebuild_error,
         },
         "expected": [f"{c}={e}" for c, e in expectation],
