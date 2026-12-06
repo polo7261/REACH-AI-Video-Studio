@@ -150,6 +150,7 @@ CASES = [c_correct, c_wrong_passed, c_wrong_total, c_missing_value, c_conflictin
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--out", default=None, help="結果輸出（預設寫到暫存；不得寫進 repo，否則會汙染控制組）")
     args = ap.parse_args()
 
     tmp = Path(tempfile.mkdtemp(prefix="skl05-r04-doc-neg-"))
@@ -170,7 +171,8 @@ def main() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    out = ROOT / "docs" / "audit" / "skl05" / "generated" / "doc_consistency_negative_results.json"
+    out = (Path(args.out) if args.out
+           else Path(tempfile.gettempdir()) / "skl05-r04-doc-consistency-results.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"schema_version": "1.0.0", "results": results},
                               ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
