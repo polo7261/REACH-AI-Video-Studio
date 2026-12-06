@@ -30,8 +30,8 @@
   "gap_flags": {
     "execution_type_unknown": 55,
     "media_unknown": 48,
-    "no_negative_trigger": 232,
-    "no_positive_trigger": 156,
+    "no_negative_trigger": 285,
+    "no_positive_trigger": 252,
     "side_effects_unknown": 60
   },
   "generated_from_commit": "4d003af163dec4da9d864f5449edb8cd445d8c99",
@@ -42,13 +42,15 @@
     "io.write": 76
   },
   "media_capability": {
-    "no": 220,
-    "partial": 27,
+    "no": 188,
+    "partial": 59,
     "unknown": 48,
     "yes": 2
   },
   "media_unknown_non_atomic": 18,
   "media_unknown_total": 48,
+  "media_unknown_with_side_unknown": 8,
+  "media_unknown_without_side_unknown": 40,
   "non_atomic_total": 232,
   "relations": {
     "bidirectional_pairs": [

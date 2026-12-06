@@ -1,17 +1,23 @@
 {
   "results": [
     {
-      "case": "21_verified_without_human_review",
-      "exit": 1,
-      "matched": "[state] 狀態轉換合法",
-      "ok": true,
-      "snippet": [
-        "PASS  [git] base 可解析",
-        "PASS  [git] candidate 可解析",
-        "PASS  [git] base 是 candidate 的祖先",
-        "PASS  [git] candidate skill tree"
-      ]
+      "actual": null,
+      "case": "01_committed_scope_violation",
+      "control": {
+        "exit": 1,
+        "failed": [
+          "FAIL  [scope] base→candidate 有 Git tree: 無變更"
+        ]
+      },
+      "control_ok": false,
+      "expected": [
+        [
+          "scope.committed",
+          "E_SCOPE_FORBIDDEN"
+        ]
+      ],
+      "verdict": "INVALID_FIXTURE"
     }
   ],
-  "schema_version": "1.0.0"
+  "schema_version": "2.0.0"
 }

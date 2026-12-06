@@ -18,8 +18,8 @@
 | execution_type = `router` | 3 |
 | execution_type = `unknown` | 55 |
 | execution_type = `workflow` | 174 |
-| media_capability = `no` | 220 |
-| media_capability = `partial` | 27 |
+| media_capability = `no` | 188 |
+| media_capability = `partial` | 59 |
 | media_capability = `unknown` | 48 |
 | media_capability = `yes` | 2 |
 | verification_status = `needs_review` | 296 |
@@ -41,7 +41,7 @@
 | io.read | 67 |
 | io.write | 76 |
 
-> 注意：`media_capability=unknown` 的 Skill 仍有 `side_effects.unknown` 旗標，不得被視為「安全」或「不需確認」。
+> 注意：`media_capability=unknown` 共 48 筆，其中 8 筆帶 `side_effects.unknown=present`、40 筆沒有。**不論哪一類都不得被視為「安全」或「不需確認」**：前者風險未知，後者只是「未見明文副作用」，不是「已證明無副作用」。
 
 ### 1.3 關係邊
 
@@ -69,8 +69,8 @@
 | --- | --- |
 | `execution_type_unknown` | 55 |
 | `media_unknown` | 48 |
-| `no_negative_trigger` | 232 |
-| `no_positive_trigger` | 156 |
+| `no_negative_trigger` | 285 |
+| `no_positive_trigger` | 252 |
 | `side_effects_unknown` | 60 |
 
 ## 2. 資料契約（能力與副作用分開建模）

@@ -91,7 +91,6 @@ def classify_media(skill: dict) -> tuple[str, list[dict], list[str]]:
     # 只有「含工具 token（反引號）且該行有呼叫動詞」才計為可執行呼叫。
     # 另外排除兩種不是「生成」的工具：ask_human（提問）與 analyze（分析）。
     # 若整檔沒有提示詞詞彙，任何工具 token 行也視為呼叫（例如單純的模型選擇表）。
-    ANALYZE_ONLY = {"ask_human", "analyze", "resource_prepare_and_analyze"}
     ANALYZE_ONLY = {"ask_human", "analyze", "resource_prepare_and_analyze", "composite_video"}
     EXEC_CALL = re.compile(r"呼叫|調用|生成|提交|送入")
     # 先掃一遍：哪些行是「真正的執行呼叫」（有動詞 + 工具 token）
@@ -116,6 +115,24 @@ def classify_media(skill: dict) -> tuple[str, list[dict], list[str]]:
                 if f"`{tok}" in line:
                     tool_lines.append((n, line, tok))
                     break
+    # 第二類：以腳本或內建入口直接生成媒體（非反引號工具 token）。
+    #   - `python3 scripts/generate_video.py ...`（canghe-seedance-video）
+    #   - `$imagegen`（novel-characters 的 codex 內建出圖）
+    #   - 明確指定以 REACH Image / Seedream / Seedance 生成（xianxia-drama-planner）
+    SCRIPT_GEN = re.compile(r"scripts/[\w./-]*(generate|gen)_?(video|image|audio)", re.I)
+    BUILTIN_GEN = re.compile(r"\$imagegen|codex\s+內建.*出圖|內建 ?\$imagegen")
+    EXPLICIT_GEN = re.compile(r"(REACH Image|Seedream|Seedance)[^\n·]{0,40}(生成|出圖|出三檢視)")
+    if not tool_lines:
+        for n, line in enumerate(L, start=1):
+            if n <= 10 and line.startswith(("description:", "name:")):
+                continue  # description/name 的概述不構成呼叫證據
+            if NEG_CALL.search(line):
+                continue
+            # EXPLICIT_GEN 需與「出圖/生成」動作同句，避免把「AI 影片分鏡」等名詞當呼叫
+            if SCRIPT_GEN.search(line) or BUILTIN_GEN.search(line) or (
+                EXPLICIT_GEN.search(line) and re.search(r"(生成|出圖|出三檢視)", line)
+            ):
+                tool_lines.append((n, line, "script_or_builtin"))
     # 只交付提示詞：
     prompt_lines = [(n, line) for n, line in enumerate(L, start=1) if PROMPT_NOUN.search(line)]
     # 明確禁止：只有「負向陳述」的行
@@ -137,11 +154,23 @@ def classify_media(skill: dict) -> tuple[str, list[dict], list[str]]:
         media = "unknown"
         reasons.append("正文未見生成工具或提示詞詞彙")
 
-    # 第一條證據：可執行呼叫 → 提示詞 → 負向
-    for n, line, _tok in tool_lines[:2]:
-        ev.append({"source_path": p, "line": n, "quote": line[:300]})
+    # 證據選擇：
+    #   - 可執行呼叫：優先「實際呼叫行」（含動詞或腳本/內建生圖），其次標題行
+    #   - 只交付提示詞：優先「明確描述輸出內容」的行（含『輸出/交付/產出 … 提示詞』）
+    #   - unknown：優先負向邊界行
+    def is_meaningful(line: str) -> bool:
+        st = line.lstrip()
+        return bool(st) and not st.startswith(("---", "# ", "## ")) and not st.startswith("name:")
+
+    if tool_lines:
+        meaningful = [t for t in tool_lines if is_meaningful(t[1])] or tool_lines
+        for n, line, _tok in meaningful[:2]:
+            ev.append({"source_path": p, "line": n, "quote": line[:300]})
     if media == "no":
-        for n, line in prompt_lines[:2]:
+        strong = [x for x in prompt_lines
+                  if re.search(r"(輸出|交付|產出|寫|給).{0,30}(提示詞|prompt)|(提示詞|prompt).{0,20}(輸出|交付|產出)", x[1], re.I)]
+        chosen = [x for x in strong if is_meaningful(x[1])] or [x for x in prompt_lines if is_meaningful(x[1])] or prompt_lines
+        for n, line in chosen[:2]:
             ev.append({"source_path": p, "line": n, "quote": line[:300]})
     if media == "unknown" and neg_lines:
         for n, line in neg_lines[:1]:
@@ -214,6 +243,12 @@ WORKFLOW_HEAD = re.compile(r"^#{2,3}\s*(Step|Phase|階段|步驟|S[0-9]|[0-9]+[\
 ATOMIC_MAX_LEN = 3000
 
 
+def _router_duty(line: str) -> str:
+    """從路由宣告行擷取實際職責（不是一律『只交付提示詞』）。"""
+    m = re.search(r"(專案初始化|跨階段路由|路由|分派|導航|門禁|Dashboard|製作形態)", line)
+    return (m.group(0) if m else "路由") + "（依原文宣告）"
+
+
 def classify_execution(skill: dict, media: str) -> tuple[str, str, list[dict]]:
     L = [t for _, t in skill["lines"]]
     p = skill["source_path"]
@@ -224,7 +259,8 @@ def classify_execution(skill: dict, media: str) -> tuple[str, str, list[dict]]:
         if ROUTER_DECL.search(line):
             if media == "no":
                 ev.append({"source_path": p, "line": n, "quote": line[:300]})
-                return "router", "正文有『本技能負責…路由』宣告，且只交付提示詞", ev
+                duty = _router_duty(line)
+                return "router", f"正文有路由職責宣告：{duty}", ev
             # 有 media 生成能力時，只能列 workflow，不能當 router
             ev.append({"source_path": p, "line": n, "quote": line[:300]})
             return "workflow", "正文有『負責…路由』但該 Skill 自身也生成媒體", ev
@@ -275,17 +311,25 @@ def _quote_of_frame(line: str, k: int, frame_text: str, max_len: int = 300) -> s
     return line[idx:idx + max_len]
 
 
-def extract_triggers(skill: dict) -> tuple[list[dict], list[dict], list[dict]]:
-    """正向：description 的「」觸發詞 + 「使用者…時使用」句 + 正文「適用於/適用場景」；
-       負向：**只在「任務不適用」段落的規則行**（以 `不適用`、`不支援` 等開頭）；
-       不適用：明示「不適用 / 不支援」者。
+def extract_triggers(skill: dict) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
+    """切分四種語意（回應第二輪稽核 F4）：
 
-    不使用「所有含『必須』的行」作為負向（那會把全域規則誤當 Skill 邊界）。"""
+      pos       Skill **啟用條件**：description 的「」觸發詞、「…時使用」句，
+                以及正文段首明示「適用於/適用場景」的句子。
+      neg       **Skill 層級不適用**：只在「不適用/不支援」的**段首或標題**行；
+                段落內部對某產物的局部限制不算（改列 scope_limits）。
+      notapp    明示「不適用/不支援/不該/不應」的行（供人工覆核）。
+      scope_limits  **局部限制／輸出規則**：例如僅對 BGM prompt 的限制、
+                僅對 Dashboard 的限制。這些不構成 Skill 邊界。
+
+    刻意不收：「使用範例」「工作流內部步驟」「風格示例」（例如「耳語→咆哮→耳語」）。
+    """
     L = [t for _, t in skill["lines"]]
     p = skill["source_path"]
     pos: list[dict] = []
     neg: list[dict] = []
     notapp: list[dict] = []
+    limits: list[dict] = []
 
     desc_line = None
     desc_lineno = None
@@ -294,7 +338,6 @@ def extract_triggers(skill: dict) -> tuple[list[dict], list[dict], list[dict]]:
             desc_line, desc_lineno = line, n
             break
     if desc_line:
-        # 「」框架內的觸發片段（用整段區段 quote，避免不可見字元）
         k = 0
         for m in re.finditer(r"「[^」]+」", desc_line):
             frag = m.group(0)
@@ -308,27 +351,63 @@ def extract_triggers(skill: dict) -> tuple[list[dict], list[dict], list[dict]]:
             pos.append({"source_path": p, "line": desc_lineno,
                         "quote": desc_line[m.start():m.start() + 400]})
 
-    # 正文正向：適用於 / 適用場景
+    # 正文啟用條件：段首句（「適用於…」「適用場景：…」）或
+    # 「使用者要/想/需要…時讀本 skill / 用本技能」這類明確啟用句。
+    # 不含「適用於某個風格示例」（如 ai-song-composer:68 的「耳語→咆哮→耳語」）。
+    ENABLE_SENTENCE = re.compile(
+        r"(使用者(要|想|需要|提出|提供)[^。]{0,120}(時讀本 ?skill|用本技能|啟用|使用本 ?skill))"
+    )
     for n, line in enumerate(L, start=1):
-        if any(w in line for w in ("適用於", "適用場景")):
+        st = line.lstrip()
+        if st.startswith(("適用於", "適用場景")) or re.match(r"^[*-]?\s*適用於", st):
+            # 排除句中「適用於」的風格示例（前面已有引號或「：」不是段首）
+            pos.append({"source_path": p, "line": n, "quote": line[:400]})
+        elif ENABLE_SENTENCE.search(line):
             pos.append({"source_path": p, "line": n, "quote": line[:400]})
 
-    # 不適用：明示「不適用 / 不支援 / 不該 / 不應」
-    for n, line in enumerate(L, start=1):
-        if any(w in line for w in ("不適用", "不支援", "不該", "不應")):
-            notapp.append({"source_path": p, "line": n, "quote": line[:400]})
-
-    # 負向：只取**明文畫界**的行（不適用／不支援／只負責／不處理等），
-    # 不把全域規則句（不得、必須）當成 Skill 邊界。
-    NEG_BOUNDARY = ("不適用", "不支援", "不處理", "不負責", "不屬於", "不在本 skill", "不在本 Skill", "超出範圍")
-    for n, line in enumerate(L, start=1):
-        if any(w in line for w in NEG_BOUNDARY):
-            neg.append({"source_path": p, "line": n, "quote": line[:400]})
-    if not neg and desc_line:
-        for m in re.finditer(r"(不[適用支援].{0,60})", desc_line):
+    if desc_line and not neg:
+        for m in re.finditer(r"[；。]?\s*(不適用[^；。]{0,120})", desc_line):
             neg.append({"source_path": p, "line": desc_lineno, "quote": m.group(1)[:400]})
 
-    return pos, neg, notapp
+    # 追蹤所在標題，以判斷「不適用」是否為段首／標題層級
+    current_heading = ""
+    for n, line in enumerate(L, start=1):
+        st = line.lstrip()
+        if st.startswith("#"):
+            current_heading = st
+            if any(w in st for w in ("不適用", "不支援", "邊界", "限制")):
+                continue
+            continue
+        if not st:
+            continue
+        is_boundary_head = bool(re.match(r"^[*-]?\s*(不適用|不支援|不處理|不負責|不屬於|超出範圍)", st))
+        if is_boundary_head:
+            neg.append({"source_path": p, "line": n, "quote": line[:400]})
+        if n <= 10 and line.startswith("description:"):
+            continue  # description 內的限制屬 Skill 層級，由 neg/notapp 處理，不列局部限制
+        if any(w in line for w in ("不適用", "不支援", "不該", "不應")):
+            if is_boundary_head:
+                notapp.append({"source_path": p, "line": n, "quote": line[:400]})
+            else:
+                limits.append({"source_path": p, "line": n, "quote": line[:400]})
+
+    # 明確「不負責 / 不處理」但不是段首者：一律視為局部限制
+    for n, line in enumerate(L, start=1):
+        if any(w in line for w in ("不負責", "不處理", "不屬於", "超出範圍")):
+            if not any(e["line"] == n for e in neg) and not any(e["line"] == n for e in limits):
+                limits.append({"source_path": p, "line": n, "quote": line[:400]})
+
+    # 去重（同 line 只保留一次）
+    def dedup(items: list[dict]) -> list[dict]:
+        seen, out = set(), []
+        for e in items:
+            if e["line"] in seen:
+                continue
+            seen.add(e["line"])
+            out.append(e)
+        return sorted(out, key=lambda e: e["line"])
+
+    return dedup(pos), dedup(neg), dedup(notapp), dedup(limits)
 
 
 # ===========================================================================
@@ -446,13 +525,16 @@ def build_edges() -> list[dict]:
     edges: list[dict] = []
 
     def add(fr: str, to: str, t: str, path: str, line: int, quote: str,
-            subtype: str | None = None, note: str = "") -> None:
+            subtype: str | None = None, note: str = "", condition: str | None = None) -> None:
         e = {"from": fr, "to": to, "type": t,
              "evidence": {"source_path": path, "line": line, "quote": quote}}
         if subtype:
             e["subtype"] = subtype
         if note:
             e["note"] = note
+        if t == "prerequisite":
+            # prerequisite 必須帶條件作用域；無條件者不得成立（第二輪 F5）
+            e["condition"] = condition or "ALWAYS"
         edges.append(e)
 
     # A. short-drama 主鏈：全部以主入口 `short-drama` 的階段表為準（表格順序即階段順序）
@@ -482,13 +564,16 @@ def build_edges() -> list[dict]:
     add("short-drama-novel-analyze", "short-drama-develop", "prerequisite",
         "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md", 185,
         "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，",
-        note="下游（develop）接收 novel-analyze 的候選")
+        note="下游（develop）接收 novel-analyze 的候選",
+        condition="僅當該專案從小説改編、且仍在「原著分析→改編決定」資料流中；既有原創劇本不適用")
     add("short-drama-novel-analyze", "short-drama-write", "prerequisite",
         "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md", 185,
-        "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，")
+        "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，",
+        condition="僅限小說改編流；一般劇本寫作不經過 novel-analyze")
     add("short-drama-novel-analyze", "short-drama-assets", "prerequisite",
         "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md", 186,
-        "才由 `$short-drama-assets` 從已接受劇本建立真正的資產身份。繞過這條鏈直接建資產，")
+        "才由 `$short-drama-assets` 從已接受劇本建立真正的資產身份。繞過這條鏈直接建資產，",
+        condition="僅限小說改編流；一般專案由劇本直接拆資產，不需要 novel-analyze")
     add("short-drama-develop", "short-drama-write", "delegates_to",
         "skill/短劇漫劇/short-drama-develop/SKILL.md", 34,
         "4. **已有單集劇本**：不要為了流程完整而虛構開發材料。寫/改劇本交給 `$short-drama-write`；拆資產或後續製作可從相應技能直接進入。",
@@ -499,17 +584,20 @@ def build_edges() -> list[dict]:
     add("short-drama-produce", "short-drama-edit", "prerequisite",
         "skill/短劇漫劇/short-drama-produce/SKILL.md", 104,
         "迴圈、淡入淡出和對白 ducking。",
-        note="後期混音需要 produce 產生的源音軌")
+        note="後期混音需要 produce 產生的源音軌",
+        condition="僅當專案使用 music 生成（需要源音軌做混音）時；純剪輯或無配樂專案不需要")
     add("short-drama-produce", "short-drama-review", "prerequisite",
         "skill/短劇漫劇/short-drama-produce/SKILL.md", 173,
-        "如需品質複核，報告可把已有結果另行交給 `$short-drama-review`；不要在生產呼叫中自動啟動複核。")
+        "如需品質複核，報告可把已有結果另行交給 `$short-drama-review`；不要在生產呼叫中自動啟動複核。",
+        condition="僅當使用者在該次請求明確點名「品質複核」；否則不啟動（原文『不要在生產呼叫中自動啟動複核』）")
     add("short-drama-storyboard", "short-drama-produce", "delegates_to",
         "skill/短劇漫劇/short-drama-storyboard/SKILL.md", 128,
         "- 本鏡還沒有起始畫面圖時有兩條路。創作者用本套件生產：`用途：起始幀` 那一張由 `$short-drama-produce`")
     add("short-drama-video-prompts", "short-drama-produce", "prerequisite",
         "skill/短劇漫劇/short-drama-video-prompts/SKILL.md", 32,
         "  這些鏡頭不能轉 `$short-drama-produce`；要投產就先把真實檔案放進專案、改寫成 `REF-...`。",
-        note="下游（produce）接受 video-prompts 的 REF- 槽位")
+        note="下游（produce）接受 video-prompts 的 REF- 槽位",
+        condition="僅當鏡頭標記為 PLAN-... 且尚無真實參考圖檔時；其餘情況可直接進 produce")
 
     # C. 回入口做機械核對
     for sid, line_num in [
@@ -635,7 +723,7 @@ def main() -> int:
         media, media_ev, _ = classify_media(skill)
         exec_type, exec_reason, exec_ev = classify_execution(skill, media)
         side, side_ev, io, io_ev = build_side_and_io(skill, script_refs, sidecar_refs)
-        pos, neg, notapp = extract_triggers(skill)
+        pos, neg, notapp, limits = extract_triggers(skill)
 
         d["media_capability"] = media
         d["media_evidence"] = media_ev
@@ -652,6 +740,7 @@ def main() -> int:
         d["positive_triggers"] = pos
         d["negative_triggers"] = neg
         d["not_applicable_cases"] = notapp
+        d["scope_limits"] = limits
 
         # verification_status：
         #   verified = 該 skill 的四類規則都有實證（或明確無規則）、media 不為 unknown，

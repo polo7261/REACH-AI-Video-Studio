@@ -1,0 +1,776 @@
+{
+  "note": "4d003af 的 63 條原始關係，逐條處置。old_number 對應 4d003af:docs/audit/skl05/skill_relationships.json 的索引(1-based)。每一條都必須有唯一處置與理由。",
+  "rows": [
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md:185",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-novel-analyze",
+      "old_number": 1,
+      "old_type": "sequential",
+      "reason": "主入口階段表：novel-analyze 為 develop 的可選前置分析；證據 novel-analyze:185",
+      "to": "short-drama-develop"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-develop/SKILL.md:34",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-develop",
+      "old_number": 2,
+      "old_type": "sequential",
+      "reason": "develop:34『寫/改劇本交給 $short-drama-write；已有單集劇本可直接進入』→ 轉交而非階段硬順序",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "kind": "none"
+      },
+      "disposition": "superseded_direction_error",
+      "from": "short-drama-write",
+      "old_number": 3,
+      "old_type": "sequential",
+      "reason": "舊邊 write→storyboard 與主入口階段表不符；正確順序為 write→assets→image-prompts→storyboard",
+      "to": "short-drama-storyboard"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "superseded_direction_error",
+      "from": "short-drama-storyboard",
+      "old_number": 4,
+      "old_type": "sequential",
+      "reason": "舊邊 storyboard→image-prompts 為反向；主入口階段表為 image-prompts→storyboard",
+      "to": "short-drama-image-prompts"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "superseded_direction_error",
+      "from": "short-drama-image-prompts",
+      "old_number": 5,
+      "old_type": "sequential",
+      "reason": "舊邊 image-prompts→video-prompts 缺少中間階段；主入口階段表為 image-prompts→storyboard→video-prompts",
+      "to": "short-drama-video-prompts"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md:32",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-video-prompts",
+      "old_number": 6,
+      "old_type": "sequential",
+      "reason": "video-prompts:32 只在 PLAN 槽位缺真檔時要求先放真檔；條件式，非無條件階段",
+      "to": "short-drama-produce"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-produce/SKILL.md:104",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-produce",
+      "old_number": 7,
+      "old_type": "sequential",
+      "reason": "produce:104 僅音樂混音情境需要 produce 的源音軌",
+      "to": "short-drama-edit"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama/SKILL.md:31",
+        "kind": "edge",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-edit",
+      "old_number": 8,
+      "old_type": "sequential",
+      "reason": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "to": "short-drama-review"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama/SKILL.md:23",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama",
+      "old_number": 9,
+      "old_type": "delegates_to",
+      "reason": "主入口的階段表：原著分析入口（依需求啟用）",
+      "to": "short-drama-novel-analyze"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-storyboard",
+      "old_number": 10,
+      "old_type": "alternative",
+      "reason": "同一 short-drama 主鏈的不同階段",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-image-prompts",
+      "old_number": 11,
+      "old_type": "alternative",
+      "reason": "同一 short-drama 主鏈的相鄰階段",
+      "to": "short-drama-video-prompts"
+    },
+    {
+      "current": {
+        "evidence": "skill/動畫動漫/image-prompt-builder/SKILL.md:10",
+        "kind": "edge",
+        "type": "alternative"
+      },
+      "disposition": "same_type_retained",
+      "from": "image-prompt-builder",
+      "old_number": 12,
+      "old_type": "alternative",
+      "reason": "兩者都只輸出提示詞；差異為通用 vs Seedream 專用",
+      "to": "seedream-image-prompt-builder"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-develop",
+      "old_number": 13,
+      "old_type": "alternative",
+      "reason": "同一 short-drama 主鏈的不同入口",
+      "to": "short-drama-novel-analyze"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama/SKILL.md:28",
+        "kind": "edge",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-storyboard",
+      "old_number": 14,
+      "old_type": "alternative",
+      "reason": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "to": "short-drama-video-prompts"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-video-prompts",
+      "old_number": 15,
+      "old_type": "alternative",
+      "reason": "同一主鏈的不同階段",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "feature-film-writer",
+      "old_number": 16,
+      "old_type": "alternative",
+      "reason": "片長與規模不同",
+      "to": "short-film-writer"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "famous-painting-animator-prompter",
+      "old_number": 17,
+      "old_type": "alternative",
+      "reason": "題材不同，輸出契約不同",
+      "to": "fpv-painting-voyager"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "apple-style",
+      "old_number": 18,
+      "old_type": "alternative",
+      "reason": "風格指引 vs 完整 TVC 流程",
+      "to": "apple-style-ad-tvc"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "apple-style",
+      "old_number": 19,
+      "old_type": "alternative",
+      "reason": "風格指引 vs 產品影片作業流程",
+      "to": "apple-style-product-video"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "brand-commercial-director",
+      "old_number": 20,
+      "old_type": "alternative",
+      "reason": "通用品牌片 vs 寶礦力風格；適用條件不同",
+      "to": "pocari-commercial-director-0"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "viral-script-architect",
+      "old_number": 21,
+      "old_type": "alternative",
+      "reason": "從零架構 vs 改寫既有腳本；輸入條件不同",
+      "to": "viral-script-reformer"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "dongtai-man-character",
+      "old_number": 22,
+      "old_type": "alternative",
+      "reason": "dongtai-man 系列的互補寫作階段",
+      "to": "dongtai-man-rhythm"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "dongtai-man-character",
+      "old_number": 23,
+      "old_type": "alternative",
+      "reason": "dongtai-man 系列的互補寫作階段",
+      "to": "dongtai-man-storyboard"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "dongtai-man-character",
+      "old_number": 24,
+      "old_type": "alternative",
+      "reason": "dongtai-man 系列的互補寫作階段",
+      "to": "dongtai-man-writing"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "dongtai-man-rhythm",
+      "old_number": 25,
+      "old_type": "alternative",
+      "reason": "dongtai-man 系列的互補寫作階段",
+      "to": "dongtai-man-storyboard"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "dongtai-man-rhythm",
+      "old_number": 26,
+      "old_type": "alternative",
+      "reason": "dongtai-man 系列的互補寫作階段",
+      "to": "dongtai-man-writing"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "dongtai-man-storyboard",
+      "old_number": 27,
+      "old_type": "alternative",
+      "reason": "dongtai-man 系列的互補寫作階段",
+      "to": "dongtai-man-writing"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "female-drama-short-0",
+      "old_number": 28,
+      "old_type": "alternative",
+      "reason": "女頻短劇入口 vs 通用資產階段",
+      "to": "short-drama-assets"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "female-drama-short-0",
+      "old_number": 29,
+      "old_type": "alternative",
+      "reason": "女頻短劇入口 vs 通用開發",
+      "to": "short-drama-develop"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "female-drama-short-0",
+      "old_number": 30,
+      "old_type": "alternative",
+      "reason": "女頻短劇入口 vs 通用後期",
+      "to": "short-drama-edit"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/nanpin-duanju-bianju/SKILL.md:10",
+        "kind": "edge",
+        "type": "alternative"
+      },
+      "disposition": "same_type_retained",
+      "from": "nanpin-duanju-bianju",
+      "old_number": 31,
+      "old_type": "alternative",
+      "reason": "男頻/女頻短劇編劇：同型任務同輸出契約，僅受眾分群不同",
+      "to": "nvpin-duanju-bianju"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-assets",
+      "old_number": 32,
+      "old_type": "alternative",
+      "reason": "不同階段",
+      "to": "short-drama-develop"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-assets",
+      "old_number": 33,
+      "old_type": "alternative",
+      "reason": "不同階段",
+      "to": "short-drama-edit"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama-develop",
+      "old_number": 34,
+      "old_type": "alternative",
+      "reason": "不同階段",
+      "to": "short-drama-edit"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "viral-cover-replicator",
+      "old_number": 35,
+      "old_type": "alternative",
+      "reason": "封面復刻 vs 影片復刻；輸出型別不同",
+      "to": "viral-video-replicator"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "short-drama",
+      "old_number": 36,
+      "old_type": "alternative",
+      "reason": "入口 vs 階段",
+      "to": "short-drama-image-prompts"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "canghe-seedance-video",
+      "old_number": 37,
+      "old_type": "alternative",
+      "reason": "生成 vs 理解，輸出型別不同",
+      "to": "canghe-volcengine-video-understanding"
+    },
+    {
+      "current": {
+        "kind": "not_alternative"
+      },
+      "disposition": "pair_marked_not_alternative",
+      "from": "skincare-tvc-producer",
+      "old_number": 38,
+      "old_type": "alternative",
+      "reason": "不同品類，適用條件不同",
+      "to": "y2k-retro-electronics-tvc"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama/SKILL.md:27",
+        "kind": "edge",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-image-prompts",
+      "old_number": 39,
+      "old_type": "alternative",
+      "reason": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "to": "short-drama-storyboard"
+    },
+    {
+      "current": {
+        "kind": "none"
+      },
+      "disposition": "superseded_direction_error",
+      "from": "short-drama-image-prompts",
+      "old_number": 40,
+      "old_type": "alternative",
+      "reason": "舊邊 image-prompts→write 為反向；主入口階段表為 write→assets→image-prompts",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "id": "X1",
+        "kind": "conflict",
+        "verdict": "conditional"
+      },
+      "disposition": "conflict_record",
+      "from": "toy-figure-animator",
+      "old_number": 41,
+      "old_type": "conflicting",
+      "reason": "以衝突裁定 X1 處理",
+      "to": "y2k-jelly-aesthetic-director"
+    },
+    {
+      "current": {
+        "id": "X2",
+        "kind": "conflict",
+        "verdict": "retracted_scoped"
+      },
+      "disposition": "conflict_record",
+      "from": "surrealist-visual-intro",
+      "old_number": 42,
+      "old_type": "unknown",
+      "reason": "以衝突裁定 X2 處理",
+      "to": "y2k-jelly-aesthetic-director"
+    },
+    {
+      "current": {
+        "id": "X3",
+        "kind": "conflict",
+        "verdict": "retracted_scoped"
+      },
+      "disposition": "conflict_record",
+      "from": "surrealist-visual-intro",
+      "old_number": 43,
+      "old_type": "unknown",
+      "reason": "以衝突裁定 X3 處理",
+      "to": "realistic-beauty-product-review"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-edit/SKILL.md:87",
+        "kind": "edge",
+        "subtype": "rework",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-edit",
+      "old_number": 44,
+      "old_subtype": "rework",
+      "old_type": "sequential",
+      "reason": "edit:87『需要改提示詞，回 $short-drama-video-prompts 或 $short-drama-image-prompts』→ rework 回退",
+      "to": "short-drama-image-prompts"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-edit/SKILL.md:86",
+        "kind": "edge",
+        "subtype": "rework",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-edit",
+      "old_number": 45,
+      "old_subtype": "rework",
+      "old_type": "sequential",
+      "reason": "下游發現缺素材時退回生產",
+      "to": "short-drama-produce"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-edit/SKILL.md:87",
+        "kind": "edge",
+        "subtype": "rework",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-edit",
+      "old_number": 46,
+      "old_subtype": "rework",
+      "old_type": "sequential",
+      "reason": "edit:87 同句：改影片/圖片提示詞時回退",
+      "to": "short-drama-video-prompts"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-edit/SKILL.md:89",
+        "kind": "edge",
+        "subtype": "rework",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-edit",
+      "old_number": 47,
+      "old_subtype": "rework",
+      "old_type": "sequential",
+      "reason": "edit:89『發現劇本層面的問題就點名報告，交回 $short-drama-write』→ rework 回退",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-assets/SKILL.md:72",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-assets",
+      "old_number": 48,
+      "old_type": "delegates_to",
+      "reason": "回入口只做跨文件機械核對；不改變階段順序",
+      "to": "short-drama"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-develop/SKILL.md:34",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-develop",
+      "old_number": 49,
+      "old_type": "prerequisite",
+      "reason": "develop:34 明寫『已有單集劇本：寫/改劇本交給 $short-drama-write』→ delegates_to",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama/SKILL.md:31",
+        "kind": "edge",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-edit",
+      "old_number": 50,
+      "old_type": "prerequisite",
+      "reason": "edit:92 成片品質判斷交給 $short-drama-review（僅使用者點名時）",
+      "to": "short-drama-review"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md:68",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-image-prompts",
+      "old_number": 51,
+      "old_type": "prerequisite",
+      "reason": "image-prompts:68『實際生成必須轉 $short-drama-produce』→ delegates_to",
+      "to": "short-drama-produce"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md:69",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-image-prompts",
+      "old_number": 52,
+      "old_type": "delegates_to",
+      "reason": "回入口只做跨文件機械核對；不改變階段順序",
+      "to": "short-drama"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md:185",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-novel-analyze",
+      "old_number": 53,
+      "old_type": "prerequisite",
+      "reason": "下游（develop）接收 novel-analyze 的候選",
+      "to": "short-drama-develop"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md:185",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-novel-analyze",
+      "old_number": 54,
+      "old_type": "prerequisite",
+      "reason": "novel-analyze:185 小說改編流：改編決定後才由 write 寫進劇本（條件式，非全域硬前提）",
+      "to": "short-drama-write"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md:186",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-novel-analyze",
+      "old_number": 55,
+      "old_type": "prerequisite",
+      "reason": "novel-analyze:186 小說改編流：由 assets 從已接受劇本建立資產（條件式）",
+      "to": "short-drama-assets"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-produce/SKILL.md:104",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-produce",
+      "old_number": 56,
+      "old_type": "prerequisite",
+      "reason": "produce:104 僅音樂混音情境；條件式 prerequisite",
+      "to": "short-drama-edit"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-produce/SKILL.md:173",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-produce",
+      "old_number": 57,
+      "old_type": "prerequisite",
+      "reason": "produce:173『如需品質複核…另行交給 $short-drama-review』；條件式",
+      "to": "short-drama-review"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-storyboard/SKILL.md:119",
+        "kind": "edge",
+        "subtype": "rework",
+        "type": "sequential"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-storyboard",
+      "old_number": 58,
+      "old_subtype": "rework",
+      "old_type": "sequential",
+      "reason": "storyboard:119『建議 $short-drama-assets 補條目』→ 回退補資產條目（rework）",
+      "to": "short-drama-assets"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-storyboard/SKILL.md:128",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-storyboard",
+      "old_number": 59,
+      "old_type": "prerequisite",
+      "reason": "storyboard:128 缺起始畫面圖時由 produce 生成 → delegates_to",
+      "to": "short-drama-produce"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-storyboard/SKILL.md:171",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-storyboard",
+      "old_number": 60,
+      "old_type": "delegates_to",
+      "reason": "回入口只做跨文件機械核對；不改變階段順序",
+      "to": "short-drama"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md:32",
+        "kind": "edge",
+        "type": "prerequisite"
+      },
+      "disposition": "same_direction_reclassified",
+      "from": "short-drama-video-prompts",
+      "old_number": 61,
+      "old_type": "prerequisite",
+      "reason": "video-prompts:32 PLAN 槽位缺真檔時的條件式依賴",
+      "to": "short-drama-produce"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md:38",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-video-prompts",
+      "old_number": 62,
+      "old_type": "delegates_to",
+      "reason": "影片提示詞需要主入口把模型選擇寫進專案配置",
+      "to": "short-drama"
+    },
+    {
+      "current": {
+        "evidence": "skill/短劇漫劇/short-drama-write/SKILL.md:95",
+        "kind": "edge",
+        "type": "delegates_to"
+      },
+      "disposition": "same_type_retained",
+      "from": "short-drama-write",
+      "old_number": 63,
+      "old_type": "delegates_to",
+      "reason": "回入口只做跨文件機械核對；不改變階段順序",
+      "to": "short-drama"
+    }
+  ],
+  "schema_version": "1.0.0",
+  "source": "4d003af/docs/audit/skl05/skill_relationships.json"
+}

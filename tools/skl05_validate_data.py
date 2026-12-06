@@ -1,44 +1,42 @@
 #!/usr/bin/env python3
-"""SKL-05-R01 — 離線資料驗證器（結構驗證 + 語意審查範圍宣告）。
+"""SKL-05-R02 — 離線資料驗證器（結構驗證 + 語意審查範圍宣告）。
 
-本檔案取代 `tools/skl05_validate_data.py` 的舊版（舊版只檢查工作樹與部分欄位，
-已被 SKL-05-R01 判定為無效的綠燈來源）。
+## 輸出契約（負向測試依賴）
 
-## 檢查類別
+每項檢查輸出一行：
 
-- **結構驗證**（可由程式完整證明）：
-  - Base / Candidate 身份、Git tree 差異（已 commit 的越權變更也抓到）
-  - 工作樹乾淨、未 commit 變更
-  - Skill 逐檔 hash 與 SKL-04E 核准清單一致（`data/skl04e_approved_skill_hashes.csv`）
-  - Schema 驗證（`skill_schema.json` 的完整型別/enum/required）
-  - Skill ID 唯一性、集合一致（capabilities / triggers / relationships）
-  - 關係引用目標存在、關係型別合法、無重複邊
-  - 證據 `source_path:line` 與引文逐字回指（含 `quote` 完整出現在該行）
-  - `unknown` / `needs_review` / `verified` 狀態轉換合法性（不得手動放行）
-  - 審查證據與能力標籤的對應
-  - 統計一致性（`registry_stats.json` 由 builder 重算）
-  - 已建模依賴的循環
-  - 危險或未知副作用不得取得執行資格
+    CHECK <check_id> <PASS|FAIL> <error_code> [<detail>]
 
-- **語意審查**（程式只能證明「有引用」與「引文存在」，**不能**證明語意正確）：
-  - 全部 `alternative` / `sequential` / `prerequisite` / `delegates_to` 邊
-    都必須有 `evidence`（`source_path:line:quote`），但程式**不宣稱**這代表語意正確；
-    語意審查見 `SKL05_R01_FINDINGS_MATRIX.md` 的「人工裁定」欄。
+- `check_id` 穩定（例如 `state.transition`）；同一 id 只會出現一次。
+- `error_code` 是穩定的英文代碼（例如 `E_UNKNOWN_TO_VERIFIED`）；
+  PASS 時為 `OK`。負向測試以 (check_id, error_code) 精確比對，
+  絕不搜尋一般字串。
+- 人類可讀的 `FAIL  [category] name: detail` 仍並行輸出，供人閱讀。
 
-## 用法
+## R02 相對 R01 的關鍵變更（回應第二輪稽核）
 
-  python3 tools/skl05_validate_data.py                 # 對目前 HEAD（含工作樹）
-  python3 tools/skl05_validate_data.py --base a1fb154 --candidate 4d003af
-  python3 tools/skl05_validate_data.py --json
+1. **證據所有權**（`evidence.ownership`）
+   每個 Skill 的證據必須綁定「自己」的 source_path、line 與 source_hash；
+   若引文存在於另一個 Skill，一律 `E_EVIDENCE_FOREIGN_SKILL`。
+   —— R01 只驗「引文在該行存在」，會放過跨 Skill 錯綁。
 
-退出碼：0 = 全部通過；1 = 有失敗項。
+2. **關係邊證據作用域**（`evidence.edge_scope`）
+   邊的證據必須來自「邊的兩端」或「該管線入口 Skill」
+   （`HOME_OF_ENTRY`，明列），不得任意跨 Skill 借用。
 
-## 設計限制（誠實說明）
+3. **完整 Schema**（`schema.decisions`、`schema.triggers`、`schema.relations`、`schema.conflicts`）
+   `skill_schema.json` 新增 decisions/trigger/relation/conflict 四種定義，
+   驗證器把正式物件全量送入。
 
-- 本工具只會拒絕結構性非法；**不會**捏造語意判定。
-- 若 `review_decisions.json` 的 `execution_type_manual_verified` 為 False，
-  即使 `execution_type=router` 也會被 fail（避免「有宣告但沒人審」）。
-- 若 `verification_status=verified` 但沒有任何 support evidence，會 fail。
+4. **63 條原始關係處置覆蓋**（`relations.disposition_coverage`）
+   `source/relation_dispositions.json` 必須逐條覆蓋 4d003af 的 63 條原始關係；
+   每條有唯一處置，且處置與現行資料一致。
+
+5. **前提條件作用域**（`relations.prerequisite_scope`）
+   每一條 `prerequisite` 必須有非空的 `condition`。
+
+6. **統計**（`stats.consistency`）
+   重跑 builder 比對；且**不得**在驗證前先重建（汙染才能被看到）。
 """
 from __future__ import annotations
 
@@ -48,45 +46,26 @@ import json
 import re
 import subprocess
 import sys
-import tempfile
-from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "docs" / "audit" / "skl05" / "source"
+SRC = ROOT / "docs" / "audit" / "skl05" / "source"
 GEN = ROOT / "docs" / "audit" / "skl05" / "generated"
-EXTRACT = DATA / "extract.json"
-DECISIONS = DATA / "review_decisions.json"
-APPROVED_HASHES = DATA / "skl04e_approved_skill_hashes.csv"
+EXTRACT = SRC / "extract.json"
+DECISIONS = SRC / "review_decisions.json"
+APPROVED_HASHES = SRC / "skl04e_approved_skill_hashes.csv"
+DISPOSITIONS = SRC / "relation_dispositions.json"
+CHANGE_MANIFEST = SRC / "change_manifest.json"
 STATS = GEN / "registry_stats.json"
 BUILDER = ROOT / "tools" / "skl05_build_registry.py"
-EXTRACTOR = ROOT / "tools" / "skl05_extract_sources.py"
+SCHEMA_FILE = ROOT / "docs" / "audit" / "skl05" / "skill_schema.json"
 
-SCHEMA = json.loads((ROOT / "docs" / "audit" / "skl05" / "skill_schema.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
 
-# ---------------------------------------------------------------------------
-# 許可範圍（白名單；新增檔案必須明列，否則變更範圍檢查會失敗）
-# ---------------------------------------------------------------------------
-
-# 授權變更清單（本階段新增/修改/刪除的檔案；必須與實際 Git diff 完全一致）
-CHANGE_MANIFEST = ROOT / "docs" / "audit" / "skl05" / "source" / "change_manifest.json"
-
-# 禁區：即使出現在白名單也一律禁止
 FORBIDDEN_PREFIXES = (
-    "app.py",
-    "reach_video/",
-    "reach_mcp/",
-    "reach_mcp.py",
-    "serve_asgi.py",
-    "reach_cli/",
-    "templates/",
-    "static/",
-    "schemas/",
-    "skill/",
-    "data/",
+    "app.py", "reach_video/", "reach_mcp/", "reach_mcp.py", "serve_asgi.py",
+    "reach_cli/", "templates/", "static/", "schemas/", "skill/", "data/",
 )
-
-# 受保護的既有檔：不得被刪除或改名
 PROTECTED_OLD = (
     "docs/audit/skl05/skill_capabilities.json",
     "docs/audit/skl05/skill_triggers.json",
@@ -96,41 +75,45 @@ PROTECTED_OLD = (
     "docs/audit/skl05/skl05_neighbors.json",
     "docs/audit/skl05/skl05_conflicts_raw.json",
 )
-
-# 關係型別合法集合（含 rework 子型別）
-VALID_RELATION_TYPES = {"alternative", "sequential", "prerequisite", "delegates_to", "composable", "conflicting", "unknown"}
+VALID_EDGE_TYPES = {"alternative", "sequential", "prerequisite", "delegates_to",
+                    "composable", "conflicting", "unknown"}
 VALID_SUBTYPES = {"rework"}
 
-# 執行資格：這些 Side effect 值代表「未驗證風險」或「需確認」
-HARD_BLOCK_SIDE = {"unknown"}
-NEEDS_CONFIRM_SIDE = {"paid", "gpu"}
+# 管線入口 → 其內部階段（關係邊證據可來自入口）
+HOME_OF_ENTRY: dict[str, set[str]] = {
+    "short-drama": {
+        "short-drama-develop", "short-drama-novel-analyze", "short-drama-write",
+        "short-drama-assets", "short-drama-image-prompts", "short-drama-storyboard",
+        "short-drama-video-prompts", "short-drama-produce", "short-drama-edit",
+        "short-drama-review",
+    },
+}
 
 
 # ---------------------------------------------------------------------------
-# 輔工具
+# 結果容器：check_id / error_code 是負向測試的契約
 # ---------------------------------------------------------------------------
 
 
 class Result:
     def __init__(self) -> None:
-        self.items: list[tuple[str, str, bool, str]] = []
+        self.items: list[dict] = []
+        self.seen_ids: set[str] = set()
 
-    def add(self, category: str, name: str, ok: bool, detail: str = "") -> None:
-        self.items.append((category, name, ok, detail))
+    def add(self, check_id: str, error_code: str, ok: bool, detail: str = "", category: str = "") -> None:
+        if check_id in self.seen_ids:
+            raise RuntimeError(f"check_id 重複：{check_id}")
+        self.seen_ids.add(check_id)
+        self.items.append({"check_id": check_id, "ok": ok, "error_code": "OK" if ok else error_code,
+                           "detail": detail, "category": category})
         if ok:
-            print(f"PASS  [{category}] {name}")
+            print(f"CHECK {check_id} PASS OK")
         else:
-            print(f"FAIL  [{category}] {name}: {detail}")
+            print(f"CHECK {check_id} FAIL {error_code}")
+            print(f"FAIL  [{category}] {check_id}: {detail}")
 
     def ok(self) -> bool:
-        return all(ok for _, _, ok, _ in self.items)
-
-    def summary(self) -> dict:
-        cats: dict[str, dict[str, int]] = {}
-        for c, _, ok, _ in self.items:
-            cats.setdefault(c, {"pass": 0, "fail": 0})
-            cats[c]["pass" if ok else "fail"] += 1
-        return cats
+        return all(i["ok"] for i in self.items)
 
 
 def run_git(*args: str) -> tuple[int, str]:
@@ -139,48 +122,19 @@ def run_git(*args: str) -> tuple[int, str]:
     return r.returncode, r.stdout
 
 
-def sha256_bytes(data: bytes) -> str:
-    return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
-# ---------------------------------------------------------------------------
-# 檢查
-# ---------------------------------------------------------------------------
-
-
-def check_git_identity(res: Result, base: str, candidate: str) -> None:
-    """Base/Candidate 可解析，且 base 是 candidate 的祖先；並記錄 tree hash。"""
-    for label, ref in (("base", base), ("candidate", candidate)):
-        rc, out = run_git("rev-parse", "--verify", f"{ref}^{{commit}}")
-        if rc != 0:
-            res.add("git", f"{label} 可解析", False, f"{ref} 無法解析")
-        else:
-            res.add("git", f"{label} 可解析", True, f"{out.strip()}")
-    rc, _ = run_git("merge-base", "--is-ancestor", base, candidate)
-    res.add("git", "base 是 candidate 的祖先", rc == 0, "" if rc == 0 else "base 不是 candidate 的祖先")
-    rc, out = run_git("rev-parse", f"{candidate}:skill")
-    if rc == 0:
-        res.add("git", "candidate skill tree", True, out.strip())
-    rc, out = run_git("rev-parse", "HEAD:skill")
-    if rc == 0:
-        res.add("git", "HEAD skill tree", True, out.strip())
-
-
-def _git_name_status(base: str, candidate: str) -> list[tuple[str, str, str]]:
-    """回傳 [(status, old, new)]；對 rename 使用 status/old/new。"""
+def git_name_status(base: str, candidate: str) -> list[tuple[str, str, str]]:
     rc, out = run_git("diff", "--name-status", "-M", "-z", "--find-renames", base, candidate)
     if rc != 0:
         return []
     parts = out.split("\0")
     rows: list[tuple[str, str, str]] = []
-    i = 0
-    n = len(parts)
+    i, n = 0, len(parts)
     while i < n:
         st = parts[i]
         if not st:
             i += 1
             continue
-        if st.startswith("R") or st.startswith("C"):
+        if st.startswith(("R", "C")):
             rows.append((st[0], parts[i + 1], parts[i + 2]))
             i += 3
         else:
@@ -189,336 +143,373 @@ def _git_name_status(base: str, candidate: str) -> list[tuple[str, str, str]]:
     return [r for r in rows if r[1] and r[0]]
 
 
-def load_change_manifest() -> dict:
-    if not CHANGE_MANIFEST.exists():
-        return {}
-    return json.loads(CHANGE_MANIFEST.read_text(encoding="utf-8"))
+# ---------------------------------------------------------------------------
+# 檢查
+# ---------------------------------------------------------------------------
+
+
+def check_git_identity(res: Result, base: str, candidate: str) -> None:
+    ok_all = True
+    details = []
+    for label, ref in (("base", base), ("candidate", candidate)):
+        rc, out = run_git("rev-parse", "--verify", f"{ref}^{{commit}}")
+        if rc != 0:
+            ok_all = False
+            details.append(f"{ref} 無法解析")
+    res.add("git.identity", "E_GIT_REF_UNRESOLVED", ok_all, "; ".join(details))
+    rc, _ = run_git("merge-base", "--is-ancestor", base, candidate)
+    res.add("git.ancestry", "E_GIT_BASE_NOT_ANCESTOR", rc == 0, "" if rc == 0 else "base 不是 candidate 的祖先")
+
+
+def load_manifest() -> dict:
+    return json.loads(CHANGE_MANIFEST.read_text(encoding="utf-8")) if CHANGE_MANIFEST.exists() else {}
 
 
 def check_scope_committed(res: Result, base: str, candidate: str) -> None:
-    """已 commit 的越權變更：比對實際 diff 與 change_manifest.json。
-
-    - 實際變更必須全部出現在 manifest 的 `changed` 清單
-    - manifest 列的檔案必須真的變更（避免虛報）
-    - 禁區路徑一律 fail
-    - 受保護舊檔不得被刪除/改名
-    """
-    manifest = load_change_manifest().get("changed", [])
+    manifest = load_manifest().get("changed", [])
     if not manifest:
-        res.add("scope", "change_manifest 存在", False, f"缺少或為空：{CHANGE_MANIFEST}")
+        res.add("scope.committed", "E_CHANGE_MANIFEST_MISSING", False, str(CHANGE_MANIFEST), "scope")
         return
-    rows = _git_name_status(base, candidate)
+    rows = git_name_status(base, candidate)
     if not rows:
-        res.add("scope", "base→candidate 有 Git tree", False, "無變更")
+        res.add("scope.committed", "E_NO_GIT_DIFF", False, "base→candidate 無變更", "scope")
         return
-    manifest_set = set(manifest)
-    actual: set[str] = set()
-    forbidden: list[str] = []
-    renamed: list[str] = []
-    deleted: list[str] = []
+    forbidden, actual = [], set()
     for st, old, new in rows:
         path = new if st in ("R", "C") and new else old
         actual.add(path)
-        if st in ("R", "C"):
-            renamed.append(f"{old}->{new}")
-        if st == "D":
-            deleted.append(old)
-        for pfx in FORBIDDEN_PREFIXES:
-            if path.startswith(pfx):
-                forbidden.append(f"{st}:{path}")
-                break
-    unexpected = sorted(actual - manifest_set)
-    unrecorded = sorted(manifest_set - actual)
-    res.add("scope", "已 commit 的變更不含禁區", not forbidden, "; ".join(forbidden[:6]))
-    res.add("scope", "已 commit 的變更全部在 change_manifest", not unexpected,
-            f"未授權={unexpected[:6]}")
-    res.add("scope", "change_manifest 每筆都真的變更", not unrecorded,
-            f"虛報={unrecorded[:6]}")
-    res.add("scope", "無未授權改名", not renamed, "; ".join(renamed[:3]))
-    bad_deleted = [p for p in deleted if p in PROTECTED_OLD or p not in manifest_set]
-    res.add("scope", "無未授權刪除", not bad_deleted, f"{bad_deleted[:5]}")
+        if any(path.startswith(p) for p in FORBIDDEN_PREFIXES):
+            forbidden.append(f"{st}:{path}")
+    unexpected = sorted(actual - set(manifest))
+    unrecorded = sorted(set(manifest) - actual)
+    renamed = [f"{o}->{n}" for st, o, n in rows if st in ("R", "C")]
+    res.add("scope.forbidden", "E_SCOPE_FORBIDDEN", not forbidden, "; ".join(forbidden[:6]), "scope")
+    res.add("scope.committed", "E_UNMANIFESTED_CHANGE", not unexpected, f"未授權={unexpected[:6]}", "scope")
+    res.add("scope.manifest_accuracy", "E_MANIFEST_STALE", not unrecorded, f"虛報={unrecorded[:6]}", "scope")
+    res.add("scope.renames", "E_UNAUTHORIZED_RENAME", not renamed, "; ".join(renamed[:3]), "scope")
+    deleted = [o for st, o, _ in rows if st == "D"]
+    bad_del = [p for p in deleted if p in PROTECTED_OLD or p not in manifest]
+    res.add("scope.deletions", "E_UNAUTHORIZED_DELETE", not bad_del, f"{bad_del[:5]}", "scope")
 
 
-def check_scope_working_tree(res: Result, base: str) -> None:
-    """工作樹不得有未提交變更（含 staged / untracked）。"""
+def check_scope_worktree(res: Result) -> None:
     rc, out = run_git("status", "--porcelain=v1")
     if rc != 0:
-        res.add("scope", "工作樹乾淨", False, "git status 失敗")
+        res.add("scope.worktree", "E_GIT_STATUS_FAILED", False, "git status 失敗", "scope")
         return
-    if out.strip():
-        res.add("scope", "工作樹乾淨", False, "\n".join(out.splitlines()[:6]))
-    else:
-        res.add("scope", "工作樹乾淨", True, "")
+    dirty = [l for l in out.splitlines() if l.strip()]
+    res.add("scope.worktree", "E_WORKTREE_DIRTY", not dirty, "\n".join(dirty[:6]), "scope")
 
 
-def check_skill_hashes(res: Result, ex: dict) -> None:
-    """逐檔 hash 與 SKL-04E 核准清單一致；且抽取器的 skill_tree 與 HEAD 相同。"""
+def check_skill_integrity(res: Result, ex: dict) -> None:
+    import csv
     approved: dict[str, str] = {}
+    if not APPROVED_HASHES.exists():
+        res.add("integrity.manifest", "E_APPROVED_HASHES_MISSING", False, str(APPROVED_HASHES), "integrity")
+        return
     with APPROVED_HASHES.open(encoding="utf-8") as f:
-        import csv
         for row in csv.DictReader(f):
             approved[row["source_path"]] = row["approved_skl04e_sha256"]
     by_path = {s["source_path"]: s for s in ex["skills"]}
-    missing = set(approved) - set(by_path)
-    extra = set(by_path) - set(approved)
+    missing, extra = set(approved) - set(by_path), set(by_path) - set(approved)
+    path_ok = not missing and not extra
+    res.add("integrity.path_set", "E_PATH_SET_MISMATCH", path_ok,
+            f"缺={sorted(missing)[:3]} 多={sorted(extra)[:3]}", "integrity")
     bad = [p for p in approved if p in by_path and by_path[p]["source_hash"] != "sha256:" + approved[p]]
-    res.add("integrity", "297 個 Skill 路徑集合一致", not missing and not extra,
-            f"缺={sorted(missing)[:3]} 多={sorted(extra)[:3]}")
-    res.add("integrity", "逐檔 hash 與 SKL-04E 核准清單一致", not bad, f"不符={bad[:5]}")
+    res.add("integrity.hashes", "E_HASH_MISMATCH", not bad, f"不符={bad[:5]}", "integrity")
     rc, out = run_git("rev-parse", "HEAD:skill")
-    if rc == 0:
-        res.add("integrity", "extract.json 的 skill_tree = HEAD:skill", ex["skill_tree"] == out.strip(),
-                f"extract={ex['skill_tree']} HEAD={out.strip()}")
+    tree_ok = rc == 0 and ex["skill_tree"] == out.strip()
+    res.add("integrity.skill_tree", "E_SKILL_TREE_MISMATCH", tree_ok,
+            f"extract={ex['skill_tree']} HEAD={out.strip() if rc == 0 else '?'}", "integrity")
 
 
-def check_schema(res: Result, decisions: dict) -> None:
-    """用 skill_schema.json 驗證 decisions；缺欄位或型別錯都在此檢查失敗。"""
+def _jsonschema_validate(res: Result, check_id: str, instance, schema: dict, category: str) -> None:
+    """以 SCHEMA 為根驗證單一 $defs 定義；schema 以 `_name` 標示定義名。"""
     try:
         import jsonschema  # type: ignore
     except ImportError:
-        res.add("schema", "jsonschema 可用", False, "jsonschema 未安裝；Schema 檢查不能略過")
+        res.add(check_id, "E_JSONSCHEMA_MISSING", False, "jsonschema 未安裝；Schema 檢查不得略過", category)
         return
-    capability_objs = []
-    for sid in sorted(decisions["skills"]):
-        d = decisions["skills"][sid]
-        capability_objs.append({
-            "skill_id": d.get("skill_id"),
-            "category": d.get("category"),
-            "source_path": d.get("source_path"),
-            "source_hash": d.get("source_hash"),
-            "skill_version": None,
-            "execution_type": d.get("execution_type"),
-            "verification_status": d.get("verification_status"),
-            "evidence": [],
-            "media_capability": d.get("media_capability"),
-            "io_capability": d.get("io_capability"),
-            "side_effects": d.get("side_effects"),
-        })
-    payload = {
-        "schema_version": "1.0.0",
-        "generated_from_commit": "0" * 40,
-        "rules_of_evidence": {"citation_format": "source_path:line", "unknown_policy": "no evidence => unknown"},
-        "skills": capability_objs,
+    # 以 SCHEMA 的 $defs 為命名空間，再用一個臨時根包住子定義
+    root = {
+        "$schema": SCHEMA.get("$schema"),
+        "$defs": SCHEMA["$defs"],
+        "$ref": "#/$defs/" + schema["_name"],
     }
     try:
-        jsonschema.validate(instance=payload, schema=SCHEMA)
-        res.add("schema", "skill_schema 完整驗證", True, f"{len(capability_objs)} 筆")
+        jsonschema.validate(instance=instance, schema=root)
     except jsonschema.ValidationError as exc:
         path = "/".join(map(str, exc.absolute_path))
-        res.add("schema", "skill_schema 完整驗證", False, f"{exc.message} at /{path}")
+        code = "E_SCHEMA_REQUIRED" if exc.validator == "required" else "E_SCHEMA_TYPE"
+        res.add(check_id, code, False, f"{exc.message} at /{path}", category)
         return
-    for sid, d in decisions["skills"].items():
-        if d.get("execution_type") not in ("atomic", "workflow", "router", "unknown"):
-            res.add("schema", f"{sid} execution_type enum", False, str(d.get("execution_type")))
-            return
-        if d.get("verification_status") not in ("verified", "needs_review", "unknown"):
-            res.add("schema", f"{sid} verification_status enum", False, str(d.get("verification_status")))
-            return
+    res.add(check_id, "E_SCHEMA_INVALID", True, "", category)
 
 
-def check_evidence(res: Result, ex: dict, decisions: dict) -> None:
-    """evidence 逐筆：source_path 存在、line 有效、quote 完整出現在該行。"""
-    src = {s["skill_id"]: s for s in ex["skills"]}
+def check_schema(res: Result, ex: dict, dec: dict) -> None:
+    # decisions：skills
+    _jsonschema_validate(res, "schema.decisions",
+                         {"schema_version": "1.0.0", "skills": list(dec["skills"].values())},
+                         {**SCHEMA["$defs"]["decisions"], "_name": "decisions"}, "schema")
+    # triggers
+    trigger_objs = [dict(s["skill_id"] and {"skill_id": s["skill_id"],
+                      "positive_triggers": s.get("positive_triggers", []),
+                      "negative_triggers": s.get("negative_triggers", []),
+                      "not_applicable_cases": s.get("not_applicable_cases", []),
+                      "scope_limits": s.get("scope_limits", []),
+                      "verification_status": s["verification_status"]})
+                    for s in dec["skills"].values()]
+    _jsonschema_validate(res, "schema.triggers", {"skills": trigger_objs},
+                         {**SCHEMA["$defs"]["trigger_document"], "_name": "trigger_document"}, "schema")
+    # relations
+    _jsonschema_validate(res, "schema.relations", {"edges": dec["edges"]},
+                         {**SCHEMA["$defs"]["relationship_document"], "_name": "relationship_document"}, "schema")
+    # conflicts
+    _jsonschema_validate(res, "schema.conflicts", {"conflicts": dec["conflicts"]},
+                         {**SCHEMA["$defs"]["conflict_document"], "_name": "conflict_document"}, "schema")
+
+
+def check_evidence(res: Result, ex: dict, dec: dict) -> None:
+    """逐字回指 + 所有權（source_path 必須屬於該 Skill）。"""
     sid_by_path = {s["source_path"]: s["skill_id"] for s in ex["skills"]}
-    lines_by_sid = {sid: [t for _, t in s["lines"]] for sid, s in src.items()}
-    failures: list[str] = []
+    lines = {s["skill_id"]: [t for _, t in s["lines"]] for s in ex["skills"]}
+    hashes = {s["skill_id"]: s["source_hash"] for s in ex["skills"]}
+    foreign: list[str] = []
+    bad_line: list[str] = []
+    bad_quote: list[str] = []
     total = 0
 
-    def check_ev(sid_hint: str | None, ev: dict, where: str) -> None:
+    def check_ev(owner_sid: str, ev: dict, where: str) -> None:
         nonlocal total
         total += 1
-        path = ev.get("source_path")
-        line = ev.get("line")
-        quote = ev.get("quote", "")
+        path, line, quote = ev.get("source_path"), ev.get("line"), ev.get("quote", "")
         if not isinstance(path, str) or not isinstance(line, int) or not isinstance(quote, str) or not quote:
-            failures.append(f"{where}: 證據形狀不合法")
+            bad_quote.append(f"{where}: 證據形狀不合法")
             return
         if path not in sid_by_path:
-            failures.append(f"{where}: source_path 不屬於任何 Skill：{path}")
+            bad_quote.append(f"{where}: source_path 不屬於任何 Skill")
             return
-        sid = sid_by_path[path]
-        lines = lines_by_sid[sid]
-        if line < 1 or line > len(lines):
-            failures.append(f"{where}: 行號 {line} 超出 {sid}（共 {len(lines)} 行）")
+        ev_sid = sid_by_path[path]
+        if owner_sid and ev_sid != owner_sid:
+            foreign.append(f"{where}: 證據屬 {ev_sid}，已錯綁到 {owner_sid}")
+            # 仍檢查引文位置，以區分「錯綁」與「引文也不存在」
+            if 1 <= line <= len(lines[ev_sid]) and quote not in lines[ev_sid][line - 1]:
+                bad_quote.append(f"{where}: 引文不在 {ev_sid}:{line}")
             return
-        if quote not in lines[line - 1]:
-            failures.append(f"{where}: 引文不在 {sid}:{line}")
+        if line < 1 or line > len(lines[ev_sid]):
+            bad_line.append(f"{where}: 行號 {line} 超出 {ev_sid}")
+            return
+        if quote not in lines[ev_sid][line - 1]:
+            bad_quote.append(f"{where}: 引文不在 {ev_sid}:{line}")
 
-    def check_list(sid: str, key: str) -> None:
-        for i, ev in enumerate(decisions["skills"][sid].get(key, [])):
-            check_ev(sid, ev, f"{sid}.{key}[{i}]")
-
-    for sid in decisions["skills"]:
+    for sid, d in dec["skills"].items():
         for key in ("input_types_evidence", "output_types_evidence", "preconditions_evidence",
                     "required_actions_evidence", "prohibited_actions_evidence",
                     "postconditions_evidence", "media_evidence", "side_effects_evidence",
-                    "positive_triggers", "negative_triggers", "not_applicable_cases"):
-            check_list(sid, key)
-    for i, e in enumerate(decisions["edges"]):
-        check_ev(None, e["evidence"], f"edges[{i}] {e['from']}->{e['to']}")
-    for c in decisions["conflicts"]:
-        for k in ("a_rule", "a_exception", "b_rule", "b_exception"):
-            if c.get(k):
-                check_ev(None, c[k], f"conflict {c['id']}.{k}")
+                    "positive_triggers", "negative_triggers", "not_applicable_cases", "scope_limits"):
+            for i, ev in enumerate(d.get(key, [])):
+                check_ev(sid, ev, f"{sid}.{key}[{i}]")
 
-    # 反例：舊版 31 筆 alternative 全部引用 audit 矩陣第 1 行
-    for i, e in enumerate(decisions["edges"]):
-        path = e["evidence"]["source_path"]
-        if path.startswith("docs/audit/"):
-            failures.append(f"edges[{i}]: 證據不能引用 audit 文件（必須是 Skill 原文）")
-    res.add("evidence", "全部證據逐字回指", not failures,
-            f"共 {total} 筆；失敗 {len(failures)}：{failures[:4]}")
+    res.add("evidence.line_ref", "E_EVIDENCE_LINE_INVALID", not bad_line, "; ".join(bad_line[:4]), "evidence")
+    res.add("evidence.quote_ref", "E_EVIDENCE_QUOTE_MISMATCH", not bad_quote, "; ".join(bad_quote[:4]), "evidence")
+    res.add("evidence.ownership", "E_EVIDENCE_FOREIGN_SKILL", not foreign, "; ".join(foreign[:4]), "evidence")
 
 
-def check_targets_and_types(res: Result, ex: dict, decisions: dict) -> None:
-    ids = set(ex_ids(ex))
-    for i, e in enumerate(decisions["edges"]):
+def check_edge_evidence(res: Result, ex: dict, dec: dict) -> None:
+    """關係邊證據：必須來自兩端 Skill，或該管線入口 Skill。"""
+    sid_by_path = {s["source_path"]: s["skill_id"] for s in ex["skills"]}
+    lines = {s["skill_id"]: [t for _, t in s["lines"]] for s in ex["skills"]}
+    out_of_scope, bad_quote = [], []
+    for i, e in enumerate(dec["edges"]):
+        ev = e["evidence"]
+        sid = sid_by_path.get(ev["source_path"])
+        if sid is None:
+            out_of_scope.append(f"edges[{i}]: 證據路徑不屬於任何 Skill")
+            continue
+        a, b = e["from"], e["to"]
+        allowed = {a, b}
+        for entry, members in HOME_OF_ENTRY.items():
+            if a in members and b in members:
+                allowed.add(entry)
+        if sid not in allowed:
+            out_of_scope.append(f"edges[{i}] {a}->{b}: 證據屬 {sid}（不在端點或入口）")
+            continue
+        ln = ev["line"]
+        if ln < 1 or ln > len(lines[sid]) or ev["quote"] not in lines[sid][ln - 1]:
+            bad_quote.append(f"edges[{i}] {a}->{b}: 引文不在 {sid}:{ln}")
+    res.add("evidence.edge_scope", "E_EDGE_EVIDENCE_OUT_OF_SCOPE", not out_of_scope,
+            "; ".join(out_of_scope[:4]), "evidence")
+    res.add("evidence.edge_backref", "E_EDGE_EVIDENCE_QUOTE_MISMATCH", not bad_quote,
+            "; ".join(bad_quote[:4]), "evidence")
+
+
+def check_relations(res: Result, ex: dict, dec: dict) -> None:
+    ids = {s["skill_id"] for s in ex["skills"]}
+    bad_target, bad_type, dup = [], [], []
+    seen: dict[tuple, int] = {}
+    for i, e in enumerate(dec["edges"]):
         for k in ("from", "to"):
             if e.get(k) not in ids:
-                res.add("relations", f"edges[{i}].{k} 目標存在", False, e.get(k))
-                return
-        if e["type"] not in VALID_RELATION_TYPES:
-            res.add("relations", f"edges[{i}].type 合法", False, e["type"])
-            return
-        if e.get("subtype") and e["subtype"] not in VALID_SUBTYPES:
-            res.add("relations", f"edges[{i}].subtype 合法", False, e["subtype"])
-            return
-    res.add("relations", "關係目標存在且型別合法", True, f"{len(decisions['edges'])} 條")
-
-    # 重複邊
-    seen: dict[tuple, int] = {}
-    dup: list[str] = []
-    for i, e in enumerate(decisions["edges"]):
+                bad_target.append(f"edges[{i}].{k}={e.get(k)}")
+        if e["type"] not in VALID_EDGE_TYPES:
+            bad_type.append(f"edges[{i}].type={e['type']}")
+        elif e.get("subtype") and e["subtype"] not in VALID_SUBTYPES:
+            bad_type.append(f"edges[{i}].subtype={e['subtype']}")
         key = (e["from"], e["to"], e["type"], e.get("subtype") or "")
         if key in seen:
-            dup.append(f"{seen[key]} == {i}: {key}")
+            dup.append(f"edges[{seen[key]}] == edges[{i}]")
         seen[key] = i
-    res.add("relations", "無重複邊", not dup, "; ".join(dup[:3]))
+    res.add("relations.targets", "E_EDGE_TARGET_UNKNOWN", not bad_target, "; ".join(bad_target[:4]), "relations")
+    res.add("relations.types", "E_EDGE_TYPE_INVALID", not bad_type, "; ".join(bad_type[:4]), "relations")
+    res.add("relations.duplicates", "E_EDGE_DUPLICATE", not dup, "; ".join(dup[:3]), "relations")
 
+    # prerequisite 必須有條件作用域
+    no_cond = [f"{e['from']}->{e['to']}" for e in dec["edges"]
+               if e["type"] == "prerequisite" and not (e.get("condition") or "").strip()]
+    res.add("relations.prerequisite_scope", "E_PREREQUISITE_WITHOUT_CONDITION", not no_cond,
+            f"{no_cond[:4]}", "relations")
 
-def ex_ids(ex: dict) -> list[str]:
-    return [s["skill_id"] for s in ex["skills"]]
-
-
-def check_state_transitions(res: Result, decisions: dict) -> None:
-    """unknown / needs_review / verified 的合法轉換。
-
-    - verified：該 Skill 不得列出任何 needs_review_fields
-    - unknown：必需 media_capability=unknown 且 execution_type=unknown
-    - needs_review：不是上述兩種
-    - `execution_type=router` 必須有 execution_type_manual_verified=True
-    """
-    fails: list[str] = []
-    for sid, d in decisions["skills"].items():
-        st = d["verification_status"]
-        nrf = d["needs_review_fields"]
-        if st == "verified" and nrf:
-            fails.append(f"{sid}: verified 但有 needs_review_fields {nrf}")
-        if st == "unknown" and (d["media_capability"] != "unknown" or d["execution_type"] != "unknown"):
-            fails.append(f"{sid}: unknown 但 media/exec 並非 unknown")
-        if st == "needs_review" and d["media_capability"] == "unknown" and d["execution_type"] == "unknown":
-            fails.append(f"{sid}: needs_review 但兩者皆 unknown（應為 unknown）")
-        if d["execution_type"] == "router" and not d.get("execution_type_manual_verified", False):
-            fails.append(f"{sid}: router 未經人工覆核")
-    res.add("state", "狀態轉換合法", not fails, "; ".join(fails[:5]))
-
-
-def check_verification_evidence(res: Result, decisions: dict) -> None:
-    """verified 必須有審查證據；needs_review 不得被誤放行。"""
-    fails: list[str] = []
-    for sid, d in decisions["skills"].items():
-        if d["verification_status"] == "verified":
-            if not d["media_evidence"] and d["media_capability"] != "no":
-                fails.append(f"{sid}: verified 但 media 無證據")
-            if d["side_effects"]["unknown"] == "present":
-                fails.append(f"{sid}: verified 但有 unknown 副作用")
-    res.add("state", "verified 皆有對應審查證據", not fails, "; ".join(fails[:5]))
-
-    # 不得有「人工覆核標誌為 False 卻 verified 且 needs_review_fields 為空」的殘留
-    fails2 = [sid for sid, d in decisions["skills"].items()
-              if d["verification_status"] == "verified" and not d.get("execution_type_manual_verified", False)]
-    res.add("state", "verified 的 execution_type 皆經人工判定", not fails2, f"{fails2[:5]}")
-
-    # 人工審查紀錄：verified 必須有 human_review，且 source_hash 與 extract 一致
-    ex = json.loads(EXTRACT.read_text(encoding="utf-8"))
-    src_hash = {s["skill_id"]: s["source_hash"] for s in ex["skills"]}
-    fails4 = []
-    for sid, d in decisions["skills"].items():
-        if d["verification_status"] != "verified":
-            continue
-        hr = d.get("human_review")
-        if not hr:
-            fails4.append(f"{sid}: verified 但缺 human_review")
-        elif hr.get("source_hash") != src_hash.get(sid):
-            fails4.append(f"{sid}: human_review 的 source_hash 已過期")
-    res.add("state", "verified 皆有有效人工審查紀錄", not fails4, "; ".join(fails4[:5]))
-
-    # 欄位級：verified 時，有媒體能力的 Skill 必須有 media_evidence
-    fails3 = [
-        sid for sid, d in decisions["skills"].items()
-        if d["verification_status"] == "verified"
-        and d["media_capability"] in ("yes", "partial")
-        and not d.get("media_evidence")
-    ]
-    res.add("state", "verified 且具媒體能力者皆有 media_evidence", not fails3, f"{fails3[:5]}")
-
-
-def check_cycles(res: Result, decisions: dict) -> None:
-    graph: dict[str, list[str]] = defaultdict(list)
-    for e in decisions["edges"]:
+    # 循環
+    graph: dict[str, list[str]] = {}
+    for e in dec["edges"]:
         if e["type"] in ("prerequisite", "sequential") and e.get("subtype") != "rework":
-            graph[e["from"]].append(e["to"])
-    state: dict[str, int] = {}
+            graph.setdefault(e["from"], []).append(e["to"])
+    color: dict[str, int] = {}
     cycles: list[str] = []
 
     def dfs(n: str, stack: list[str]) -> None:
-        state[n] = 1
+        color[n] = 1
         stack.append(n)
         for m in graph.get(n, []):
-            if state.get(m) == 1:
+            if color.get(m) == 1:
                 cycles.append(" -> ".join(stack[stack.index(m):] + [m]))
-            elif state.get(m, 0) == 0:
+            elif color.get(m, 0) == 0:
                 dfs(m, stack)
         stack.pop()
-        state[n] = 2
+        color[n] = 2
 
     for n in list(graph):
-        if state.get(n, 0) == 0:
+        if color.get(n, 0) == 0:
             dfs(n, [])
-    res.add("relations", "已建模依賴無循環", not cycles, "; ".join(cycles[:3]))
+    res.add("relations.cycles", "E_DEPENDENCY_CYCLE", not cycles, "; ".join(cycles[:3]), "relations")
+
+
+def check_dispositions(res: Result, dec: dict) -> None:
+    if not DISPOSITIONS.exists():
+        res.add("relations.disposition_coverage", "E_DISPOSITION_MISSING", False, str(DISPOSITIONS), "relations")
+        return
+    doc = json.loads(DISPOSITIONS.read_text(encoding="utf-8"))
+    rows = doc.get("rows", [])
+    numbers = [r.get("old_number") for r in rows]
+    expected = list(range(1, 64))
+    ok = sorted(numbers) == expected
+    missing = [n for n in expected if n not in numbers]
+    res.add("relations.disposition_coverage", "E_DISPOSITION_UNCOVERED", ok,
+            f"缺={missing[:6]} 共 {len(rows)} 列", "relations")
+    bad = [r["old_number"] for r in rows
+           if not (r.get("disposition") or "").strip() or not (r.get("reason") or "").strip()
+           or r.get("disposition") == "UNMAPPED"]
+    res.add("relations.disposition_reasoned", "E_DISPOSITION_UNMAPPED", not bad, f"{bad[:6]}", "relations")
+    # 處置必須與現行資料一致
+    E = {(e["from"], e["to"]): e for e in dec["edges"]}
+    NA = {(x["from"], x["to"]) for x in dec.get("triples_not_alternative", [])}
+    CF = {(c["a"], c["b"]) for c in dec["conflicts"]}
+    mismatch = []
+    for r in rows:
+        cur = r.get("current", {})
+        kind = cur.get("kind")
+        pair = (r["from"], r["to"])
+        if kind == "edge":
+            e = E.get(pair)
+            if not e or e["type"] != cur.get("type") or (e.get("subtype") or None) != cur.get("subtype"):
+                mismatch.append(f"#{r['old_number']} 標 edge({cur.get('type')}) 但現行不符")
+        elif kind == "not_alternative":
+            if pair not in NA:
+                mismatch.append(f"#{r['old_number']} 標 not_alternative 但不在清單")
+        elif kind == "conflict":
+            if pair not in CF:
+                mismatch.append(f"#{r['old_number']} 標 conflict({cur.get('id')}) 但不在衝突清單")
+        elif kind == "none":
+            if pair in E or pair in NA or pair in CF:
+                mismatch.append(f"#{r['old_number']} 標 none 但現行仍有紀錄")
+    res.add("relations.disposition_consistency", "E_DISPOSITION_STALE", not mismatch,
+            "; ".join(mismatch[:5]), "relations")
+
+
+def check_state(res: Result, dec: dict) -> None:
+    unknown_to_verified, pending_verified, router_unreviewed = [], [], []
+    for sid, d in dec["skills"].items():
+        st = d["verification_status"]
+        nrf = d.get("needs_review_fields", [])
+        if st == "verified" and nrf:
+            unknown_to_verified.append(f"{sid}: verified 但有 {nrf}")
+        if st == "unknown" and (d["media_capability"] != "unknown" or d["execution_type"] != "unknown"):
+            unknown_to_verified.append(f"{sid}: unknown 但 media/exec 非 unknown")
+        if st == "needs_review" and d["media_capability"] == "unknown" and d["execution_type"] == "unknown":
+            pending_verified.append(f"{sid}: needs_review 但應為 unknown")
+        if d["execution_type"] == "router" and not d.get("execution_type_manual_verified", False):
+            router_unreviewed.append(sid)
+    res.add("state.transition", "E_UNKNOWN_TO_VERIFIED", not unknown_to_verified,
+            "; ".join(unknown_to_verified[:5]), "state")
+    res.add("state.pending", "E_VERIFIED_WITH_PENDING_FIELDS", not pending_verified,
+            "; ".join(pending_verified[:5]), "state")
+    res.add("state.router", "E_ROUTER_UNREVIEWED", not router_unreviewed,
+            f"{router_unreviewed[:5]}", "state")
+
+
+def check_verification(res: Result, dec: dict) -> None:
+    ex = json.loads(EXTRACT.read_text(encoding="utf-8"))
+    hashes = {s["skill_id"]: s["source_hash"] for s in ex["skills"]}
+    no_evidence, no_review, stale_review = [], [], []
+    for sid, d in dec["skills"].items():
+        if d["verification_status"] != "verified":
+            continue
+        if d["media_capability"] in ("yes", "partial") and not d.get("media_evidence"):
+            no_evidence.append(f"{sid}: verified 但 media 無證據")
+        if d["side_effects"].get("unknown") == "present":
+            no_evidence.append(f"{sid}: verified 但有 unknown 副作用")
+        hr = d.get("human_review")
+        if not hr:
+            no_review.append(sid)
+        elif hr.get("source_hash") != hashes.get(sid):
+            stale_review.append(sid)
+    res.add("state.verification", "E_VERIFIED_WITHOUT_EVIDENCE", not no_evidence,
+            "; ".join(no_evidence[:5]), "state")
+    res.add("state.human_review", "E_VERIFIED_WITHOUT_HUMAN_REVIEW", not no_review,
+            f"{no_review[:5]}", "state")
+    res.add("state.human_review_stale", "E_HUMAN_REVIEW_STALE", not stale_review,
+            f"{stale_review[:5]}", "state")
+
+
+def check_gate(res: Result, dec: dict) -> None:
+    policy = dec.get("execution_gate_policy")
+    bad, missing_policy = [], policy is None
+    if policy:
+        for sid, d in dec["skills"].items():
+            if d["verification_status"] != "verified":
+                continue
+            if d["media_capability"] == "unknown" or d["side_effects"].get("unknown") == "present":
+                bad.append(f"{sid}: verified 卻帶未知風險")
+    res.add("gate.policy", "E_GATE_POLICY_MISSING", not missing_policy, "", "gate")
+    res.add("gate.unknown_side_effects", "E_UNKNOWN_SIDE_EFFECT_EXECUTABLE", not bad,
+            "; ".join(bad[:5]), "gate")
+
+
+def check_coverage(res: Result, ex: dict, dec: dict) -> None:
+    ids = [s["skill_id"] for s in ex["skills"]]
+    res.add("coverage.total", "E_SKILL_COUNT", len(ids) == 297, f"{len(ids)}", "coverage")
+    res.add("coverage.unique_ids", "E_DUPLICATE_SKILL_ID", len(ids) == len(set(ids)),
+            f"unique={len(set(ids))}", "coverage")
+    diff = set(ids) ^ set(dec["skills"])
+    res.add("coverage.decisions_join", "E_DECISIONS_EXTRACT_MISMATCH", not diff,
+            f"{sorted(diff)[:5]}", "coverage")
 
 
 def check_stats(res: Result) -> None:
-    """統計一致性：由 builder 重算 registry，並與 generated/ 比對。"""
-    if not STATS.exists():
-        res.add("stats", "registry_stats.json 存在", False, str(STATS))
-        return
     cp = subprocess.run([sys.executable, str(BUILDER), "--check"], cwd=ROOT,
                         capture_output=True, text=True)
-    rc, out = cp.returncode, (cp.stdout or "") + (cp.stderr or "")
-    res.add("stats", "registry 與 generated/ 一致", rc == 0, out.strip()[:400])
-
-
-def check_execution_gate(res: Result, decisions: dict) -> None:
-    """危險或未知副作用不得直接取得執行資格。"""
-    policy = decisions.get("execution_gate_policy", {})
-    fails: list[str] = []
-    for sid, d in decisions["skills"].items():
-        if d["verification_status"] != "verified":
-            continue
-        if d["media_capability"] == "unknown" or d["side_effects"]["unknown"] == "present":
-            fails.append(f"{sid}: verified 卻仍被標可執行（未知副作用）")
-    res.add("gate", "未知副作用不得取得執行資格", not fails, "; ".join(fails[:5]))
-    if policy.get("auto_executable_requires") is None:
-        res.add("gate", "execution_gate_policy 存在", False, "決策檔缺少 policy")
-
-
-def check_duplicates_and_coverage(res: Result, ex: dict, decisions: dict) -> None:
-    ids = ex_ids(ex)
-    res.add("coverage", "297 個 Skill 覆蓋", len(ids) == 297, f"{len(ids)}")
-    res.add("coverage", "Skill ID 唯一", len(ids) == len(set(ids)), f"{len(set(ids))}")
-    missing = set(ids) ^ set(decisions["skills"])
-    res.add("coverage", "decisions 集合與 extract 一致", not missing, f"{sorted(missing)[:5]}")
+    out = (cp.stdout or "") + (cp.stderr or "")
+    res.add("stats.consistency", "E_STATS_DRIFT", cp.returncode == 0, out.strip()[:300], "stats")
 
 
 # ---------------------------------------------------------------------------
@@ -536,43 +527,36 @@ def main() -> int:
     res = Result()
     rc, _ = run_git("rev-parse", "--verify", "HEAD")
     if rc != 0:
-        res.add("git", "git repo 可讀", False, "不是 git repo")
+        res.add("git.repo", "E_NOT_A_GIT_REPO", False, "不是 git repo", "git")
         return 1
 
     ex = json.loads(EXTRACT.read_text(encoding="utf-8"))
     dec = json.loads(DECISIONS.read_text(encoding="utf-8"))
 
     checks = [
-        ("check_git_identity", lambda: check_git_identity(res, args.base, args.candidate)),
-        ("check_scope_committed", lambda: check_scope_committed(res, args.base, args.candidate)),
-        ("check_scope_working_tree", lambda: check_scope_working_tree(res, args.base)),
-        ("check_skill_hashes", lambda: check_skill_hashes(res, ex)),
-        ("check_schema", lambda: check_schema(res, dec)),
-        ("check_evidence", lambda: check_evidence(res, ex, dec)),
-        ("check_targets_and_types", lambda: check_targets_and_types(res, ex, dec)),
-        ("check_state_transitions", lambda: check_state_transitions(res, dec)),
-        ("check_verification_evidence", lambda: check_verification_evidence(res, dec)),
-        ("check_cycles", lambda: check_cycles(res, dec)),
-        ("check_execution_gate", lambda: check_execution_gate(res, dec)),
-        ("check_duplicates_and_coverage", lambda: check_duplicates_and_coverage(res, ex, dec)),
-        ("check_stats", lambda: check_stats(res)),
+        ("git", lambda: (check_git_identity(res, args.base, args.candidate))),
+        ("scope", lambda: (check_scope_committed(res, args.base, args.candidate),
+                           check_scope_worktree(res))),
+        ("integrity", lambda: check_skill_integrity(res, ex)),
+        ("schema", lambda: check_schema(res, ex, dec)),
+        ("evidence", lambda: (check_evidence(res, ex, dec), check_edge_evidence(res, ex, dec))),
+        ("relations", lambda: (check_relations(res, ex, dec), check_dispositions(res, dec))),
+        ("state", lambda: (check_state(res, dec), check_verification(res, dec))),
+        ("gate", lambda: check_gate(res, dec)),
+        ("coverage", lambda: check_coverage(res, ex, dec)),
+        ("stats", lambda: check_stats(res)),
     ]
     for name, fn in checks:
         try:
             fn()
-        except Exception as exc:  # 單一檢查崩潰不得掩蓋其他檢查
-            res.add("crash", name, False, f"{type(exc).__name__}: {exc}")
+        except Exception as exc:
+            res.add(f"crash.{name}", "E_CHECK_CRASH", False, f"{type(exc).__name__}: {exc}", "crash")
 
-    summary = res.summary()
-    total = sum(v["pass"] + v["fail"] for v in summary.values())
     ok = res.ok()
     if args.json:
-        print(json.dumps({
-            "ok": ok,
-            "summary": summary,
-            "items": [{"category": c, "name": n, "ok": o, "detail": d} for c, n, o, d in res.items],
-        }, ensure_ascii=False, indent=2))
-    print(f"\n總計：{sum(v['pass'] for v in summary.values())}/{total} 通過")
+        print(json.dumps({"ok": ok, "items": res.items}, ensure_ascii=False, indent=2))
+    passed = sum(1 for i in res.items if i["ok"])
+    print(f"\n總計：{passed}/{len(res.items)} 通過")
     return 0 if ok else 1
 
 

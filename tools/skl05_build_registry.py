@@ -283,6 +283,8 @@ def build_stats(src: Source, decisions: dict, refs: dict[str, list[tuple[int, st
         },
         "media_unknown_total": len(media_unknown),
         "media_unknown_non_atomic": len(media_and_unknown_non_atomic),
+        "media_unknown_with_side_unknown": len([s for s in media_unknown if s["side_effects"].get("unknown") == "present"]),
+        "media_unknown_without_side_unknown": len([s for s in media_unknown if s["side_effects"].get("unknown") != "present"]),
         "atomic_total": len(atomic),
         "non_atomic_total": len(non_atomic),
     }
@@ -338,8 +340,10 @@ def render_report(stats: dict) -> str:
     for k, v in s["io_channels_present"].items():
         L.append(md_row(f"io.{k.removeprefix('io.')}", v))
     L.append("")
-    L.append("> 注意：`media_capability=unknown` 的 Skill 仍有 `side_effects.unknown` 旗標，"
-             "不得被視為「安全」或「不需確認」。")
+    L.append(f"> 注意：`media_capability=unknown` 共 {s['media_unknown_total']} 筆，其中 "
+             f"{s['media_unknown_with_side_unknown']} 筆帶 `side_effects.unknown=present`、"
+             f"{s['media_unknown_without_side_unknown']} 筆沒有。**不論哪一類都不得被視為「安全」"
+             "或「不需確認」**：前者風險未知，後者只是「未見明文副作用」，不是「已證明無副作用」。")
     L.append("")
     L.append("### 1.3 關係邊")
     L.append("")

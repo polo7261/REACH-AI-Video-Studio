@@ -1,0 +1,64 @@
+old_number,from,to,old_type,disposition,reason_or_current_note,old_source,old_line
+1,short-drama-novel-analyze,short-drama-develop,sequential,same_type_retained,short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-develop/SKILL.md,3
+2,short-drama-develop,short-drama-write,sequential,same_type_retained,short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-write/SKILL.md,3
+3,short-drama-write,short-drama-storyboard,sequential,inadequate_reason_for_original_type,同一 short-drama 主鏈的不同階段,skill/短劇漫劇/short-drama-storyboard/SKILL.md,3
+4,short-drama-storyboard,short-drama-image-prompts,sequential,direction_reversed,sequential: short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-image-prompts/SKILL.md,3
+5,short-drama-image-prompts,short-drama-video-prompts,sequential,inadequate_reason_for_original_type,同一 short-drama 主鏈的相鄰階段,skill/短劇漫劇/short-drama-video-prompts/SKILL.md,3
+6,short-drama-video-prompts,short-drama-produce,sequential,same_type_retained,short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-produce/SKILL.md,3
+7,short-drama-produce,short-drama-edit,sequential,same_type_retained,short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-edit/SKILL.md,25
+8,short-drama-edit,short-drama-review,sequential,same_type_retained,short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-review/SKILL.md,3
+9,short-drama,short-drama-novel-analyze,delegates_to,same_type_retained,主入口的階段表：原著分析入口（依需求啟用）,skill/短劇漫劇/short-drama/SKILL.md,9
+10,short-drama-storyboard,short-drama-write,alternative,pair_marked_not_alternative,同一 short-drama 主鏈的不同階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+11,short-drama-image-prompts,short-drama-video-prompts,alternative,pair_marked_not_alternative,同一 short-drama 主鏈的相鄰階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+12,image-prompt-builder,seedream-image-prompt-builder,alternative,same_type_retained,兩者都只輸出提示詞；一為通用、一為 Seedream 專用 → 適用條件重疊、輸出契約同型,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+13,short-drama-develop,short-drama-novel-analyze,alternative,direction_reversed,sequential: short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）; prerequisite: 下游（develop）接收 novel-analyze 的候選,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+14,short-drama-storyboard,short-drama-video-prompts,alternative,same_direction_reclassified,sequential: short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+15,short-drama-video-prompts,short-drama-write,alternative,pair_marked_not_alternative,同一主鏈的不同階段; 同一主鏈的不同階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+16,feature-film-writer,short-film-writer,alternative,pair_marked_not_alternative,片長與規模不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+17,famous-painting-animator-prompter,fpv-painting-voyager,alternative,pair_marked_not_alternative,題材不同，輸出契約不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+18,apple-style,apple-style-ad-tvc,alternative,pair_marked_not_alternative,風格指引 vs 完整 TVC 流程,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+19,apple-style,apple-style-product-video,alternative,pair_marked_not_alternative,風格指引 vs 產品影片作業流程,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+20,brand-commercial-director,pocari-commercial-director-0,alternative,pair_marked_not_alternative,通用品牌片 vs 寶礦力風格；適用條件不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+21,viral-script-architect,viral-script-reformer,alternative,pair_marked_not_alternative,從零架構 vs 改寫既有腳本；輸入條件不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+22,dongtai-man-character,dongtai-man-rhythm,alternative,pair_marked_not_alternative,dongtai-man 系列的互補寫作階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+23,dongtai-man-character,dongtai-man-storyboard,alternative,pair_marked_not_alternative,dongtai-man 系列的互補寫作階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+24,dongtai-man-character,dongtai-man-writing,alternative,pair_marked_not_alternative,dongtai-man 系列的互補寫作階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+25,dongtai-man-rhythm,dongtai-man-storyboard,alternative,pair_marked_not_alternative,dongtai-man 系列的互補寫作階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+26,dongtai-man-rhythm,dongtai-man-writing,alternative,pair_marked_not_alternative,dongtai-man 系列的互補寫作階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+27,dongtai-man-storyboard,dongtai-man-writing,alternative,pair_marked_not_alternative,dongtai-man 系列的互補寫作階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+28,female-drama-short-0,short-drama-assets,alternative,pair_marked_not_alternative,女頻短劇入口 vs 通用資產階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+29,female-drama-short-0,short-drama-develop,alternative,pair_marked_not_alternative,女頻短劇入口 vs 通用開發,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+30,female-drama-short-0,short-drama-edit,alternative,pair_marked_not_alternative,女頻短劇入口 vs 通用後期,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+31,nanpin-duanju-bianju,nvpin-duanju-bianju,alternative,same_type_retained,同型任務、同輸出契約，差別只在受眾分群；前提是使用者指定男頻/女頻,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+32,short-drama-assets,short-drama-develop,alternative,pair_marked_not_alternative,不同階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+33,short-drama-assets,short-drama-edit,alternative,pair_marked_not_alternative,不同階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+34,short-drama-develop,short-drama-edit,alternative,pair_marked_not_alternative,不同階段,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+35,viral-cover-replicator,viral-video-replicator,alternative,pair_marked_not_alternative,封面復刻 vs 影片復刻；輸出型別不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+36,short-drama,short-drama-image-prompts,alternative,direction_reversed,delegates_to: 回入口只做跨文件機械核對；不改變階段順序,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+37,canghe-seedance-video,canghe-volcengine-video-understanding,alternative,pair_marked_not_alternative,生成 vs 理解，輸出型別不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+38,skincare-tvc-producer,y2k-retro-electronics-tvc,alternative,pair_marked_not_alternative,不同品類，適用條件不同,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+39,short-drama-image-prompts,short-drama-storyboard,alternative,same_direction_reclassified,sequential: short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+40,short-drama-image-prompts,short-drama-write,alternative,unmapped,,docs/audit/SKL05_NEIGHBOR_MATRIX.md,1
+41,toy-figure-animator,y2k-jelly-aesthetic-director,conflicting,conflict_record,X1: A 作用於手辦實物圖前置問答（且有原文例外），B 作用於 4.4『使用者給參考圖』的分析步驟；同一輸入不會同時觸發，僅在雙輸入時需裁決順序。,skill/動畫動漫/toy-figure-animator/SKILL.md,32
+42,surrealist-visual-intro,y2k-jelly-aesthetic-director,unknown,conflict_record,X2: A 限『3.3 分鏡圖提示詞結構』（片頭字效），B 限『8.1 人物資產』（身份/髮型/妝容/服裝）；約束的文字內容不相交，不構成衝突。,skill/視覺風格/surrealist-visual-intro/SKILL.md,219
+43,surrealist-visual-intro,realistic-beauty-product-review,unknown,conflict_record,X3: 與 X2 同模式：A 限片頭字效、B 限實拍測評畫面；作用於不同輸出物。,skill/視覺風格/surrealist-visual-intro/SKILL.md,219
+44,short-drama-edit,short-drama-image-prompts,sequential,same_type_retained,,skill/短劇漫劇/short-drama-edit/SKILL.md,87
+45,short-drama-edit,short-drama-produce,sequential,same_type_retained,下游發現缺素材時退回生產,skill/短劇漫劇/short-drama-edit/SKILL.md,86
+46,short-drama-edit,short-drama-video-prompts,sequential,same_type_retained,,skill/短劇漫劇/short-drama-edit/SKILL.md,87
+47,short-drama-edit,short-drama-write,sequential,same_type_retained,,skill/短劇漫劇/short-drama-edit/SKILL.md,89
+48,short-drama-assets,short-drama,delegates_to,same_type_retained,回入口只做跨文件機械核對；不改變階段順序,skill/短劇漫劇/short-drama-assets/SKILL.md,72
+49,short-drama-develop,short-drama-write,prerequisite,same_direction_reclassified,sequential: short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）; delegates_to: 已有單集劇本時直接轉交，不是硬性前提,skill/短劇漫劇/short-drama-develop/SKILL.md,34
+50,short-drama-edit,short-drama-review,prerequisite,same_direction_reclassified,sequential: short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）,skill/短劇漫劇/short-drama-edit/SKILL.md,92
+51,short-drama-image-prompts,short-drama-produce,prerequisite,same_direction_reclassified,delegates_to: ,skill/短劇漫劇/short-drama-image-prompts/SKILL.md,68
+52,short-drama-image-prompts,short-drama,delegates_to,same_type_retained,回入口只做跨文件機械核對；不改變階段順序,skill/短劇漫劇/short-drama-image-prompts/SKILL.md,69
+53,short-drama-novel-analyze,short-drama-develop,prerequisite,same_type_retained,下游（develop）接收 novel-analyze 的候選,skill/短劇漫劇/short-drama-novel-analyze/SKILL.md,185
+54,short-drama-novel-analyze,short-drama-write,prerequisite,same_type_retained,,skill/短劇漫劇/short-drama-novel-analyze/SKILL.md,185
+55,short-drama-novel-analyze,short-drama-assets,prerequisite,same_type_retained,,skill/短劇漫劇/short-drama-novel-analyze/SKILL.md,186
+56,short-drama-produce,short-drama-edit,prerequisite,same_type_retained,後期混音需要 produce 產生的源音軌,skill/短劇漫劇/short-drama-produce/SKILL.md,103
+57,short-drama-produce,short-drama-review,prerequisite,same_type_retained,,skill/短劇漫劇/short-drama-produce/SKILL.md,173
+58,short-drama-storyboard,short-drama-assets,sequential,same_type_retained,,skill/短劇漫劇/short-drama-storyboard/SKILL.md,119
+59,short-drama-storyboard,short-drama-produce,prerequisite,same_direction_reclassified,delegates_to: ,skill/短劇漫劇/short-drama-storyboard/SKILL.md,128
+60,short-drama-storyboard,short-drama,delegates_to,same_type_retained,回入口只做跨文件機械核對；不改變階段順序,skill/短劇漫劇/short-drama-storyboard/SKILL.md,171
+61,short-drama-video-prompts,short-drama-produce,prerequisite,same_type_retained,下游（produce）接受 video-prompts 的 REF- 槽位,skill/短劇漫劇/short-drama-video-prompts/SKILL.md,32
+62,short-drama-video-prompts,short-drama,delegates_to,same_type_retained,影片提示詞需要主入口把模型選擇寫進專案配置,skill/短劇漫劇/short-drama-video-prompts/SKILL.md,38
+63,short-drama-write,short-drama,delegates_to,same_type_retained,回入口只做跨文件機械核對；不改變階段順序,skill/短劇漫劇/short-drama-write/SKILL.md,95
