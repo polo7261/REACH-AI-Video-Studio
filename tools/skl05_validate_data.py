@@ -79,6 +79,22 @@ VALID_EDGE_TYPES = {"alternative", "sequential", "prerequisite", "delegates_to",
                     "composable", "conflicting", "unknown"}
 VALID_SUBTYPES = {"rework"}
 
+# SKL-05 管轄路徑（r6 修正）：scope.committed（E_UNMANIFESTED_CHANGE）只比對這些路徑，
+# 管轄範圍外的變更（如 reach_router/**、docs/governance/**）不列入，
+# 以免合併其他工作線（router-p1、M4）時誤判越權。
+# scope.forbidden 維持全域檢查，規則一字不改；命中禁區路徑的未列管變更
+# 仍計入 scope.committed（負向測試 case_01 契約：app.py 注入必須同時觸發兩碼）。
+GOVERNED_PREFIXES = (
+    "docs/audit/skl05/",
+    "tools/skl05_",
+    "tests/test_skl05_",
+    "skill/",
+)
+
+
+def _in_scope(path: str) -> bool:
+    return path.startswith(GOVERNED_PREFIXES) or path.startswith(FORBIDDEN_PREFIXES)
+
 # 管線入口 → 其內部階段（關係邊證據可來自入口）
 HOME_OF_ENTRY: dict[str, set[str]] = {
     "short-drama": {
@@ -176,20 +192,25 @@ def check_scope_committed(res: Result, base: str, candidate: str) -> None:
         # 但後續比對會因為 manifest 無對應而失敗，交由 scope.manifest_accuracy 判定。
         res.add("scope.committed", "E_NO_GIT_DIFF", True, "base 與 candidate 相同，僅檢查 manifest 一致性", "scope")
         rows = []
-    forbidden, actual = [], set()
+    forbidden, actual, in_scope = [], set(), set()
     for st, old, new in rows:
         path = new if st in ("R", "C") and new else old
         actual.add(path)
         if any(path.startswith(p) for p in FORBIDDEN_PREFIXES):
             forbidden.append(f"{st}:{path}")
-    unexpected = sorted(actual - set(manifest))
+        if _in_scope(path):
+            in_scope.add(path)
+    # scope.committed／renames／deletions 只看管轄（＋禁區）路徑；其餘路徑不列入。
+    # manifest_accuracy 仍以完整 actual 比對，避免 manifest 虛報管轄外路徑。
+    unexpected = sorted(in_scope - set(manifest))
     unrecorded = sorted(set(manifest) - actual)
-    renamed = [f"{o}->{n}" for st, o, n in rows if st in ("R", "C")]
+    renamed = [f"{o}->{n}" for st, o, n in rows
+               if st in ("R", "C") and (_in_scope(o) or _in_scope(n))]
     res.add("scope.forbidden", "E_SCOPE_FORBIDDEN", not forbidden, "; ".join(forbidden[:6]), "scope")
     res.add("scope.committed", "E_UNMANIFESTED_CHANGE", not unexpected, f"未授權={unexpected[:6]}", "scope")
     res.add("scope.manifest_accuracy", "E_MANIFEST_STALE", not unrecorded, f"虛報={unrecorded[:6]}", "scope")
     res.add("scope.renames", "E_UNAUTHORIZED_RENAME", not renamed, "; ".join(renamed[:3]), "scope")
-    deleted = [o for st, o, _ in rows if st == "D"]
+    deleted = [o for st, o, _ in rows if st == "D" and _in_scope(o)]
     bad_del = [p for p in deleted if p in PROTECTED_OLD or p not in manifest]
     res.add("scope.deletions", "E_UNAUTHORIZED_DELETE", not bad_del, f"{bad_del[:5]}", "scope")
 
@@ -542,7 +563,7 @@ def check_stats(res: Result) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="a1fb154")
+    ap.add_argument("--base", default="4d003af163dec4da9d864f5449edb8cd445d8c99")
     ap.add_argument("--candidate", default="HEAD")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()

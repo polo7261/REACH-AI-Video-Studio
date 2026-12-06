@@ -55,7 +55,7 @@ BUILDER = "tools/skl05_build_registry.py"
 
 CHECK_LINE = re.compile(r"^CHECK\s+(\S+)\s+(PASS|FAIL)\s+(\S+)")
 # change_manifest 的 base（驗證器與 fixture 都以此比較）
-MANIFEST_BASE = "3096bc9"
+MANIFEST_BASE = "4d003af163dec4da9d864f5449edb8cd445d8c99"
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def case(
     expectation: [(check_id, error_code), ...]；注入後必須全部出現。
     """
     repo = fresh_case(tpl, tmp, name)
-    # fixture 的 base 必須與 change_manifest 的 base 一致（3096bc9）：
+    # fixture 的 base 必須與 change_manifest 的 base 一致（4d003af）：
     # clone 帶完整歷史，因此 base..HEAD 就是 baseline 之後的受檢變更。
     base = MANIFEST_BASE if use_base else None
     extra = ["--base", base] if base else []
