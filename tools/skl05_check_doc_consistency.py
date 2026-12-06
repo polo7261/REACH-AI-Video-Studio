@@ -187,33 +187,69 @@ CLAIM_RE = re.compile(
     re.M,
 )
 LOOSE_CLAIM_RE = re.compile(r"^\s*\|?\s*主驗證器[^\n]*?\*\*([^*]*?)\*\*", re.M)
-# 只有「明確標示為歷史」的措辭才算；不得把 R01/R02/R03 這種版本號當成歷史標記，
-# 否則會把現行段落誤判成歷史而漏檢。
+# 只有「明確標示為歷史」的措辭才算；不得把 R01/R02/R03 這種版本號當成歷史標記。
 HISTORY_MARKERS = ("HISTORICAL", "歷史", "SUPERSEDED", "舊版", "既往", "曾為", "非現行")
+# 宣稱所在區塊若自稱為「現行」，即使標題含歷史字樣也不得被略過（R05 反規避）。
+CURRENT_MARKERS = ("現行", "CURRENT", "ACTIVE")
 
 
 def _is_history(text: str) -> bool:
     return any(m in text for m in HISTORY_MARKERS)
 
 
-def find_current_claims(readme: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """回傳 (strict, malformed)，只看**現行**段落。
+NEGATED_CURRENT = ("非現行", "不是現行", "並非現行")
 
-    判定為歷史的條件：該行本身，或其上方最近的 Markdown 標題，含
-    HISTORICAL／歷史／SUPERSEDED／舊版／R01–R03／既往／曾為。
+
+def _is_current(text: str) -> bool:
+    """是否自稱現行；「非現行」等否定式不算現行。"""
+    stripped = text
+    for neg in NEGATED_CURRENT:
+        stripped = stripped.replace(neg, "")
+    return any(m in stripped for m in CURRENT_MARKERS)
+
+
+def _heading_chain(readme: str) -> list[tuple[int, str]]:
+    """回傳每一行對應的 (行號, 標題鏈字串)。標題鏈 = 所有上層標題串接。"""
+    out: list[tuple[int, str]] = []
+    stack: list[tuple[int, str]] = []      # (level, text)
+    for idx, line in enumerate(readme.splitlines(), 1):
+        st = line.lstrip()
+        if st.startswith("#"):
+            level = len(st) - len(st.lstrip("#"))
+            stack = [x for x in stack if x[0] < level]
+            stack.append((level, st))
+            out.append((idx, " / ".join(t for _, t in stack)))
+        else:
+            out.append((idx, " / ".join(t for _, t in stack)))
+    return out
+
+
+def find_current_claims(readme: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """回傳 (strict, malformed)，只取**現行**宣稱。
+
+    R05 修復（Codex R04 阻擋項）：舊版只要該行或最近標題含任一歷史 marker 就略過，
+    因此「999/42 + HISTORICAL」可被當成歷史而逃檢。現行規則：
+
+      1. 該行或其所屬完整標題鏈自稱「現行／CURRENT／ACTIVE」→ **一律視為現行**
+         （歷史字樣與現行標籤矛盾時 fail closed，不略過）
+      2. 否則，該行或標題鏈含歷史 marker → 視為歷史，略過
+      3. 其餘 → 現行
+
+    合法的歷史記錄（整段在歷史標題下、且未自稱現行）仍正常保留。
     """
     strict: list[tuple[str, str]] = []
     malformed: list[str] = []
-    heading = ""
-    for line in readme.splitlines():
-        st = line.lstrip()
-        if st.startswith("#"):
-            heading = st
-            continue
+    chain = {idx: h for idx, h in _heading_chain(readme)}
+    for idx, line in enumerate(readme.splitlines(), 1):
         if "主驗證器" not in line:
             continue
-        if _is_history(line) or _is_history(heading):
-            continue
+        context = chain.get(idx, "")
+        nearest = context.split(" / ")[-1] if context else ""
+        # 現行標籤只看「最近一層標題」與該行本身；整條標題鏈常含文件的現行/歷史
+        # 混合字樣，拿來判定會誤殺合法歷史段。
+        if not (_is_current(nearest) or _is_current(line)):
+            if _is_history(nearest) or _is_history(line):
+                continue
         m = CLAIM_RE.search(line)
         if m:
             g = [x for x in m.groups() if x is not None]

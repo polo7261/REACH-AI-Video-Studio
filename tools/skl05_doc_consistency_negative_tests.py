@@ -72,7 +72,9 @@ def verdict(name: str, tmp: Path, mutate, *, expect_fail: bool) -> dict:
     rc, out = run_checker(readme)
     st = claim_status(out)
     if expect_fail:
-        ok = rc == 1 and st == "FAIL" and has_expected_actual(out) or (rc == 1 and st == "FAIL")
+        # R05：expected／actual 必須真正納入判定（舊版 `A and f(...) or A`
+        # 會因後半段 `or A` 而使 f() 被完全繞過）。
+        ok = rc == 1 and st == "FAIL" and has_expected_actual(out)
     else:
         ok = rc == 0 and st == "PASS"
     return {
@@ -144,7 +146,36 @@ def c_history_marked(tmp: Path) -> dict:
     return verdict("06_history_marked_not_current", tmp, mutate, expect_fail=False)
 
 
-CASES = [c_correct, c_wrong_passed, c_wrong_total, c_missing_value, c_conflicting, c_history_marked]
+def c_bypass_history_marker(tmp: Path) -> dict:
+    """R05／Codex R04 阻擋項：錯誤 999/42 ＋ HISTORICAL ＋ 額外正確 42/42 必須 FAIL。
+
+    重現 Codex 的 `probe_history_marker_evasion.log`：
+    把現行宣稱改成 999/42 並在**同一行／同一現行區塊**加歷史字樣，
+    再於文件後段補一個正確的現行 42/42。舊版會因歷史 marker 略過 999/42，
+    只看到後段的 42/42 而放行。
+    """
+    def mutate(t: str) -> str:
+        m = re.search(r"^\|\s*主驗證器\s*\|[^\n]*$", t, re.M)
+        assert m, "找不到現行宣稱行"
+        bad = m.group(0).replace("**42/42", "**999/42")
+        # 同一行加 HISTORICAL（真正讓舊版略過的關鍵），並在前面加「現行」標題
+        bad_line = bad + "（HISTORICAL）"
+        return t.replace(m.group(0), "## （現行）\n\n" + bad_line, 1) + "\n\n## 現行驗收\n\n| 主驗證器 | **42/42 PASS** |\n"
+    return verdict("07_bypass_history_marker", tmp, mutate, expect_fail=True)
+
+
+def c_bypass_current_label_conflict(tmp: Path) -> dict:
+    """現行標著 + 歷史字樣矛盾：必須 fail closed。"""
+    def mutate(t: str) -> str:
+        m = re.search(r"^\|\s*主驗證器\s*\|[^\n]*$", t, re.M)
+        assert m, "找不到現行宣稱行"
+        bad = m.group(0).replace("**42/42", "**999/42")
+        return t + "\n\n## 現行驗收（HISTORICAL 標記）\n\n" + bad + "\n"
+    return verdict("08_bypass_current_label_conflict", tmp, mutate, expect_fail=True)
+
+
+CASES = [c_correct, c_wrong_passed, c_wrong_total, c_missing_value, c_conflicting,
+         c_history_marked, c_bypass_history_marker, c_bypass_current_label_conflict]
 
 
 def main() -> int:
