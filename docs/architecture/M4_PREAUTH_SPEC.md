@@ -1,7 +1,7 @@
 # M4 收尾 Phase 1 — 生成預授權閘門規格
 
-- 狀態：**DESIGN_ONLY**（規格；本輪唯讀盤點，零程式變更）
-- 基準：main `a87431a`；工作樹 `REACH-AI-Video-Studio-M4P`、分支 `feat/m4-preauth`（未 commit）
+- 狀態：**DESIGN_ONLY**（裁決已併入；實作待授權）
+- 基準：盤點時 main `a87431a`；工作樹 `REACH-AI-Video-Studio-M4P`、分支 `feat/m4-preauth`
 - 上游契約：[IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) M4／[MCP_TOOL_CONTRACT.md](MCP_TOOL_CONTRACT.md) §1／§5／§7／[AI_VIDEO_PRODUCTION_PLATFORM.md](AI_VIDEO_PRODUCTION_PLATFORM.md) §3.3
 - 對應驗收：**未授權生成不呼叫任何 Provider（Mock 計數器＝0）**；AssetVersion 比較、追溯鏈、ComfyUI 實機**不在本 Phase**
 
@@ -95,9 +95,17 @@
 | 位置 | 內容 | 是否屬本 Phase 閘門 |
 |---|---|---|
 | `reach_video/voices.py:57` `catalog()` `POST /get_voice` | MiniMax 讀音色目錄（不計費） | 否 |
-| `reach_video/voices.py:138/147` `clone()` | MiniMax 音色克隆（可能計費） | **未確認（需社長裁示）** |
-| `providers.download` | 取檔；不生成 | 否 |
+| `reach_video/voices.py:135/138/147` `clone()` | MiniMax 音色克隆（可能計費） | **是**（社長裁決 Q6：納入額度） |
+| `providers.download` | 取檔；不生成 | 否（但須已有 grant，見 §3.3） |
 | `comfyui.installed`／`health` | 讀清單／健康檢查 | 否 |
+
+`voices.clone` 納入額度（裁決 Q6）的具體做法：
+
+- `clone()` 在 `requests.post(_base() + "/files/upload")` 之前呼叫 `preauth_gate('audio', provider_id='local-…'，model='voice_clone')`；
+  對應新增 kind 子類 `voice_clone`（`generation_requests.node_kind='voice_clone'`，計價單位＝1 Job）。
+- 呼叫點：`app.py:709` `api_voice_clone`（`POST /api/voices/clone`，政策 `voice:clone`）。
+- 失敗時（超大檔、格式錯誤）在呼叫 `clone()` 前就以 400 擋掉，不扣額度。
+- 若 `voices.clone` 回應成功但 `_clone_index_add` 失敗 → 額度已扣，屬「已產生、記錄失敗」，不退回（與 Provider 成功同規則）。
 
 ### 1.5 現有機制盤點
 
@@ -105,7 +113,7 @@
 |---|---|---|---|
 | IAM default-deny gate | `reach_video/iam/http.py:218` `gate()` | 所有 `/api/*` 需登入；Bearer 走 PAT | 只驗身份，不驗額度 |
 | 路由政策宣告 | `reach_video/workspace.py` `requires()` / `KNOWN_POLICIES` / `verify_route_declarations()` | 每條路由都有政策（D16a 啟動檢查） | **可作為「閘門必須存在的啟動檢查」的模板** |
-| Token scopes | `workspace.py:137-142` `KNOWN_SCOPES`、`TOKEN_SCOPES`；`oauth_http.py:147-152` | `generate:*`／`canvas:execute` **已宣告但未使用** | 可直接綁定生成路由，但不含額度 |
+| Token scopes | `workspace.py:137-142` `KNOWN_SCOPES`、`TOKEN_SCOPES`；`oauth_http.py:147-152` | `generate:*`／`canvas:execute` **已宣告但未使用** | **本 Phase 綁上既有生成路由**（裁決 Q2）；Bearer 請求缺 scope → 403，**但 shadow 模式下只觀察、不實際擋**（§5.1） |
 | 工作區授權 | `workspace.authorize()`、`app._ws_enforce` | 每請求即時查 PG | 只驗角色 |
 | `_quota_like`／`_mark_gen`／`mark_model` | `providers.py:24-40`；`config.py:329` `mark_model`、`config.py:312` `STATUS_PATH` | **事後**記錄供應商 429／額度錯誤到 `data/model_status.json` | 不是事前閘門；但可作為「供應商額度」狀態來源 |
 | `model_status` | `config.py:329-351`、`data/model_status.json` | 模型 `ok`／`quota`／`license` 狀態；`valid_choice` 擋 `license` | 可作為「不可用模型」預檢，不是預算 |
@@ -145,7 +153,7 @@
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | `id` | BIGSERIAL PK | |
-| `token_id` | BIGINT NOT NULL REFERENCES access_tokens(id) ON DELETE CASCADE | 綁 PAT（OAuth access token 若有獨立表時另加 `oauth_grant_id`，未確認） |
+| `token_id` | BIGINT NOT NULL REFERENCES access_tokens(id) ON DELETE CASCADE | 綁 token（PAT 與 OAuth access token 同表，`006_oauth.sql`：`kind IN ('pat','oauth')`；已查證） |
 | `workspace_id` | TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE | allowance 只在該工作區有效 |
 | `kind` | TEXT NOT NULL CHECK (kind IN ('image','video','audio','text')) | 生成類別 |
 | `limit_jobs` | INTEGER NOT NULL DEFAULT 0 CHECK (limit_jobs >= 0) | 剩餘可用 Job 數（額度單位，見 §2.4） |
@@ -238,29 +246,33 @@
 全部 `CREATE TABLE IF NOT EXISTS`，可重跑；`description` 註解寫入欄位用途。
 回滾：新增表不影響既有 schema；回滾只需停用 feature flag（§2.5），不必 drop。
 
-### 2.4 額度單位（建議）
+### 2.4 額度單位（已裁決 Q1：只按 Job 數；地端另計秒數；**不動 Registry**）
 
-| kind | 計價單位 | 來源 |
+| kind | 計價單位 | 說明 |
 |---|---|---|
-| `text` | `jobs`＝1（或 token 數，未確認） | 先以 Job 數 |
-| `image` | `jobs`＝1（＋`cost_micro` 估計） | Registry `capabilities` 未含價格；建議先只按 Job 數 |
-| `video`（雲端） | `cost_micro`＋`jobs` | 價格需 Registry 新增 `pricing` 欄（未確認） |
-| `video`（地端） | `gpu_seconds`＋`jobs` | Job 的 `duration` 與 provider 預估 |
-| `audio` | `jobs` | |
-| `compose`（ffmpeg） | **不耗額度**（本機 CPU），但需有 write 授權 | |
+| `text` | `jobs`＝1 | |
+| `image` | `jobs`＝1 | |
+| `video`（雲端） | `jobs`＝1 | **不估費用**（Registry 不動；Skill Router 已凍結） |
+| `video`（地端 `local-wan`／`local-ltx`） | `jobs`＝1 ＋ `gpu_seconds` | GPU 秒以「送件時 `duration`（秒）× 固定係數 1.0」估算，事後成功時回填實際秒數；係數不進 Registry |
+| `audio` | `jobs`＝1 | 含 TTS 與 `voice_clone`（§1.4） |
+| `compose`（ffmpeg） | **不耗額度** | 本機 CPU；但內嵌 TTS 部分的 `tts` 出口仍需 `audio` 額度 |
 
-> **未確認**：`capabilities` 目前只有 `sizes`／`durations`／`i2v`／`speakers`（`config.py:370-410`），
-> 沒有價格與 GPU 秒估計。`estimate` 的數值來源需社長裁定（見 §8 Q1）。
+- `generation_allowances.limit_cost_micro`／`used_cost_micro` **本 Phase 保留欄位但一律 0**（schema 預留，不啟用）；
+  `estimate` JSON 只填 `{"jobs": n, "gpu_seconds": n}`（雲端 `gpu_seconds=0`）。
+- 理由：價格與 GPU 秒單價屬 Registry `capabilities`，依裁決不動 Registry（Skill Router 已凍結）；M6 預算扣抵時再啟用 `cost_micro`。
 
-### 2.5 Feature flag
+### 2.5 Feature flag（已裁決 Q4：shadow 觀察 7 天；BYPASS 僅非 prod 且每次記錄）
 
-沿用 `reach_video/services/flags.py` 的機制，新增 `GEN_PREAUTH`（預設 `enforce`）與 `GEN_PREAUTH_MODE`：
+沿用 `reach_video/services/flags.py` 機制，新增兩個函式 `gen_preauth_mode()`、`preauth_bypass()`：
 
-| 模式 | 行為 |
-|---|---|
-| `enforce` | 有 allowance／plan budget 才放行，其餘 `approval_required` |
-| `shadow` | 照常放行，但寫入 `generation_requests` 並在回應標 `X-Preauth-Would: approval_required`（觀察期用） |
-| `off` | 完全略過（僅 S1 匿名開發模式允許；生產環境啟動檢查拒絕） |
+| 變數 | 預設 | 行為 |
+|---|---|---|
+| `GEN_PREAUTH_MODE` | `shadow` | `shadow`＝照常放行、只記錄（觀察期預設）；`enforce`＝額度不足即 428／429；`off`＝完全略過（僅 `REACH_ENV != prod` 允許，prod 啟動檢查拒絕） |
+| `PREAUTH_BYPASS` | 空（off） | `1` 時略過閘門，**但只在 `REACH_ENV != prod` 時生效**；每次生效都寫 `generation_requests`（`status='succeeded'`、`authorized_by='bypass'`、`error_code='preauth_bypass'`）＋`audit_logs(action='preauth_bypass')`＋stderr warning |
+
+- `REACH_ENV` 是新變數（repo 目前**沒有** `REACH_ENV`，只有 `APP_ENV`）；判定：`REACH_ENV` 未設時回退 `APP_ENV`，仍未設視為 `prod`（fail-closed）。需在部署 `.env` 明確設 `REACH_ENV=dev|test|prod`（**未確認**：部署腳本要同步更新，見 §8 R11）。
+- **7 天觀察期**：`shadow` 期間蒐集 `generation_requests`（含 `X-Preauth-Would` 統計）；滿 7 天由社長裁定切 `enforce`。切換由 `.env` 改 `GEN_PREAUTH_MODE` 並重啟，不需 migration。
+- prod 啟動檢查：`GEN_PREAUTH_MODE=off` 或 `PREAUTH_BYPASS=1` 且 `REACH_ENV=prod` → 啟動即失敗（比照 D16a）。
 
 ---
 
@@ -290,7 +302,7 @@
       # 3) 足夠 → generation_requests(status='approved'), set contextvar
   - preauth_gate(kind, provider, model)  # 在 providers 出口開頭呼叫
       # 沒有 current_grant 或 grant 不匹配 → raise ProviderError(code='approval_required')
-  # 僅測試／S1 開發模式：PREAUTH_BYPASS=1（APP_ENV!=production）
+      # 例外：PREAUTH_BYPASS=1 且 REACH_ENV != prod → 放行並記錄（§2.5）
 ```
 
 `providers.py` 每個出口的**第一行**（在 `_mock_chat_allowed()` 之前、在 `_comfy`／`requests` 之前）呼叫
@@ -318,6 +330,7 @@
 | #24、#25 | `providers.probe`→`chat`／`image`、`custom_add`→`probe` | ✔ | `probe` 為出口；`chat`／`image` 內亦再驗 |
 | #26–#28 | `reach_mcp.py` → `providers.image`／`video_create`／`video_poll` | ✔ | 出口層不分入口 |
 | #29 | `director._run_turn` → `providers.chat` | ✔ | 出口層 |
+| voice_clone | `app.py:709` `api_voice_clone` → `voices.clone` | ✔ | `voices.clone` 內 `preauth_gate('audio', node_kind='voice_clone')`（§1.4） |
 | `comfyui.*` 直呼 | 無（唯一入口 `providers._comfy`） | ✔（第二道 `_req`） | `comfyui.py:61`；`upload_image` 亦呼叫 `_req` |
 
 **啟動檢查**：比照 `verify_route_declarations`（`workspace.py:186`），新增 `verify_provider_gates()`：
@@ -401,21 +414,40 @@
 
 ### 5.1 生成路由（REST）
 
-| 路由 | 變更 | 向下相容 |
-|---|---|---|
-| `POST /api/projects/<pid>/characters`（#3） | 新增 `Idempotency-Key` 選填；不足額度回 428／429 | 既有呼叫在額度充足時行為不變 |
-| `POST .../characters/<cid>/regenerate`（#4） | 同上 | |
-| `POST .../shots/<sid>/image`（#5） | 同上 | |
-| `POST .../shots/<sid>/video`（#6） | 同上；job JSON 新增 `generation_request_id` | |
-| `GET /api/jobs/<jid>`（#7） | `video_poll` 標 `'free'`，不需額度；但 **viewer 不得觸發輪詢**：改為 `_user_can_write` 通過才輪詢（viewer 只讀 job 現況） | 既有成員不受影響 |
-| `POST .../tts`（#11） | 新增 `Idempotency-Key` | |
-| `POST .../voices/preview`（#12） | 需 `generate:audio`／額度（preview 也打 TTS） | |
-| `POST .../canvas/<nid>/audio-plan`（#21） | text 額度 | |
-| `POST .../script/expand`（#22）、`POST .../script`（#23） | text 額度 | |
-| `POST .../canvas/run`（#13–#17） | 依節點 kind 取額度；compose 節點不耗額度 | |
-| `POST .../director/<conv>/chat`（#18） | text 額度 | |
-| `POST .../workbench/<sid>/shots/<i>/image`（#19）、`.../workbench/<sid>/chat`（#20） | text／image 額度 | |
-| `POST /api/config/test`（#24）、`POST /api/providers`（#25） | admin 仍需額度（`generation_allowances` 或 `system:admin` 專用 allowance）；否則 428／429 | admin 流程需先設定 allowance；這是行為變更 |
+**共同變更**（套用到下表所有生成路由）：
+
+- 新增 `Idempotency-Key`（選填）：冪等單位 `generation_requests`，同鍵同 body 回同一 `request_id`，不同 body → 409。
+- **`generate:*` scope 綁定（裁決 Q2）**：每條路由的 `@ws.requires(..., token_scopes=(...))` 加上對應 scope；
+  Bearer 請求缺 scope 在 `_ws_enforce` 會被拒（`403 forbidden_scope`）。
+  **但 `shadow` 模式下 `_ws_enforce` 的 scope 拒絕改為 `X-Preauth-Would: scope_missing`＋放行**——
+  觀察期避免既有 PAT 突然失效；切 `enforce` 後才真的 403。這是 Phase 1 唯一的 scope 行為變更，須在切換時公告。
+- 額度不足：`enforce` 回 428／429；`shadow` 回 200 並標 `X-Preauth-Would: approval_required|quota_exceeded`。
+
+| 路由 | `token_scopes` | 額度 kind | 目前政策 | shadow／enforce 行為 |
+|---|---|---|---|---|
+| `POST /api/projects/<pid>/characters`（#3） | `generate:image` | image | `project:write` | 同上 |
+| `POST .../characters/<cid>/regenerate`（#4） | `generate:image` | image | `project:write` | 同上 |
+| `POST .../shots/<sid>/image`（#5） | `generate:image` | image | `project:write` | 同上 |
+| `POST .../shots/<sid>/video`（#6） | `generate:video` | video | `project:write` | job JSON 新增 `generation_request_id` |
+| `GET /api/jobs/<jid>`（#7） | `job:read` | **free** | `project:read` | **行為變更（社長裁決）**：viewer 只讀本地狀態，**不得觸發 `video_poll`**；只有 `_user_can_write` 通過才輪詢 |
+| `POST .../tts`（#11） | `generate:audio` | audio | `project:write` | |
+| `POST .../voices/preview`（#12） | `generate:audio` | audio | `project:write` | |
+| `POST /api/voices/clone`（§1.4） | `generate:audio` | audio／`voice_clone` | `voice:clone` | 新增（裁決 Q6） |
+| `POST .../canvas/<nid>/audio-plan`（#21） | `generate:audio` | text | `project:write` | 走 `chat`，計 text 額度 |
+| `POST .../script/expand`（#22） | `generate:text`（備註） | text | `project:write` | **未確認**：`chat` 呼叫是否需 scope？建議新增 `generate:text`（見 Q2 備註） |
+| `POST .../script`（#23） | 同上 | text | `project:write` | |
+| `POST .../canvas/run`（#13–#17） | `canvas:execute`（＋依節點 `generate:*`） | text／image／audio／video；compose 例外 | `project:write` | 節點 kind 決定額度；compose 節點不耗額度 |
+| `POST .../director/<conv>/chat`（#18） | `generate:text`（見備註） | text | `project:write` | |
+| `POST .../workbench/<sid>/shots/<i>/image`（#19） | `generate:image` | image | `project:write` | |
+| `POST .../workbench/<sid>/chat`（#20） | `generate:text`（見備註） | text | `project:write` | |
+| `POST /api/config/test`（#24） | `system:admin` | image／text（probe） | `system:admin` | admin 仍需額度；否則 428／429（`enforce`） |
+| `POST /api/providers`（#25） | `system:admin` | image／text（probe） | `system:admin` | 同上 |
+
+> **scope 備註（未確認項）**：`KNOWN_SCOPES`（`workspace.py:137-142`）**沒有 `generate:text`**。
+> 裁決只列出 `generate:*`；本規格建議新增 `generate:text`（`workspace.py` 需同步加進 `KNOWN_SCOPES` 與
+> `oauth_http.SCOPE_LABELS`），否則 text 生成路由無法宣告可用的 scope。此為實作前需再確認的小缺口（§8 Q2-r）。
+> 若不新增，text 生成路由在 `enforce` 下對 Bearer **完全不可用**（`_ws_enforce` 缺 scope 宣告即 403），
+> 等於「PAT 不能跑 LLM」——可能不是社長要的結果。
 
 ### 5.2 新增 REST 介面
 
@@ -425,43 +457,54 @@
 | `POST` | `/api/settings/allowances` | `system:admin` 或 workspace owner | 頒發 allowance（`token_id`、`workspace_id`、`kind`、上限、`expires_at`） |
 | `DELETE` | `/api/settings/allowances/<id>` | 頒發者或 admin | 撤銷 |
 | `GET` | `/api/projects/<pid>/generation-requests` | `project:read` | 列出本專案生成請求（含狀態） |
-| `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/approve` | `project:write`（**僅 Cookie**；Bearer → 403） | 建立 `approval_grants`；僅一次性 |
+| `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/approve` | `project:write`（**僅 Cookie**；Bearer → 403） | **單次核准**（裁決 Q3）：建立一筆 `approval_grants`；僅能使用一次 |
 | `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/reject` | `project:write` | 拒絕 |
-| `POST` | `/api/director/projects/<dp>/plans/<rev>/budget/approve` | `director:write`（**僅 Cookie**） | 核准 plan budget（`approved_via='ui'`，Agent 不可） |
+| `GET` | `/api/settings/preauth` | `self`＋admin | 讀目前模式（`shadow`／`enforce`／`off`、剩餘觀察天數）供 UI 提示 |
 
-所有新路由必須在 `ws.requires(...)` 宣告政策（`verify_route_declarations` 啟動即擋未宣告）；
-`KNOWN_POLICIES` 需加入新政策名稱（例如 `self`／`system:admin`／`project:write`／`director:write` 已存在，直接用即可）。
+**單次核准（Q3）**：本 Phase **不做** `plan_budgets` 的核准介面（表與欄位保留在 schema，`014_plan_budgets.sql`
+建表但不開放 API）。`approval_grants` 由 UI 建立、一次性、15 分鐘有效、`payload_sha256` 必須吻合。
+`plan_budgets` 的 API／流程延到 **Director 整合**（M5／M6 之間）。
 
 ### 5.3 Remote MCP
 
 - **現階段不加生成工具**（`MCP_TOOL_CONTRACT.md` §2 的 `canvas_execute`／`video_generate`／`audio_generate` 仍屬 DESIGN_ONLY）。
   既有 17 支工具不受影響。
-- 為未來鋪路：新增 `idempotency_key` 參數時，`_with_idem`（`reach_mcp/tools.py:95`）已可重用；額度以
-  `generation_allowances` 的 `token_id` 判斷。
+- 為未來鋪路：`_with_idem`（`reach_mcp/tools.py:95`）已可重用；額度以 `generation_allowances.token_id` 判斷
+  （OAuth access token 與 PAT 同表，`006_oauth.sql`；已查證）。
 - **錯誤碼**：沿用 `_error_result`，新碼 `approval_required`（428）／`quota_exceeded`（429）／`approval_rejected`（403）。
-- **Token 本身沒有生成額度**（`MCP_TOOL_CONTRACT.md` §7）：新工具在 `require_scope('generate:*')` 後，
-  再走 `authorize_generation`；`generate:*` scope 必須在新增路由時一併宣告 `token_scopes`。
+- **Token 本身沒有生成額度**（`MCP_TOOL_CONTRACT.md` §7）：未來新工具在 `require_scope('generate:*')` 後，
+  再走 `authorize_generation`。
 
-### 5.4 `reach_mcp.py`（stdio legacy）
+### 5.4 `reach_mcp.py`（stdio legacy，已裁決 Q5：3 支生成工具**移除**）
 
-- `tool_generate_image`／`tool_generate_video`／`tool_get_task` 在出口層被擋（無 grant → `approval_required`）；
-  但為避免「合法的單機開發流程」被誤擋，建議：
-  - `APP_ENV=development` 且 `PREAUTH_BYPASS=1` → 放行並計入「本機 allowance」（未確認是否存在）。
-  - 其他情況一律拒絕（`approval_required`），讓 legacy stdio 無法成為繞過入口。
-- **建議在 M4 後直接移除 stdio 直連模式**（`MIGRATION_PLAN.md` D5 已列 M2 後移除）；本 Phase 只加閘門。
+移除（不是只加閘門）：
+
+- `tool_generate_image`（`reach_mcp.py:76-82`）、`tool_generate_video`（`:85-96`）、`tool_get_task`（`:99-105`）。
+- `TOOLS` 清單對應 3 個條目（`:129`／`:141`／`:154`）、`HANDLERS` 對應 3 個 key 一併刪除。
+- Module docstring（`reach_mcp.py:10`「暴露工具：… generate_image / generate_video / get_task」）同步更新。
+- `from reach_video.config import load_routing, valid_choice`（`:18-19`）在 `_routing()` 刪除後不再需要，視剩餘引用清理。
+- `_routing()`（`:34-43`）只被這 3 支使用 → 一併刪除；`from reach_video import providers` 的 import 若只剩這幾處
+  一併縮小（`video_poll` 不再使用）。
+- 呼叫已移除工具：`tools/list` 不再列出；`tools/call` 未知工具 → 既有 `-32602 未知工具`；**不會**呼叫 Provider。
+- 保留 `create_project`／`list_projects`／`get_project`（不耗額度）。
+- `direct_mode_refusal()`（`:206`）的「M2 後由 Remote MCP 取代」文字更新為「生成工具已於 M4 移除」。
+- 既有測試 `tests/test_reach_mcp_guard.py` 若斷言 6 支工具 → 需同步調整（實作時處理）。
 
 ### 5.5 CLI（`reach_cli/`）
 
 - 目前沒有生成指令；新增 `reach allowance list|grant|revoke`、`reach approval list|approve|reject`。
 - `approve`／`reject` 必須是 Cookie 登入（`Client.post("/api/auth/login")` 已支援），**不接受 PAT**。
 
-### 5.6 向下相容策略
+### 5.6 向下相容策略（已裁決 Q4）
 
-1. `GEN_PREAUTH_MODE=shadow` 提供觀察期：行為不變、只記錄。
-2. 既有專案在 `enforce` 下若無 allowance，會開始收到 428：**UI 需提供「核准一次」按鈕**，否則使用者體驗倒退。
-   建議先以 `shadow` 觀察一個 sprint，再 `enforce`。
-3. 既有測試：`tests/test_authz_matrix.py` 等會對生成路由做成功分支，`enforce` 下需在測試 setup 建 allowance
-   （或 `PREAUTH_BYPASS=1`），否則全數 428；本 Phase **不改測試**，實作時統一處理。
+1. **預設 `GEN_PREAUTH_MODE=shadow`，觀察 7 天**：行為不變（200 照樣生成），只寫 `generation_requests`
+   ＋回應標 `X-Preauth-Would`；scope 缺失也只在 shadow 觀察、不擋（§5.1 共同變更）。
+2. 7 天後社長裁定切 `enforce`：屆時缺額度 → 428（UI 提供單次核准按鈕）、缺 scope → 403。
+3. `PREAUTH_BYPASS=1` 只在 `REACH_ENV != prod` 時生效，且每次呼叫都寫 `generation_requests`＋`audit_logs`＋stderr warning；
+   prod 啟動即拒絕（§2.5）。
+4. 既有測試：`tests/test_authz_matrix.py` 等對生成路由的成功分支在 `shadow`（預設）下**不受影響**；
+   切 `enforce` 時需在 setup 建 allowance（實作時統一處理）。
+5. `voices.clone` 新增額度（Q6）：`shadow` 下不影響；`enforce` 下未設 allowance 的 workspace 需先頒發。
 
 ---
 
@@ -471,6 +514,8 @@
 
 - `REACH_DATA_DIR` 暫存目錄、`DATABASE_URL` 指向**隔離 PG**（沿用 `tests/test_authz_matrix.py` 的 `TEST_URL`）、
   獨立 port（不用 35350）、`REACH_MOCK_CHAT` 僅在 `APP_ENV=test`。
+- 預設 `GEN_PREAUTH_MODE=shadow`（照 §2.5）；負向測試一律明確設 `GEN_PREAUTH_MODE=enforce`，
+  否則 shadow 會放行、計數器不為 0。`PREAUTH_BYPASS` 測試另設 `REACH_ENV=test`。
 - 最後一道：`NetGuard`（`tests/test_skl04e_network_guard.py`）阻擋所有外部連線；至少一輪以 seatbelt 執行器跑 mock 測試。
 
 ### 6.2 Mock 計數器設施（新增 `tests/m4_preauth_mock.py`）
@@ -522,6 +567,12 @@ def install(appmod):  # patch.object(reach_video.providers, name, counter.wrap(o
 | `test_stdio_get_task_no_grant` | #28 | 同上；`video_poll` 0 次 |
 | `test_director_turn_worker_no_allowance` | #29 | 無額度 → turn `status='failed'`、`error_code='approval_required'`；`chat` 0 次；**不得建 `running` 後卡住** |
 | `test_comfy_direct_no_grant` | comfyui 直呼 | `ComfyError`；`_req` 0 次 |
+| `test_voice_clone_no_allowance` | `app.py:709`→`voices.clone` | 本檔 mock `requests.post` 計數；`enforce` → 428；`requests.post` 0 次；無 `voice_clones.json` 條目 |
+| `test_scope_missing_shadow_passes` | 所有生成路由（Bearer） | `shadow`：200 ＋ `X-Preauth-Would: scope_missing`；計數＝1（**不**應以 403 擋） |
+| `test_scope_missing_enforce_403` | 所有生成路由（Bearer） | `enforce`：403 `forbidden_scope`；計數＝0 |
+| `test_bypass_blocked_in_prod` | 全部 | `REACH_ENV=prod`＋`PREAUTH_BYPASS=1` → 啟動 `RuntimeError`；計數＝0 |
+| `test_bypass_in_nonprod_logged` | 任一生成路由 | `REACH_ENV=test`＋`PREAUTH_BYPASS=1` → 200；`generation_requests` 有 `authorized_by='bypass'`；`audit_logs` 有 `preauth_bypass` |
+| `test_shadow_mode_never_blocks` | 全部生成路由（無 allowance） | `shadow`：全部 200；`generation_requests` 記錄 `pending_approval` 或 `quota_exceeded` 預測值；回應標 `X-Preauth-Would` |
 
 **通用斷言模板**：`assertEqual(counter.calls, [])`；`assertNotIn("url", body)`；`assertNotIn("job_id", body)`；
 `assertFalse((DATA/"jobs"/...).exists())`；以 `NetGuard` 斷言 `blocked == attempted`（無外部連線）。
@@ -532,10 +583,12 @@ def install(appmod):  # patch.object(reach_video.providers, name, counter.wrap(o
 |---|---|
 | `test_allowance_consume_once` | 有 allowance（`limit_jobs=1`）→ 第一次 200、`used_jobs=1`、`status='succeeded'`；計數＝1 |
 | `test_allowance_exhausted` | 第二次 → 429 `quota_exceeded`；計數仍＝1 |
-| `test_plan_budget_video` | plan budget 核准 → 影片送件扣 `cost_micro`；計數＝1 |
-| `test_gpu_seconds_debit` | 地端影片 → `used_gpu_seconds` 增加 |
+| `test_single_approval_debit` | 無 allowance → 428；UI 核准（Cookie）建立 `approval_grants` → 重試 200；`authorized_by='user_approval:<ap_id>'`；計數＝1 |
+| `test_gpu_seconds_debit` | 地端影片 → `used_jobs +1`、`used_gpu_seconds` 增加（送件估算、成功回填） |
 | `test_compose_no_debit` | compose 節點（無 TTS）→ 不寫 allowance |
+| `test_voice_clone_debit` | 有 audio allowance → clone 成功；`used_jobs +1`；`node_kind='voice_clone'` |
 | `test_preauth_shadow_mode` | `GEN_PREAUTH_MODE=shadow` → 200，回應標 `X-Preauth-Would`，且 `generation_requests` 有紀錄 |
+| `test_plan_budget_table_not_exposed` | `014_plan_budgets.sql` 已建表，但無 REST 路由（API 延到 Director 整合）| 前端不可呼叫 |
 
 ### 6.5 冪等測試
 
@@ -571,7 +624,8 @@ def install(appmod):  # patch.object(reach_video.providers, name, counter.wrap(o
 - **AssetVersion 選定／比較**（M4-2 另做）。
 - **追溯鏈**（shot_id → job_id → prompt_hash；M4-3 另做；本規格只保留 `generation_requests` 的欄位鉤子）。
 - **ComfyUI 實機驗證**（192.168.0.240／flux2-dev 需社長同意；本輪不連、不記 PASS）。
-- 新 `capabilities.pricing`／GPU 秒估計的資料來源（§8 Q1）。
+- **Registry `capabilities.pricing`／GPU 秒單價**（裁決 Q1：不動 Registry；Skill Router 已凍結）。
+- **`plan_budgets` 的 API 與核准流程**（裁決 Q3：延到 Director 整合；本 Phase 只建表、不開放）。
 - M6 Job Scheduler、M5 Canvas Builder、Timeline／NLE。
 
 ---
@@ -580,24 +634,35 @@ def install(appmod):  # patch.object(reach_video.providers, name, counter.wrap(o
 
 | # | 項目 | 風險 | 狀態 |
 |---|---|---|---|
-| R1 | `reach_mcp.py` stdio 直連在 `APP_ENV=development` 或 `MCP_STDIO_DIRECT=1` 下仍可啟動 | 出口層閘門可擋，但若 `PREAUTH_BYPASS=1` 則可繞過 | **未確認**：建議本 Phase 一併讓 legacy stdio **一律拒絕生成**，Bypass 只限測試 |
+| R1 | `reach_mcp.py` 生成工具移除後，仍保留 `create_project`／`list_projects`／`get_project`；`APP_ENV=development` 或 `MCP_STDIO_DIRECT=1` 仍可啟動 | 已無生成路徑；但直連 store 仍可讀寫專案（不耗額度） | 已定位；裁決 Q5 移除生成工具後，**stdio 不再是 Provider 繞過入口** |
 | R2 | 出口層 contextvar 在 threadpool／uvicorn 多執行緒下可能跨請求洩漏 | 誤用他人額度或放行無票請求 | **未確認**：需以 `contextvars.copy_context()` 顯式傳入 worker，並在請求結束 `reset`；需跑並發測試 |
-| R3 | `video_poll` 每次輪詢都打 Provider（#7）；目前 GET 觸發且有 viewer 可觸發 | 成本與限流 | 已定位；本規格建議 viewer 不得觸發 |
-| R4 | 價格／GPU 秒估計來源不存在 | `estimate` 可能低估／高估，導致誤擋或超支 | **未確認**（Q1） |
+| R3 | `video_poll` 每次輪詢都打 Provider（#7）；目前 GET 觸發且有 viewer 可觸發 | 成本與限流 | **已裁決**：viewer 不得觸發（明確行為變更）；只有 `_user_can_write` 通過才輪詢 |
+| R4 | GPU 秒估算只用「`duration` × 係數 1.0」 | 地端實際耗時可能與估算差異（`steps`、解析度） | 估算僅供額度上限，事後以實際 job 秒數回填；差異不影響「未授權不呼叫」 |
 | R5 | `compose` 內嵌 TTS（#13）可能「先產生半成品再失敗」 | 使用者看到半成品 | 需先取額度再開始 ffmpeg；`_compose_run` 需在開頭 `authorize_generation('compose')` |
-| R6 | 既有測試（`test_authz_matrix` 等）在 `enforce` 下會 428 | 回歸紅 | 已列 §5.6；實作時統一加 allowance fixture |
-| R7 | OAuth access token 是否需獨立 allowance | 目前 `access_tokens.kind` 只有 `pat`（`004_tokens.sql`） | **未確認**：M2c OAuth 的 token 存哪張表（`006_oauth.sql`／`007_oauth_grants.sql`），若無 `access_tokens` 列，`generation_allowances.token_id` 不適用 |
+| R6 | 既有測試（`test_authz_matrix` 等）在切 `enforce` 後會 428 | 回歸紅 | 本 Phase 預設 `shadow` → 不受影響；切 `enforce` 時統一加 allowance fixture |
+| R7 | ~~OAuth access token 是否需獨立 allowance~~ | **已釐清**：`006_oauth.sql` 將 `kind` 擴為 `('pat','oauth')`，OAuth access token 與 PAT 同在 `access_tokens` | 已查證（`token_id` 可涵蓋兩者） |
 | R8 | 多程序並發扣抵（`serve_asgi` ＋ `python app.py`） | 重複扣抵 | PG `SELECT ... FOR UPDATE` 可解；需並發測試（§6.5） |
 | R9 | `_user_can_write` 在 worker 執行緒內：`g` 缺失 → 404 | worker 若自行呼叫 `authorize` 會全部 404 | 已定位；worker 一律由 job 帶 `generation_request_id`，不重新授權 |
 | R10 | `probe` 也會打 `image`（`volcano-plan`） | admin 測試連線耗費 | 已列 #24 |
+| R11 | `REACH_ENV` 是**新變數**，repo 目前只有 `APP_ENV` | 部署時若未設，回退 `APP_ENV`；都未設視為 `prod`（Bypass 失效，fail-closed） | **未確認**：`deploy/` 目前無環境檔（只有 GPU 腳本）；`.env` 範例與 `INSTALL.md` 需補 `REACH_ENV` |
+| R12 | `generate:text` scope 不在 `KNOWN_SCOPES` | text 生成路由無法宣告 scope；Bearer 在 enforce 下不可用 | **未確認**：見 §5.1 備註與 Q2-r |
+| R13 | 移除 `reach_mcp.py` 3 支工具後，`tests/test_reach_mcp_guard.py` 可能斷言 6 支工具 | 測試紅 | 實作時同步調整（本 Phase 不改測試） |
 
-### OPEN_QUESTIONS（需社長裁示）
+### 裁決紀錄（社長，本 Phase 生效）
 
-1. **Q1**：`estimate` 的價格與 GPU 秒估計來源——先在 Registry `capabilities` 加 `pricing`／`gpu_seconds` 靜態值，
-   還是只按 Job 數計價（不估費用）？
-2. **Q2**：`generate:image`／`generate:video`／`generate:audio` scope 是否在 M4 Phase 1 一併綁到既有生成路由
-   （即 PAT 也需 scope 才能生成），或等 Remote MCP 生成工具上線再做？
-3. **Q3**：`approval_required` 的 UI 體驗——先做「單次核准」，還是必須先做 `plan_budgets`（批次預算）？
-4. **Q4**：feature flag 預設值——`shadow` 觀察多久再 `enforce`？是否允許 `PREAUTH_BYPASS=1`（僅 development）？
-5. **Q5**：`reach_mcp.py` 是否在本 Phase 直接移除生成工具（而非只加閘門）？
-6. **Q6**：`voices.clone`（MiniMax 音色克隆）是否納入額度？
+| # | 裁決 | 落點 |
+|---|---|---|
+| Q1 | estimate 只按 Job 數；地端另記 GPU 秒；**不動 Registry** | §2.4 |
+| Q2 | `generate:*` 綁上既有生成路由；**先 shadow** | §1.5、§5.1、§5.6 |
+| Q3 | 先做單次核准（`approval_grants`）；`plan_budgets` 延到 Director 整合 | §5.2、§7 |
+| Q4 | `shadow` 觀察 **7 天**；`PREAUTH_BYPASS=1` 只在 `REACH_ENV != prod` 生效，**每次記錄** | §2.5、§5.6 |
+| Q5 | `reach_mcp.py` 3 支生成工具**移除** | §5.4 |
+| Q6 | `voices.clone` **納入額度** | §1.4、§5.1 |
+| 附 | `GET /api/jobs/<jid>`：viewer 只讀本地狀態、**不得觸發 `video_poll`**（明確行為變更） | §5.1（#7）、§6.6 |
+
+### OPEN_QUESTIONS（需社長裁示，實作前）
+
+1. **Q2-r**：`generate:text` scope 是否新增？若不加，`chat` 類生成路由（#14、#18、#20–#23）在 `enforce` 下對 Bearer 將無法使用。
+2. **Q4-r**：`REACH_ENV` 的既有部署（`deploy/`、systemd／launchd）是否一併更新？未更新時視為 `prod`（Bypass 失效），是否符合預期？
+3. **Q5-r**：`tests/test_reach_mcp_guard.py` 若斷言 6 支工具，是否允許本 Phase 同步調整該測試？
+4. **Q7**：`GET /api/jobs/<jid>` 行為變更後，前端（`static/` / `templates/`）是否有 viewer 依賴輪詢推進的畫面？需確認 UI 影響面。
