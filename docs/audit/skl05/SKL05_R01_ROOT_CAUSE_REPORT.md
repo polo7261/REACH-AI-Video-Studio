@@ -13,10 +13,11 @@
 | 關係邊 | 63 條；31 條 `alternative` 全錯 | **32 條唯一邊**，全部有逐字原文證據；31 對候選逐對重判 |
 | 關係分類統計 | 報告 76 vs JSON 63 | **由 builder 自動生成**，報告與 JSON 同源 |
 | `execution_type` | router 12（4 筆整筆 verified） | **router 3**（全部有「本技能負責…路由」原文）；atomic 65 / workflow 174 / unknown 55 |
+| `verification_status` | verified 35 / needs_review 145 / unknown 117 | **verified 0 / needs_review 296 / unknown 1**：沒有任何人工審查簽核，不宣稱 verified |
 | 媒體能力 | `unknown` 154，`side_effects` 全空 | **media 分離建模**：`no` 220 / `partial` 27 / `unknown` 48 / `yes` 2；`side_effects.unknown` 60 筆 |
-| 危險副作用 | 可自動執行 | 未知副作用一律 `blocked_unverified`；可自動執行僅 14 |
+| 危險副作用 | 可自動執行 | 未知副作用一律 `blocked_unverified`；**沒有任何人工審查簽核，因此 297 筆全部不可自動執行** |
 | 觸發誤判 | ai-song-composer / fashion-mv 等 | 只採 description 的「」觸發詞與適用句；`fashion-visual-mv-creator` 第 488–489 行的「需要追問」情形已不再當成正向觸發 |
-| 驗證器 | 14/14 假綠燈（只查工作樹） | **27 項檢查**：Git tree 差異、逐檔 hash、Schema、逐字證據、狀態轉換、循環、統計一致、執行資格；20 個隔離負向測試全部被拒絕 |
+| 驗證器 | 14/14 假綠燈（只查工作樹） | **29 項檢查**：Git tree 差異、逐檔 hash、Schema、逐字證據、狀態轉換、循環、統計一致、執行資格；20 個隔離負向測試全部被拒絕 |
 | 可重現性 | 一次性腳本、直接改 JSON | **Extractor → review_decisions → Builder → Validator** 四段分離，`--check` 可驗證零 drift |
 
 ---

@@ -50,7 +50,7 @@ python3 tools/skl05_extract_sources.py --check
 python3 tools/skl05_rebuild_decisions.py --dry-run
 # 3. 生成物 drift
 python3 tools/skl05_build_registry.py --check
-# 4. 完整驗證（27 項；含已 commit 的越權變更）
+# 4. 完整驗證（29 項；含已 commit 的越權變更）
 python3 tools/skl05_validate_data.py
 # 5. 20 個隔離負向測試
 python3 tools/skl05_negative_tests.py
@@ -61,7 +61,7 @@ python3 tools/skl05_negative_tests.py
 - 297 Skill 全覆蓋、ID 唯一、逐檔 hash = SKL-04E 核准基準
 - `execution_type`：atomic 65／workflow 174／router 3／unknown 55
 - `media_capability`：yes 2／partial 27／no 220／unknown 48
-- `verification_status`：verified 19／needs_review 277／unknown 1
+- `verification_status`：**verified 0**／needs_review 296／unknown 1（無人工審查簽核，不宣稱 verified）
 - 關係邊：唯一 32 條（sequential 14、prerequisite 6、delegates_to 10、alternative 2）
 - 真衝突 0 筆（X1 conditional；X2/X3 retracted_scoped）
-- 依賴圖 0 循環；未知副作用 60 筆全部 `blocked_unverified`
+- 依賴圖 0 循環；297 筆全部 `blocked_unverified`（未有人工審查簽核）

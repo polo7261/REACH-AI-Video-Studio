@@ -35,12 +35,12 @@ PASS  registry 與 generated/ 一致（3 檔）
 exit=0
 
 $ python3 tools/skl05_validate_data.py
-…（28 項全 PASS）
-總計：28/28 通過
+…（29 項全 PASS）
+總計：29/29 通過
 exit=0
 ```
 
-`validate_data.py` 的 28 項檢查（類別）：
+`validate_data.py` 的 29 項檢查（類別）：
 
 | 類別 | 檢查 |
 |---|---|
