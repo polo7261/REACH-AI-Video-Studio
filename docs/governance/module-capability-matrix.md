@@ -2,9 +2,26 @@
 
 > 依據：main `4d003af`（2026-12-06）唯讀盤點；每格證據為 file:line 或測試入口。
 > Status 定義：IMPLEMENTED（有碼＋有測試＋已合併 main）／PARTIAL（部分實作）／DESIGN_ONLY（僅設計文件）／DEFERRED（明文延後）／UNVERIFIED（有碼但未實機驗證）。
-> 格式註（r3 依 Codex r2 指正修正欄位計數）：本矩陣為逐模組段落敘述（非嚴格表格）；全檔實際使用的資訊類別共 **13 類**——責任/Entry/Service/API/依賴/資料/設定/啟停/Provider/資源/測試/安裝/Failure（初版審查 F-07 確認僅 ai-director 段 13 類齊備，其餘模組為其中子集，非每模組皆有全部 13 類）。缺失資訊以「無獨立檔」「N/A」或留空（＝未評估）明示。
+> 格式註（r3 依 Codex r2 指正修正欄位計數；r4 依 Codex r3 指正補標籤對照）：本矩陣為逐模組段落敘述（非嚴格表格）；全檔實際使用的資訊類別共 **13 類**——責任/Entry/Service/API/依賴/資料/設定/啟停/Provider/資源/測試/安裝/Failure（初版審查 F-07 確認僅 ai-director 段 13 類齊備，其餘模組為其中子集，非每模組皆有全部 13 類）。缺失資訊以「無獨立檔」「N/A」或留空（＝未評估）明示。
 
-## 1. 矩陣（17 模組，逐模組段落，全檔資訊類別共 13 類）
+## 0. 標籤對照（r4 新增，依 Codex r3 審查 F-07 指正）
+
+> 普查方式：程式化抽取 17 個模組段落的行首「X：」標籤，與 13 類標準類別比對。額外標籤共 9 種，逐項歸屬如下——**均不構成第 14 類**（判準：內容可完整映射至既有類別的子欄位或補充說明；若映射後仍留有無法歸入任何標準類別的獨立資訊，則須如實調整類別數，本普查未發現此情況）。
+
+| 額外標籤 | 出現位置 | 歸屬 | 判定理由 |
+| --- | --- | --- | --- |
+| `Auth chain：` | §4 mcp-remote | **依賴／資料**的鄰接安全子欄位，主體歸 **API** 的呼叫鏈描述 | 內容為 Origin→Bearer→resolve→PAT/OAuth→Principal→require_scope→authorize 的請求處理鏈——屬 API 進入後的內部控制流；閘門開關（fail-closed）屬 Failure 語意。非獨立類別：ai-director 段把同質內容寫進 API/Failure 內文。 |
+| `Auth：` | §5 cli | **API** 的子欄位（認證與請求方式） | 內容為 Bearer/CSRF 標頭、redirect 政策、redact——全部是 CLI 呼叫 REST API 的方式細節，與 §1 ai-director「API：…MCP 工具」同質。 |
+| `Config：` | §5 cli | **設定**的別名 | 內容為 REACH_CLI_CONFIG/XDG 檔與 resolve 順序——即環境變數與設定檔來源，與標準類別「設定」完全同義；視為別名，不改名以保留 4d003af 盤點原貌。 |
+| `選用流程：` | §6 skill-library | **API** 的使用流程子欄位 | 內容為 slug→白名單→_skill_prompt→redact 的端點後處理順序——API 呼叫的行為描述，非新資訊類型。 |
+| `Provider 清單：` | §8 model-provider | **Provider** 的子欄位（provider 列舉） | 標準類別「Provider」的內容本身即 provider 列舉；此標籤只是把列舉明示。別名性質，不計獨立類別。 |
+| `**缺口**：` | §6,§9,§10,§11,§12,§13,§14,§15,§17（8 模組） | **補充說明**（狀態註記），非資訊類別 | 內容為「該模組尚缺的能力」——屬 PARTIAL/IMPLEMENTED 狀態的限定說明，性質同 README §8 的 DEFERRED/DESIGN_ONLY 標記，非平行於 13 類的資訊類型。 |
+| `Service/API：` | §17 install-deploy | **Service**＋**API** 兩類併寫 | 內容「無（純腳本）；無 /api/health 端點」同時回答 Service 與 API 兩問；併寫格式，非新類別。 |
+| `責任（設計意圖）：` | §16 nle-bridge | **責任**的限定變體 | §16 為 DESIGN_ONLY，標註「（設計意圖）」表明所載為設計而非實作——修飾語，非新類別。 |
+| `證據：`／`現行：` | §7 skill-router | **責任**段內的佐證子句＋**現況說明** | §7 為 DEFERRED 且無碼無測試，多數標準類別不適用；「證據」佐證「不存在」，「現行」描述替代路徑（使用者指定 slug）——屬 DEFERRED 狀態下的補充說明，非新類別。 |
+| `無碼無測試：` | §16 nle-bridge | **補充說明**（狀態註記） | 行內子句「無碼無測試：rg "xmeml\|fcpxml\|otio" 僅命中設計文件」——佐證 DESIGN_ONLY 狀態的證據陳述，非資訊類別。 |
+
+## 1. 矩陣（17 模組，逐模組段落，全檔資訊類別共 13 類；額外標籤歸屬見 §0 標籤對照）
 
 ### 1. ai-director — IMPLEMENTED
 責任：前期製作中心（劇本/分鏡/角色/場景/Visual Bible 版本化＋turn/proposal）。Entry：app.py:322,344（頁）、:4304（REST）。Service：services/director.py（1269 行；create:253、upsert:333、start_turn:525、apply:903、import_storyboard:999、upgrade_from_legacy:1200）。API：/api/director/projects 全套（app.py:4304-4600）＋MCP 13 支 Director 工具（tools.py:115-385；server.py:152-183 全 17 支 P0 工具＝13 Director＋2 Skill（skill_list/skill_read）＋2 Model（model_list/model_capabilities））。依賴：store、authz、flags、providers.chat、schemas/director-turn/1.json。資料：data/director/dp_*.json＋data/media/director/（director.py:127-131）。設定：DIRECTOR_V3=false、DIRECTOR_LEGACY_WRITE=true（flags.py:23-28）。啟停：隨 app；recover_stale_turns（app.py:4666）。Provider：providers.chat（max_tokens=8000、timeout=300 director.py:580-639）。資源：JSON+flock、turn daemon thread。測試：test_m1_director(24)/test_m3_services(30)/test_m3_rest(6)/test_m3_flags(5)/e2e_director_v3(.visibility)。安裝：flask/waitress/PyJWT/argon2-cffi/opencc（缺→silent passthrough storyboard_import.py:54）。Failure：DirectorError→JSON（app.py:4593-4602）、RevisionConflict 409 帶 current_revision、turn 例外落庫、provider 失敗回原始錯誤。
@@ -54,7 +71,7 @@
 ### 16. nle-bridge — DESIGN_ONLY
 責任（設計意圖）：Canonical Timeline→Premiere(FCP7 XML/XMEML)/Resolve(OTIO)/FCP(FCPXML 1.10)。無碼無測試：rg "xmeml|fcpxml|otio" 僅命中設計文件。NLE_EXPORT_BRIDGE.md:12 明列「計畫（M7）、未驗證」。依賴 Canonical Timeline（同為 DESIGN_ONLY）。
 
-### 17. install-deploy — PARTIAL（macOS/git clone 路徑 IMPLEMENTED；安裝包 Linux 路徑 BROKEN）
+### 17. install-deploy — PARTIAL（macOS/git clone 路徑 IMPLEMENTED；安裝包路徑（macOS／Linux）BROKEN）
 責任：安裝腳本、systemd/launchd 服務化、migration 執行、健康自癒 cron。Entry：INSTALL.md(189 行)、install.command(73 行)、start.command(43 行)、scripts/install_server.sh(160 行)、scripts/reach_healthcheck.sh（cron 每分鐘：DB 埠檢查→docker restart、HTTP 打首頁、kickstart/restart 自癒）、docs/07-dgx-deploy.md（4 systemd 服務）。Service/API：無（純腳本）；**無 /api/health 端點**。測試：test_config_data_dir；**安裝腳本本身無自動化測試**。Failure：STAB-01 自癒；孤兒 job 回收。**缺口**：無 Dockerfile/compose；無 backup/restore 腳本；無 rollback 流程；README 安裝段過時（僅 3 套件缺 10+）；build_installer.sh 白名單漏 schemas/reach_mcp/reach_cli/skill/workflows（G-01）；**install_server.sh:12 包根執行 `cd ..` 缺陷（G-18，P0：父目錄無 app.py 則 :61 中止、父目錄恰有 app.py 則於錯誤目錄繼續）**（見 readiness matrix §3）。
 
 ## 2. 交叉檢查結果（anti-pattern 掃描）

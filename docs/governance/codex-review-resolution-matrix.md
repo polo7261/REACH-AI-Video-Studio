@@ -1,10 +1,11 @@
-# Codex 審查 Findings → Resolution 對照表（r1→r2→r3）
+# Codex 審查 Findings → Resolution 對照表（r1→r2→r3→r4）
 
 > **證據來源聲明**：
 > - **初版審查**（candidate `acdfb84`，2026-12-06）：Codex 獨立唯讀審查報告全文存於本機 dispatch task 輸出（`ok: true`、elapsed 244.1s、`changed_files` 空＝全程唯讀），含 1 BLOCKER＋4 MAJOR＋5 MINOR 與 29 列 file:line 抽驗表。本表「原始問題／原始證據」欄逐項取自該報告原文，**無 EVIDENCE_MISSING**。
 > - **r2 複審**（candidate `6b3f626`，2026-12-06）：VERDICT: FAIL、MERGE_GATE: BLOCKED、Git Scope: PASS；問題 1 BLOCKER＋5 MAJOR＋數項 MINOR。**r2 複審報告原文輸出檔已被清理、未能尋獲**——本表 r2 段落依社長訊息轉述的要點執行，每項標註「依社長轉述」，未逐字引用原文。
 > - **r3 複審**（candidate `2f5ad94`，2026-12-06）：VERDICT: FAIL、MERGE_GATE: BLOCKED、Git Integrity: PASS、Change Scope: PASS；尚未清償 F-01/F-02/F-07，延伸 R2-M1/R2-M3、G3 NOT_RUN、W-03 依賴。r3 段落依社長訊息轉述執行。
-> - 本表僅治理文件；修正內容全部限 `docs/governance/`（r2/r3 變更範圍）。
+> - **r3 複審結果覆核**（candidate `a7d9890`，2026-12-07）：DOCUMENT_REVIEW: **FAIL**、MERGE_GATE: **BLOCKED**；**F-02、G3_NOT_RUN、W03_DEPENDENCY：PASS**（r3 已清償，本輪無須重修）；尚未解決 **F-01**（module-capability-matrix.md:57 與 prioritized-improvement-plan.md:109 殘留「安裝包 Linux 路徑」）與 **F-07**（矩陣仍出現 Auth chain、Auth、Config、選用流程、Provider 清單、缺口等額外標籤）。r4 段落依社長訊息轉述執行。
+> - 本表僅治理文件；修正內容全部限 `docs/governance/`（r2/r3/r4 變更範圍）。
 
 ## 1. 初版審查（acdfb84）10 項逐項對照
 
@@ -14,6 +15,7 @@
 - **r1 處理**：採納——新登記 **G-18（P0）**；G-18/W-00/README/IF-9 同步記載。
 - **r2 處理**：依社長指令完成「左結合語意＋三場景分解」改寫：包根執行（短路為真→`cd ..` 仍執行→:61 die）、scripts/ 子目錄（正確回包根）、包根且父層恰有 app.py（不 die 但裝到錯誤目錄——次生風險）；行號校正（die 在 **:61** 非 r1 誤引 :58；build_installer.sh 複製在 **:28** 非 :26-27）；**Runtime 標記 NOT_FIXED**；G3 排程明確列入 W-00。
 - **r3 處理**：Codex r2 指正 r2 仍殘留無條件「必中止／必 die」與「Linux 限定」——**未清償，r3 條件化改寫**：標題改「依父目錄條件『中止』或『於錯誤目錄繼續』」；描述改為四種控制流（包根＋父層無 app.py→:61 中止〔訊息誤導〕；包根＋父層恰有 app.py→**不 die，於錯誤目錄繼續安裝**〔次生風險〕；scripts/ 子目錄→正確；兩側皆無→:61 正確 die）；影響程度由「Linux 路徑完全不可用」改為「安裝包交付路徑（macOS／Linux 皆屬之，腳本 :2 自述）中止或誤裝」；同步 W-00、README 結論、IF-9、readiness §4/§5、arch map 註、capability matrix §17。保留 P0/NOT_FIXED/Release Gate BLOCKED/W-00。
+- **r4 處理**：Codex r3 複審定位殘留兩處＋全掃追加一處——①module-capability-matrix.md §17 標題（:57）仍寫「安裝包 Linux 路徑 BROKEN」→改「安裝包路徑（macOS／Linux）BROKEN」；②prioritized-improvement-plan.md 執行原則 4（:109）仍寫「安裝包 Linux 路徑排 G3 的前提」→改「安裝包路徑〔macOS／Linux，腳本 :2 自述支援兩者〕」；③全掃追加 installation-readiness-matrix.md §1 Installer 列的「install_server.sh(160 行,Linux systemd/launchd)」→改「systemd/launchd 服務化，自述支援 macOS／Linux」（launchd 實為 macOS 機制，原表述雙重錯置）；④追加 W-01 標題「Linux 安裝三缺口」→改「安裝三缺口（G-01/G-03 不分 OS；DB 佈建缺口屬 Linux Server 獨立安裝語境）」。真正 Linux-only 語境全數保留：readiness §2「Linux Server 獨立安裝性」、§5「Linux Server 交付路徑」、G-03「阻擋 G3（Linux Server 安裝路徑）」、ffmpeg apt 指引、systemd 相關。**未動 install_server.sh Runtime；G-18 維持 P0/NOT_FIXED**。
 - **修正後位置**：architecture-gap-register.md G-18；prioritized-improvement-plan.md W-00；installation-readiness-matrix.md §1 Installer／§3-3／§4／§5；README.md 結論；integration-flow-matrix.md IF-9；module-architecture-map.md §2 註；module-capability-matrix.md §17。
 - **是否採納**：採納。
 - **Remaining Risk**：Runtime 未修（NOT_FIXED）——安裝包路徑仍中止或誤裝，直至 W-00 實作；G3 阻擋中。
@@ -27,6 +29,8 @@
 - **修正後位置**：integration-flow-matrix.md IF-5／IF-6；module-architecture-map.md §3 資料流；module-capability-matrix.md §9。
 - **是否採納**：採納（含 r1 遺留之「僅雲端」不精確一併修正）。
 - **Remaining Risk**：無——描述與原始碼一致；唯 ComfyUI/雲端 job 無併發上限仍屬 G-08（列管）。
+- **r4 複核**：candidate `a7d9890` 複審判定 **PASS**——四條流程重組與 file:line 證據已驗證；唯**最新 Codex r3 審查**判定 F-02 仍有歧義——IF-5 流程③將 Canvas Adopt 與 Workbench Image 合寫成單一條目後，以「生成完成本身不建 AssetVersion」作過廣描述，未逐一指明「不建」適用於哪些具體路徑、「建」只發生於哪些入口——**兩份複審判定相反**。
+- **r4 處理**：依社長裁示採較嚴格判定，最小修正 IF-5/IF-6（描述收窄；四條流程本體、file:line 證據、資料流皆未變）——①四條完成流程加註【A】–【E】情境標籤（【A】Local Worker Video Completion／【B】Cloud Video Completion／【C】Canvas Video Job Completion／【D】Canvas Adopt AssetVersion／【E】Workbench Image Version Writeback）；②「不呼叫 `_shot_version`」收窄至經原始碼逐點確認的具體路徑——`_shot_version`（def app.py:2343）呼叫點全檔僅 :2771/:3632，【A】【B】【C】三條生成完成路徑經確認無該呼叫；③補【E】Workbench image 同請求寫回細節（app.py:3638 `image_versions`、:3639-3641 `image`/`active_image_version_id`/status）；④IF-6 加【A】–【E】圖例行。兩份複審證據均保留（本條目＋檔頭聲明）。
 
 ### F-03【MAJOR】install-deploy 標 IMPLEMENTED 與定義矛盾
 - **原始問題**：module-capability-matrix.md 將 install-deploy 標 IMPLEMENTED，但同檔承認安裝腳本無自動化測試、發行包路徑已知失敗，不符 IMPLEMENTED 定義；建議依路徑分列、發行包 Linux 路徑標 BROKEN。
@@ -70,6 +74,7 @@
 - **r1 處理**：採納——改為「逐模組段落敘述（非嚴格 15 欄表格）」，缺失欄位以「無獨立檔」「N/A」明示。
 - **r2 處理**：維持 r1 修正。
 - **r3 處理**：Codex r2 指正 §1 標題仍稱「15 欄位資訊」、README 第 2 列同——**未清償，r3 全檔統計後修正**：實際資訊類別為 **13 類**（責任/Entry/Service/API/依賴/資料/設定/啟停/Provider/資源/測試/安裝/Failure；僅 ai-director 段 13 類齊備，其餘為子集）——§1 標題與格式註改為「全檔資訊類別共 13 類」並說明各模組為子集、缺失以「無獨立檔」「N/A」或留空（＝未評估）明示；README 第 2 列同步。非只改數字——欄位結構說明一併修正。
+- **r4 處理**：Codex r3 複審確認「15 欄」宣稱已不再出現，但矩陣仍有額外標籤（Auth chain、Auth、Config、選用流程、Provider 清單、缺口）——r4 於 matrix 新增 **§0 標籤對照**：程式化普查 17 模組段落行首標籤，額外標籤共 **9 種**（Codex 指出 6 種＋普查追加 Service/API、證據/現行、責任（設計意圖）、無碼無測試），逐項記載出現位置、歸屬（別名／子欄位／併寫／狀態補充說明）與判定理由；**均不構成第 14 類**（判準與「如實調整」條款寫入 §0 檔頭），13 類計數維持不變；DEFERRED/DESIGN_ONLY/PARTIAL 等狀態詞原樣保留；未捏造能力；README 第 2 列同步指向 §0。
 - **修正後位置**：module-capability-matrix.md 檔頭格式註＋§1 標題；README.md 第 2 列。
 - **是否採納**：採納。
 - **Remaining Risk**：無。
@@ -109,6 +114,7 @@
 - **要點**：統一 P0 狀態；G3 排程明確列入 W-00；重新核對 install_server.sh 實際行號；正確說明 `&&`/`||` 左結合；區分父目錄有無 app.py 的不同結果；Runtime 標 NOT_FIXED。
 - **r2 處理**：全數執行——G-18 三場景改寫＋:61/:28 行號校正（標注「r2 校正；r1 誤引」）＋NOT_FIXED；W-00 同步（:61、NOT_FIXED、G3 排程句）；gap register 彙總表與檔頭、readiness matrix、gate policy、README 一致化。
 - **r3 處理**：Codex r2 複審指正殘留無條件「必中止／必 die」與 Linux 限定表述——r3 完成 F-01 的條件化改寫（詳見 F-01 r3 處理）並同步全部引用點（gap register／W-00／readiness §4/§5／README 結論／IF-9／arch map 註／capability matrix §17）。
+- **r4 處理**：Codex r3 複審定位最後兩處「安裝包 Linux 路徑」殘留（matrix §17 標題、plan 執行原則 4）＋全掃追加 readiness §1 Installer 列與 W-01 標題——已全數修正，詳見 F-01 r4 處理。**R2-M1 至此清償完畢（文件面）；Runtime 仍 NOT_FIXED**。
 - **位置**：architecture-gap-register.md G-18＋彙總；prioritized-improvement-plan.md W-00＋階段總覽＋執行原則 4。
 - **Remaining Risk**：Runtime NOT_FIXED（屬工單本質，非文件風險）。
 
@@ -122,6 +128,7 @@
 - **要點**：Canvas 支援 ComfyUI Video；區分地端 Worker／ComfyUI／Cloud Provider；正確記錄 shot.video 寫回路徑；不可將不同 Job Completion Flow 混為同一流程。
 - **r2 處理**：IF-5/IF-6 全文重寫（見 F-02 r2 處理）；module-architecture-map §3、module-capability-matrix §9 同步。
 - **r3 處理**：Codex r2 複審指正完成流程仍以「三條」敘述且個別箭頭（如 IF-6 第 1 條結尾「→`_shot_version`」）隱含「雲端完成即建 AssetVersion」——r3 完成 F-02 的四流程重組（詳見 F-02 r3 處理），`_shot_version` 呼叫面重新以 grep 核對（僅 :2771/:3632）。
+- **r4 複核與處理**：candidate `a7d9890` 複審判定 PASS；唯最新 Codex r3 審查判定 F-02 仍有歧義（兩份複審判定相反）——依社長裁示採較嚴格判定，r4 於 IF-5/IF-6 加【A】–【E】情境標籤並收窄「不呼叫 `_shot_version`」至經原始碼確認的路徑（詳見 F-02 r4 處理）；四條流程本體與 file:line 證據未變。
 - **位置**：integration-flow-matrix.md IF-5/IF-6；module-architecture-map.md §3；module-capability-matrix.md §9。
 - **Remaining Risk**：G-08 併發上限缺口（列管）。
 
@@ -171,3 +178,17 @@
 | 3 | F-07 未清償（§1 與 README 仍稱「15 欄位」） | 全檔統計實際資訊類別＝13 類；格式註＋§1 標題改「13 類」並說明子集結構；README 第 2 列同步 | module-capability-matrix.md 檔頭＋§1；README.md |
 | 4 | G3 表列 4/5/9/10 未標 NOT_RUN | 四列補 NOT_RUN＋檔尾狀態釐清（語法/靜態證據≠安裝或服務驗收 PASS；十項全部 NOT_RUN） | engineering-gate-policy.md §1 G3 表＋狀態釐清 |
 | 5 | W-03 對 W-02 Backup/Restore 依賴未明確 | W-03 新增依賴段（W-02 備份＋程式版本＋相容 DB Snapshot＋隔離環境實際還原演練＋未實測 NOT_RUN）；驗收條件同步 | prioritized-improvement-plan.md W-03 |
+
+## 6. r4 複審（a7d9890）結果與本輪修正對照
+
+> 依社長訊息轉述執行（對 candidate `a7d9890` 的複審：DOCUMENT_REVIEW: FAIL、MERGE_GATE: BLOCKED；**F-02、G3_NOT_RUN、W03_DEPENDENCY：PASS**）。本輪為最小修正：清 F-01 殘留與 F-07 標籤對照；F-02 部分——candidate `a7d9890` 複審判 PASS，唯社長指定之**最新 Codex r3 審查**判仍有歧義，兩份複審判定相反，依社長裁示採較嚴格判定做最小描述收窄（詳 F-02 條目）——**不重新架構盤點、四條流程本體不重畫**。
+
+| # | r4 審查項 | r4 處理 | 位置 |
+| --- | --- | --- | --- |
+| 1 | F-01／R2-M1 殘留（matrix:57 §17 標題、plan:109 執行原則 4 仍寫「安裝包 Linux 路徑」） | 兩處改「安裝包路徑（macOS／Linux）」；全掃追加修正 readiness §1 Installer 列（Linux systemd/launchd→systemd/launchd 服務化，自述支援 macOS／Linux）與 W-01 標題（Linux 安裝三缺口→安裝三缺口）；真正 Linux-only 語境（systemd、Linux Server 判定、apt 指引）全數保留；G-18 維持 P0/NOT_FIXED；**未動 install_server.sh** | module-capability-matrix.md §17 標題；prioritized-improvement-plan.md 執行原則 4＋W-01 標題；installation-readiness-matrix.md §1 |
+| 2 | F-07 殘留（矩陣額外標籤：Auth chain、Auth、Config、選用流程、Provider 清單、缺口） | matrix 新增 §0 標籤對照：程式化普查後額外標籤共 9 種（追加 Service/API、證據/現行、責任（設計意圖）、無碼無測試），逐項記載歸屬（別名／子欄位／併寫／狀態補充說明）；判準＝不構成第 14 類、若實際構成獨立類別須如實調整（本輪判定均不構成，13 類維持）；狀態詞保留；未捏造能力；README 第 2 列同步 | module-capability-matrix.md 檔頭格式註＋§0＋§1 標題；README.md 第 2 列 |
+| 3 | F-02／R2-M3——**Reviewer 判定差異**：candidate `a7d9890` 複審判 PASS；最新 Codex r3 審查判仍有歧義（IF-5 流程③合寫 Canvas Adopt＋Workbench Image、「生成完成本身不建 AssetVersion」過廣描述） | 依社長裁示採較嚴格判定：IF-5/IF-6 四流程加【A】–【E】情境標籤；「不呼叫 `_shot_version`」收窄至經原始碼確認的路徑（def :2343、呼叫點全檔僅 :2771/:3632）；補 Workbench image 寫回細節（:3635-3641）；四條流程本體、file:line 證據、資料流未變；兩份複審證據均保留 | integration-flow-matrix.md IF-5/IF-6；codex-review-resolution-matrix.md F-02、R2-M3 條目 |
+| 4 | G3_NOT_RUN、W03_DEPENDENCY（r3 已 PASS） | 本輪未動 engineering-gate-policy.md 與 W-03 本體；記錄於本節即明確 | （無檔案變更） |
+| 5 | Merge Safety（main 有未追蹤治理文件） | **既有阻擋不變**：main `4d003af` 工作樹存有未追蹤 `docs/governance/` 與 `.ctxk/`，merge 時將與本分支衝突——屬合併時的手動解決事項，本輪不處理、不動 main worktree | （main 側現況，非本分支變更） |
+
+> **聲明（r4）**：本輪全部變更為治理文件修正（F-02 僅為描述收窄，四條流程本體與 Runtime 程式碼未變），**Runtime 缺陷（G-18 install_server.sh 包根執行缺陷等）仍 NOT_FIXED**——不得依本表記錄宣稱任何 Runtime 修復。MERGE_GATE 維持 BLOCKED，等待下一輪獨立複審。

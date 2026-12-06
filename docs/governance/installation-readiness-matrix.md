@@ -9,7 +9,7 @@
 | 對象 | 現況 | 判定 |
 | --- | --- | --- |
 | deploy/ | deploy/server_wan.py(:35331)/server_ltx.py(:35332)/chain_run.py/reach_gpu.py（跨程序 flock GPU 鎖，card timeout 3600）——GPU server 腳本，非主服務部署 | READY（腳本在） |
-| Installer | install.command(73 行,macOS)、scripts/install_server.sh(160 行,Linux systemd/launchd)；**無 Dockerfile/compose** | GAP（G-01/G-18，見 §2、§3-3） |
+| Installer | install.command(73 行,macOS)、scripts/install_server.sh(160 行,systemd/launchd 服務化，自述支援 macOS／Linux)；**無 Dockerfile/compose** | GAP（G-01/G-18，見 §2、§3-3） |
 | Dependency Manifest | requirements.txt 23 行；混合釘版（flask/waitress/requests/psycopg/argon2-cffi 用 `>=`；mcp==2.3.0/a2wsgi/anyio/httpx2/uvicorn/starlette/PyJWT/PyYAML/opencc/cryptography 用 `==`） | GAP（G-02 缺 pytest） |
 | Lockfile | **無** pip lock/requirements 雜湊鎖定——`>=` 項目（flask/waitress/requests/psycopg/argon2-cffi）升級漂移風險 | GAP |
 | .env.example | 69 行；程式有讀未列 18 項（DIRECTOR_V3/MCP_REMOTE/PAT_ENABLED/OAUTH_ENABLED/REACH_HOST/REACH_TOKEN 等）；SECRET_KEY 死變數；GOOGLE_CLIENT_ID/SECRET 僅註解但 oauth_http.py 直讀 | GAP（P3 收斂） |

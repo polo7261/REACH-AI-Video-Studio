@@ -26,20 +26,21 @@ reach_mcp/tools.py 17 支→services/*；reach_cli→REST（REST 再進同一批
 Canvas run（app.py:2510）：text/image/audio 同步呼叫 providers；video 依 provider 分流——
 - **Canvas video 提交面**：拒絕 **local-wan/ltx**（app.py:2617-2618 回 400「地端影片目前請在專案工作室使用」），但 **ComfyUI（is_comfy）允許**：i2v 明確支援（app.py:2629-2630「目前只有 MiniMax-H3 與地端 ComfyUI 支援首幀生成影片」）；提交後走 `providers.video_create`（providers.py:383，ComfyUI 分流 :389）→Job（store.py:567 job_lock、終態協定 :580-606）；job dict 的 `shot_id`＝node ID（app.py:2651），**永不命中真 shot**。
 - **專案工作室 shots video（app.py:1660）**：local-wan/ltx 走**地端 worker**（_local_wan_worker app.py:1601，受 REACH_LOCAL_GPU_CONCURRENCY semaphore app.py:1565-1566）；雲端 provider 走 `providers.video_create`（app.py:1749）。
-- **四條完成流程不可混為同一流程**（r3 依 Codex r2 指正由三條細分為四條；每條箭頭皆有 file:line 證據）：
-  1. **Local Worker Video Completion**（shots video 地端）：_local_wan_worker（def app.py:1601）背景執行緒自管——download timeout 900（app.py:1627）、鎖內自寫 job＋**shot.video**（app.py:1630-1646，`:1644` `shot["video"] = name`）；**不經**輪詢路由 /api/jobs/<jid>（:1808-1810 對 local-wan/ltx 短路）、**不經** `_job_finish_download`、**不呼叫** `_shot_version`。
-  2. **Cloud Video Completion**（shots video 雲端）：輪詢路由 /api/jobs/<jid>（app.py:1786-1788）→`video_poll`（providers.py:461）→download timeout 300（app.py:1827）→`_job_finish_download`（def app.py:1847）：media 落檔＋job.video/video_url（app.py:1862）＋**shot.video**/video_meta（app.py:1866，僅當 job.shot_id 命中真 shot）；**不呼叫** `_shot_version`（AssetVersion 延後至 adopt，見流程③）。
-  3. **Canvas Adopt／Workbench Image Version Flow**：`_shot_version`（def app.py:2343）**全部呼叫點僅兩處**——app.py:2771（adopt route，def :2708：節點 output→AssetVersion＋_activate_version）與 app.py:3632（workbench image）；即 **AssetVersion 只在採用/工作台出圖時建立**，生成完成本身不建。
-  4. **Canvas ComfyUI/雲端 Video Job Flow**：Canvas video job（shot_id=node ID :2651）→同一輪詢路由→`_job_finish_download` 不命中真 shot（不寫 shot.video）→`_canvas_job_finish`（def app.py:2662-2694，F06 stale-job guard）寫回**節點 output**；**函式內不呼叫 `_shot_version`**（grep 全檔呼叫點僅 :2771/:3632）——AssetVersion 延後至使用者 adopt（app.py:2771）時建立。
+- **四條完成流程不可混為同一流程**（r3 依 Codex r2 指正由三條細分為四條；r4 依 Codex r3 指正加註【A】–【E】情境標籤——「不呼叫 `_shot_version`」僅適用於經原始碼逐點確認無該呼叫的具體路徑；每條箭頭皆有 file:line 證據）：
+  1. **【A】Local Worker Video Completion**（shots video 地端）：_local_wan_worker（def app.py:1601）背景執行緒自管——download timeout 900（app.py:1627）、鎖內自寫 job＋**shot.video**（app.py:1630-1646，`:1644` `shot["video"] = name`）；**不經**輪詢路由 /api/jobs/<jid>（:1808-1810 對 local-wan/ltx 短路）、**不經** `_job_finish_download`、**不呼叫** `_shot_version`。
+  2. **【B】Cloud Video Completion**（shots video 雲端）：輪詢路由 /api/jobs/<jid>（app.py:1786-1788）→`video_poll`（providers.py:461）→download timeout 300（app.py:1827）→`_job_finish_download`（def app.py:1847）：media 落檔＋job.video/video_url（app.py:1862）＋**shot.video**/video_meta（app.py:1864-1880，僅當 job.shot_id 命中真 shot）；**不呼叫 `_shot_version`**（經原始碼確認：`_shot_version` 呼叫點僅 :2771/:3632，此路徑無該呼叫；AssetVersion 延後至 adopt，見流程③）。
+  3. **【D＋E】Canvas Adopt／Workbench Image Version Flow**：`_shot_version`（def app.py:2343）**全部呼叫點僅兩處**——app.py:2771（adopt route，def :2708：節點 output→AssetVersion＋_activate_version）與 app.py:3632（workbench image route，def :3574；:3638 `image_versions` 寫回、:3639-3641 `image`/`active_image_version_id`/status 同請求內寫回）；即 **AssetVersion 只在【D】採用與【E】工作台出圖時建立**；【A】【B】【C】三條生成完成流程本身不呼叫 `_shot_version`。
+  4. **【C】Canvas ComfyUI/雲端 Video Job Flow**：Canvas video job（shot_id=node ID :2651）→同一輪詢路由→`_job_finish_download` 不命中真 shot（不寫 shot.video）→`_canvas_job_finish`（def app.py:2662-2694，F06 stale-job guard）寫回**節點 output**；**函式內不呼叫 `_shot_version`**（經原始碼確認：grep 全檔呼叫點僅 :2771/:3632，`_canvas_job_finish` :2662-2694 內無該呼叫）——AssetVersion 延後至使用者 adopt（app.py:2771，【D】）時建立。
 證據：test_canvas_run(4)、test_store_flock(4 程序×40 增量)、孤兒回收 app.py:1570。
 缺口：ComfyUI 提交與雲端 job 不在 semaphore 內（gap register G-08）；per-endpoint 併發上限未實作（M6）。
 
 ### IF-6 Job Result → Asset → Adopt / Bind — OK
-四條完成回寫路徑（與 IF-5 分流一致，不可混寫；r3 對齊四流程）：
-1. **Local Worker Video Completion**：worker 執行緒鎖內自寫 job＋shot.video（app.py:1630-1646，`:1644`）；download timeout 900（:1627）；不經輪詢路由、不經 `_job_finish_download`、不呼叫 `_shot_version`。
-2. **Cloud Video Completion**：succeeded→`providers.download`（app.py:1827 timeout 300）→`_job_finish_download`（def app.py:1847，鎖內重讀守衛）：media 落檔＋job.video/video_url（:1862）＋**shot.video/video_meta（:1864-1880，僅當 job.shot_id 命中真 shot）**；不呼叫 `_shot_version`。
-3. **Canvas Adopt／Workbench Image Version Flow**：`_shot_version`（def app.py:2343，av_/g_ 版本紀錄）呼叫點僅 app.py:2771（adopt）與 app.py:3632（workbench image）；adopt 冪等 by generation_id、OCC 409（:2727-2728）、F12 以 asset_version_id 還原（:2736-2749，`_activate_version` def :2696）→bind（:2785）。
-4. **Canvas ComfyUI/雲端 Video Job Flow**：job.shot_id＝node ID 永不命中真 shot（app.py:2651）→`_job_finish_download` 不寫 shot.video→`_canvas_job_finish`（app.py:2662-2694）寫回**節點 output**（含 generation_id、source_asset_version_ids）→adopt 時以 output 建 AssetVersion（app.py:2771 呼叫 `_shot_version`）。
+四條完成回寫路徑（與 IF-5 分流一致，不可混寫；r3 對齊四流程，r4 加註【A】–【E】情境標籤，詳 IF-5）：
+【A】＝Local Worker Video Completion；【B】＝Cloud Video Completion；【C】＝Canvas Video Job Completion（ComfyUI/雲端，寫節點 output）；【D】＝Canvas Adopt AssetVersion；【E】＝Workbench Image Version Writeback。
+1. **【A】Local Worker Video Completion**：worker 執行緒鎖內自寫 job＋shot.video（app.py:1630-1646，`:1644`）；download timeout 900（:1627）；不經輪詢路由、不經 `_job_finish_download`、不呼叫 `_shot_version`。
+2. **【B】Cloud Video Completion**：succeeded→`providers.download`（app.py:1827 timeout 300）→`_job_finish_download`（def app.py:1847，鎖內重讀守衛）：media 落檔＋job.video/video_url（:1862）＋**shot.video/video_meta（:1864-1880，僅當 job.shot_id 命中真 shot）**；不呼叫 `_shot_version`（經原始碼確認：呼叫點僅 :2771/:3632，此路徑無該呼叫）。
+3. **【D＋E】Canvas Adopt／Workbench Image Version Flow**：`_shot_version`（def app.py:2343，av_/g_ 版本紀錄）呼叫點僅 app.py:2771（adopt，【D】）與 app.py:3632（workbench image，【E】：同請求內 :3638 `image_versions` 寫回＋:3639-3641 `image`/`active_image_version_id`/status）；adopt 冪等 by generation_id、OCC 409（:2727-2728）、F12 以 asset_version_id 還原（:2736-2749，`_activate_version` def :2696）→bind（:2785）。
+4. **【C】Canvas ComfyUI/雲端 Video Job Flow**：job.shot_id＝node ID 永不命中真 shot（app.py:2651）→`_job_finish_download` 不寫 shot.video→`_canvas_job_finish`（app.py:2662-2694）寫回**節點 output**（含 generation_id、source_asset_version_ids）→adopt 時以 output 建 AssetVersion（app.py:2771 呼叫 `_shot_version`，【D】）。
 證據：test_adopt(30+)、test_shot_identity（sh_/av_legacy_ 穩定性）。
 
 ### IF-7 Authentication → Project Ownership — OK

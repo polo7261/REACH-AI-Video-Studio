@@ -25,7 +25,7 @@
 - **驗收條件**：build_installer.sh 產物解包後，於包根 `bash install_server.sh --port <隔離埠>` 走完前置檢查（REACH_DATA_DIR 隔離）。**G3 排程：W-00 清償＋重打包驗收後，該交付路徑才可排 G3 Clean Install 演練**；在此之前安裝包路徑（macOS／Linux）維持 BROKEN/NOT_RUN，不得記 PASS。
 - **是否阻擋**：**阻擋 G3**（P0）；不阻擋開發。
 
-### W-01（P1→G3）安裝包白名單補齊＋Linux 安裝三缺口
+### W-01（P1→G3）安裝包白名單補齊＋安裝三缺口（G-01/G-03 不分 OS；DB 佈建缺口屬 Linux Server 獨立安裝語境，見 readiness §2）
 - **描述**：build_installer.sh 白名單補 schemas/reach_mcp/reach_cli/skill/workflows（G-01）；**Python 版本守衛兩處腳本皆須同時修正「MIN_PY 顯示字串」與「實際版本比較邏輯」**（install_server.sh:42 顯示＋:66-67 比較 `>= (3, 10)`；install.command:10 顯示＋:27 比較——只改字串會讓錯誤訊息說 3.11 但仍放行 3.10）；補 PostgreSQL 佈建文件（createdb 或 docker run 最小程序）。
 - **證據**：scripts/build_installer.sh:17-20；install.command:10,27；scripts/install_server.sh:42,66-67；INSTALL.md（無 DB 佈建節）。
 - **受影響模組**：install-deploy、prod-bridge。
@@ -106,5 +106,5 @@
 1. **本輪（A–C）不改任何程式**——以上全部為計畫；進入實作需所有者對工單的批准。
 2. 每工單：獨立 worktree＋獨立分支；G0 影響分析先行（Trail callers --depth all 對觸及符號）；驗收範圍鎖定後才動工。
 3. SKL-04E 禁區（Skill/Provider/業務邏輯）工單（如 W-14 的 skill 相關收斂）需所有者批准＋守衛測試。
-4. W-01～W-03 完成後才可排 G3 演練（Clean Install＋Upgrade＋Restart＋Backup/Restore＋Rollback 電池）；**W-00 須先行**（P0 清償＋重打包驗收是安裝包 Linux 路徑排 G3 的前提）。
+4. W-01～W-03 完成後才可排 G3 演練（Clean Install＋Upgrade＋Restart＋Backup/Restore＋Rollback 電池）；**W-00 須先行**（P0 清償＋重打包驗收是安裝包路徑〔macOS／Linux，腳本 :2 自述支援兩者〕排 G3 的前提；r4 修正殘留的「安裝包 Linux 路徑」表述）。
 5. P2/P3 列管不無限修復——按規格 §十二，追求長期治理能力而非 Harness 滿分。

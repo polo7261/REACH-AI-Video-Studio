@@ -6,7 +6,7 @@
 | # | 文件 | 內容 |
 | --- | --- | --- |
 | 1 | [module-architecture-map.md](module-architecture-map.md) | 17 模組分層拓撲、依賴方向、資料流、已知耦合 |
-| 2 | [module-capability-matrix.md](module-capability-matrix.md) | 17 模組（逐模組段落、全檔資訊類別共 13 類）＋Status 判定＋anti-pattern 掃描 |
+| 2 | [module-capability-matrix.md](module-capability-matrix.md) | 17 模組（逐模組段落、全檔資訊類別共 13 類、額外標籤對照見該檔 §0）＋Status 判定＋anti-pattern 掃描 |
 | 3 | [integration-flow-matrix.md](integration-flow-matrix.md) | 9 條 Integration Flow 驗證＋anti-pattern 總表 |
 | 4 | [architecture-gap-register.md](architecture-gap-register.md) | G-01～G-18 缺陷登記（描述/證據/影響/改善/驗收/阻擋；P0＝G-18） |
 | 5 | [engineering-gate-policy.md](engineering-gate-policy.md) | G0–G3 四層 Gate、測試選擇、Hooks 治理評估、Trail 治理 |
