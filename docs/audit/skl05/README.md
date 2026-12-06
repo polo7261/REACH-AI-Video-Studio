@@ -15,7 +15,25 @@
 | `generated/SKL05_PRECONDITION_12_REPORT.md` | 由 builder 自動生成的正式報告 |
 | `generated/SKL05_RELATION_MATRIX.md` | 由 builder 自動生成的關係矩陣 |
 | `generated/negative_test_results.json` | 24 個隔離負向測試的結構化結果 |
-| `skill_relationships.json`、`skill_capabilities.json`、`skill_triggers.json`、`skill_conflicts_verified.json`、`skill_schema.json` | 由 builder 產出的正式衍生資料 |
+| `skill_relationships.json` | **由 builder 產出的正式衍生資料**（`render_relationships()`） |
+| `skill_schema.json` | Schema 定義（人工維護，非 builder 產出） |
+
+### Builder 實際輸出（3＋1 檔，實測）
+
+`python3 tools/skl05_build_registry.py` 只產生下列 4 個檔案：
+
+| # | 檔案 | 位置 |
+|---|---|---|
+| 3 | `registry_stats.json`、`SKL05_PRECONDITION_12_REPORT.md`、`SKL05_RELATION_MATRIX.md` | `generated/` |
+| +1 | `skill_relationships.json` | `docs/audit/skl05/` |
+
+**不在 builder 輸出內**（不產生、不重建）：
+- `skill_capabilities.json` — **HISTORICAL**（R01 快照，見 `.meta.md`）
+- `skill_triggers.json` — **HISTORICAL**（R01 快照，見 `.meta.md`）
+- `skill_conflicts_verified.json` — R01 期衝突裁定，現行衝突以 `source/review_decisions.json` 的 `conflicts` 為準
+- `skill_schema.json` — 人工維護的 Schema
+
+前述 4 檔皆**不得**作為 Router／Runtime／執行資格判斷的輸入。
 
 ## R02 權威文件
 
@@ -69,6 +87,9 @@ R01 的媒體判定只看「正文是否明示生成」，未計入**腳本呼�
 | `SKL05_VALIDATION_EVIDENCE.md` | **SUPERSEDED**（R01 版） |
 | `SKL05_METADATA_GAP_REPORT.md` | **PARTIALLY SUPERSEDED**（缺口清單以 generated stats 為準） |
 | `source/codex_relation_disposition_63.csv` | **HISTORICAL**（第二輪稽核原始證據；現行版本為 `source/relation_dispositions.json`） |
+| `skill_capabilities.json` | **HISTORICAL**（R01 `a1fb154` 快照；替代來源 `source/review_decisions.json`＋`generated/registry_stats.json`；見 `.meta.md`） |
+| `skill_triggers.json` | **HISTORICAL**（R01 快照；觸發條件以 `source/review_decisions.json` 為準；見 `.meta.md`） |
+| `skill_conflicts_verified.json` | **HISTORICAL**（R01 期衝突裁定；現行衝突見 `source/review_decisions.json` 的 `conflicts`） |
 | `skl05_skills.json`、`skl05_neighbors.json`、`skl05_conflicts_raw.json` | **HISTORICAL**（前置 4 原始盤點） |
 | `../SKL05_NEIGHBOR_MATRIX.md`、`../SKL05_CONFLICT_MATRIX.md` | **HISTORICAL**（前置 4 矩陣；X2/X3 已於 R01 撤銷） |
 

@@ -128,6 +128,44 @@ def check_superseded(rep: Report) -> None:
     rep.add("歷史文件皆有狀態標記", not bad, f"未標={bad}")
 
 
+HISTORICAL_REGISTRY = ("skill_capabilities.json", "skill_triggers.json",
+                      "skill_conflicts_verified.json")
+
+
+def check_historical_registry(rep: Report) -> None:
+    """R05 registry 契約：三份舊 JSON 必須標記為歷史，且不得被宣稱由 builder 產出。
+
+    檢查：
+      1. 每份舊 JSON 都有同名 .meta.md（HISTORICAL／SUPERSEDED BY／不得作為現行）
+      2. README 不得把這些檔列為 builder 輸出
+      3. README 必須明示 builder 實際輸出為 3＋1 檔
+    """
+    missing = []
+    for name in HISTORICAL_REGISTRY:
+        meta = DATA / f"{name}.meta.md"
+        if not meta.exists():
+            missing.append(f"{name}(缺 meta)")
+            continue
+        text = meta.read_text(encoding="utf-8")[:1500]
+        for needle in ("HISTORICAL", "SUPERSEDED BY", "不得作為"):
+            if needle not in text:
+                missing.append(f"{name}(缺 {needle})")
+                break
+    rep.add("舊 Registry JSON 標記為歷史", not missing, f"問題={missing}")
+
+    readme = read_readme()
+    claims = []
+    # 舊版錯誤契約：把 4 份 JSON 一起列為 builder 產出
+    bad_row = re.search(r"^.*由 builder 產出的正式衍生資料.*$", readme, re.M)
+    if bad_row and "skill_capabilities" in bad_row.group(0):
+        claims.append(bad_row.group(0)[:80])
+    rep.add("README 未把舊 JSON 列為 builder 輸出", not claims,
+            f"殘留={claims}" if claims else "")
+
+    has_contract = "3＋1" in readme or "3+1" in readme
+    rep.add("README 說明 builder 實際輸出 3＋1 檔", has_contract)
+
+
 def check_csv_meta(rep: Report) -> None:
     csv = DATA / "source" / "codex_relation_disposition_63.csv"
     meta = DATA / "source" / "codex_relation_disposition_63.csv.meta.md"
@@ -338,6 +376,7 @@ def main() -> int:
     truth = check_numbers(rep)
     check_report(rep, truth)
     check_superseded(rep)
+    check_historical_registry(rep)
     check_csv_meta(rep)
     check_counts(rep)
     if args.json:
