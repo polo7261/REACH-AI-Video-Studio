@@ -47,9 +47,14 @@ class Report:
     def __init__(self) -> None:
         self.items: list[tuple[str, bool, str]] = []
 
-    def add(self, name: str, ok: bool, detail: str = "") -> None:
+    def add(self, name: str, ok: bool, detail: str = "", *, expected: str | None = None,
+            actual: str | None = None) -> None:
+        """expected/actual 讓 FAIL 可被機器判讀（負向測試依賴）。"""
         self.items.append((name, ok, detail))
-        print(f"{'PASS' if ok else 'FAIL'}  {name}{': ' + detail if detail else ''}")
+        ea = ""
+        if not ok and (expected is not None or actual is not None):
+            ea = f" [expected={expected} actual={actual}]"
+        print(f"{'PASS' if ok else 'FAIL'}  {name}{': ' + detail if detail else ''}{ea}")
 
     @property
     def ok(self) -> bool:
@@ -176,44 +181,103 @@ def runtime_validator_count() -> tuple[int, int, int]:
     return (passed, len(items), proc.returncode)
 
 
-CLAIM_RE = re.compile(r"^\s*\|\s*主驗證器\s*\|\s*\*\*(\d+)\s*/\s*(\d+)|主驗證器\s*\*\*(\d+)\s*/\s*(\d+)", re.M)
+CLAIM_RE = re.compile(
+    r"^\s*\|\s*主驗證器\s*\|\s*\*\*(\d+)\s*/\s*(\d+)"      # 表格列：| 主驗證器 | **42/42
+    r"|主驗證器\s*\*\*(\d+)\s*/\s*(\d+)",                       # 行內：主驗證器 **42/42
+    re.M,
+)
+LOOSE_CLAIM_RE = re.compile(r"^\s*\|?\s*主驗證器[^\n]*?\*\*([^*]*?)\*\*", re.M)
+# 只有「明確標示為歷史」的措辭才算；不得把 R01/R02/R03 這種版本號當成歷史標記，
+# 否則會把現行段落誤判成歷史而漏檢。
+HISTORY_MARKERS = ("HISTORICAL", "歷史", "SUPERSEDED", "舊版", "既往", "曾為", "非現行")
+
+
+def _is_history(text: str) -> bool:
+    return any(m in text for m in HISTORY_MARKERS)
+
+
+def find_current_claims(readme: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """回傳 (strict, malformed)，只看**現行**段落。
+
+    判定為歷史的條件：該行本身，或其上方最近的 Markdown 標題，含
+    HISTORICAL／歷史／SUPERSEDED／舊版／R01–R03／既往／曾為。
+    """
+    strict: list[tuple[str, str]] = []
+    malformed: list[str] = []
+    heading = ""
+    for line in readme.splitlines():
+        st = line.lstrip()
+        if st.startswith("#"):
+            heading = st
+            continue
+        if "主驗證器" not in line:
+            continue
+        if _is_history(line) or _is_history(heading):
+            continue
+        m = CLAIM_RE.search(line)
+        if m:
+            g = [x for x in m.groups() if x is not None]
+            strict.append((g[0], g[1]))
+            continue
+        loose = LOOSE_CLAIM_RE.search(line)
+        if loose:
+            malformed.append(loose.group(1).strip())
+    return strict, malformed
 
 
 def check_validator_claim(rep: Report) -> None:
-    """README 宣稱的主驗證器通過數／總數，必須等於實際執行結果。
+    """README 的**現行**主驗證器通過數／總數，必須等於實跑結果。
 
-    要求（對應 R03 最終審查阻擋項）：
-      * 只能有**一個**宣稱；重複或多處矛盾 → FAIL
-      * 格式必須是 `主驗證器 | **<passed>/<total>`；缺漏或格式錯誤 → FAIL
-      * passed 與 total 都必須等於實跑值，任一不符 → FAIL
-      * 無法解析 → FAIL（不得默默 PASS）
+    對應 R03 最終審查阻擋項（誤把 999/42 判為 PASS）：
+      * 必須有且只有一個現行宣稱；重複或互相矛盾 → FAIL
+      * 必須可解析為 `<passed>/<total>`；缺值或格式錯 → FAIL
+      * passed 與 total 各自都要等於實跑值 → 任一不符即 FAIL
+      * 明確標記為歷史的數字（HISTORICAL／SUPERSEDED／舊版／R01–R03…）不參與判定
+      * 取不到實跑值 → FAIL（不得默默 PASS）
+      * FAIL 時輸出 expected 與 actual
     """
     readme = read_readme()
-    claims = CLAIM_RE.findall(readme)
+    strict, malformed = find_current_claims(readme)
     actual_passed, actual_total, rc = runtime_validator_count()
+    actual = f"{actual_passed}/{actual_total}"
 
     if actual_total <= 0:
         rep.add("主驗證器項數宣稱", False,
-                f"無法取得實際檢查項數（exit={rc}），不得默默 PASS")
+                f"無法取得實際檢查項數（exit={rc}），不得默默 PASS", expected="<實跑值>", actual="<不可得>")
         return
 
-    if not claims:
+    if malformed:
         rep.add("主驗證器項數宣稱", False,
-                f"README 缺少 `主驗證器 | **<passed>/<total>` 宣稱；實際={actual_passed}/{actual_total}")
+                f"現行宣稱缺少可解析的 passed/total：{malformed}",
+                expected=actual, actual=";".join(malformed))
         return
 
-    if len(claims) > 1:
+    if not strict:
         rep.add("主驗證器項數宣稱", False,
-                f"README 有 {len(claims)} 處宣稱 {claims}，必須唯一")
+                f"README 缺少現行 `| 主驗證器 | **<passed>/<total>` 宣稱",
+                expected=actual, actual="<missing>")
         return
 
-    doc_passed, doc_total = (int(claims[0][0]), int(claims[0][1]))
-    ok = (doc_passed == actual_passed and doc_total == actual_total)
+    distinct = sorted(set(strict))
+    if len(distinct) > 1:
+        rep.add("主驗證器項數宣稱", False,
+                f"README 有 {len(strict)} 處現行宣稱且互相矛盾：{distinct}",
+                expected=actual, actual=" / ".join(f"{a}/{b}" for a, b in strict))
+        return
+
+    doc_passed, doc_total = int(strict[0][0]), int(strict[0][1])
+    problems = []
+    if doc_passed != actual_passed:
+        problems.append(f"passed 宣稱 {doc_passed} ≠ 實際 {actual_passed}")
+    if doc_total != actual_total:
+        problems.append(f"total 宣稱 {doc_total} ≠ 實際 {actual_total}")
     rep.add(
         "主驗證器項數宣稱",
-        ok,
-        f"README 宣稱={doc_passed}/{doc_total}，實際={actual_passed}/{actual_total}"
-        + ("" if ok else " → 不一致"),
+        not problems,
+        f"README 宣稱={doc_passed}/{doc_total}，實際={actual}"
+        + ("；" + "；".join(problems) if problems else ""),
+        expected=actual,
+        actual=f"{doc_passed}/{doc_total}",
     )
 
 
