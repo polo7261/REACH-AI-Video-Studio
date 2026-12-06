@@ -1,0 +1,98 @@
+# Prioritized Improvement Plan — REACH AI Video Studio
+
+> 依據：[architecture-gap-register.md](architecture-gap-register.md)（17 項 Gap）＋規格 §十一（本輪唯讀，Phase C 只提計畫不重構）＋ §十二（P0–P3 定義、只有影響當前交付契約的 P0/P1 才阻擋 Gate）。
+> 每張工單先鎖驗收範圍（規格 §十一）；執行時走 G0（影響分析）→ G1（commit）→ G2（merge）紀律。
+
+## 0. 階段總覽
+
+| 階段 | 工單 | 目標 | 阻擋何者 |
+| --- | --- | --- | --- |
+| C-1（本輪後第一批） | W-01、W-02、W-03 | 清償 G3 阻擋項 | 未來 Release（G3） |
+| C-2 | W-04、W-05 | 安全面收斂＋測試環境可重建 | 不阻擋；G2 建議 |
+| C-3 | W-06～W-10 | 品質/效能/運維 | 列管 |
+| C-4 | W-11～W-15 | 文件與品質 | 列管 |
+
+## 1. 工單（每張含：描述／證據／受影響模組／影響程度／最小改善方案／驗收條件／是否阻擋）
+
+### W-01（P1→G3）安裝包白名單補齊＋Linux 安裝三缺口
+- **描述**：build_installer.sh 白名單補 schemas/reach_mcp/reach_cli/skill/workflows（G-01）；MIN_PY 3.10→3.11 兩處（G-03）；補 PostgreSQL 佈建文件（createdb 或 docker run 最小程序）。
+- **證據**：scripts/build_installer.sh:17-20；install.command:10；scripts/install_server.sh:42；INSTALL.md（無 DB 佈建節）。
+- **受影響模組**：install-deploy、prod-bridge。
+- **影響程度**：高（安裝包部署的機器 runtime 必壞；3.10 機器安裝必敗）。
+- **最小改善方案**：白名單 5 行＋版號 2 處＋INSTALL.md 一節（≤30 行變更）。
+- **驗收條件**：乾淨機以安裝包完成安裝→`python -c "import reach_mcp, reach_cli"` 成功→/api/schemas/production-package 200→3.10 環境被拒。
+- **是否阻擋**：阻擋 G3（Release 前）；不阻擋開發。
+
+### W-02（P1→G3）requirements 補 pytest＋backup/restore 最小文件
+- **描述**：requirements.txt 增 pytest（或 requirements-dev.txt）（G-02）；INSTALL.md 增「備份與還原」一節：pg_dump＋data/ tar 最小程序＋restore 演練步驟（G-11）。
+- **證據**：requirements.txt 無 pytest；INSTALL.md 無備份節。
+- **受影響模組**：install-deploy、db-migration。
+- **影響程度**：中。
+- **最小改善方案**：1 行依賴＋1 節文件（含可執行指令）。
+- **驗收條件**：新 venv 可跑 pytest --collect-only；在測試環境完成一次 restore 演練（證據歸檔 docs/audit/）。
+- **是否阻擋**：G3 的 Backup/Restore 與 Dependency Integrity 項。
+
+### W-03（P1→G3）/api/health＋migration 啟動自檢＋rollback 文件
+- **描述**：新增 GET /api/health（DB ping＋版本，不洩內部細節），healthcheck.sh 改接（G-10）；啟動時檢查 schema_migrations 缺表→明確錯誤（不自動 migrate）（G-12）；INSTALL.md 增 rollback 節（回滾到上一 release 的 git checkout＋資料相容性說明）（規格 G3-8）。
+- **證據**：app.py/serve_asgi.py 無 health route；reach_healthcheck.sh:46-48 只打首頁；iam/__main__.py:24。
+- **受影響模組**：install-deploy、db-migration、authn-authz。
+- **影響程度**：中。
+- **最小改善方案**：一個路由（~20 行）＋啟動檢查（~10 行）＋一節文件。
+- **驗收條件**：DB 停→/api/health 503、恢復→200；未 migrate DB 啟動得明確錯誤；rollback 文件含資料相容性注意事項。
+- **是否阻擋**：G3 的 Health Check／Rollback 項。
+
+### W-04（P1）director 媒體防護對齊＋MCP_STDIO_DIRECT 警示
+- **描述**：director 側 media_director_file 重用 projects 側 containment 檢查（抽共用 helper）（G-05）；.env.example 的 MCP_STDIO_DIRECT 加顯著警示註解（G-04 前置）。
+- **證據**：app.py:4579-4592 vs :2385-2399；reach_mcp.py:206-229。
+- **受影響模組**：ai-director、project-isolation、mcp-remote。
+- **影響程度**：中低（多用戶主機防護不一致）。
+- **最小改善方案**：抽 helper＋改一個呼叫點＋2 行註解；不動 SKL-04E 禁區。
+- **驗收條件**：新增 symlink escape 測試（director 側）通過；既有 e2e_director_v3 不變。
+- **是否阻擋**：否（G2 前建議完成）。
+
+### W-05（P1）舊 stdio 直連退役排程
+- **描述**：M3 r2 遺留清償後移除 reach_mcp.py（:210 自述「M2 後移除」）與 MCP_STDIO_DIRECT 過渡；依賴路徑改走 `reach mcp stdio` 代理（已 IMPLEMENTED）。
+- **證據**：reach_mcp.py:18-21,206-229；reach_cli/commands/mcp.py:33-62。
+- **受影響模組**：mcp-remote、cli。
+- **影響程度**：中（繞 IAM 的永久殘留風險）。
+- **最小改善方案**：單獨工單（移除檔案＋AST 測試更新＋CONTEXT.md §3/§6 同步）；需所有者批准時機（屬 M3 r2 遺留範疇）。
+- **驗收條件**：grep 無 reach_mcp.py 引用；test_reach_mcp_guard/test_mcp_stdio 更新後全綠；文件同步。
+- **是否阻擋**：否。
+
+### W-06（P2）monkey-patch save_job 顯式化
+- **證據**：app.py:52-71。**受影響**：project-isolation、job-mgmt。**最小改善**：store.save_job 增選用 metadata 參數或 web wrapper 進 store 模組。**驗收**：無 monkey-patch；test_store_flock/test_adopt 全綠。**阻擋**：否。
+
+### W-07（P2）GPU 併發限制下沉
+- **證據**：app.py:1564-1566,2510,2617。**受影響**：compute-gpu、job-mgmt。**最小改善**：per-endpoint semaphore 進 providers/comfyui 呼叫層（M6 一併設計 per-endpoint 上限）。**驗收**：壓測不超限；mock 測試全綠。**阻擋**：否。
+
+### W-08（P2）磁碟 retention 掃描（唯讀報告先行）
+- **證據**：app.py:992-1014；data/media 496MB 實測。**受影響**：asset-mgmt、job-mgmt。**最小改善**：孤兒媒體/jobs 掃描腳本（dry-run 預設，對照 tools/ 治理腳本慣例）；清理需人工確認。**驗收**：掃描可列出無引用媒體。**阻擋**：否。
+
+### W-09（P2）workspace 角色查詢量測與快取評估
+- **證據**：workspace.py:53-65；db.py:63-68。**受影響**：authn-authz。**最小改善**：先量測（單機無感則不動）；有瓶頸再上短 TTL 快取＋失效語意測試。**驗收**：量測數據歸檔；如實作，role 變更 TTL 內失效有測試。**阻擋**：否。
+
+### W-10（P2）.env.example 與實際讀取差集收斂
+- **證據**：18 項未列、SECRET_KEY 死變數、GOOGLE_* 僅註解（見 readiness matrix §1）。**受影響**：install-deploy。**最小改善**：補列＋移除死變數＋GOOGLE_* 移入正式段落。**驗收**：差集清零（腳本比對 os.environ 讀取點）。**阻擋**：否。
+
+### W-11（P3）README 安裝段改指向 INSTALL.md
+- **證據**：README.md（G-13）。**驗收**：無矛盾。**阻擋**：否。
+
+### W-12（P3）SKILLS-INDEX 總數更新＋CONTEXT.md §7 同步
+- **證據**：SKILLS-INDEX.md:3（G-14）。**驗收**：與檔案系統一致。**阻擋**：否。
+
+### W-13（P3）skills/compute-pool 退場裁決與文件同步
+- **證據**：磁碟僅剩 data/pool_state.json（G-15）。**需所有者裁決**資料殘留處置。**驗收**：CONTEXT.md 與磁碟一致。**阻擋**：否。
+
+### W-14（P3）重複實作收斂（按觸及時機）
+- **證據**：G-16 五處。**最小改善**：canvas 後端補 revision 後移除 CLI 客戶端比對；_skill_dirs 抽共用（注意 reach_mcp AST 守門契約）。**驗收**：相關測試全綠。**阻擋**：否。
+
+### W-15（P3）雜項：wtemplates docstring、SECRET_KEY、asgi-lifespan、MCP protocol version 常數共用
+- **證據**：G-17。**驗收**：pip 無 unused；.env.example 無死變數。**阻擋**：否。
+
+## 2. 分階段執行原則
+
+1. **本輪（A–C）不改任何程式**——以上全部為計畫；進入實作需所有者對工單的批准。
+2. 每工單：獨立 worktree＋獨立分支；G0 影響分析先行（Trail callers --depth all 對觸及符號）；驗收範圍鎖定後才動工。
+3. SKL-04E 禁區（Skill/Provider/業務邏輯）工單（如 W-14 的 skill 相關收斂）需所有者批准＋守衛測試。
+4. W-01～W-03 完成後才可排 G3 演練（Clean Install＋Upgrade＋Restart＋Backup/Restore＋Rollback 電池）。
+5. P2/P3 列管不無限修復——按規格 §十二，追求長期治理能力而非 Harness 滿分。
