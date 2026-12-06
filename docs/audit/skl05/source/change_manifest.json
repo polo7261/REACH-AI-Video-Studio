@@ -33,6 +33,7 @@
   "tools/skl05_bootstrap_decisions.py",
   "tools/skl05_build_registry.py",
   "tools/skl05_check_doc_consistency.py",
+  "tools/skl05_doc_consistency_negative_tests.py",
   "tools/skl05_extract_sources.py",
   "tools/skl05_negative_tests.py",
   "tools/skl05_rebuild_decisions.py",

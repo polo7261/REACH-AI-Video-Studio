@@ -24,6 +24,21 @@ DATA = ROOT / "docs" / "audit" / "skl05"
 STATS = DATA / "generated" / "registry_stats.json"
 
 
+def readme_path() -> Path:
+    """README 路徑；測試可用 SKL05_DOCFIXTURE_README 指向隔離副本。
+
+    僅影響本檢查器讀哪份 README；主驗證器仍在正式工作樹執行。
+    """
+    import os
+
+    override = os.environ.get("SKL05_DOCFIXTURE_README")
+    return Path(override) if override else (DATA / "README.md")
+
+
+def read_readme() -> str:
+    return readme_path().read_text(encoding="utf-8")
+
+
 def load(p: Path) -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
@@ -58,7 +73,7 @@ def check_numbers(rep: Report) -> dict:
         "side_unknown_with": st["media_unknown_with_side_unknown"],
         "side_unknown_without": st["media_unknown_without_side_unknown"],
     }
-    readme = (DATA / "README.md").read_text(encoding="utf-8")
+    readme = read_readme()
 
     rep.add("README 現行 media 分佈",
             f"no {truth['media_no']}／partial {truth['media_partial']}／yes {truth['media_yes']}／unknown {truth['media_unknown']}" in readme,
@@ -124,6 +139,84 @@ def check_csv_meta(rep: Report) -> None:
             "需含 HISTORICAL／SUPERSEDED BY／不得作為現行")
 
 
+def runtime_validator_count() -> tuple[int, int, int]:
+    """實跑主驗證器，回傳 (passed, total, exit_code)。
+
+    以 `--json` 輸出的 check_id 數量作為「項目數」；不以原始碼的 res.add 數量計算，
+    因為靜態計數會把互斥分支（如 git.repo 提早 return）一併算入。
+    """
+    import subprocess
+
+    tool = ROOT / "tools" / "skl05_validate_data.py"
+    import os
+
+    env = dict(os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"   # 不得讓 __pycache__ 汙染工作樹
+    # 必須沿用正式驗收的 base（4d003af），否則 scope.committed 會因預設 base
+    # 不同而誤判未授權變更，導致項目數由 42 掉到 41。
+    manifest = json.loads((DATA / "source" / "change_manifest.json").read_text(encoding="utf-8"))
+    base = manifest.get("base", "4d003af")
+    proc = subprocess.run([sys.executable, str(tool), "--base", base, "--json"],
+                          cwd=ROOT, capture_output=True, text=True, timeout=600, env=env)
+    items = None
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("{") and '"items"' in line:
+            try:
+                items = json.loads(line)["items"]
+            except json.JSONDecodeError:
+                items = None
+    if items is None:
+        # 整段輸出可能多行 JSON；退而以「總計：p/t」為準
+        m = re.search(r"總計：(\d+)/(\d+)", proc.stdout)
+        if not m:
+            return (-1, -1, proc.returncode)
+        return (int(m.group(1)), int(m.group(2)), proc.returncode)
+    passed = sum(1 for i in items if i["ok"])
+    return (passed, len(items), proc.returncode)
+
+
+CLAIM_RE = re.compile(r"主驗證器\s*\|\s*\*\*(\d+)\s*/\s*(\d+)")
+
+
+def check_validator_claim(rep: Report) -> None:
+    """README 宣稱的主驗證器通過數／總數，必須等於實際執行結果。
+
+    要求（對應 R03 最終審查阻擋項）：
+      * 只能有**一個**宣稱；重複或多處矛盾 → FAIL
+      * 格式必須是 `主驗證器 | **<passed>/<total>`；缺漏或格式錯誤 → FAIL
+      * passed 與 total 都必須等於實跑值，任一不符 → FAIL
+      * 無法解析 → FAIL（不得默默 PASS）
+    """
+    readme = read_readme()
+    claims = CLAIM_RE.findall(readme)
+    actual_passed, actual_total, rc = runtime_validator_count()
+
+    if actual_total <= 0:
+        rep.add("主驗證器項數宣稱", False,
+                f"無法取得實際檢查項數（exit={rc}），不得默默 PASS")
+        return
+
+    if not claims:
+        rep.add("主驗證器項數宣稱", False,
+                f"README 缺少 `主驗證器 | **<passed>/<total>` 宣稱；實際={actual_passed}/{actual_total}")
+        return
+
+    if len(claims) > 1:
+        rep.add("主驗證器項數宣稱", False,
+                f"README 有 {len(claims)} 處宣稱 {claims}，必須唯一")
+        return
+
+    doc_passed, doc_total = (int(claims[0][0]), int(claims[0][1]))
+    ok = (doc_passed == actual_passed and doc_total == actual_total)
+    rep.add(
+        "主驗證器項數宣稱",
+        ok,
+        f"README 宣稱={doc_passed}/{doc_total}，實際={actual_passed}/{actual_total}"
+        + ("" if ok else " → 不一致"),
+    )
+
+
 def check_counts(rep: Report) -> None:
     src = (ROOT / "tools" / "skl05_negative_tests.py").read_text(encoding="utf-8")
     n_cases = len(re.findall(r"^def case_\d\d?\(", src, re.M))
@@ -134,12 +227,7 @@ def check_counts(rep: Report) -> None:
     rep.add("負向測試數一致（docstring=CASES=結果）",
             doc_n == n_cases == n_results, f"docstring={doc_n} CASES={n_cases} results={n_results}")
 
-    val = (ROOT / "tools" / "skl05_validate_data.py").read_text(encoding="utf-8")
-    n_checks = len(re.findall(r'res\.add\(\s*\n?\s*"[a-z]+\.[a-z_]+"', val)) or -1
-    readme = (DATA / "README.md").read_text(encoding="utf-8")
-    m2 = re.search(r"主驗證器 \| \*\*(\d+)/", readme)
-    doc_checks = int(m2.group(1)) if m2 else -1
-    rep.add("主驗證器項數宣稱合理", doc_checks > 0, f"README 宣稱={doc_checks}")
+    check_validator_claim(rep)
 
 
 def main() -> int:
