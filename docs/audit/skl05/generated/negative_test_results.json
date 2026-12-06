@@ -1,22 +1,9 @@
 {
   "results": [
     {
-      "actual": null,
-      "case": "01_committed_scope_violation",
-      "control": {
-        "exit": 1,
-        "failed": [
-          "FAIL  [scope] scope.manifest_accuracy: 虛報=['codex-audits/skl05-pr01-independent-audit-2026-12-06.md', 'docs/audit/skl05/README.md', 'docs/audit/skl05/SKL05_METADATA_GAP_REPORT.md', 'docs/audit/skl05/SKL05_PRECONDITION_12_REPORT.md', 'docs/audit/skl05/SKL05_R01_FINDINGS_MATRIX.md', 'docs/audit/skl05/SKL05_R01_RELATION_SEMANTICS.md']"
-        ]
-      },
-      "control_ok": false,
-      "expected": [
-        [
-          "scope.committed",
-          "E_SCOPE_FORBIDDEN"
-        ]
-      ],
-      "verdict": "INVALID_FIXTURE"
+      "case": "case_01",
+      "error": "NameError: name 'st' is not defined",
+      "verdict": "ERROR"
     }
   ],
   "schema_version": "2.0.0"

@@ -164,7 +164,7 @@ def case(
 
     # 4) 驗證
     inj_rc, inj_out, inj_st = validate(repo, *extra)
-    actual = [(cid, st[cid][1]) for cid, _ in expectation if cid in st and st[cid][0] == "FAIL"]
+    actual = [(cid, inj_st[cid][1]) for cid, _ in expectation if cid in inj_st and inj_st[cid][0] == "FAIL"]
     missing = [e for e in expectation if e not in actual]
     ok = inj_rc != 0 and not missing
     return {
@@ -193,7 +193,7 @@ def case_01(tpl, tmp):
         run_git(repo, "add", "app.py")
         run_git(repo, "commit", "-m", "inject: app.py")
     return case("01_committed_scope_violation", tpl, tmp,
-                [("scope.committed", "E_SCOPE_FORBIDDEN")], inj)
+                [("scope.forbidden", "E_SCOPE_FORBIDDEN"), ("scope.committed", "E_UNMANIFESTED_CHANGE")], inj)
 
 
 def case_02(tpl, tmp):
