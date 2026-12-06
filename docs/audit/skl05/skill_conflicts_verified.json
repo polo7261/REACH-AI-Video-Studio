@@ -1,0 +1,66 @@
+[
+ {
+  "id": "X1",
+  "a": "toy-figure-animator",
+  "b": "y2k-jelly-aesthetic-director",
+  "a_rule": {
+   "source_path": "skill/動畫動漫/toy-figure-animator/SKILL.md",
+   "line": 32,
+   "quote": "收到圖片後第一件事，一次性問完所有前置資訊，不得先分析手辦。",
+   "scope": "Step1 手辦實物圖前置問答"
+  },
+  "a_exception": {
+   "source_path": "skill/動畫動漫/toy-figure-animator/SKILL.md",
+   "line": 34,
+   "quote": "**若使用者初始訊息已含背景設定，跳過背景設定問題，只問規格和風格。**",
+   "scope": "使用者已提供背景時跳過"
+  },
+  "b_rule": {
+   "source_path": "skill/視覺風格/y2k-jelly-aesthetic-director/SKILL.md",
+   "line": 112,
+   "quote": "必須先分析，再原創轉化。",
+   "scope": "4.4 使用者給參考圖時"
+  },
+  "verdict": "conditional",
+  "verdict_reason": "作用域不同：A 針對手辦實物照片的問答順序（且有原文例外）；B 針對『使用者給參考圖』的分析步驟。同一輸入不會同時觸發兩條規則。",
+  "router_action": "若需求同時含手辦照片與 Y2K 風格參考圖，必須明示採用哪條前置流程，不得靜默合併。"
+ },
+ {
+  "id": "X2",
+  "a": "surrealist-visual-intro",
+  "b": "y2k-jelly-aesthetic-director",
+  "a_rule": {
+   "source_path": "skill/視覺風格/surrealist-visual-intro/SKILL.md",
+   "line": 219,
+   "quote": "- **任何字型設計、文字排版、標題設計元素**",
+   "scope": "3.3 分鏡圖提示詞內容"
+  },
+  "b_rule": {
+   "source_path": "skill/視覺風格/y2k-jelly-aesthetic-director/SKILL.md",
+   "line": 244,
+   "quote": "必須包含：",
+   "scope": "8.1 人物資產設定清單"
+  },
+  "verdict": "not_conflict",
+  "verdict_reason": "A 禁止的是『分鏡圖提示詞內出現文字排版元素』；B 要求的是『人物資產清單需含妝髮等欄位』。輸出物不同（圖提示詞 vs 資產規格表），不構成互斥。"
+ },
+ {
+  "id": "X3",
+  "a": "surrealist-visual-intro",
+  "b": "realistic-beauty-product-review",
+  "a_rule": {
+   "source_path": "skill/視覺風格/surrealist-visual-intro/SKILL.md",
+   "line": 219,
+   "quote": "- **任何字型設計、文字排版、標題設計元素**",
+   "scope": "3.3 分鏡圖提示詞內容"
+  },
+  "b_rule": {
+   "source_path": "skill/電商帶貨/realistic-beauty-product-review/SKILL.md",
+   "line": 252,
+   "quote": "必須包含：",
+   "scope": "產出規格（無版式文字）"
+  },
+  "verdict": "not_conflict",
+  "verdict_reason": "同上：輸出物與作用域不同；B 屬實拍感產品測評成品規格，A 屬片頭抽象視覺的圖提示詞限制。"
+ }
+]
