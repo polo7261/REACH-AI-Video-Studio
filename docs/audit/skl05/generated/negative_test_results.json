@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "case": "15_needs_review_marked_verified",
+      "exit": 1,
+      "matched": "[state] 狀態轉換合法",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    }
+  ],
+  "schema_version": "1.0.0"
+}

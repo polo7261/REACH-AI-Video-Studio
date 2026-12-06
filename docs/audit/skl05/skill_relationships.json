@@ -1,1050 +1,382 @@
 {
- "nodes": [
-  "a24-cinematic-aesthetic",
-  "absurd-urban-director",
-  "absurd-urban-mockumentary-creative",
-  "absurdist-comedy-maker",
-  "acong-style-extractor-0",
-  "action-fight-director",
-  "action-previs",
-  "aesthetic-tone-consistency",
-  "ai-film-script-builder",
-  "ai-model-talkshow-producer",
-  "ai-short-drama-flow",
-  "ai-song-composer",
-  "amano-90s-ethereal-stylizer",
-  "amano-style-kimono-yokai",
-  "ancient-absurd-drama-marketer",
-  "ancient-cctv-creative-video",
-  "ancient-time-travel-film-creator",
-  "anime-battle-action-generator",
-  "anthropomorphic-animal-vlogger",
-  "apple-style",
-  "apple-style-ad-tvc",
-  "apple-style-product-video",
-  "aspect-reframe",
-  "avatar-script-studio",
-  "b-roll-coverage-planner",
-  "beauty-blogger-reviewer",
-  "blogger-outfit-video",
-  "boarding-pass-travel-transition",
-  "brand-commercial-director",
-  "brand-kv-poster",
-  "camera-movement-prompt-builder",
-  "camera-movement-spec-source",
-  "canghe-seedance-video",
-  "canghe-volcengine-video-understanding",
-  "cartoon-flow",
-  "casting-director",
-  "cel-shaded-pv-director",
-  "celebrity-award-moment",
-  "ceo-melodrama-script",
-  "chaoge-storyboard",
-  "character-consistency-assets",
-  "character-costume-extractor-and-realistic-orthographic-generator",
-  "character-design-prompt-builder",
-  "character-design-prompt-builder-2",
-  "character-design-sheet-generator",
-  "character-headless-three-view-builder",
-  "character-turnaround-generator",
-  "character-worldview-locking",
-  "cinema-character-storyboarder",
-  "cinema-storyboard-grid-creator",
-  "cinematic-anchor-visualizer",
-  "cinematic-character-designer",
-  "cinematic-fight-choreographer",
-  "cinematic-film-director",
-  "cinematic-image-transformer",
-  "cinematic-motion-realism",
-  "cinematic-shot-designer",
-  "cinematic-shot-planner",
-  "cinematic-shot-scheduler",
-  "cinematic-storyboard-creator",
-  "cinematic-storyboard-prompter",
-  "cinematic-storyboard-upgrader",
-  "cinematic-travel-video-producer",
-  "cinematic-travel-vlog-maker",
-  "cinematic-vfx-creator",
-  "cinematic-video-prompt-builder",
-  "cinematic-visual-asset-decomposer",
-  "cinematic-xianxia-cg-creator",
-  "clay-style-ensemble-manga-video",
-  "combat-video-animator",
-  "conceptual-character-creator",
-  "cooking-tutorial-video",
-  "cthulhu-horror-titan-director",
-  "cuyezhuyi",
-  "dark-doll-horror-director",
-  "deakins-lighting-narrative",
-  "denim-outfit-scene-visualizer",
-  "director-storyboard-planner",
-  "donghua-vfx-styler",
-  "dongtai-man-character",
-  "dongtai-man-rhythm",
-  "dongtai-man-storyboard",
-  "dongtai-man-writing",
-  "douyin-sales-hook-designer",
-  "drama-character-visual-generator",
-  "dreamcore-generator",
-  "e-commerce-video-cloner",
-  "eastwood-western-style",
-  "ecommerce-product-graphic-suite",
-  "ecommerce-short-drama-generator",
-  "ecommerce-showcase-visual-builder",
-  "ecommerce-ugc-ad-planner",
-  "episodic-series-writer",
-  "f-3d-blocking-previs",
-  "famous-painting-animator-prompter",
-  "fantasy-combat-vfx-visualizer",
-  "fashion-brand-tvc-director",
-  "fashion-commerce-video-workflow",
-  "fashion-visual-mv-creator",
-  "feature-film-writer",
-  "felted-doll-video-director",
-  "female-drama-character-visual-developer",
-  "female-drama-filming-workflow",
-  "female-drama-short-0",
-  "film-viral-replica-director-method",
-  "first-scene-starter",
-  "football-classic-moments",
-  "fpv-painting-director",
-  "fpv-painting-voyager",
-  "fugugejudaoyan",
-  "game-trailer-director",
-  "gameplay-pv-builder",
-  "gatsby-artdeco-style",
-  "gaven-direct-image-prompts",
-  "gaven-script-to-video-prompts",
-  "generic-content-processor",
-  "ghibli-anime-style",
-  "glass-crystal-dream-video",
-  "gothic-hollywood-cinema",
-  "grid-cutsheet-film",
-  "group-character-entrance",
-  "high-impact-car-tvc",
-  "high-md-flow",
-  "hujinquanwuxia",
-  "human-writing",
-  "idol-mv",
-  "image-hd-remaster",
-  "image-hd-restorer",
-  "image-prompt-builder",
-  "image-prompt-optimizer-reverse",
-  "image-prompt-polisher",
-  "image-prompt-reverse",
-  "image-to-video-prompt-extractor",
-  "industrial-furniture-designer",
-  "influencer-fashion-try-on",
-  "ink-wash-wuxia-animator",
-  "intense-combat-choreographer",
-  "james-cameron-cinematic-style-builder",
-  "japanese-aesthetic-mv-stylizer",
-  "japanese-blues-aesthetic-director",
-  "jeans-fast-paced-montage",
-  "kitchen-appliance-vertical-detail-page-creator",
-  "koreeda-film-aesthetic",
-  "kurosawa-style-image-creator",
-  "life-observed-doc",
-  "lifestyle-travel-vlog",
-  "lighting-time-weather-skill-v1-00",
-  "lighting-weather-conditions",
-  "long-take-sequencer",
-  "luxury-brand-tvc-creator",
-  "mahou-shoujo-90s",
-  "manga-male-lead-profiler",
-  "manga-storyboard-agent",
-  "martial-arts-action",
-  "martial-arts-action-replicator",
-  "micro-expression-analyst",
-  "micro-expression-performance-framer",
-  "midjourney-cinematic-prompt",
-  "movie-development-skill",
-  "multi-angle-scene-reference",
-  "mv-creative-production-sop",
-  "mv-production-discipline-checklist",
-  "nanpin-duanju-bianju",
-  "narrative-tvc-creator",
-  "neo-chinese-aesthetic-tvc",
-  "novel-art",
-  "novel-characters",
-  "novel-outline",
-  "novel-script",
-  "novel-storyboard",
-  "novel-to-video-converter",
-  "nvpin-duanju-bianju",
-  "old-town-documentary-narrator",
-  "oriental-aesthetic-film",
-  "oriental-celestial-palace-designer",
-  "oriental-celestial-palace-xieyi",
-  "oriental-fantasy-movie-cloner",
-  "oriental-giant-plant-prompts",
-  "oriental-pastoral-cinematographer",
-  "original-character-face-designer",
-  "paper-art-stop-motion-director",
-  "papercraft-stop-motion",
-  "period-drama-storyboard-prompter",
-  "pet-mockumentary-animator",
-  "photorealistic-portrait-generator",
-  "photorealistic-portrait-prompt",
-  "pixar-animation-story-builder",
-  "pocari-commercial-director-0",
-  "pop-music-video",
-  "poster-cover-generator",
-  "premium-marketing-poster",
-  "premium-short-drama-director",
-  "product-character-interaction-ad",
-  "product-short-drama-generator",
-  "product-tvc-ad-director",
-  "professional-storyboard-script-builder",
-  "projector-c4d-ecommerce-video",
-  "promo-video-0",
-  "ps1-low-poly-retro-3d",
-  "realistic-beauty-product-review",
-  "retro-film-ad-director",
-  "reverse-prompt-engineer",
-  "rn-niulai-style-image",
-  "scene-grid-layout",
-  "scene-perspective-layout",
-  "script-character-portrait-builder",
-  "script-diagnosis-polisher",
-  "script-optimizer",
-  "script-structural-decomposer",
-  "script-writing-studio",
-  "sd-video-prompt-generator",
-  "seedance-prompt-optimizer",
-  "seedance-video-face-swapper",
-  "seedance-video-prompt-optimizer",
-  "seedance2-0-prompt-skill",
-  "seedance2-storyboard",
-  "seedream-image-prompt-builder",
-  "semi-realistic-female-3d-modeler",
-  "semi-realistic-male-character-modeler",
-  "senior-character-casting",
-  "shanghai-animation-heavy-color-style",
-  "shaw-comedy-style",
-  "shinkai-aesthetic-styler",
-  "short-drama",
-  "short-drama-assets",
-  "short-drama-develop",
-  "short-drama-edit",
-  "short-drama-image-prompts",
-  "short-drama-knowhow",
-  "short-drama-novel-analyze",
-  "short-drama-produce",
-  "short-drama-review",
-  "short-drama-storyboard",
-  "short-drama-video-prompts",
-  "short-drama-write",
-  "short-film-writer",
-  "shortvideo-diagnostics",
-  "shot-frame-decomposer",
-  "shunji-iwai-cinematic-aesthetic",
-  "shunji-iwai-snowy-cinematic-visualizer",
-  "silent-comedy-director",
-  "sitcom-script-writer",
-  "skincare-tvc-producer",
-  "soccer-action-cinematic",
-  "song-dynasty-cinematic-visuals",
-  "step-by-step-tutorial-video",
-  "storyboard-scene-creator",
-  "storyboard-script-generator",
-  "style-repaint",
-  "subtitle-generator",
-  "surreal-geometric-sculptor",
-  "surrealist-spatial-cinema",
-  "surrealist-visual-intro",
-  "taiwan-new-wave-aesthetic",
-  "talking-head-script-writer",
-  "talkshow-stage-video-producer",
-  "thriller-suspense-storyboard-prompter",
-  "tiangong-myth-aesthetic",
-  "tilt-shift-miniature-animator",
-  "time-stop-cinematic-vfx",
-  "topdown-blocking",
-  "toy-figure-animator",
-  "ugc-video-sales-script",
-  "ukiyo-e-animation-director",
-  "ultrashort-concept-writer",
-  "vertical-talking-video",
-  "video-aspect-reframer",
-  "video-creative-director",
-  "video-lighting-prompt-optimizer",
-  "video-prompt-architect",
-  "video-reference-replicator",
-  "video-shots",
-  "video-sync",
-  "video-to-real-life-converter",
-  "video-to-real-life-converter-audit",
-  "villeneuve-sci-fi-cinematographer",
-  "viral-cover-replicator",
-  "viral-script-architect",
-  "viral-script-reformer",
-  "viral-short-drama-plotter",
-  "viral-video-replicator",
-  "viral-video-structural-adapter",
-  "wander-fashion-lookbook-ad",
-  "wander-high-energy-fashion-ad",
-  "wedding-movie-multigenerational-creator",
-  "werewolf-vampire-short-drama",
-  "wes-anderson-aesthetics",
-  "white-clay-video-prompt-builder",
-  "wild-distortion-scriptwriter",
-  "wong-kar-wai-film-aesthetic",
-  "wong-kar-wai-storyboard",
-  "xianxia-drama-planner",
-  "xingran-nanpintongyongban",
-  "xingrannvpin",
-  "xuanhuan-scene-decomposer",
-  "y2k-jelly-aesthetic-director",
-  "y2k-retro-electronics-tvc"
- ],
- "edges": [
-  {
-   "from": "short-drama-novel-analyze",
-   "to": "short-drama-develop",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-develop/SKILL.md",
-    "line": 3,
-    "quote": "description: 將中文小說、短劇或漫劇想法、梗概、改編材料、已有系列筆記或多集完整劇本發展成可追溯的改編方案、戲劇方向、創作簡報、導演闡述、故事引擎與分集地圖，並按題材與製作形態（畫風）選擇寫法。使用者提出“匯入小說做短劇”“從多集整稿生成/補分集地圖”“開發短劇/漫劇”“做故事設定/系列大綱/分集規劃”“寫導演闡述”“這個題材怎麼寫”“定畫風/製作形態”“把這個點子變成短劇”或需要梳理人物衝突與集間交接時使用；已有單集劇本可直接進入寫作、資產或審查流程，不強制補開發檔案。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-develop",
-   "to": "short-drama-write",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-write/SKILL.md",
-    "line": 3,
-    "quote": "description: 編寫或修訂可拍攝的中文短劇、漫劇單集 Markdown 劇本，也負責保留作者原文地規範化現成劇本。使用者提出“寫/改一集短劇”“把大綱寫成劇本”“最佳化場景/對白”“去模板感”“去 AI 味潤色”“續寫下一集”或提供劇本要求進入後續製作時使用；不負責資產、分鏡、媒體提示詞或終審。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-write",
-   "to": "short-drama-storyboard",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md",
-    "line": 3,
-    "quote": "description: 把中文短劇劇本和視覺設定寫成有戲劇職責、連續性邊界與凍結關鍵幀提示詞的分鏡 Markdown。使用者提出“拆分鏡/設計鏡頭/做鏡頭表”“場次視覺計劃/調度故事板”“比較導演方案”“寫首幀/關鍵幀提示詞”或檢查軸線、站位、視線、持物連續性時使用；不生成媒體。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-storyboard",
-   "to": "short-drama-image-prompts",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md",
-    "line": 3,
-    "quote": "description: 為短劇人物、造型、地點、道具和狀態編寫或修改可直接複製的圖片提示詞 Markdown。使用者提到角色設定圖、三視圖、參考圖、場景板、道具圖、風格幀、Look Development、狀態變體或區域性編輯提示詞時使用；不生成圖片，也不呼叫供應商。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-image-prompts",
-   "to": "short-drama-video-prompts",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md",
-    "line": 3,
-    "quote": "description: 把短劇分鏡和凍結關鍵幀寫成可直接複製的影片提示詞 Markdown，也可按使用者要求寫時間線配樂/主題曲意圖。使用者提到文生/圖生影片動作、人物表演、運鏡、口型、環境運動、鏡頭時長、起止狀態、把分鏡轉成影片提示詞或寫配樂提示詞時使用；不生成媒體、不創作歌詞、不改分鏡邊界。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-video-prompts",
-   "to": "short-drama-produce",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md",
-    "line": 3,
-    "quote": "description: 在創作者明確確認後，執行短劇專案的圖片、影片、TTS/配音或時間線音樂生產任務，並把結果與精簡執行記錄落回專案。使用者說“生成這張圖/這段影片/這句配音/這段配樂”“開始跑圖/跑影片/合成語音/生成音樂”“把已確認提示詞送去生產”，或要求批次執行已確認媒體任務時使用；不負責創作提示詞、鏡頭、臺詞、歌詞或聲音身份，也絕不把預覽、繼續、預算說明或既有接受狀態當作本次付費生產確認。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-produce",
-   "to": "short-drama-edit",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md",
-    "line": 25,
-    "quote": "素材不全時可以先剪已有連續段落；使用者要求完整成片時，將這一版標為片段並列出缺口。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama-edit",
-   "to": "short-drama-review",
-   "type": "sequential",
-   "basis": "skill 正文所述階段（description 互指）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-review/SKILL.md",
-    "line": 3,
-    "quote": "description: 審查短劇專案中的原著分析、故事、劇本、視覺設定、圖片提示詞、分鏡、凍結關鍵幀、影片提示詞和已有媒體。使用者提出“審稿/檢查劇本”“檢查資產或連續性”“檢查圖片/影片提示詞”“檢查原著分析”“審查模板感”“根據生產觀察做專案校準”時使用；只寫審查問題、結論和修訂要求，不代替 owner 修改來原始檔。",
-    "scope": "description"
-   }
-  },
-  {
-   "from": "short-drama",
-   "to": "short-drama-novel-analyze",
-   "type": "delegates_to",
-   "basis": "路由型 Skill 的跨階段路由宣告",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama/SKILL.md",
-    "line": 9,
-    "quote": "本技能負責專案初始化、跨階段路由、製作形態與 Dashboard。各階段正文由對應 owner 完成。",
-    "scope": "路由職責"
-   }
-  },
-  {
-   "from": "short-drama-storyboard",
-   "to": "short-drama-write",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-storyboard vs short-drama-write"
-   }
-  },
-  {
-   "from": "short-drama-image-prompts",
-   "to": "short-drama-video-prompts",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-image-prompts vs short-drama-video-prompts"
-   }
-  },
-  {
-   "from": "image-prompt-builder",
-   "to": "seedream-image-prompt-builder",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "image-prompt-builder vs seedream-image-prompt-builder"
-   }
-  },
-  {
-   "from": "short-drama-develop",
-   "to": "short-drama-novel-analyze",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-develop vs short-drama-novel-analyze"
-   }
-  },
-  {
-   "from": "short-drama-storyboard",
-   "to": "short-drama-video-prompts",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-storyboard vs short-drama-video-prompts"
-   }
-  },
-  {
-   "from": "short-drama-video-prompts",
-   "to": "short-drama-write",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-video-prompts vs short-drama-write"
-   }
-  },
-  {
-   "from": "feature-film-writer",
-   "to": "short-film-writer",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "feature-film-writer vs short-film-writer"
-   }
-  },
-  {
-   "from": "famous-painting-animator-prompter",
-   "to": "fpv-painting-voyager",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "famous-painting-animator-prompter vs fpv-painting-voyager"
-   }
-  },
-  {
-   "from": "apple-style",
-   "to": "apple-style-ad-tvc",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "apple-style vs apple-style-ad-tvc"
-   }
-  },
-  {
-   "from": "apple-style",
-   "to": "apple-style-product-video",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "apple-style vs apple-style-product-video"
-   }
-  },
-  {
-   "from": "brand-commercial-director",
-   "to": "pocari-commercial-director-0",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "brand-commercial-director vs pocari-commercial-director-0"
-   }
-  },
-  {
-   "from": "viral-script-architect",
-   "to": "viral-script-reformer",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "viral-script-architect vs viral-script-reformer"
-   }
-  },
-  {
-   "from": "dongtai-man-character",
-   "to": "dongtai-man-rhythm",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "dongtai-man-character vs dongtai-man-rhythm"
-   }
-  },
-  {
-   "from": "dongtai-man-character",
-   "to": "dongtai-man-storyboard",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "dongtai-man-character vs dongtai-man-storyboard"
-   }
-  },
-  {
-   "from": "dongtai-man-character",
-   "to": "dongtai-man-writing",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "dongtai-man-character vs dongtai-man-writing"
-   }
-  },
-  {
-   "from": "dongtai-man-rhythm",
-   "to": "dongtai-man-storyboard",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "dongtai-man-rhythm vs dongtai-man-storyboard"
-   }
-  },
-  {
-   "from": "dongtai-man-rhythm",
-   "to": "dongtai-man-writing",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "dongtai-man-rhythm vs dongtai-man-writing"
-   }
-  },
-  {
-   "from": "dongtai-man-storyboard",
-   "to": "dongtai-man-writing",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "dongtai-man-storyboard vs dongtai-man-writing"
-   }
-  },
-  {
-   "from": "female-drama-short-0",
-   "to": "short-drama-assets",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "female-drama-short-0 vs short-drama-assets"
-   }
-  },
-  {
-   "from": "female-drama-short-0",
-   "to": "short-drama-develop",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "female-drama-short-0 vs short-drama-develop"
-   }
-  },
-  {
-   "from": "female-drama-short-0",
-   "to": "short-drama-edit",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "female-drama-short-0 vs short-drama-edit"
-   }
-  },
-  {
-   "from": "nanpin-duanju-bianju",
-   "to": "nvpin-duanju-bianju",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "nanpin-duanju-bianju vs nvpin-duanju-bianju"
-   }
-  },
-  {
-   "from": "short-drama-assets",
-   "to": "short-drama-develop",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-assets vs short-drama-develop"
-   }
-  },
-  {
-   "from": "short-drama-assets",
-   "to": "short-drama-edit",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-assets vs short-drama-edit"
-   }
-  },
-  {
-   "from": "short-drama-develop",
-   "to": "short-drama-edit",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-develop vs short-drama-edit"
-   }
-  },
-  {
-   "from": "viral-cover-replicator",
-   "to": "viral-video-replicator",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "viral-cover-replicator vs viral-video-replicator"
-   }
-  },
-  {
-   "from": "short-drama",
-   "to": "short-drama-image-prompts",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama vs short-drama-image-prompts"
-   }
-  },
-  {
-   "from": "canghe-seedance-video",
-   "to": "canghe-volcengine-video-understanding",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "canghe-seedance-video vs canghe-volcengine-video-understanding"
-   }
-  },
-  {
-   "from": "skincare-tvc-producer",
-   "to": "y2k-retro-electronics-tvc",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "skincare-tvc-producer vs y2k-retro-electronics-tvc"
-   }
-  },
-  {
-   "from": "short-drama-image-prompts",
-   "to": "short-drama-storyboard",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-image-prompts vs short-drama-storyboard"
-   }
-  },
-  {
-   "from": "short-drama-image-prompts",
-   "to": "short-drama-write",
-   "type": "alternative",
-   "basis": "近鄰矩陣（Jaccard）＋人工審核",
-   "evidence": {
-    "source_path": "docs/audit/SKL05_NEIGHBOR_MATRIX.md",
-    "line": 1,
-    "quote": "short-drama-image-prompts vs short-drama-write"
-   }
-  },
-  {
-   "from": "toy-figure-animator",
-   "to": "y2k-jelly-aesthetic-director",
-   "type": "conflicting",
-   "basis": "作用域不同：A 針對手辦實物照片的問答順序（且有原文例外）；B 針對『使用者給參考圖』的分析步驟。同一輸入不會同時觸發兩條規則。",
-   "evidence": {
-    "source_path": "skill/動畫動漫/toy-figure-animator/SKILL.md",
-    "line": 32,
-    "quote": "收到圖片後第一件事，一次性問完所有前置資訊，不得先分析手辦。",
-    "scope": "Step1 手辦實物圖前置問答"
-   }
-  },
-  {
-   "from": "surrealist-visual-intro",
-   "to": "y2k-jelly-aesthetic-director",
-   "type": "unknown",
-   "basis": "A 禁止的是『分鏡圖提示詞內出現文字排版元素』；B 要求的是『人物資產清單需含妝髮等欄位』。輸出物不同（圖提示詞 vs 資產規格表），不構成互斥。",
-   "evidence": {
-    "source_path": "skill/視覺風格/surrealist-visual-intro/SKILL.md",
-    "line": 219,
-    "quote": "- **任何字型設計、文字排版、標題設計元素**",
-    "scope": "3.3 分鏡圖提示詞內容"
-   }
-  },
-  {
-   "from": "surrealist-visual-intro",
-   "to": "realistic-beauty-product-review",
-   "type": "unknown",
-   "basis": "同上：輸出物與作用域不同；B 屬實拍感產品測評成品規格，A 屬片頭抽象視覺的圖提示詞限制。",
-   "evidence": {
-    "source_path": "skill/視覺風格/surrealist-visual-intro/SKILL.md",
-    "line": 219,
-    "quote": "- **任何字型設計、文字排版、標題設計元素**",
-    "scope": "3.3 分鏡圖提示詞內容"
-   }
-  },
-  {
-   "from": "short-drama-edit",
-   "to": "short-drama-image-prompts",
-   "type": "sequential",
-   "basis": "原文為回退語句（回／交回）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md",
-    "line": 87,
-    "quote": "回 `$short-drama-video-prompts` 或 `$short-drama-image-prompts`。",
-    "scope": null
-   },
-   "subtype": "rework"
-  },
-  {
-   "from": "short-drama-edit",
-   "to": "short-drama-produce",
-   "type": "sequential",
-   "basis": "原文為回退語句（回／交回）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md",
-    "line": 86,
-    "quote": "- **不生成新素材。** 需要補拍、重出、換參考圖，回 `$short-drama-produce`；需要改提示詞，",
-    "scope": null
-   },
-   "subtype": "rework"
-  },
-  {
-   "from": "short-drama-edit",
-   "to": "short-drama-video-prompts",
-   "type": "sequential",
-   "basis": "原文為回退語句（回／交回）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md",
-    "line": 87,
-    "quote": "回 `$short-drama-video-prompts` 或 `$short-drama-image-prompts`。",
-    "scope": null
-   },
-   "subtype": "rework"
-  },
-  {
-   "from": "short-drama-edit",
-   "to": "short-drama-write",
-   "type": "sequential",
-   "basis": "原文為回退語句（回／交回）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md",
-    "line": 89,
-    "quote": "發現劇本層面的問題就點名報告，交回 `$short-drama-write`。",
-    "scope": null
-   },
-   "subtype": "rework"
-  },
-  {
-   "from": "short-drama-assets",
-   "to": "short-drama",
-   "type": "delegates_to",
-   "subtype": null,
-   "basis": "指向路由型 Skill＝委派回入口校驗（非前置依賴）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-assets/SKILL.md",
-    "line": 72,
-    "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-develop",
-   "to": "short-drama-write",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-develop/SKILL.md",
-    "line": 34,
-    "quote": "4. **已有單集劇本**：不要為了流程完整而虛構開發材料。寫/改劇本交給 `$short-drama-write`；拆資產或後續製作可從相應技能直接進入。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-edit",
-   "to": "short-drama-review",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md",
-    "line": 92,
-    "quote": "成片品質的判斷交給 `$short-drama-review`，或交給創作者本人。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-image-prompts",
-   "to": "short-drama-produce",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md",
-    "line": 68,
-    "quote": "轉 `$short-drama-produce`，展示精確任務並取得顯式確認；本技能不呼叫外部服務。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-image-prompts",
-   "to": "short-drama",
-   "type": "delegates_to",
-   "subtype": null,
-   "basis": "指向路由型 Skill＝委派回入口校驗（非前置依賴）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md",
-    "line": 69,
-    "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-novel-analyze",
-   "to": "short-drama-develop",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md",
-    "line": 185,
-    "quote": "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-novel-analyze",
-   "to": "short-drama-write",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md",
-    "line": 185,
-    "quote": "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-novel-analyze",
-   "to": "short-drama-assets",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md",
-    "line": 186,
-    "quote": "才由 `$short-drama-assets` 從已接受劇本建立真正的資產身份。繞過這條鏈直接建資產，",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-produce",
-   "to": "short-drama-edit",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md",
-    "line": 103,
-    "quote": "不攜帶歌詞。供應商不能精確承諾時長時，生成源音軌後仍由 `$short-drama-edit` 按文件裡的混音意圖完成落點、",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-produce",
-   "to": "short-drama-review",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md",
-    "line": 173,
-    "quote": "如需品質複核，報告可把已有結果另行交給 `$short-drama-review`；不要在生產呼叫中自動啟動複核。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-storyboard",
-   "to": "short-drama-assets",
-   "type": "sequential",
-   "subtype": "rework",
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md",
-    "line": 119,
-    "quote": "正文裡逐鏡用完全相同的描述把它釘住，並在本輪末尾報告裡點名它、建議 `$short-drama-assets` 補條目。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-storyboard",
-   "to": "short-drama-produce",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md",
-    "line": 128,
-    "quote": "- 本鏡還沒有起始畫面圖時有兩條路。創作者用本套件生產：`用途：起始幀` 那一張由 `$short-drama-produce`",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-storyboard",
-   "to": "short-drama",
-   "type": "delegates_to",
-   "subtype": null,
-   "basis": "指向路由型 Skill＝委派回入口校驗（非前置依賴）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md",
-    "line": 171,
-    "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-video-prompts",
-   "to": "short-drama-produce",
-   "type": "prerequisite",
-   "subtype": null,
-   "basis": "正文動作句（轉/交/建議）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md",
-    "line": 32,
-    "quote": "這些鏡頭不能轉 `$short-drama-produce`；要投產就先把真實檔案放進專案、改寫成 `REF-...`。",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-video-prompts",
-   "to": "short-drama",
-   "type": "delegates_to",
-   "subtype": null,
-   "basis": "指向路由型 Skill＝委派回入口校驗（非前置依賴）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md",
-    "line": 38,
-    "quote": "目標模型（例如“按 MiniMax H3 寫”）而專案檔案還沒有這一項時，先轉 `$short-drama` 把這個選擇寫進",
-    "scope": "正文引用"
-   }
-  },
-  {
-   "from": "short-drama-write",
-   "to": "short-drama",
-   "type": "delegates_to",
-   "subtype": null,
-   "basis": "指向路由型 Skill＝委派回入口校驗（非前置依賴）",
-   "evidence": {
-    "source_path": "skill/短劇漫劇/short-drama-write/SKILL.md",
-    "line": 95,
-    "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
-    "scope": "正文引用"
-   }
-  }
- ],
- "cycles": [],
- "cycle_policy": "循環偵測只針對依賴型邊（prerequisite／sequential）；delegates_to 為控制流，rework 為回退，皆不列入判定"
+  "builder_version": "1.0.0",
+  "edges": [
+    {
+      "basis": "兩者都只輸出提示詞；一為通用、一為 Seedream 專用 → 適用條件重疊、輸出契約同型",
+      "evidence": {
+        "line": 10,
+        "quote": "除非使用者明確要求生成、渲染或出圖，否則只輸出提示詞，不呼叫生圖工具。",
+        "source_path": "skill/動畫動漫/image-prompt-builder/SKILL.md"
+      },
+      "from": "image-prompt-builder",
+      "to": "seedream-image-prompt-builder",
+      "type": "alternative"
+    },
+    {
+      "basis": "同型任務、同輸出契約，差別只在受眾分群；前提是使用者指定男頻/女頻",
+      "evidence": {
+        "line": 10,
+        "quote": "- **輸出**：型判定 → 賽道選擇 → 分階段劇情大綱（階段/分集節拍/爽點分佈/關鍵節點）+ 審稿清單",
+        "source_path": "skill/短劇漫劇/nanpin-duanju-bianju/SKILL.md"
+      },
+      "from": "nanpin-duanju-bianju",
+      "to": "nvpin-duanju-bianju",
+      "type": "alternative"
+    },
+    {
+      "basis": "主入口的階段表：開發入口（依需求啟用）",
+      "evidence": {
+        "line": 21,
+        "quote": "| 開發點子、系列承諾、改編和分集地圖 | `$short-drama-develop`，僅在使用者需要時 |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama",
+      "to": "short-drama-develop",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "主入口的階段表：原著分析入口（依需求啟用）",
+      "evidence": {
+        "line": 23,
+        "quote": "| 分析長篇原著 | `$short-drama-novel-analyze`，僅在使用者需要時 |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama",
+      "to": "short-drama-novel-analyze",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "回入口只做跨文件機械核對；不改變階段順序",
+      "evidence": {
+        "line": 72,
+        "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
+        "source_path": "skill/短劇漫劇/short-drama-assets/SKILL.md"
+      },
+      "from": "short-drama-assets",
+      "to": "short-drama",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 26,
+        "quote": "| 寫資產圖片提示詞 | `$short-drama-image-prompts` → `圖片提示詞.md` |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-assets",
+      "to": "short-drama-image-prompts",
+      "type": "sequential"
+    },
+    {
+      "basis": "已有單集劇本時直接轉交，不是硬性前提",
+      "evidence": {
+        "line": 34,
+        "quote": "4. **已有單集劇本**：不要為了流程完整而虛構開發材料。寫/改劇本交給 `$short-drama-write`；拆資產或後續製作可從相應技能直接進入。",
+        "source_path": "skill/短劇漫劇/short-drama-develop/SKILL.md"
+      },
+      "from": "short-drama-develop",
+      "to": "short-drama-write",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 24,
+        "quote": "| 寫或改單集劇本 | `$short-drama-write` → `劇本.md` |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-develop",
+      "to": "short-drama-write",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 87,
+        "quote": "回 `$short-drama-video-prompts` 或 `$short-drama-image-prompts`。",
+        "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
+      },
+      "from": "short-drama-edit",
+      "subtype": "rework",
+      "to": "short-drama-image-prompts",
+      "type": "sequential"
+    },
+    {
+      "basis": "下游發現缺素材時退回生產",
+      "evidence": {
+        "line": 86,
+        "quote": "- **不生成新素材。** 需要補拍、重出、換參考圖，回 `$short-drama-produce`；需要改提示詞，",
+        "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
+      },
+      "from": "short-drama-edit",
+      "subtype": "rework",
+      "to": "short-drama-produce",
+      "type": "sequential"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 31,
+        "quote": "| 審稿或校驗 | `$short-drama-review`，僅在使用者點名時 |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-edit",
+      "to": "short-drama-review",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 87,
+        "quote": "回 `$short-drama-video-prompts` 或 `$short-drama-image-prompts`。",
+        "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
+      },
+      "from": "short-drama-edit",
+      "subtype": "rework",
+      "to": "short-drama-video-prompts",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 89,
+        "quote": "  發現劇本層面的問題就點名報告，交回 `$short-drama-write`。",
+        "source_path": "skill/短劇漫劇/short-drama-edit/SKILL.md"
+      },
+      "from": "short-drama-edit",
+      "subtype": "rework",
+      "to": "short-drama-write",
+      "type": "sequential"
+    },
+    {
+      "basis": "回入口只做跨文件機械核對；不改變階段順序",
+      "evidence": {
+        "line": 69,
+        "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
+        "source_path": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md"
+      },
+      "from": "short-drama-image-prompts",
+      "to": "short-drama",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 68,
+        "quote": "轉 `$short-drama-produce`，展示精確任務並取得顯式確認；本技能不呼叫外部服務。",
+        "source_path": "skill/短劇漫劇/short-drama-image-prompts/SKILL.md"
+      },
+      "from": "short-drama-image-prompts",
+      "to": "short-drama-produce",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 27,
+        "quote": "| 做鏡頭和凍結關鍵幀 | `$short-drama-storyboard` → `分鏡.md` |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-image-prompts",
+      "to": "short-drama-storyboard",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 186,
+        "quote": "才由 `$short-drama-assets` 從已接受劇本建立真正的資產身份。繞過這條鏈直接建資產，",
+        "source_path": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md"
+      },
+      "from": "short-drama-novel-analyze",
+      "to": "short-drama-assets",
+      "type": "prerequisite"
+    },
+    {
+      "basis": "下游（develop）接收 novel-analyze 的候選",
+      "evidence": {
+        "line": 185,
+        "quote": "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，",
+        "source_path": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md"
+      },
+      "from": "short-drama-novel-analyze",
+      "to": "short-drama-develop",
+      "type": "prerequisite"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 21,
+        "quote": "| 開發點子、系列承諾、改編和分集地圖 | `$short-drama-develop`，僅在使用者需要時 |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-novel-analyze",
+      "to": "short-drama-develop",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 185,
+        "quote": "交給 `$short-drama-develop` 定改編決定、`$short-drama-write` 寫進劇本之後，",
+        "source_path": "skill/短劇漫劇/short-drama-novel-analyze/SKILL.md"
+      },
+      "from": "short-drama-novel-analyze",
+      "to": "short-drama-write",
+      "type": "prerequisite"
+    },
+    {
+      "basis": "後期混音需要 produce 產生的源音軌",
+      "evidence": {
+        "line": 104,
+        "quote": "迴圈、淡入淡出和對白 ducking。",
+        "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md"
+      },
+      "from": "short-drama-produce",
+      "to": "short-drama-edit",
+      "type": "prerequisite"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 30,
+        "quote": "| 把已生產的素材剪成成片 | `$short-drama-edit` → `剪輯單.md` 與 `製作成果/成片/` |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-produce",
+      "to": "short-drama-edit",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 173,
+        "quote": "如需品質複核，報告可把已有結果另行交給 `$short-drama-review`；不要在生產呼叫中自動啟動複核。",
+        "source_path": "skill/短劇漫劇/short-drama-produce/SKILL.md"
+      },
+      "from": "short-drama-produce",
+      "to": "short-drama-review",
+      "type": "prerequisite"
+    },
+    {
+      "basis": "回入口只做跨文件機械核對；不改變階段順序",
+      "evidence": {
+        "line": 171,
+        "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
+        "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md"
+      },
+      "from": "short-drama-storyboard",
+      "to": "short-drama",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 119,
+        "quote": "  正文裡逐鏡用完全相同的描述把它釘住，並在本輪末尾報告裡點名它、建議 `$short-drama-assets` 補條目。",
+        "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md"
+      },
+      "from": "short-drama-storyboard",
+      "subtype": "rework",
+      "to": "short-drama-assets",
+      "type": "sequential"
+    },
+    {
+      "basis": "",
+      "evidence": {
+        "line": 128,
+        "quote": "- 本鏡還沒有起始畫面圖時有兩條路。創作者用本套件生產：`用途：起始幀` 那一張由 `$short-drama-produce`",
+        "source_path": "skill/短劇漫劇/short-drama-storyboard/SKILL.md"
+      },
+      "from": "short-drama-storyboard",
+      "to": "short-drama-produce",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 28,
+        "quote": "| 寫影片/時間線音樂提示詞 | `$short-drama-video-prompts` → `影片提示詞.md` |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-storyboard",
+      "to": "short-drama-video-prompts",
+      "type": "sequential"
+    },
+    {
+      "basis": "影片提示詞需要主入口把模型選擇寫進專案配置",
+      "evidence": {
+        "line": 38,
+        "quote": "目標模型（例如“按 MiniMax H3 寫”）而專案檔案還沒有這一項時，先轉 `$short-drama` 把這個選擇寫進",
+        "source_path": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md"
+      },
+      "from": "short-drama-video-prompts",
+      "to": "short-drama",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "下游（produce）接受 video-prompts 的 REF- 槽位",
+      "evidence": {
+        "line": 32,
+        "quote": "  這些鏡頭不能轉 `$short-drama-produce`；要投產就先把真實檔案放進專案、改寫成 `REF-...`。",
+        "source_path": "skill/短劇漫劇/short-drama-video-prompts/SKILL.md"
+      },
+      "from": "short-drama-video-prompts",
+      "to": "short-drama-produce",
+      "type": "prerequisite"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 29,
+        "quote": "| 實際生成媒體 | `$short-drama-produce`，先預覽，再顯式確認，最後執行 |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-video-prompts",
+      "to": "short-drama-produce",
+      "type": "sequential"
+    },
+    {
+      "basis": "回入口只做跨文件機械核對；不改變階段順序",
+      "evidence": {
+        "line": 95,
+        "quote": "五份創作文件齊備後，可轉 `$short-drama` 對跨文件結構做一次機械核對；內容品質仍由創作者審查。",
+        "source_path": "skill/短劇漫劇/short-drama-write/SKILL.md"
+      },
+      "from": "short-drama-write",
+      "to": "short-drama",
+      "type": "delegates_to"
+    },
+    {
+      "basis": "short-drama 主鏈：主入口階段表（已標記為入口 Skill 證據）",
+      "evidence": {
+        "line": 25,
+        "quote": "| 拆人物、造型、地點、道具 | `$short-drama-assets` → `視覺設定.md` |",
+        "source_path": "skill/短劇漫劇/short-drama/SKILL.md"
+      },
+      "from": "short-drama-write",
+      "to": "short-drama-assets",
+      "type": "sequential"
+    }
+  ],
+  "generated_from_commit": "4d003af163dec4da9d864f5449edb8cd445d8c99",
+  "nodes": [
+    "image-prompt-builder",
+    "nanpin-duanju-bianju",
+    "nvpin-duanju-bianju",
+    "seedream-image-prompt-builder",
+    "short-drama",
+    "short-drama-assets",
+    "short-drama-develop",
+    "short-drama-edit",
+    "short-drama-image-prompts",
+    "short-drama-novel-analyze",
+    "short-drama-produce",
+    "short-drama-review",
+    "short-drama-storyboard",
+    "short-drama-video-prompts",
+    "short-drama-write"
+  ],
+  "rule": "只有 review_decisions.edges 中具可回指原文證據的關係才會進入本檔；Jaccard 相似度僅作召回，不得直接視為 alternative。",
+  "schema_version": "2.0.0"
 }

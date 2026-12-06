@@ -1,5 +1,8 @@
 # SKL-05 前置 1／2 報告
 
+> **SUPERSEDED（SKL-05-R01）**：本檔已 SUPERSEDED。舊版 14/14 PASS 只檢查工作樹與部分欄位，不構成資料正確性證據。新驗收請見 `SKL05_R01_ROOT_CAUSE_REPORT.md`、`SKL05_R01_FINDINGS_MATRIX.md`、`SKL05_R01_VALIDATION_EVIDENCE.md` 與 `generated/registry_stats.json`。
+
+
 - Candidate 基線：`a1fb154`（前置 4 交付）
 - 性質：**唯讀盤點＋離線結構化＋架構分析**。未實作 Router、未改 Skill 正文、未改 `app.py`
 - 驗證：`python3 tools/skl05_validate_data.py` → **14/14 PASS**（輸出見 `SKL05_VALIDATION_EVIDENCE.md`）

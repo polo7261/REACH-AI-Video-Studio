@@ -530,7 +530,48 @@ def check_decisions(decisions: dict, src: Source, refs: dict[str, list[tuple[int
 # ---------------------------------------------------------------------------
 
 
-def build() -> tuple[dict, str, str, list[str]]:
+def render_relationships(dec: dict, src: "Source") -> str:
+    """正式 skill_relationships.json：唯一來源＝review_decisions.edges。
+
+    F1 修復：不得再從近鄰矩陣合成引文；每條邊都必須帶可回指的
+    (source_path, line, quote)，且 quote 必須真的出現在該行。
+    """
+    seen: set[tuple[str, str, str, str]] = set()
+    edges = []
+    for e in dec["edges"]:
+        key = (e["from"], e["to"], e["type"], e.get("subtype") or "")
+        if key in seen:
+            continue
+        seen.add(key)
+        item = {
+            "from": e["from"],
+            "to": e["to"],
+            "type": e["type"],
+            "basis": e.get("note", ""),
+            "evidence": {
+                "source_path": e["evidence"]["source_path"],
+                "line": e["evidence"]["line"],
+                "quote": e["evidence"]["quote"],
+            },
+        }
+        if e.get("subtype"):
+            item["subtype"] = e["subtype"]
+        edges.append(item)
+    edges.sort(key=lambda x: (x["from"], x["to"], x["type"], x.get("subtype") or ""))
+    nodes = sorted({e["from"] for e in edges} | {e["to"] for e in edges})
+    doc = {
+        "schema_version": "2.0.0",
+        "builder_version": BUILDER_VERSION,
+        "generated_from_commit": dec.get("generated_from_commit", ""),
+        "rule": "只有 review_decisions.edges 中具可回指原文證據的關係才會進入本檔；"
+                "Jaccard 相似度僅作召回，不得直接視為 alternative。",
+        "nodes": nodes,
+        "edges": edges,
+    }
+    return canonical(doc)
+
+
+def build() -> tuple[dict, str, str, str, list[str]]:
     ex = load_json(EXTRACT)
     dec = load_json(DECISIONS)
     src = Source(ex)
@@ -539,7 +580,8 @@ def build() -> tuple[dict, str, str, list[str]]:
     stats = build_stats(src, dec, refs)
     report = render_report(stats)
     rel_md = render_relations_md(dec, src)
-    return stats, report, rel_md, errors
+    rel_json = render_relationships(dec, src)
+    return stats, report, rel_md, rel_json, errors
 
 
 def main() -> int:
@@ -547,7 +589,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
 
-    stats, report, rel_md, errors = build()
+    stats, report, rel_md, rel_json, errors = build()
     if errors:
         for e in errors[:20]:
             print(f"FAIL  {e}", file=sys.stderr)
@@ -559,9 +601,11 @@ def main() -> int:
         "SKL05_PRECONDITION_12_REPORT.md": report,
         "SKL05_RELATION_MATRIX.md": rel_md,
     }
+    # 正式衍生資料（與 generated/ 同一來源；F1 修復後由 builder 產出）
+    formal_files = {"skill_relationships.json": rel_json}
     drift = []
-    for name, content in files.items():
-        p = OUT / name
+    for name, content in list(files.items()) + list(formal_files.items()):
+        p = (OUT if name in files else ROOT / "docs" / "audit" / "skl05") / name
         if args.check:
             cur = p.read_text(encoding="utf-8") if p.exists() else None
             if cur != content:
@@ -572,9 +616,9 @@ def main() -> int:
         if drift:
             print(f"FAIL  registry drift：{drift}")
             return 1
-        print(f"PASS  registry 與 generated/ 一致（{len(files)} 檔）")
+        print(f"PASS  registry 與 generated/／正式資料一致（{len(files)}＋{len(formal_files)} 檔）")
         return 0
-    print(f"wrote {len(files)} 檔到 {OUT.relative_to(ROOT)}")
+    print(f"wrote {len(files)} 檔到 {OUT.relative_to(ROOT)} ＋ {len(formal_files)} 檔正式資料")
     print(canonical({"skills": stats["total_skills"], "edges": stats["relations"]["unique_edges"],
                      "exec": stats["execution_type"], "media": stats["media_capability"]}))
     return 0

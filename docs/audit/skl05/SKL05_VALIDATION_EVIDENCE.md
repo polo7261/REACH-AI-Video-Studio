@@ -1,5 +1,8 @@
 # SKL-05 前瞻：資料驗證執行證據
 
+> **SUPERSEDED（SKL-05-R01）**：本檔已 SUPERSEDED。舊版 14/14 PASS 只檢查工作樹與部分欄位，不構成資料正確性證據。新驗收請見 `SKL05_R01_ROOT_CAUSE_REPORT.md`、`SKL05_R01_FINDINGS_MATRIX.md`、`SKL05_R01_VALIDATION_EVIDENCE.md` 與 `generated/registry_stats.json`。
+
+
 - 執行時間：2026-12-06 08:25:54 +0800
 - 基線 commit：`a1fb154`
 - 指令：`python3 tools/skl05_validate_data.py`

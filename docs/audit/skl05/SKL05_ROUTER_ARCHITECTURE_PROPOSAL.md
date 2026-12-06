@@ -24,7 +24,9 @@
 | 安全性 | 高（無外送） | 中（描述外送第三方） | 中高（可設計為本地或僅送最小片段） |
 | 維護成本 | 中（規則需隨 Skill 增加更新） | 低（但每 Skill 需好描述） | 中（規則僅覆蓋硬限制） |
 
-**建議 C（Hybrid）**：現有 297 筆資料已足夠支撐規則層（`execution_type`、`generates_media`、`prohibited_actions`、`prerequisite`），語意層僅處理規則未命中時的最後一哩；且缺口 154 個 `generates_media=unknown` 必須由規則層強制攔截（**不得交給語意層猜**）。
+**建議 C（Hybrid）**：現有 297 筆資料已足夠支撐規則層（`execution_type`、`media_capability`、`side_effects`、`io_capability`、`prohibited_actions`、`prerequisite`），語意層僅處理規則未命中時的最後一哩；且 `media_capability=unknown` 或 `side_effects.unknown=present` 的 Skill 必須由規則層強制攔截（**不得交給語意層猜**）。
+
+> R01 註記：原提案以 `generates_media` 單一欄位為判準；R01 起改為 `execution_gate`（三通道：`media_capability`、`io_capability`、`side_effects`），非媒體寫入與啟動服務都能攔下。
 
 ## 2. 三種部署位置
 
@@ -64,7 +66,7 @@
 | 循環委派 | **最大委派深度 3**；同一 Skill 在一次決策中不得被委派兩次（visited set） |
 | 無限 rework | `rework` 邊不自動觸發；需使用者明確要求 |
 | 權限 | 路由型 Skill 的 `delegates_to` 白名單＝同前綴家族（`short-drama-*`、`dongtai-man-*`） |
-| 付費風險 | `generates_media != "no"` 一律不回傳「已選定並執行」，只回傳建議並要求確認 |
+| 付費風險 | 依 `execution_gate`：`requires_confirmation`（`media_capability` 為 yes/partial、`side_effects.paid=present`）一律不回傳「已選定並執行」；`blocked_unverified`（`media_capability=unknown` 或 `side_effects.unknown=present` 或 `verification_status != verified`）不得執行 |
 | 可追溯 | 每次決策輸出 `{input, candidates[], chosen, rejected[{slug, reason}], rule_hits[], depth, trace_id}`，與 SKL-04E 的 N3 精神一致（不得默默選） |
 | 拒選 | 無候選時回傳 `no_match` 與原因清單；**禁止**強選（對應 SPEC 第 6 類） |
 

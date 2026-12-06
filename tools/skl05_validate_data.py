@@ -272,28 +272,27 @@ def check_skill_hashes(res: Result, ex: dict) -> None:
 
 
 def check_schema(res: Result, decisions: dict) -> None:
-    """用 skill_schema.json 驗證 decisions（轉換成 capabilities 形狀後驗證）。"""
+    """用 skill_schema.json 驗證 decisions；缺欄位或型別錯都在此檢查失敗。"""
     try:
         import jsonschema  # type: ignore
     except ImportError:
         res.add("schema", "jsonschema 可用", False, "jsonschema 未安裝；Schema 檢查不能略過")
         return
-    # 把 decisions 轉成 skill_schema 期望的形狀
     capability_objs = []
     for sid in sorted(decisions["skills"]):
         d = decisions["skills"][sid]
         capability_objs.append({
-            "skill_id": d["skill_id"],
-            "category": d["category"],
-            "source_path": d["source_path"],
-            "source_hash": d["source_hash"],
+            "skill_id": d.get("skill_id"),
+            "category": d.get("category"),
+            "source_path": d.get("source_path"),
+            "source_hash": d.get("source_hash"),
             "skill_version": None,
-            "execution_type": d["execution_type"],
-            "verification_status": d["verification_status"],
+            "execution_type": d.get("execution_type"),
+            "verification_status": d.get("verification_status"),
             "evidence": [],
-            "media_capability": d["media_capability"],
-            "io_capability": d["io_capability"],
-            "side_effects": d["side_effects"],
+            "media_capability": d.get("media_capability"),
+            "io_capability": d.get("io_capability"),
+            "side_effects": d.get("side_effects"),
         })
     payload = {
         "schema_version": "1.0.0",
@@ -304,16 +303,17 @@ def check_schema(res: Result, decisions: dict) -> None:
     try:
         jsonschema.validate(instance=payload, schema=SCHEMA)
         res.add("schema", "skill_schema 完整驗證", True, f"{len(capability_objs)} 筆")
-    except jsonschema.ValidationError as exc:  # pragma: no cover
-        res.add("schema", "skill_schema 完整驗證", False, exc.message)
-    # 明確檢查 enum
+    except jsonschema.ValidationError as exc:
+        path = "/".join(map(str, exc.absolute_path))
+        res.add("schema", "skill_schema 完整驗證", False, f"{exc.message} at /{path}")
+        return
     for sid, d in decisions["skills"].items():
-        if d["execution_type"] not in SCHEMA["$defs"]["skill"]["properties"]["execution_type"]["enum"]:
-            res.add("schema", f"{sid} execution_type enum", False, d["execution_type"])
-            break
-        if d["verification_status"] not in ("verified", "needs_review", "unknown"):
-            res.add("schema", f"{sid} verification_status enum", False, d["verification_status"])
-            break
+        if d.get("execution_type") not in ("atomic", "workflow", "router", "unknown"):
+            res.add("schema", f"{sid} execution_type enum", False, str(d.get("execution_type")))
+            return
+        if d.get("verification_status") not in ("verified", "needs_review", "unknown"):
+            res.add("schema", f"{sid} verification_status enum", False, str(d.get("verification_status")))
+            return
 
 
 def check_evidence(res: Result, ex: dict, decisions: dict) -> None:
@@ -439,6 +439,15 @@ def check_verification_evidence(res: Result, decisions: dict) -> None:
               if d["verification_status"] == "verified" and not d.get("execution_type_manual_verified", False)]
     res.add("state", "verified 的 execution_type 皆經人工判定", not fails2, f"{fails2[:5]}")
 
+    # 欄位級：verified 時，有媒體能力的 Skill 必須有 media_evidence
+    fails3 = [
+        sid for sid, d in decisions["skills"].items()
+        if d["verification_status"] == "verified"
+        and d["media_capability"] in ("yes", "partial")
+        and not d.get("media_evidence")
+    ]
+    res.add("state", "verified 且具媒體能力者皆有 media_evidence", not fails3, f"{fails3[:5]}")
+
 
 def check_cycles(res: Result, decisions: dict) -> None:
     graph: dict[str, list[str]] = defaultdict(list)
@@ -519,19 +528,26 @@ def main() -> int:
     ex = json.loads(EXTRACT.read_text(encoding="utf-8"))
     dec = json.loads(DECISIONS.read_text(encoding="utf-8"))
 
-    check_git_identity(res, args.base, args.candidate)
-    check_scope_committed(res, args.base, args.candidate)
-    check_scope_working_tree(res, args.base)
-    check_skill_hashes(res, ex)
-    check_schema(res, dec)
-    check_evidence(res, ex, dec)
-    check_targets_and_types(res, ex, dec)
-    check_state_transitions(res, dec)
-    check_verification_evidence(res, dec)
-    check_cycles(res, dec)
-    check_execution_gate(res, dec)
-    check_duplicates_and_coverage(res, ex, dec)
-    check_stats(res)
+    checks = [
+        ("check_git_identity", lambda: check_git_identity(res, args.base, args.candidate)),
+        ("check_scope_committed", lambda: check_scope_committed(res, args.base, args.candidate)),
+        ("check_scope_working_tree", lambda: check_scope_working_tree(res, args.base)),
+        ("check_skill_hashes", lambda: check_skill_hashes(res, ex)),
+        ("check_schema", lambda: check_schema(res, dec)),
+        ("check_evidence", lambda: check_evidence(res, ex, dec)),
+        ("check_targets_and_types", lambda: check_targets_and_types(res, ex, dec)),
+        ("check_state_transitions", lambda: check_state_transitions(res, dec)),
+        ("check_verification_evidence", lambda: check_verification_evidence(res, dec)),
+        ("check_cycles", lambda: check_cycles(res, dec)),
+        ("check_execution_gate", lambda: check_execution_gate(res, dec)),
+        ("check_duplicates_and_coverage", lambda: check_duplicates_and_coverage(res, ex, dec)),
+        ("check_stats", lambda: check_stats(res)),
+    ]
+    for name, fn in checks:
+        try:
+            fn()
+        except Exception as exc:  # 單一檢查崩潰不得掩蓋其他檢查
+            res.add("crash", name, False, f"{type(exc).__name__}: {exc}")
 
     summary = res.summary()
     total = sum(v["pass"] + v["fail"] for v in summary.values())
