@@ -23,12 +23,12 @@ reach_mcp/tools.py 17 支→services/*；reach_cli→REST（REST 再進同一批
 自動 Router 不存在（ARCH-SKL-001）。現行路徑：使用者指定 slug→app.py:2973-2974 白名單驗證→_skill_prompt（:2979-2993）注入 chat 系統提示→providers.chat（model-provider）。skill 側測試：test_skl02_skill_access(8)。Router→Provider 段＝N/A。
 
 ### IF-5 Canvas → Generation Job → GPU Worker — PARTIAL
-Canvas run（app.py:2510）：text/image/audio 同步呼叫 providers；video→Job（store.py:566 job_lock、終態協定 :580-606）→雲端 video_create/video_poll（providers.py:383,461）或地端 local worker thread（_local_wan_worker app.py:1598，受 REACH_LOCAL_GPU_CONCURRENCY semaphore :1564-1566）→_job_finish_download→回寫 shot。
+Canvas run（app.py:2510）：text/image/audio 同步呼叫 providers；**video 僅雲端**——canvas 明確拒絕 local-wan/ltx（app.py:2617 回 400「地端影片目前請在專案工作室使用」）→Job（store.py:566 job_lock、終態協定 :580-606）→雲端 video_create/video_poll（providers.py:383,461）。地端 local worker thread（_local_wan_worker app.py:1598，受 REACH_LOCAL_GPU_CONCURRENCY semaphore :1564-1566）屬**專案工作室 shots video 路徑**（app.py:1660），不經 Canvas；其完成回寫 shot.video（_job_finish_download app.py:1849-1882）。Canvas video job 完成由 _canvas_job_finish（app.py:2662-2694）寫回**節點** output，不寫 shot.video。
 證據：test_canvas_run(4)、test_store_flock(4 程序×40 增量)、孤兒回收 app.py:1570。
 缺口：ComfyUI 提交與雲端 job 不在 semaphore 內（gap register G-08）；per-endpoint 併發上限未實作（M6）。
 
 ### IF-6 Job Result → Asset → Adopt / Bind — OK
-Job succeeded→download（timeout 300 app.py:1786；local worker 900）→shot.video→_shot_version（app.py:2343 av_/g_ 版本紀錄）→adopt（:2708 冪等 by generation_id、OCC 409、F12 以 asset_version_id 還原 :2736-2749）→bind（:2785）。
+Job succeeded→download（timeout 300 app.py:1786；local worker 900）→**專案工作室路徑**：shot.video＋video_meta（_job_finish_download app.py:1863-1882）→_shot_version（app.py:2343 av_/g_ 版本紀錄）→adopt（:2708 冪等 by generation_id、OCC 409、F12 以 asset_version_id 還原 :2736-2749）→bind（:2785）。**Canvas video 路徑**：_canvas_job_finish（app.py:2662-2694）寫回節點 output（含 generation_id）；其成為 adopt 上游候選（source_asset_version_ids），AssetVersion 於 adopt 時建立。
 證據：test_adopt(30+)、test_shot_identity（sh_/av_legacy_ 穩定性）。
 
 ### IF-7 Authentication → Project Ownership — OK

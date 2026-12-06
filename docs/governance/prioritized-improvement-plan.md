@@ -7,12 +7,22 @@
 
 | 階段 | 工單 | 目標 | 阻擋何者 |
 | --- | --- | --- | --- |
+| C-0（最優先） | W-00 | 清償唯一 P0（G-18 安裝包 Linux 路徑必敗） | 未來 Release（G3）；不阻擋開發 |
 | C-1（本輪後第一批） | W-01、W-02、W-03 | 清償 G3 阻擋項 | 未來 Release（G3） |
 | C-2 | W-04、W-05 | 安全面收斂＋測試環境可重建 | 不阻擋；G2 建議 |
 | C-3 | W-06～W-10 | 品質/效能/運維 | 列管 |
 | C-4 | W-11～W-15 | 文件與品質 | 列管 |
 
 ## 1. 工單（每張含：描述／證據／受影響模組／影響程度／最小改善方案／驗收條件／是否阻擋）
+
+### W-00（P0→G3）install_server.sh 包根執行缺陷修復【G-18，Codex 審查 r1 發現】
+- **描述**：install_server.sh:12 的 `[[ -f app.py ]] || [[ -f ../app.py ]] && cd ..`（and-or 左結合）在包根執行時仍會 `cd ..` 切出包外，:58 前置檢查必 die——安裝包 Linux 部署完全不可用。改為明確條件（僅當 app.py 不存在且 ../app.py 存在才 cd）。
+- **證據**：scripts/install_server.sh:12,58；scripts/build_installer.sh:26-27（腳本入包根）；shell 邏輯隔離重現證實（mktemp fixture：包根執行 cwd 變上層）。
+- **受影響模組**：install-deploy。
+- **影響程度**：高（該路徑安裝無法完成＝P0）；macOS install.command 與 git clone 路徑不受影響。
+- **最小改善方案**：一行邏輯修正＋重打包＋解包根目錄實測（≤5 行變更）。
+- **驗收條件**：build_installer.sh 產物解包後，於包根 `bash install_server.sh --port <隔離埠>` 走完前置檢查（REACH_DATA_DIR 隔離）。
+- **是否阻擋**：**阻擋 G3**（P0）；不阻擋開發。
 
 ### W-01（P1→G3）安裝包白名單補齊＋Linux 安裝三缺口
 - **描述**：build_installer.sh 白名單補 schemas/reach_mcp/reach_cli/skill/workflows（G-01）；MIN_PY 3.10→3.11 兩處（G-03）；補 PostgreSQL 佈建文件（createdb 或 docker run 最小程序）。
@@ -41,14 +51,14 @@
 - **驗收條件**：DB 停→/api/health 503、恢復→200；未 migrate DB 啟動得明確錯誤；rollback 文件含資料相容性注意事項。
 - **是否阻擋**：G3 的 Health Check／Rollback 項。
 
-### W-04（P1）director 媒體防護對齊＋MCP_STDIO_DIRECT 警示
+### W-04（P1，已證實→優先）director 媒體防護對齊＋MCP_STDIO_DIRECT 警示
 - **描述**：director 側 media_director_file 重用 projects 側 containment 檢查（抽共用 helper）（G-05）；.env.example 的 MCP_STDIO_DIRECT 加顯著警示註解（G-04 前置）。
-- **證據**：app.py:4579-4592 vs :2385-2399；reach_mcp.py:206-229。
+- **證據**：app.py:4579-4592 vs :2385-2399；reach_mcp.py:206-229；**G-05 已隔離重現證實**（2026-12-06：symlink 植入→跨專案讀取成功；遠端匯入不可觸發，safe_extract 拒 ZIP symlink）。
 - **受影響模組**：ai-director、project-isolation、mcp-remote。
-- **影響程度**：中低（多用戶主機防護不一致）。
+- **影響程度**：中（多用戶主機防護不一致；單機低；非遠端可觸發）。
 - **最小改善方案**：抽 helper＋改一個呼叫點＋2 行註解；不動 SKL-04E 禁區。
 - **驗收條件**：新增 symlink escape 測試（director 側）通過；既有 e2e_director_v3 不變。
-- **是否阻擋**：否（G2 前建議完成）。
+- **是否阻擋**：否（G2 前建議完成；因重現證實列 C-2 首位）。
 
 ### W-05（P1）舊 stdio 直連退役排程
 - **描述**：M3 r2 遺留清償後移除 reach_mcp.py（:210 自述「M2 後移除」）與 MCP_STDIO_DIRECT 過渡；依賴路徑改走 `reach mcp stdio` 代理（已 IMPLEMENTED）。

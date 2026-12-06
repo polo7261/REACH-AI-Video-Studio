@@ -4,6 +4,17 @@
 > 評級依任務規格 §十二：P0 重大資料破壞/安全失效/安裝無法完成；P1 核心模組無法運作/契約失效/必要依賴缺失；P2 非核心改善/低風險邊界；P3 最佳實務/文件品質。
 > 本輪唯讀，全部不阻擋開發（無 P0）；是否阻擋 G2/G3 依 Engineering Gate Policy 認定。
 
+## P0（安裝無法完成——僅限特定路徑）
+
+### G-18 安裝包 Linux 路徑：install_server.sh 於包根執行必中止【Codex 審查 r1 發現，shell 邏輯重現證實】
+- **描述**：`install_server.sh:12` 為 `[[ -f app.py ]] || [[ -f ../app.py ]] && cd ..`——bash and-or 左結合＝`([[ -f app.py ]] || [[ -f ../app.py ]]) && cd ..`：在**包根**（app.py 存在，`||` 左側短路為真）`cd ..` **仍執行**，切到包外層後 `:58` 找不到 app.py 即 die。`build_installer.sh:26-27` 把 `install_server.sh` 複製到包根——**用安裝包部署 Linux 時按其自述用法執行必失敗**。macOS install.command（:7 無此邏輯）與 git clone＋scripts/ 路徑（`../app.py` 分支正確回包根）不受影響。
+- **證據**：scripts/install_server.sh:12,58；scripts/build_installer.sh:26-27（`cp scripts/install_server.sh "$STAGE/"` 至包根）；shell 邏輯隔離重現（mktemp 目錄＋app.py fixture）：包根執行後 cwd 變上層（exit 0、無訊息），scripts/ 子目錄執行正確回包根，無 app.py 目錄正確 die。
+- **受影響模組**：install-deploy。
+- **影響程度**：高——安裝包 Linux 交付路徑完全不可用（安裝無法完成＝P0）；但僅限該路徑，主程式 runtime 不受影響。
+- **最小改善**：`:12` 改為明確雙分支（如 `if [[ ! -f app.py && -f ../app.py ]]; then cd ..; fi`）或以 `[[ -f ../app.py && ! -f app.py ]] && cd ..`；重打包後在解包根目錄實測安裝。
+- **驗收**：以 build_installer.sh 產物解包，於包根 `bash install_server.sh --port <測試埠>` 走完前置檢查（隔離 REACH_DATA_DIR 環境）。
+- **阻擋**：**阻擋 G3**（未來 Release 前必補）；因屬「安裝無法完成」，依規格 §十二列 P0。
+
 ## P1（必要依賴缺失 / 契約風險）
 
 ### G-01 安裝包白名單漏目錄，安裝後 runtime 必壞
@@ -16,8 +27,8 @@
 - **阻擋**：阻擋 G3（未來 Release 前必補）；本輪僅列管。
 
 ### G-02 requirements.txt 缺 pytest
-- **描述**：tests/ 全依賴 pytest 但未宣告——新機/CI 裝完 requirements 跑測試必失敗。
-- **證據**：requirements.txt（23 行無 pytest）；tests/ 全目錄 import pytest。
+- **描述**：測試電池以 pytest 為執行器（審查證據慣例 `pytest tests/ -q`，docs/audit/skl04e_test_evidence_r3.md 等；部分測試依賴 pytest 機制如 unraisable 偵測註記），但 requirements 未宣告——新機/CI 裝完 requirements 跑測試必失敗。多數測試檔本身為 unittest.TestCase 風格（unittest 可跑），pytest 執行器與 pytest-aware 檔案仍是測試契約的一部分。
+- **證據**：requirements.txt（23 行無 pytest）；tests/test_authz_matrix.py:786、tests/test_pub01_public_browse.py:101、tests/test_skl04e_r7_closure.py:74（pytest 行為相依）；docs/audit/ 電池證據皆以 pytest 記錄。
 - **受影響模組**：install-deploy、db-migration（測試 gate）、全模組回歸。
 - **影響程度**：中——只影響開發/CI 機，不影響 runtime；但違反「必要依賴缺失」P1 定義。
 - **最小改善**：requirements.txt 增 `pytest>=8`（或建 requirements-dev.txt）。
@@ -42,14 +53,15 @@
 - **驗收**：多用戶模式 stdio 直連拒啟；代理路徑 e2e 通過；reach_mcp.py 移除後 AST 守門測試更新。
 - **阻擋**：否（有守衛＋測試；屬排定退役項）。
 
-### G-05 director 側媒體防護無 symlink containment
+### G-05 director 側媒體防護無 symlink containment【隔離重現已證實】
 - **描述**：projects 側 _media_file_ok 有 regex＋resolve＋relative_to 包含檢查；director 側 media_director_file 僅擋 `"/"` 與 `".."`——兩標準。
 - **證據**：app.py:2385-2399（projects）vs app.py:4579-4592（director）。
+- **隔離重現（2026-12-06，REACH_DATA_DIR 暫存）**：於 director 媒體根植入 symlink 指向另一專案檔案 → director 側防護邏輯放行且實際讀得內容（`{"secret": "cross-project"}`）；同場景 projects 側 `_media_file_ok` 正確拒絕。可達性前置：需本機可寫 `data/media/director/` 者植入 symlink——director 媒體正常寫入端（_publish_media/_content_address 內容定址＋safe_extract 拒 ZIP symlink entry，tests/test_m1_package.py:133 有測試）不會產生 symlink，故攻擊面為「本機檔案系統寫入權」而非遠端匯入。
 - **受影響模組**：ai-director、project-isolation。
-- **影響程度**：中低——需本機可寫 data/ 或控制 director 媒體路徑的攻擊面；單機場景風險低，多用戶主機上屬防護不一致。
+- **影響程度**：中——多用戶主機上防護不一致（單機風險低）；非遠端可觸發。
 - **最小改善**：director 側重用同一 containment 檢查（抽共用 helper，不重寫邏輯）。
 - **驗收**：新增 symlink escape 測試（對照 projects 側 F07）在 director 側同樣拒絕。
-- **阻擋**：否（G2 前建議補）。
+- **阻擋**：否（G2 前建議補；因重現證實，W-04 提升優先序）。
 
 ## P2（非核心改善）
 
@@ -78,8 +90,8 @@
 - **阻擋**：否。
 
 ### G-09 磁碟無 retention/GC
-- **描述**：data/media/（實測 496MB）僅專案 hard delete 清理；jobs/*.json 只增不減；AssetVersion 無上限。
-- **證據**：app.py:992-1014；store.py:618；版本清單內嵌 plan。
+- **描述**：data/media/（實測 496MB）僅專案 hard delete 清理（app.py:992-1014 專案刪除時連帶刪 job 檔與 media 目錄——唯一刪除路徑）；jobs/*.json 除專案刪除外無任何刪除端（store.py 無 unlink/os.remove；app.py 無 delete_job）；AssetVersion 無上限。
+- **證據**：app.py:992-1014（hard delete 是唯一 GC）；store.py（list_jobs :617 僅列檔；全檔無 job unlink）；grep unlink/os.remove 於 store.py 零命中。
 - **受影響模組**：asset-mgmt、job-mgmt。
 - **最小改善**：孤兒媒體掃描腳本（唯讀報告先行）＋jobs 封存策略；M6 預算/追溯一併設計。
 - **驗收**：掃描腳本能列出無引用媒體；清理動作需人工確認。
@@ -154,7 +166,9 @@
 
 | 級別 | 數量 | 阻擋 Gate 與否 |
 | --- | --- | --- |
-| P0 | 0 | — |
-| P1 | 5（G-01~05） | G-01/G-03 阻擋未來 G3；G-02 建議補；G-04/G-05 列管有守衛 |
+| P0 | 1（G-18，僅安裝包 Linux 路徑） | 阻擋 G3（該路徑修復前不得 Release） |
+| P1 | 5（G-01~05） | G-01/G-03 阻擋未來 G3；G-02 建議補；G-04/G-05 列管有守衛（G-05 已隔離重現證實，W-04 升為優先） |
 | P2 | 7（G-06~12） | 不阻擋，G3 前需清 G-10/G-11/G-12 |
 | P3 | 5（G-13~17） | 列管 |
+
+> 註：G-18 為 Codex 獨立審查（2026-12-06，r1）新增；P0 定義「安裝無法完成」限縮於該交付路徑，不影響既有運行系統。

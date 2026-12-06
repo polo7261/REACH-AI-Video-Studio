@@ -51,7 +51,7 @@
 ## 3. 模組間資料流（單向為主）
 
 - **Workbench→Canvas**：`_wb_canvas_nodes`（app.py:3803）→ canvas PUT → adopt（app.py:2708），冪等 by `_ingested`＋content_hash。
-- **Canvas→Job→Asset**：video 節點→job（app.py:2510）→`_job_finish_download`→shot.video→AssetVersion（`_shot_version` app.py:2343）→adopt/bind 還原（F12）。
+- **Canvas→Job→Asset**：video 節點→job（app.py:2510，**僅雲端**；:2617 拒 local-wan/ltx）→`_canvas_job_finish`（app.py:2662-2694）寫回節點 output→adopt 時建 AssetVersion。專案工作室 shots video（app.py:1660）另有地端 worker（_local_wan_worker :1598）→`_job_finish_download`→shot.video→`_shot_version`（app.py:2343）→adopt/bind 還原（F12）。
 - **Director（V3）**：隔離於 `data/director/`，不寫 Canvas；→Canvas 直連為 M5 DESIGN_ONLY（CanvasBinding 全域 grep 零程式碼命中；`affected_canvas_nodes` 恆空陣列 reach_mcp/tools.py:293）。
 - **外部 Agent**：一律 CLI/MCP→services；AST 守門禁止 reach_mcp import store/providers（tests/test_mcp_tools.py:33-56）。
 

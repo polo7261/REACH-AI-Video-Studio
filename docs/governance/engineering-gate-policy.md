@@ -44,6 +44,7 @@
 ## 2. 阻擋規則（依規格 §十二）
 
 - 只有影響當前交付契約的 P0/P1 缺陷才能阻擋對應 Gate（P2/P3 列管，見 [architecture-gap-register.md](architecture-gap-register.md) 彙總表）。
+- **G3 必要驗收項與分級的關係**：G3 表格中的 Health Check（G-10）、Backup/Restore（G-11）、Rollback 是**G3 的必要驗收項**——意即「G3 要過，這些項目必須存在」；它們的**實作工單**（W-03/W-02）因此屬 Release 前必清，但不因此改變其 P2 分級（分級衡量的是對**當前運行系統**的風險，G-10~G-12 不影響現行運行）。對照：G-01/G-03/G-18 的 P0/P1 分級同樣對應「未來 G3」——兩者的差別僅在登記時的級別來源（契約失效 vs 驗收項缺口），**放行判定一致：全部阻擋 G3**。
 - Harness Audit（ECC）可作基準參考，不作 Merge Gate。
 - Trail 索引漂移不作 Gate：索引設計上「查詢前自動刷新」，`graft/` 目錄變更併入一般 commit 即可（Phase A 結論 R2）。
 - Trail/Graft 不得成為產品 Runtime Dependency（所有者裁決）——產品碼不得 import 或呼叫 trail/graft。

@@ -2,7 +2,7 @@
 
 > 依據：任務規格 §八安裝架構唯讀檢查清單（逐項對照）＋盤點報告 agent 5（install-deploy）。
 > **總判定向未實際 Clean Install 前：任何項目不得宣告安裝驗證 PASS**（規格 §八硬性要求）。
-> 判定詞：**READY**（靜態證據支持，待實機）／**GAP**（有明確缺陷，見 Gap 編號）／**UNVERIFIED**（無證據）／**N/A**。
+> 判定詞：**READY**（靜態證據支持，待實機）／**GAP**（有明確缺陷，見 Gap 編號）／**UNVERIFIED**（無證據）／**N/A**（不適用）；「READY-with-conditions」＝靜態 READY 但需先清列明的 Gap。未實機執行一律視同 NOT_RUN，不得列 PASS。
 
 ## 1. 檢查對象清單（規格 §八第一段）
 
@@ -39,12 +39,12 @@
 | --- | --- | --- | --- |
 | 1 | 絕對路徑硬編碼 | 主程式無 /Users/sky；tests 與 tools 有（可用 env 覆寫）；README/INSTALL 範例用 ~ | reach_mcp.py:7-8、tools/skl04_test_env.sh:483 |
 | 2 | 本機專屬設定 | Provider 192.168.0.x 預設＋DGX 文件自承必覆寫 | config.py:95-142、07-dgx-deploy.md:18-19 |
-| 3 | 遺漏依賴 | pytest 缺；installer 白名單缺口 | G-01、G-02 |
+| 3 | 遺漏依賴 | pytest 缺；installer 白名單缺口；install_server.sh 包根執行缺陷 | G-01、G-02、G-18 |
 | 4 | Python / Node 版本 | 三方矛盾（G-03）；Node 僅 Playwright e2e（devDependencies，無 test script） | INSTALL.md:13 vs install.command:10 |
 | 5 | DB 初始化順序 | 安裝→手動 migrate→啟動；忘跑→IAM 壞（文件已警告）；啟動無自檢（G-12） | INSTALL.md:95-104 |
 | 6 | Port 衝突 | 35350 主服務（app/serve_asgi/healthcheck/chain_run 四處引用）；35331/35332/35333 GPU；**35351 全 repo 無使用**（.env.example 若有提及屬殘留）；獨立於 REACH-AI-Image:35320 | app.py:3,4654、scripts/reach_healthcheck.sh:12 |
 | 7 | 資料目錄權限 | 僅 .env chmod 600；data/ 跟隨 process umask；store 鎖檔 0o600（store.py:112）一般 JSON 無特殊處理 | install.command:59、install_server.sh:85 |
-| 8 | FFmpeg / GPU / CUDA | ffmpeg 系統依賴（app.py:2107-2109 回 "brew install ffmpeg"；_ffbin Homebrew fallback :2058-2065）；Linux 無對應安裝指引段；GPU/CUDA 未驗證 | GAP（Linux ffmpeg 提示） |
+| 8 | FFmpeg / GPU / CUDA | ffmpeg 系統依賴——macOS `brew install ffmpeg`（INSTALL.md:20）、Linux `sudo apt install ... ffmpeg`（INSTALL.md:35）皆有指引；app.py:2107-2109 回提示、_ffbin Homebrew fallback :2058-2065；GPU/CUDA 未驗證 | UNVERIFIED（GPU 部分；ffmpeg 指引已備） |
 | 9 | ComfyUI/Provider 不可用處理 | ComfyError 拋出、無重試、job 落 error 原樣；queue/併發無上限（G-08） | comfyui.py、G-08 |
 | 10 | API Key 注入及安全儲存 | .env（600）＋set_provider_config 寫回 .env（config.py:472-509）＋API 遮蔽（public_config:516-546）＋CLI redact（client.py:63,76-77） | READY |
 | 11 | 重複安裝 Idempotency | install.command/install_server.sh 冪等（保留 .env、壞 venv 重建、pip 重跑安全）——**應用層安裝冪等靜態判定 READY，未實機** | install.command:41-63 |
@@ -55,7 +55,7 @@
 | 情境 | 路徑 | 判定 |
 | --- | --- | --- |
 | 全新安裝（macOS） | install.command→start.command（+手動 migrate） | 靜態 READY；**未實機，不記 PASS** |
-| 全新安裝（Linux） | install_server.sh→systemd（+DB 佈建無文件、+手動 migrate） | GAP ×2 |
+| 全新安裝（Linux） | install_server.sh→systemd（+DB 佈建無文件、+手動 migrate） | GAP ×2＋**G-18（包根執行必中止，P0）**——安裝包路徑 BROKEN；git clone＋scripts/ 路徑不受 G-18 影響 |
 | 升級 | pip install -r requirements.txt＋python -m reach_video.iam migrate（INSTALL.md:74-113） | 靜態 READY；未演練 |
 | 重啟 | 孤兒 job 回收（app.py:1570,4663）＋recover_stale_turns（:4666） | 機制在；未實機驗證 |
 | 回滾 | **無**：migration 無 down、無版本化 release、無回滾文件 | GAP（G3 必查項） |
@@ -63,5 +63,5 @@
 ## 5. 總判定
 
 - **本機（macOS）開發/單機路徑**：靜態證據支持可安裝（腳本冪等、.env 保護、recover 掛鉤齊）——**READY-with-conditions**（G-02/G-03/G-12 補齊後）。
-- **Linux Server 交付路徑**：GAP——G-01（若走安裝包）、DB 佈建文件、G-03、G-10/G-11/rollback 補齊前，**不得進入 G3**。
+- **Linux Server 交付路徑**：GAP——G-01（若走安裝包）、G-18（安裝包包根執行必中止，P0）、DB 佈建文件、G-03、G-10/G-11/rollback 補齊前，**不得進入 G3**。git clone＋`bash scripts/install_server.sh` 路徑不受 G-18 影響，但仍有 G-03 與 DB 佈建缺口。
 - **下一步（需所有者批准後執行）**：乾淨機/容器實際 Clean Install 演練一次，證據（指令＋輸出）歸檔 docs/audit/，屆時本表 UNVERIFIED/靜態 READY 項才可翻 PASS。
