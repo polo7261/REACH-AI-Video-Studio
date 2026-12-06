@@ -74,7 +74,7 @@
 - **r1 處理**：採納——改為「逐模組段落敘述（非嚴格 15 欄表格）」，缺失欄位以「無獨立檔」「N/A」明示。
 - **r2 處理**：維持 r1 修正。
 - **r3 處理**：Codex r2 指正 §1 標題仍稱「15 欄位資訊」、README 第 2 列同——**未清償，r3 全檔統計後修正**：實際資訊類別為 **13 類**（責任/Entry/Service/API/依賴/資料/設定/啟停/Provider/資源/測試/安裝/Failure；僅 ai-director 段 13 類齊備，其餘為子集）——§1 標題與格式註改為「全檔資訊類別共 13 類」並說明各模組為子集、缺失以「無獨立檔」「N/A」或留空（＝未評估）明示；README 第 2 列同步。非只改數字——欄位結構說明一併修正。
-- **r4 處理**：Codex r3 複審確認「15 欄」宣稱已不再出現，但矩陣仍有額外標籤（Auth chain、Auth、Config、選用流程、Provider 清單、缺口）——r4 於 matrix 新增 **§0 標籤對照**：程式化普查 17 模組段落行首標籤，額外標籤共 **9 種**（Codex 指出 6 種＋普查追加 Service/API、證據/現行、責任（設計意圖）、無碼無測試），逐項記載出現位置、歸屬（別名／子欄位／併寫／狀態補充說明）與判定理由；**均不構成第 14 類**（判準與「如實調整」條款寫入 §0 檔頭），13 類計數維持不變；DEFERRED/DESIGN_ONLY/PARTIAL 等狀態詞原樣保留；未捏造能力；README 第 2 列同步指向 §0。
+- **r4 處理**：Codex r3 複審確認「15 欄」宣稱已不再出現，但矩陣仍有額外標籤（Auth chain、Auth、Config、選用流程、Provider 清單、缺口）——r4 於 matrix 新增 **§0 標籤對照**：程式化普查 17 模組段落行首標籤，額外標籤共 **10 映射列、11 個標籤**（r5 更正：原記「9 種」誤計；計數單位見 matrix §0；Codex 指出 6 種＋普查追加 Service/API、證據/現行、責任（設計意圖）、無碼無測試），逐項記載出現位置、歸屬（別名／子欄位／併寫／狀態補充說明）與判定理由；**均不構成第 14 類**（判準與「如實調整」條款寫入 §0 檔頭），13 類計數維持不變；DEFERRED/DESIGN_ONLY/PARTIAL 等狀態詞原樣保留；未捏造能力；README 第 2 列同步指向 §0。
 - **修正後位置**：module-capability-matrix.md 檔頭格式註＋§1 標題；README.md 第 2 列。
 - **是否採納**：採納。
 - **Remaining Risk**：無。
@@ -186,9 +186,9 @@
 | # | r4 審查項 | r4 處理 | 位置 |
 | --- | --- | --- | --- |
 | 1 | F-01／R2-M1 殘留（matrix:57 §17 標題、plan:109 執行原則 4 仍寫「安裝包 Linux 路徑」） | 兩處改「安裝包路徑（macOS／Linux）」；全掃追加修正 readiness §1 Installer 列（Linux systemd/launchd→systemd/launchd 服務化，自述支援 macOS／Linux）與 W-01 標題（Linux 安裝三缺口→安裝三缺口）；真正 Linux-only 語境（systemd、Linux Server 判定、apt 指引）全數保留；G-18 維持 P0/NOT_FIXED；**未動 install_server.sh** | module-capability-matrix.md §17 標題；prioritized-improvement-plan.md 執行原則 4＋W-01 標題；installation-readiness-matrix.md §1 |
-| 2 | F-07 殘留（矩陣額外標籤：Auth chain、Auth、Config、選用流程、Provider 清單、缺口） | matrix 新增 §0 標籤對照：程式化普查後額外標籤共 9 種（追加 Service/API、證據/現行、責任（設計意圖）、無碼無測試），逐項記載歸屬（別名／子欄位／併寫／狀態補充說明）；判準＝不構成第 14 類、若實際構成獨立類別須如實調整（本輪判定均不構成，13 類維持）；狀態詞保留；未捏造能力；README 第 2 列同步 | module-capability-matrix.md 檔頭格式註＋§0＋§1 標題；README.md 第 2 列 |
+| 2 | F-07 殘留（矩陣額外標籤：Auth chain、Auth、Config、選用流程、Provider 清單、缺口） | matrix 新增 §0 標籤對照：程式化普查後額外標籤共 10 映射列／11 個標籤（r5 更正：原記「9 種」誤計；追加 Service/API、證據/現行、責任（設計意圖）、無碼無測試），逐項記載歸屬（別名／子欄位／併寫／狀態補充說明）；判準＝不構成第 14 類、若實際構成獨立類別須如實調整（本輪判定均不構成，13 類維持）；狀態詞保留；未捏造能力；README 第 2 列同步 | module-capability-matrix.md 檔頭格式註＋§0＋§1 標題；README.md 第 2 列 |
 | 3 | F-02／R2-M3——**Reviewer 判定差異**：candidate `a7d9890` 複審判 PASS；最新 Codex r3 審查判仍有歧義（IF-5 流程③合寫 Canvas Adopt＋Workbench Image、「生成完成本身不建 AssetVersion」過廣描述） | 依社長裁示採較嚴格判定：IF-5/IF-6 四流程加【A】–【E】情境標籤；「不呼叫 `_shot_version`」收窄至經原始碼確認的路徑（def :2343、呼叫點全檔僅 :2771/:3632）；補 Workbench image 寫回細節（:3635-3641）；四條流程本體、file:line 證據、資料流未變；兩份複審證據均保留 | integration-flow-matrix.md IF-5/IF-6；codex-review-resolution-matrix.md F-02、R2-M3 條目 |
 | 4 | G3_NOT_RUN、W03_DEPENDENCY（r3 已 PASS） | 本輪未動 engineering-gate-policy.md 與 W-03 本體；記錄於本節即明確 | （無檔案變更） |
-| 5 | Merge Safety（main 有未追蹤治理文件） | **既有阻擋不變**：main `4d003af` 工作樹存有未追蹤 `docs/governance/` 與 `.ctxk/`，merge 時將與本分支衝突——屬合併時的手動解決事項，本輪不處理、不動 main worktree | （main 側現況，非本分支變更） |
+| 5 | Merge Safety（main 有未追蹤治理文件） | **已解決（r5）**：Candidate Tree 不含 `.ctxk/`，無路徑衝突；9 份未追蹤治理文件（docs/governance/，含 README）已於 main `a87431a` 以 Candidate（`4a8a872`）版本併入，合併前的未追蹤版本未備份，以 Candidate 為準 | module-capability-matrix.md 與其餘 8 份治理文件已入 main（`git diff --name-status a87431a^1 a87431a`＝9 個 A） |
 
 > **聲明（r4）**：本輪全部變更為治理文件修正（F-02 僅為描述收窄，四條流程本體與 Runtime 程式碼未變），**Runtime 缺陷（G-18 install_server.sh 包根執行缺陷等）仍 NOT_FIXED**——不得依本表記錄宣稱任何 Runtime 修復。MERGE_GATE 維持 BLOCKED，等待下一輪獨立複審。
