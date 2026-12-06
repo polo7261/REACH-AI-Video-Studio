@@ -46,12 +46,14 @@
 | 14 | job-mgmt | PARTIAL | providers (video), threading, data/jobs/ |
 | 15 | prod-bridge | IMPLEMENTED（僅匯入） | services/package+schema+idempotency, director, store |
 | 16 | nle-bridge | DESIGN_ONLY | （設計上位於 Canonical Timeline 下游，兩者皆未實作） |
-| 17 | install-deploy | IMPLEMENTED（腳本式） | requirements.txt, .env, PostgreSQL, ffmpeg, systemd/launchd |
+| 17 | install-deploy | PARTIAL | requirements.txt, .env, PostgreSQL, ffmpeg, systemd/launchd |
+
+> 註（r2）：install-deploy 狀態依路徑分列——macOS install.command 與 git clone＋scripts/ 路徑 IMPLEMENTED（腳本冪等、systemd/launchd 模板在）；**安裝包 Linux 路徑 BROKEN**（G-18 包根執行必中止，P0，見 W-00）。與 [module-capability-matrix.md](module-capability-matrix.md) §17 一致。
 
 ## 3. 模組間資料流（單向為主）
 
 - **Workbench→Canvas**：`_wb_canvas_nodes`（app.py:3803）→ canvas PUT → adopt（app.py:2708），冪等 by `_ingested`＋content_hash。
-- **Canvas→Job→Asset**：video 節點→job（app.py:2510，**僅雲端**；:2617 拒 local-wan/ltx）→`_canvas_job_finish`（app.py:2662-2694）寫回節點 output→adopt 時建 AssetVersion。專案工作室 shots video（app.py:1660）另有地端 worker（_local_wan_worker :1598）→`_job_finish_download`→shot.video→`_shot_version`（app.py:2343）→adopt/bind 還原（F12）。
+- **Canvas→Job→Asset**：video 節點→job（app.py:2510；**拒 local-wan/ltx** :2617-2618，**ComfyUI 與雲端允許**）→完成回寫分流（_job_finish_download :1847 僅命中真 shot 才寫 shot.video；Canvas job shot_id=node ID → `_canvas_job_finish`（app.py:2662-2694）寫回節點 output→adopt 時建 AssetVersion）。專案工作室 shots video（app.py:1660）：雲端走同一輪詢路由；local-wan/ltx 走地端 worker（_local_wan_worker :1601，自行寫 job＋shot.video :1640-1646）→`_shot_version`（app.py:2343）→adopt/bind 還原（F12）。
 - **Director（V3）**：隔離於 `data/director/`，不寫 Canvas；→Canvas 直連為 M5 DESIGN_ONLY（CanvasBinding 全域 grep 零程式碼命中；`affected_canvas_nodes` 恆空陣列 reach_mcp/tools.py:293）。
 - **外部 Agent**：一律 CLI/MCP→services；AST 守門禁止 reach_mcp import store/providers（tests/test_mcp_tools.py:33-56）。
 

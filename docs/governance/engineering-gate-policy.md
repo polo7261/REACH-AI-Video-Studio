@@ -28,14 +28,14 @@
 ### G3 — Installation / Release Gate（正式 Release）
 | # | 檢查 | 現況（2026-12-06） |
 | --- | --- | --- |
-| 1 | Clean Install | 未執行過——不得宣告 PASS（規格 §八） |
-| 2 | Upgrade from previous version | 路徑存在（INSTALL.md:74-113），未演練 |
-| 3 | Service Startup | 腳本/服務化存在；未在乾淨機驗證 |
+| 1 | Clean Install | **NOT_RUN**——未執行過，不得宣告 PASS（規格 §八） |
+| 2 | Upgrade from previous version | 路徑存在（INSTALL.md:74-113）；**NOT_RUN**（未演練） |
+| 3 | Service Startup | 腳本/服務化存在；未在乾淨機驗證（NOT_RUN） |
 | 4 | Health Check | 缺 /api/health（G-10）；現行代理檢查可用 |
 | 5 | Functional Smoke Test | 未定義 smoke 清單——G3 前需定 |
-| 6 | Restart Persistence | 孤兒回收機制在；未實機驗證 |
-| 7 | Backup / Restore | 缺（G-11） |
-| 8 | Rollback | 缺文件與流程 |
+| 6 | Restart Persistence | 孤兒回收機制在；未實機驗證（NOT_RUN） |
+| 7 | Backup / Restore | 缺（G-11）；**NOT_RUN** |
+| 8 | Rollback | 缺文件與流程（改善計畫 W-03：無 Git 安裝包回退設計＋隔離環境實測）；**NOT_RUN** |
 | 9 | Dependency Integrity | G-01/G-02/G-03 補齊後才能過 |
 | 10 | Release Artifact Integrity | build_installer.sh 白名單修正後重驗 |
 

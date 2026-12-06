@@ -9,7 +9,7 @@
 | 對象 | 現況 | 判定 |
 | --- | --- | --- |
 | deploy/ | deploy/server_wan.py(:35331)/server_ltx.py(:35332)/chain_run.py/reach_gpu.py（跨程序 flock GPU 鎖，card timeout 3600）——GPU server 腳本，非主服務部署 | READY（腳本在） |
-| Installer | install.command(73 行,macOS)、scripts/install_server.sh(160 行,Linux systemd/launchd)；**無 Dockerfile/compose** | GAP（見 §3-7） |
+| Installer | install.command(73 行,macOS)、scripts/install_server.sh(160 行,Linux systemd/launchd)；**無 Dockerfile/compose** | GAP（G-01/G-18，見 §2、§3-3） |
 | Dependency Manifest | requirements.txt 23 行；混合釘版（flask/waitress/requests/psycopg/argon2-cffi 用 `>=`；mcp==2.3.0/a2wsgi/anyio/httpx2/uvicorn/starlette/PyJWT/PyYAML/opencc/cryptography 用 `==`） | GAP（G-02 缺 pytest） |
 | Lockfile | **無** pip lock/requirements 雜湊鎖定——`>=` 項目（flask/waitress/requests/psycopg/argon2-cffi）升級漂移風險 | GAP |
 | .env.example | 69 行；程式有讀未列 18 項（DIRECTOR_V3/MCP_REMOTE/PAT_ENABLED/OAUTH_ENABLED/REACH_HOST/REACH_TOKEN 等）；SECRET_KEY 死變數；GOOGLE_CLIENT_ID/SECRET 僅註解但 oauth_http.py 直讀 | GAP（P3 收斂） |
@@ -52,13 +52,16 @@
 
 ## 4. 升級／重啟／回滾路徑
 
+> **執行狀態聲明（r2）**：以下四類演練——Clean Install／Upgrade／Backup-Restore／Rollback——**全部 NOT_RUN**（本輪唯讀盤點，未執行任何安裝/升級/備份/回滾實機操作）；表中判定僅為靜態證據評估，不得視為 PASS。
+
 | 情境 | 路徑 | 判定 |
 | --- | --- | --- |
-| 全新安裝（macOS） | install.command→start.command（+手動 migrate） | 靜態 READY；**未實機，不記 PASS** |
-| 全新安裝（Linux） | install_server.sh→systemd（+DB 佈建無文件、+手動 migrate） | GAP ×2＋**G-18（包根執行必中止，P0）**——安裝包路徑 BROKEN；git clone＋scripts/ 路徑不受 G-18 影響 |
-| 升級 | pip install -r requirements.txt＋python -m reach_video.iam migrate（INSTALL.md:74-113） | 靜態 READY；未演練 |
-| 重啟 | 孤兒 job 回收（app.py:1570,4663）＋recover_stale_turns（:4666） | 機制在；未實機驗證 |
-| 回滾 | **無**：migration 無 down、無版本化 release、無回滾文件 | GAP（G3 必查項） |
+| 全新安裝（macOS） | install.command→start.command（+手動 migrate） | 靜態 READY；**NOT_RUN（未實機，不記 PASS）** |
+| 全新安裝（Linux） | install_server.sh→systemd（+DB 佈建無文件、+手動 migrate） | GAP ×2＋**G-18（包根執行必中止，P0）**——安裝包路徑 BROKEN；git clone＋scripts/ 路徑不受 G-18 影響；**NOT_RUN** |
+| 升級 | pip install -r requirements.txt＋python -m reach_video.iam migrate（INSTALL.md:74-113） | 靜態 READY；**NOT_RUN（未演練）** |
+| 重啟 | 孤兒 job 回收（app.py:1570,4663）＋recover_stale_turns（:4666） | 機制在；**NOT_RUN（未實機驗證）** |
+| Backup / Restore | **無腳本無文件（G-11）** | GAP（G-11）；**NOT_RUN（未演練）** |
+| 回滾 | **無**：migration 無 down、無版本化 release、無回滾文件（改善計畫見 W-03：無 Git 安裝包回退設計） | GAP（G3 必查項）；**NOT_RUN** |
 
 ## 5. 總判定
 
