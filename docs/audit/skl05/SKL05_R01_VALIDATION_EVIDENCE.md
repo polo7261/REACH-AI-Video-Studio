@@ -1,5 +1,10 @@
 # SKL-05-R01 驗證證據
 
+> **適用版本註記（SKL-05-R03）**：本文件記錄 **R01（c493489）** 的狀態，其中的
+> 「29 項檢查／20 個負向測試」屬該版本事實。**現行版本已為 R02**（42 項檢查、
+> 24 個負向測試、24/24 PASS）。本文件保留供追溯，不得作為現行驗收依據；
+> 現行索引見 `README.md`，現行數據見 `generated/registry_stats.json`。
+
 > 全部指令在本工作樹（`~/REACH-AI-Video-Studio-SKL05R01`，分支 `fix/skl05-r01-root-cause`）
 > 以 `.venv/bin/python` 執行；未觸碰正式 `data/`、DB、服務、Provider。
 > 本檔的每個 exit code 與輸出皆為實際執行結果。

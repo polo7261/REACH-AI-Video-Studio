@@ -17,7 +17,7 @@
 | F1-A | 3 條舊關係（#3/#5/#40）無有效處置 | 建立 `source/relation_dispositions.json`，63 條逐條唯一處置＋理由 | `relations.disposition_coverage` |
 | F1-B | 同方向 4 組 pair 同時列兩種型別 | 逐一改為單一型別（`develop→write`、`produce→edit`、`video-prompts→produce` 僅 `sequential`；`novel-analyze→develop` 為 `prerequisite` + `sequential` 但方向不同） | `relations.dispositions` |
 | F1-C | 規則書與正式資料矛盾 | 改寫 §3/§3-1/§4-1/§4-2，與正式資料一致 | 文件 |
-| F2 | 生成報告敘述與資料不符（media unknown 的 side_effects 斷言） | builder 以交叉計數生成：48 筆 media unknown 中 8 筆 side unknown present、40 筆沒有 | `generated/SKL05_PRECONDITION_12_REPORT.md:44` |
+| F2 | 生成報告敘述與資料不符（media unknown 的 side_effects 斷言） | builder 以交叉計數生成：**97 筆 media unknown 中 16 筆 side unknown present、81 筆沒有**（R02 現值；R01 時期為 48／8／40） | `generated/SKL05_PRECONDITION_12_REPORT.md:44` |
 | F3 | `canghe-seedance-video` media 誤判 | 新增「腳本呼叫」「內建 `$imagegen`」「明確 REACH Image/Seedream/Seedance 生成」三類；同規則清查 7 筆 | `media_capability` |
 | F4 | trigger 誤收範例/局部限制；router 理由一律「只交付提示詞」 | trigger 切分四語意（啟用／不適用／局部限制）；`execution_type_reason` 按實際職責 | `scope_limits` 83 筆 |
 | F5 | 6 條 prerequisite 缺條件作用域 | 全部加 `condition`；schema 對 `prerequisite` 強制要求 | `relations.prerequisite_scope` |
@@ -28,7 +28,7 @@
 |---|---|---|
 | media_capability | no 220／partial 27／yes 2／unknown 48 | **no 139／partial 49／yes 12／unknown 97** |
 | execution_type | atomic 65／workflow 174／router 3／unknown 55 | 同（router 3 不變） |
-| verification_status | needs_review 296／unknown 1／verified 0 | 同（未有人工簽核） |
+| verification_status | needs_review 296／unknown 1／verified 0 | **needs_review 284／unknown 13／verified 0**（未有人工簽核） |
 | 關係邊 | 32 unique | 32 unique（sequential 14／prerequisite 6／delegates_to 10／alternative 2） |
 | prerequisite 條件 | 無 | **6/6 都有 `condition`** |
 | 63 條處置 | 3 缺、2 理由不對題 | **63/63 唯一處置＋理由** |

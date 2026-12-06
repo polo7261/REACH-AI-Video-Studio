@@ -269,7 +269,7 @@
         "schema.decisions=E_SCHEMA_REQUIRED"
       ],
       "injected": {
-        "builder_error": "builder 失敗：, in build\n    stats = build_stats(src, dec, refs)\n  File \"/private/var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl05-r02-neg-es8uhoie/12_missing_required_field/tools/skl05_build_registry.py\", line 192, in build_stats\n    [f\"media.{m}\" for s in skills for _, m in [(0, s[\"media_capability\"])]]\n                                                   ~^^^^^^^^^^^^^^^^^^^^\nKeyError: 'media_capability'\n",
+        "builder_error": "builder 失敗：, in build\n    stats = build_stats(src, dec, refs)\n  File \"/private/var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl05-r02-neg-6wxzukfk/12_missing_required_field/tools/skl05_build_registry.py\", line 192, in build_stats\n    [f\"media.{m}\" for s in skills for _, m in [(0, s[\"media_capability\"])]]\n                                                   ~^^^^^^^^^^^^^^^^^^^^\nKeyError: 'media_capability'\n",
         "exit": 1,
         "failed_checks": [
           "schema.decisions=E_SCHEMA_REQUIRED",
@@ -292,7 +292,7 @@
         "schema.decisions=E_SCHEMA_TYPE"
       ],
       "injected": {
-        "builder_error": "builder 失敗：ity\"] for s in skills]),\n                        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl05-r02-neg-es8uhoie/13_wrong_field_type/tools/skl05_build_registry.py\", line 154, in count_dict\n    return dict(sorted(c.items()))\n                ~~~~~~^^^^^^^^^^^\nTypeError: '<' not supported between instances of 'int' and 'str'\n",
+        "builder_error": "builder 失敗：ity\"] for s in skills]),\n                        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/var/folders/wm/4nxkfmc16k7dvggn1dhg4bsc0000gn/T/skl05-r02-neg-6wxzukfk/13_wrong_field_type/tools/skl05_build_registry.py\", line 154, in count_dict\n    return dict(sorted(c.items()))\n                ~~~~~~^^^^^^^^^^^\nTypeError: '<' not supported between instances of 'int' and 'str'\n",
         "exit": 1,
         "failed_checks": [
           "schema.decisions=E_SCHEMA_TYPE",

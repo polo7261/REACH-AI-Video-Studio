@@ -1,67 +1,89 @@
-# SKL-05 前置 1／2 產出物索引（R01 修復後）
+# SKL-05 前置 1／2 產出物索引（R02 為現行版本）
 
-> **SKL-05-R01 狀態**：前置 1／2 已依 Codex 獨立稽核退修重做。
-> 舊版的 14/14 PASS 與舊報告（`SKL05_PRECONDITION_12_REPORT.md`、`SKL05_VALIDATION_EVIDENCE.md`）
-> **不再作為驗收依據**，保留供追溯。新驗收以本表與 R01 三份文件為準。
+> **現行版本：SKL-05-R02**（Candidate `cd12afb`，Codex 第三輪複審 42/42、24/24 通過）。
+> R01 及更早的文件已標示 SUPERSEDED，保留供追溯，**不得作為驗收依據**。
+> 統計唯一來源：`generated/registry_stats.json`（由 `tools/skl05_build_registry.py` 生成）。
 
-## R01 權威文件
+## 事實來源（Data of record）
+
+| 檔案 | 角色 |
+|---|---|
+| `source/extract.json` | 297 個 Skill 的原文抽取與逐行證據（由 `tools/skl05_extract_sources.py` 產生） |
+| `source/review_decisions.json` | 人工覆核裁定（唯一可編輯來源） |
+| `source/relation_dispositions.json` | **現行** 63 條關係處置（canonical，唯一有效版本） |
+| `generated/registry_stats.json` | 唯一統計來源 |
+| `generated/SKL05_PRECONDITION_12_REPORT.md` | 由 builder 自動生成的正式報告 |
+| `generated/SKL05_RELATION_MATRIX.md` | 由 builder 自動生成的關係矩陣 |
+| `generated/negative_test_results.json` | 24 個隔離負向測試的結構化結果 |
+| `skill_relationships.json`、`skill_capabilities.json`、`skill_triggers.json`、`skill_conflicts_verified.json`、`skill_schema.json` | 由 builder 產出的正式衍生資料 |
+
+## R02 權威文件
 
 | 檔案 | 內容 |
 |---|---|
-| `SKL05_R01_ROOT_CAUSE_REPORT.md` | 根因分析：F1–F6、X1–X3、新建模與流程 |
-| `SKL05_R01_FINDINGS_MATRIX.md` | 缺陷追蹤矩陣 + 語意審查範圍 + OPEN 清單 |
-| `SKL05_R01_VALIDATION_EVIDENCE.md` | 實際執行的指令、exit code、輸出與負向測試 |
-| `SKL05_R01_RELATION_SEMANTICS.md` | 關係語意的判準（**人工審核使用**） |
+| `SKL05_R02_REPAIR_REPORT.md` | R02 修復報告（F1–F6 處置與資料狀態） |
+| `SKL05_R01_ROOT_CAUSE_REPORT.md` | 根因分析：F1–F6、X1–X3、建模與流程（背景） |
+| `SKL05_R01_FINDINGS_MATRIX.md` | 缺陷追蹤矩陣＋語意審查範圍＋OPEN 清單 |
+| `SKL05_R01_RELATION_SEMANTICS.md` | 關係語意判準（**R01 命名，內容已含 R02 修正**；適用版本見檔首註記） |
+| `SKL05_R02_VALIDATION_EVIDENCE.md` | R02 實際執行指令、exit code、42 項與 24 案結果 |
 
-## 資料與生成物（單一來源）
+## 驗證現況（R02，`cd12afb`）
 
-| 檔案 | 性質 | 產生方式 |
-|---|---|---|
-| `source/extract.json` | 原文逐字抽取（297 個 Skill + 每行原文） | `tools/skl05_extract_sources.py` |
-| `source/review_decisions.json` | **唯一可編輯的判定檔**（能力、執行型別、關係邊、衝突） | `tools/skl05_rebuild_decisions.py`（重建；`--dry-run` 只統計） |
-| `source/change_manifest.json` | 授權變更清單 | 人工維護；與 Git diff 逐檔比對 |
-| `source/skl04e_approved_skill_hashes.csv` | SKL-04E 核准的 297 個 Skill hash | 續用 Codex 稽核產出 |
-| `generated/registry_stats.json` | **唯一統計來源** | `tools/skl05_build_registry.py` |
-| `generated/SKL05_PRECONDITION_12_REPORT.md` | 前置 1／2 報告（由 stats 生成） | 同上 |
-| `generated/SKL05_RELATION_MATRIX.md` | 關係矩陣（由 decisions 生成） | 同上 |
-| `generated/negative_test_results.json` | 20 個隔離負向測試的結果 | `tools/skl05_negative_tests.py` |
+| 項目 | 結果 |
+|---|---|
+| 主驗證器 | **42/42 PASS**（`tools/skl05_validate_data.py --base 4d003af --candidate cd12afb`） |
+| 負向測試 | **24/24 PASS**（`tools/skl05_negative_tests.py`，每案附無污染控制組） |
+| 獨立污染複測 | 3/3 命中預期檢查 |
+| Registry drift | `--check` 零 drift（3＋1 檔） |
+| Skill 完整性 | 297 檔 hash 與 SKL-04E 核准清單一致 |
+| 回歸測試 | 50 passed, 4 skipped（4 個 skip：`TEST_DATABASE_URL` 未設定） |
 
-## 原有資料（前置 1／2 交付，保留供追溯）
+## 資料統計（唯一來源 `registry_stats.json`）
+
+| 指標 | 現值 |
+|---|---|
+| Skill 總數 | 297 |
+| `media_capability` | no 139／partial 49／yes 12／unknown 97 |
+| `media unknown` 中的副作用 | 16 筆帶 `side_effects.unknown=present`／81 筆沒有 |
+| `verification_status` | needs_review 284／unknown 13／**verified 0**（無人工簽核） |
+| 關係邊（唯一） | 32（sequential 14／prerequisite 6／delegates_to 10／alternative 2） |
+| `scope_limits` | 83 |
+| `auto_executable` | 0（`blocked_unverified` 297） |
+
+### media unknown 由 48 增至 97 的原因
+
+R01 的媒體判定只看「正文是否明示生成」，未計入**腳本呼叫**（`scripts/*.py` 內實際呼叫生成 API）與**內建工具**（`$imagegen` 等）。R02 改為三類來源判定（腳本呼叫／內建工具／明確生成指令），使得原本被判 `no` 的部分改判為 `partial`，同時把無法證實的留為 `unknown`：
+
+- `no` 220 → **139**（更嚴格：只有「只產出提示詞」才算 no）
+- `partial` 27 → **49**（腳本＋提示詞並存者）
+- `yes` 2 → **12**（有可回指的直接呼叫證據）
+- `unknown` 48 → **97**（判定變嚴後，無法證實者一律留 unknown）
+
+這是**分類規則變嚴**造成的位移，不是新增 Skill，也不是資料損壞。
+
+## 歷史／SUPERSEDED 產物（保留、不得作為驗收依據）
 
 | 檔案 | 狀態 |
 |---|---|
-| `skill_capabilities.json` | **SUPERSEDED**：R01 起以 `source/review_decisions.json` 為準 |
-| `skill_triggers.json` | **SUPERSEDED** |
-| `skill_relationships.json` | **SUPERSEDED** |
-| `skill_conflicts_verified.json` | **SUPERSEDED**（X1/X2/X3 以 `review_decisions.json` 為準） |
-| `skill_schema.json` | **持續有效**（R01 擴充了能力通道與 relation_edge） |
-| `skl05_skills.json`、`skl05_neighbors.json`、`skl05_conflicts_raw.json` | 前置 4 原始資料（唯讀） |
-| `SKL05_PRECONDITION_12_REPORT.md`、`SKL05_VALIDATION_EVIDENCE.md` | **SUPERSEDED**（保留供追溯） |
-| `SKL05_METADATA_GAP_REPORT.md` | 部分有效（缺口統計以 `generated/registry_stats.json` 為準） |
-| `SKL05_ROUTER_ARCHITECTURE_PROPOSAL.md` | 有效（R01 已更新確認閘門） |
-| `../SKL05_CONFLICT_MATRIX.md`、`../SKL05_NEIGHBOR_MATRIX.md` | 有效（前置 4 原始矩陣） |
+| `SKL05_PRECONDITION_12_REPORT.md` | **SUPERSEDED**（R01 手寫版） |
+| `SKL05_VALIDATION_EVIDENCE.md` | **SUPERSEDED**（R01 版） |
+| `SKL05_METADATA_GAP_REPORT.md` | **PARTIALLY SUPERSEDED**（缺口清單以 generated stats 為準） |
+| `source/codex_relation_disposition_63.csv` | **HISTORICAL**（第二輪稽核原始證據；現行版本為 `source/relation_dispositions.json`） |
+| `skl05_skills.json`、`skl05_neighbors.json`、`skl05_conflicts_raw.json` | **HISTORICAL**（前置 4 原始盤點） |
+| `../SKL05_NEIGHBOR_MATRIX.md`、`../SKL05_CONFLICT_MATRIX.md` | **HISTORICAL**（前置 4 矩陣；X2/X3 已於 R01 撤銷） |
 
-## 驗證指令
+## 重現流程
 
 ```bash
-# 1. 抽取器 drift
-python3 tools/skl05_extract_sources.py --check
-# 2. 重建判定（不寫檔，只確認規則與現行資料一致）
-python3 tools/skl05_rebuild_decisions.py --dry-run
-# 3. 生成物 drift
-python3 tools/skl05_build_registry.py --check
-# 4. 完整驗證（29 項；含已 commit 的越權變更）
-python3 tools/skl05_validate_data.py
-# 5. 20 個隔離負向測試
-python3 tools/skl05_negative_tests.py
+python3 tools/skl05_extract_sources.py --check      # 原文抽取與 skill tree
+python3 tools/skl05_rebuild_decisions.py --dry-run  # 決策可重建性
+python3 tools/skl05_build_registry.py --check       # Registry 零 drift
+python3 tools/skl05_validate_data.py --base 4d003af --candidate cd12afb
+python3 tools/skl05_negative_tests.py               # 24 案
 ```
 
-## 核心數字（R01）
+## 邊界
 
-- 297 Skill 全覆蓋、ID 唯一、逐檔 hash = SKL-04E 核准基準
-- `execution_type`：atomic 65／workflow 174／router 3／unknown 55
-- `media_capability`：yes 2／partial 27／no 220／unknown 48
-- `verification_status`：**verified 0**／needs_review 296／unknown 1（無人工審查簽核，不宣稱 verified）
-- 關係邊：唯一 32 條（sequential 14、prerequisite 6、delegates_to 10、alternative 2）
-- 真衝突 0 筆（X1 conditional；X2/X3 retracted_scoped）
-- 依賴圖 0 循環；297 筆全部 `blocked_unverified`（未有人工審查簽核）
+- Router **未實作**（`ROUTER_IMPLEMENTATION_GATE: CLOSED`）
+- 所有 Skill 維持 `needs_review`／`unknown`，無人工簽核 → `verified 0`、`auto_executable 0`
+- 未修改任何 Skill 正文、`app.py`、`reach_video/`、`templates/`、`static/`

@@ -1,5 +1,9 @@
 # SKL-05-R01 關係語意規則書
 
+> **適用版本註記（SKL-05-R03）**：檔名沿用 R01，但 §3/§3-1/§4-1/§4-2 已於 R02
+> 依正式資料改寫。**現行有效**的關係判準以本檔為準；邊清單以
+> `skill_relationships.json` 與 `source/relation_dispositions.json` 為準。
+
 > 本文件固定「關係邊什麼時候可以成立」的判準，供 `docs/audit/skl05/data/review_decisions.json`
 > 的每一條邊引用。規則優先於相似度分數；沒有直接原文證據者一律 `unknown` / `needs_review`。
 
