@@ -47,6 +47,8 @@ VALIDATOR = "tools/skl05_validate_data.py"
 BUILDER = "tools/skl05_build_registry.py"
 
 CHECK_LINE = re.compile(r"^CHECK\s+(\S+)\s+(PASS|FAIL)\s+(\S+)")
+# change_manifest 的 base（驗證器與 fixture 都以此比較）
+MANIFEST_BASE = "4d003af"
 
 
 # ---------------------------------------------------------------------------
@@ -134,8 +136,9 @@ def case(
     expectation: [(check_id, error_code), ...]；注入後必須全部出現。
     """
     repo = fresh_case(tpl, tmp, name)
-    # fixture 的 base 必須是「上一個 commit」，candidate=HEAD，才能觀察到本案例的 commit 注入
-    base = run_git(repo, "rev-parse", "HEAD~1") if use_base else None
+    # fixture 的 base 必須與 change_manifest 的 base 一致（4d003af）：
+    # clone 帶完整歷史，因此 base..HEAD 就是「已 commit 的 R01+R02 變更」。
+    base = MANIFEST_BASE if use_base else None
     extra = ["--base", base] if base else []
 
     # 1) 控制組
@@ -354,7 +357,7 @@ def case_18(tpl, tmp):
         patch_json(repo, "docs/audit/skl05/generated/registry_stats.json", f)
     # 特例：此案注入後**不重建**（重建會抹去污染）；由 case() 的 rebuild 參數控制
     repo = fresh_case(tpl, tmp, "18_stats_mismatch")
-    base = run_git(repo, "rev-parse", "HEAD~1")
+    base = MANIFEST_BASE
     ctl_rc, ctl_out, ctl_st = validate(repo, "--base", base)
     if ctl_rc != 0 or fail_lines(ctl_out):
         return {"case": "18_stats_mismatch", "verdict": "INVALID_FIXTURE", "control_ok": False,
