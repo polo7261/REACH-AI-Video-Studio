@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0.0",
+  "decisions_tool_version": "1.0.0",
+  "generated_from_commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "skill_tree": "ffffffffffffffffffffffffffffffffffffffff",
+  "edges": [],
+  "conflicts": [],
+  "skills": {
+    "alpha-style": {
+      "category": "視覺風格",
+      "source_path": "skill/視覺風格/alpha-style/SKILL.md",
+      "media_capability": "no",
+      "io_capability": {
+        "read": "present",
+        "write": "present",
+        "external_api": "absent",
+        "project_state": "absent"
+      },
+      "side_effects": {
+        "paid": "absent",
+        "gpu": "absent",
+        "unknown": "absent"
+      },
+      "verification_status": "needs_review",
+      "execution_type": "workflow",
+      "positive_triggers": [
+        {
+          "source_path": "skill/視覺風格/alpha-style/SKILL.md",
+          "line": 3,
+          "quote": "風格萃取指令"
+        }
+      ],
+      "negative_triggers": [],
+      "scope_limits": [
+        {
+          "source_path": "skill/視覺風格/alpha-style/SKILL.md",
+          "line": 40,
+          "quote": "僅限靜態風格板"
+        }
+      ]
+    },
+    "beta-clip": {
+      "category": "分鏡前期",
+      "source_path": "skill/分鏡前期/beta-clip/SKILL.md",
+      "media_capability": "partial",
+      "io_capability": {
+        "read": "present",
+        "write": "absent",
+        "external_api": "present",
+        "project_state": "absent"
+      },
+      "side_effects": {
+        "paid": "unknown",
+        "gpu": "absent",
+        "unknown": "present"
+      },
+      "verification_status": "unknown",
+      "execution_type": "unknown",
+      "positive_triggers": [],
+      "negative_triggers": [],
+      "scope_limits": []
+    }
+  }
+}
