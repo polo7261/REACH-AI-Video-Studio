@@ -17,9 +17,9 @@
     ]
   },
   "execution_gate": {
-    "auto_executable": 14,
-    "blocked_unverified": 278,
-    "requires_confirmation": 5
+    "auto_executable": 0,
+    "blocked_unverified": 297,
+    "requires_confirmation": 0
   },
   "execution_type": {
     "atomic": 65,
@@ -112,8 +112,7 @@
   "skill_tree": "ba297a9aad88a1175cb1b9290d06c351974e5b91",
   "total_skills": 297,
   "verification_status": {
-    "needs_review": 277,
-    "unknown": 1,
-    "verified": 19
+    "needs_review": 296,
+    "unknown": 1
   }
 }

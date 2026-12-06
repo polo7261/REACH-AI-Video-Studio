@@ -22,12 +22,11 @@
 | media_capability = `partial` | 27 |
 | media_capability = `unknown` | 48 |
 | media_capability = `yes` | 2 |
-| verification_status = `needs_review` | 277 |
+| verification_status = `needs_review` | 296 |
 | verification_status = `unknown` | 1 |
-| verification_status = `verified` | 19 |
-| 可自動執行（execution_gate=auto_executable） | 14 |
-| 需使用者確認後執行 | 5 |
-| 不可執行（未達 verified） | 278 |
+| 可自動執行（execution_gate=auto_executable） | 0 |
+| 需使用者確認後執行 | 0 |
+| 不可執行（未達 verified） | 297 |
 | 含 `{技能目錄}` 指令碼引用的 Skill | 29 |
 
 ### 1.2 能力通道（媒體、IO、副作用分開）

@@ -1220,7 +1220,9 @@
           "source_path": "skill/MV音樂/ai-song-composer/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 228,
@@ -1253,7 +1255,7 @@
       "skill_id": "ai-song-composer",
       "source_hash": "sha256:5bb21467d5de1b81205a10e764264027a338bf2f22f8eb97d0d9a4ad22f53e01",
       "source_path": "skill/MV音樂/ai-song-composer/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "amano-90s-ethereal-stylizer": {
       "category": "動畫動漫",
@@ -1879,7 +1881,9 @@
           "source_path": "skill/視覺風格/aspect-reframe/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 11,
@@ -1938,7 +1942,7 @@
       "skill_id": "aspect-reframe",
       "source_hash": "sha256:99cf25bc1fdbcf6cf819961b7bcfeff6cb25848f1c0f936cc6d63ffdb1884895",
       "source_path": "skill/視覺風格/aspect-reframe/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "avatar-script-studio": {
       "category": "自媒體口播",
@@ -4640,7 +4644,9 @@
           "source_path": "skill/劇本喜劇/cinematic-video-prompt-builder/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 114,
@@ -4673,7 +4679,7 @@
       "skill_id": "cinematic-video-prompt-builder",
       "source_hash": "sha256:4a625313bf18318eb2a388714d43957d2f9d9a0bb979529dbbfa822c82103752",
       "source_path": "skill/劇本喜劇/cinematic-video-prompt-builder/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "cinematic-visual-asset-decomposer": {
       "category": "電商帶貨",
@@ -5240,7 +5246,9 @@
           "source_path": "skill/視覺風格/dark-doll-horror-director/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 25,
@@ -5273,7 +5281,7 @@
       "skill_id": "dark-doll-horror-director",
       "source_hash": "sha256:50ff584bb9ed40ae3a44fe13f522dcab514c7dd65e467e87be7b6bfb8599dcfa",
       "source_path": "skill/視覺風格/dark-doll-horror-director/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "deakins-lighting-narrative": {
       "category": "分鏡前期",
@@ -7935,7 +7943,9 @@
           "source_path": "skill/視覺風格/glass-crystal-dream-video/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 18,
@@ -7973,7 +7983,7 @@
       "skill_id": "glass-crystal-dream-video",
       "source_hash": "sha256:f5ecd67ccb720e0186d4f30f3635017782d07b4292eb65d23e59404ecfe4a82b",
       "source_path": "skill/視覺風格/glass-crystal-dream-video/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "gothic-hollywood-cinema": {
       "category": "電影美學",
@@ -8563,7 +8573,9 @@
           "source_path": "skill/視覺風格/image-hd-remaster/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 3,
@@ -8622,7 +8634,7 @@
       "skill_id": "image-hd-remaster",
       "source_hash": "sha256:76d7e39462822fd8d27f284f495efc5def491f6b3693e730db07af2f14bad133",
       "source_path": "skill/視覺風格/image-hd-remaster/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "image-hd-restorer": {
       "category": "通用技能",
@@ -8791,7 +8803,9 @@
           "source_path": "skill/廣告TVC/image-prompt-optimizer-reverse/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 4,
@@ -8875,7 +8889,7 @@
       "skill_id": "image-prompt-optimizer-reverse",
       "source_hash": "sha256:6c7d6620abb5e1dc8e45e210480a50c45f4284ab52d1a7ae83838171745093b0",
       "source_path": "skill/廣告TVC/image-prompt-optimizer-reverse/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "image-prompt-polisher": {
       "category": "短劇漫劇",
@@ -8975,7 +8989,9 @@
           "source_path": "skill/通用技能/image-prompt-reverse/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 66,
@@ -9020,7 +9036,7 @@
       "skill_id": "image-prompt-reverse",
       "source_hash": "sha256:1240bbd348e37d6e5af67fbc2c0e25df470bb0268e10a6f38310e86e641fad96",
       "source_path": "skill/通用技能/image-prompt-reverse/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "image-to-video-prompt-extractor": {
       "category": "通用技能",
@@ -10016,7 +10032,9 @@
           "source_path": "skill/專業影視/lighting-weather-conditions/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 60,
@@ -10055,7 +10073,7 @@
       "skill_id": "lighting-weather-conditions",
       "source_hash": "sha256:f1d0747ebefb0ca05ef5ab724fd4cdd269ef34c177d4b690d3993b3e1b69e403",
       "source_path": "skill/專業影視/lighting-weather-conditions/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "long-take-sequencer": {
       "category": "分鏡前期",
@@ -12251,7 +12269,9 @@
           "source_path": "skill/短劇漫劇/original-character-face-designer/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 292,
@@ -12301,7 +12321,7 @@
       "skill_id": "original-character-face-designer",
       "source_hash": "sha256:5bd9cc9893354d2a2a206246b23de600a3c1dd5475e629133676c7806f4fa499",
       "source_path": "skill/短劇漫劇/original-character-face-designer/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "paper-art-stop-motion-director": {
       "category": "動畫動漫",
@@ -12561,7 +12581,9 @@
           "source_path": "skill/動畫動漫/photorealistic-portrait-generator/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 3,
@@ -12635,7 +12657,7 @@
       "skill_id": "photorealistic-portrait-generator",
       "source_hash": "sha256:d774215ba7ca57400885acd8ffd1dde25e0400873db494c458866a32a5727f99",
       "source_path": "skill/動畫動漫/photorealistic-portrait-generator/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "photorealistic-portrait-prompt": {
       "category": "分鏡前期",
@@ -12720,7 +12742,9 @@
           "source_path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 10,
@@ -12764,7 +12788,7 @@
       "skill_id": "pixar-animation-story-builder",
       "source_hash": "sha256:cac9a6997f0a85a4d14d02358dc913a061a3277d5920e35b28455ea47a830bc0",
       "source_path": "skill/動畫動漫/pixar-animation-story-builder/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "pocari-commercial-director-0": {
       "category": "廣告TVC",
@@ -13661,7 +13685,9 @@
           "source_path": "skill/動畫動漫/reverse-prompt-engineer/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 3,
@@ -13709,7 +13735,7 @@
       "skill_id": "reverse-prompt-engineer",
       "source_hash": "sha256:faba3592bc62da7ac086e36f006f0882676c347186de3d1e9a88681735264209",
       "source_path": "skill/動畫動漫/reverse-prompt-engineer/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "rn-niulai-style-image": {
       "category": "視覺風格",
@@ -14450,7 +14476,9 @@
           "source_path": "skill/通用技能/seedance-video-prompt-optimizer/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 50,
@@ -14515,7 +14543,7 @@
       "skill_id": "seedance-video-prompt-optimizer",
       "source_hash": "sha256:38aaa8e1e73e8a5f09e76c3b0ade119d566bebf3a2f55fe677af88214b136b1d",
       "source_path": "skill/通用技能/seedance-video-prompt-optimizer/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "seedance2-0-prompt-skill": {
       "category": "分鏡前期",
@@ -14957,7 +14985,9 @@
           "source_path": "skill/專業影視/senior-character-casting/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 61,
@@ -15016,7 +15046,7 @@
       "skill_id": "senior-character-casting",
       "source_hash": "sha256:dce3e2183f3e51143550c8815270d050e737502105e8c1834f05a38f4a0eedb0",
       "source_path": "skill/專業影視/senior-character-casting/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "shanghai-animation-heavy-color-style": {
       "category": "動畫動漫",
@@ -16675,7 +16705,9 @@
           "source_path": "skill/專業影視/shunji-iwai-snowy-cinematic-visualizer/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 275,
@@ -16714,7 +16746,7 @@
       "skill_id": "shunji-iwai-snowy-cinematic-visualizer",
       "source_hash": "sha256:a159ccca3377306694e7e1561bc1f222a503d33b2dc0865e5305a436bb91b207",
       "source_path": "skill/專業影視/shunji-iwai-snowy-cinematic-visualizer/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "silent-comedy-director": {
       "category": "劇本喜劇",
@@ -16743,7 +16775,9 @@
           "source_path": "skill/劇本喜劇/silent-comedy-director/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 25,
@@ -16776,7 +16810,7 @@
       "skill_id": "silent-comedy-director",
       "source_hash": "sha256:5a71c19f88e45f9e565a01ad3ebb9e050d3aa4dcbc70cb0e7a25323c70c9f255",
       "source_path": "skill/劇本喜劇/silent-comedy-director/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "sitcom-script-writer": {
       "category": "劇本喜劇",
@@ -17276,7 +17310,9 @@
           "source_path": "skill/視覺風格/style-repaint/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 11,
@@ -17314,7 +17350,7 @@
       "skill_id": "style-repaint",
       "source_hash": "sha256:ee86b1cb3411f3f6e5f768f7bc07bfe4469fe7df4d2cc602e4ac54faf9d595ce",
       "source_path": "skill/視覺風格/style-repaint/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "subtitle-generator": {
       "category": "通用技能",
@@ -17508,7 +17544,9 @@
           "source_path": "skill/視覺風格/surrealist-visual-intro/SKILL.md"
         }
       ],
-      "needs_review_fields": [],
+      "needs_review_fields": [
+        "human_review"
+      ],
       "negative_triggers": [
         {
           "line": 207,
@@ -17547,7 +17585,7 @@
       "skill_id": "surrealist-visual-intro",
       "source_hash": "sha256:28a61dabbf463abfc410f13c08a10772cb1bb734a67dfd13c95cb7c7a12d6d8f",
       "source_path": "skill/視覺風格/surrealist-visual-intro/SKILL.md",
-      "verification_status": "verified"
+      "verification_status": "needs_review"
     },
     "taiwan-new-wave-aesthetic": {
       "category": "電影美學",

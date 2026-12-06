@@ -1,7 +1,241 @@
 {
   "results": [
     {
+      "case": "01_committed_scope",
+      "exit": 1,
+      "fails": [
+        "FAIL  [scope] 已 commit 的變更不含禁區: A:app.py",
+        "FAIL  [scope] 已 commit 的變更全部在 change_manifest: 未授權=['app.py']",
+        "FAIL  [scope] change_manifest 每筆都真的變更: 虛報=['codex-audits/skl05-pr01-independent-audit-2026-12-06.md', 'docs/audit/skl05/README.md', 'docs/audit/skl05/SKL05_METADATA_GAP_REPORT.md', 'docs/audit/skl05/SKL05_PRECONDITION_12_REPORT.md', 'docs/audit/skl05/SKL05_R01_FINDINGS_MATRIX.md', 'docs/audit/skl05/SKL05_R01_RELATION_SEMANTICS.md']",
+        "FAIL  [integrity] extract.json 的 skill_tree = HEAD:skill: extract=ba297a9aad88a1175cb1b9290d06c351974e5b91 HEAD=659e250eb8c147ee1a72fddd43e5e5f33e2b5eff"
+      ],
+      "matched": "FAIL  [scope] 已 commit 的變更全部在 change_manifest: 未授權=['app.py']",
+      "ok": true,
+      "snippet": [
+        "FAIL  [scope] 已 commit 的變更不含禁區: A:app.py",
+        "FAIL  [scope] 已 commit 的變更全部在 change_manifest: 未授權=['app.py']",
+        "FAIL  [scope] change_manifest 每筆都真的變更: 虛報=['codex-audits/skl05-pr01-independent-audit-2026-12-06.md', 'docs/audit/skl05/README.md', 'docs/audit/skl05/SKL05_METADATA_GAP_REPORT.md', 'docs/audit/skl05/SKL05_PRECONDITION_12_REPORT.md', 'docs/audit/skl05/SKL05_R01_FINDINGS_MATRIX.md', 'docs/audit/skl05/SKL05_R01_RELATION_SEMANTICS.md']",
+        "FAIL  [integrity] extract.json 的 skill_tree = HEAD:skill: extract=ba297a9aad88a1175cb1b9290d06c351974e5b91 HEAD=659e250eb8c147ee1a72fddd43e5e5f33e2b5eff"
+      ]
+    },
+    {
+      "case": "02_uncommitted_scope",
+      "exit": 1,
+      "matched": "[scope] 工作樹乾淨",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "03_skill_body_modified",
+      "exit": 1,
+      "matched": "[integrity] 逐檔 hash 與 SKL-04E 核准清單一致",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "04_skill_renamed_or_deleted",
+      "exit": 1,
+      "matched": "[integrity] 297 個 Skill 路徑集合一致",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "05_duplicate_skill_id",
+      "exit": 1,
+      "matched": "[coverage] Skill ID 唯一",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "06_missing_skill",
+      "exit": 1,
+      "matched": "[coverage] 297 個 Skill 覆蓋",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "07_fake_source_hash",
+      "exit": 1,
+      "matched": "[integrity] 逐檔 hash 與 SKL-04E 核准清單一致",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "08_wrong_evidence_line",
+      "exit": 1,
+      "matched": "[evidence] 全部證據逐字回指",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "09_quote_mismatch",
+      "exit": 1,
+      "matched": "[evidence] 全部證據逐字回指",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "10_missing_edge_target",
+      "exit": 1,
+      "matched": "[relations] edges[0].to 目標存在",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "11_illegal_relation_type",
+      "exit": 1,
+      "matched": "[relations] edges[0].type 合法",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "12_missing_required_field",
+      "exit": 1,
+      "matched": "[schema] skill_schema 完整驗證",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "13_wrong_field_type",
+      "exit": 1,
+      "matched": "[schema] skill_schema 完整驗證",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "14_unknown_marked_verified",
+      "exit": 1,
+      "matched": "[state] 狀態轉換合法",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
       "case": "15_needs_review_marked_verified",
+      "exit": 1,
+      "matched": "[state] 狀態轉換合法",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "16_verified_without_evidence",
+      "exit": 1,
+      "matched": "[state] verified 皆有對應審查證據",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "17_dependency_cycle",
+      "exit": 1,
+      "matched": "[relations] 已建模依賴無循環",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "18_stats_mismatch",
+      "exit": 1,
+      "matched": "[stats] registry 與 generated/ 一致",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "19_duplicate_relation_edge",
+      "exit": 1,
+      "matched": "[relations] 無重複邊",
+      "ok": true,
+      "snippet": [
+        "PASS  [git] base 可解析",
+        "PASS  [git] candidate 可解析",
+        "PASS  [git] base 是 candidate 的祖先",
+        "PASS  [git] candidate skill tree"
+      ]
+    },
+    {
+      "case": "20_unknown_side_effect_executable",
       "exit": 1,
       "matched": "[state] 狀態轉換合法",
       "ok": true,

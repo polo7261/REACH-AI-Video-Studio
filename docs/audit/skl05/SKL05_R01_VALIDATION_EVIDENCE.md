@@ -35,12 +35,12 @@ PASS  registry 與 generated/ 一致（3 檔）
 exit=0
 
 $ python3 tools/skl05_validate_data.py
-…（27 項全 PASS）
-總計：27/27 通過
+…（28 項全 PASS）
+總計：28/28 通過
 exit=0
 ```
 
-`validate_data.py` 的 27 項檢查（類別）：
+`validate_data.py` 的 28 項檢查（類別）：
 
 | 類別 | 檢查 |
 |---|---|
@@ -52,6 +52,7 @@ exit=0
 | relations | 目標存在、型別合法、無重複邊、無循環 |
 | state | 狀態轉換、verified 有審查證據、verified execution_type 經人工判定 |
 | gate | 未知副作用不得取得執行資格、policy 存在 |
+| crash | 任一檢查例外都會轉成 FAIL（不得讓整體 traceback） |
 | coverage | 297 覆蓋、ID 唯一、decisions 集合一致 |
 | stats | registry 與 generated/ 一致（重跑 builder） |
 
@@ -65,28 +66,28 @@ exit=0
 不寫原檔。案例 1 另建暫存 Git repo（先 commit 一次作為 base，再提交 `app.py`），
 用來驗證「已 commit 的越權變更」會被抓到。
 
-| # | 案例 | 注入 | 期望 | 實際 exit | 命中的錯誤訊息 |
+| # | 案例 | 注入 | 期望 | 實際 exit | 命中的錯誤訊息（FAIL 行） |
 |---|---|---|---|---|---|
-| 01 | 已 commit 的越權修改 | base 後提交 `app.py` | 拒絕 | 1 | `已 commit 的變更不含禁區: A:app.py`、`未授權=['app.py']` |
-| 02 | 未 commit 的越權修改 | `app.py` dirty | 拒絕 | 1 | `工作樹乾淨` |
-| 03 | Skill 正文遭修改 | `idol-mv/SKILL.md` 改動 | 拒絕 | 1 | `逐檔 hash` |
-| 04 | Skill 刪除 | `idol-mv/SKILL.md` 刪除 | 拒絕 | 1 | `297 個 Skill 路徑集合` |
-| 05 | 重複 Skill ID | extract 加入重複 entry | 拒絕 | 1 | `Skill ID 唯一` / `decisions 集合` |
-| 06 | 缺漏 Skill | extract 移除一筆 | 拒絕 | 1 | `297` / `decisions 集合` |
-| 07 | 偽造來源 Hash | `idol-mv.source_hash` 改為 0 | 拒絕 | 1 | `逐檔 hash` |
-| 08 | 錯誤原文行號 | `media_evidence[0].line = 99999` | 拒絕 | 1 | `行號` |
-| 09 | 引文不符 | `media_evidence[0].quote` 改字 | 拒絕 | 1 | `引文不在` |
-| 10 | 不存在的關係目標 | `edges[0].to = does-not-exist` | 拒絕 | 1 | `關係目標` |
-| 11 | 非法關係型別 | `edges[0].type = supersedes` | 拒絕 | 1 | `type 合法` |
-| 12 | 缺必要欄位 | 移除 `media_capability` | 拒絕 | 1 | `schema` |
-| 13 | 欄位型別錯誤 | `media_capability = 42` | 拒絕 | 1 | `schema` |
-| 14 | unknown 被標 verified | 任一 unknown → verified | 拒絕 | 1 | `狀態轉換` |
-| 15 | needs_review 誤放行 | 保留 nrf 卻 verified | 拒絕 | 1 | `狀態轉換` / `needs_review_fields` |
-| 16 | 無審查證據標 verified | `idol-mv` 清空 nrf 後 verified | 拒絕 | 1 | `審查證據` / `verified` |
-| 17 | 依賴循環 | 加入反向 prerequisite | 拒絕 | 1 | `無循環` |
-| 18 | 統計與 JSON 不一致 | `total_skills = 999` | 拒絕 | 1 | `registry 與 generated` |
-| 19 | 重複關係邊 | 複製 `edges[0]` | 拒絕 | 1 | `無重複邊` |
-| 20 | 未知副作用可自動執行 | unknown side effect → verified/atomic/no | 拒絕 | 1 | `狀態轉換` / `未知副作用` |
+| 01 | 已 commit 的越權修改 | base 後提交 `app.py` | 拒絕 | 1 | `[scope] 已 commit 的變更全部在 change_manifest: 未授權=['app.py']` |
+| 02 | 未 commit 的越權修改 | `app.py` dirty | 拒絕 | 1 | `[scope] 工作樹乾淨` |
+| 03 | Skill 正文遭修改 | `idol-mv/SKILL.md` 改動 | 拒絕 | 1 | `[integrity] 逐檔 hash 與 SKL-04E 核准清單一致` |
+| 04 | Skill 刪除 | `idol-mv/SKILL.md` 刪除 | 拒絕 | 1 | `[integrity] 297 個 Skill 路徑集合一致` |
+| 05 | 重複 Skill ID | extract 加入重複 entry | 拒絕 | 1 | `[coverage] Skill ID 唯一` |
+| 06 | 缺漏 Skill | extract 移除一筆 | 拒絕 | 1 | `[coverage] 297 個 Skill 覆蓋` |
+| 07 | 偽造來源 Hash | `idol-mv.source_hash` 改為 0 | 拒絕 | 1 | `[integrity] 逐檔 hash 與 SKL-04E 核准清單一致` |
+| 08 | 錯誤原文行號 | `media_evidence[0].line = 99999` | 拒絕 | 1 | `[evidence] 全部證據逐字回指` |
+| 09 | 引文不符 | `media_evidence[0].quote` 改字 | 拒絕 | 1 | `[evidence] 全部證據逐字回指` |
+| 10 | 不存在的關係目標 | `edges[0].to = does-not-exist` | 拒絕 | 1 | `[relations] edges[0].to 目標存在` |
+| 11 | 非法關係型別 | `edges[0].type = supersedes` | 拒絕 | 1 | `[relations] edges[0].type 合法` |
+| 12 | 缺必要欄位 | 移除 `media_capability` | 拒絕 | 1 | `[schema] skill_schema 完整驗證` |
+| 13 | 欄位型別錯誤 | `media_capability = 42` | 拒絕 | 1 | `[schema] skill_schema 完整驗證` |
+| 14 | unknown 被標 verified | 任一 unknown → verified | 拒絕 | 1 | `[state] 狀態轉換合法` |
+| 15 | needs_review 誤放行 | 保留 nrf 卻 verified | 拒絕 | 1 | `[state] 狀態轉換合法` |
+| 16 | 無審查證據標 verified | 清空 `media_evidence` 後 verified | 拒絕 | 1 | `[state] verified 皆有對應審查證據` |
+| 17 | 依賴循環 | 加入反向 prerequisite | 拒絕 | 1 | `[relations] 已建模依賴無循環` |
+| 18 | 統計與 JSON 不一致 | `total_skills = 999` | 拒絕 | 1 | `[stats] registry 與 generated/ 一致` |
+| 19 | 重複關係邊 | 複製 `edges[0]` | 拒絕 | 1 | `[relations] 無重複邊` |
+| 20 | 未知副作用可自動執行 | unknown side effect → verified/atomic/no | 拒絕 | 1 | `[state] 狀態轉換合法` |
 
 完整輸出與命中訊息：`generated/negative_test_results.json`。
 

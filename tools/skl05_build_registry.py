@@ -155,14 +155,22 @@ def count_dict(items: list[str]) -> dict[str, int]:
 
 
 def assign_gate(skill: dict, policy: dict) -> str:
-    """execution_gate：由 decisions 的 policy 決定，**不寫回 decisions**。"""
-    if skill["verification_status"] != "verified":
+    """execution_gate：由 decisions 的 policy 決定，**不寫回 decisions**。
+
+    三態（以人工審查為最高門檻）：
+      - blocked_unverified：未 verified、無 human_review、media/exec 有 unknown、side_effects.unknown present
+      - requires_confirmation：verified + 有 media/partial 或 paid/gpu 或 router
+      - auto_executable：verified + 全部通道已知 + 非 router + 無付費
+    """
+    if skill["verification_status"] != "verified" or "human_review" not in skill:
         return "blocked_unverified"
     if skill["media_capability"] == "unknown" or skill["side_effects"].get("unknown") == "present":
         return "blocked_unverified"
+    if skill["execution_type"] == "unknown":
+        return "blocked_unverified"
     if skill["media_capability"] in ("yes", "partial"):
         return "requires_confirmation"
-    if skill["side_effects"].get("paid") == "present":
+    if skill["side_effects"].get("paid") == "present" or skill["side_effects"].get("gpu") == "present":
         return "requires_confirmation"
     if skill["execution_type"] == "router":
         return "requires_confirmation"

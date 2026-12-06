@@ -654,9 +654,13 @@ def main() -> int:
         d["not_applicable_cases"] = notapp
 
         # verification_status：
-        #   verified = 該 skill 的四類規則都有實證（或明確無規則），且 media 不為 unknown
+        #   verified = 該 skill 的四類規則都有實證（或明確無規則）、media 不為 unknown，
+        #              **且** review_decisions 的人工審查紀錄存在（human_review）
         #   needs_review = 至少 1 項欄位未證實
         #   unknown = media_capability 亦為 unknown，且 exec_type 為 unknown
+        #
+        # 人工審查紀錄固定寫在獨立檔：docs/audit/skl05/source/human_reviews.json
+        # （由 tools/skl05_apply_reviews.py 產出；builder 只讀）
         nrf: list[str] = []
         if media == "unknown":
             nrf.append("media_capability")
@@ -669,8 +673,13 @@ def main() -> int:
         if not neg:
             nrf.append("negative_triggers")
         d["needs_review_fields"] = sorted(nrf)
-        if not nrf:
+        # verified 的前提：沒有未解欄位，**且**在 human_reviews.json 中有人工簽核
+        reviewed = d.get("human_review", {}).get("source_hash") == skill["source_hash"]
+        if not nrf and reviewed:
             d["verification_status"] = "verified"
+        elif not nrf:
+            d["verification_status"] = "needs_review"
+            d["needs_review_fields"] = sorted(set(nrf) | {"human_review"})
         elif media == "unknown" and exec_type == "unknown":
             d["verification_status"] = "unknown"
         else:

@@ -439,6 +439,20 @@ def check_verification_evidence(res: Result, decisions: dict) -> None:
               if d["verification_status"] == "verified" and not d.get("execution_type_manual_verified", False)]
     res.add("state", "verified 的 execution_type 皆經人工判定", not fails2, f"{fails2[:5]}")
 
+    # 人工審查紀錄：verified 必須有 human_review，且 source_hash 與 extract 一致
+    ex = json.loads(EXTRACT.read_text(encoding="utf-8"))
+    src_hash = {s["skill_id"]: s["source_hash"] for s in ex["skills"]}
+    fails4 = []
+    for sid, d in decisions["skills"].items():
+        if d["verification_status"] != "verified":
+            continue
+        hr = d.get("human_review")
+        if not hr:
+            fails4.append(f"{sid}: verified 但缺 human_review")
+        elif hr.get("source_hash") != src_hash.get(sid):
+            fails4.append(f"{sid}: human_review 的 source_hash 已過期")
+    res.add("state", "verified 皆有有效人工審查紀錄", not fails4, "; ".join(fails4[:5]))
+
     # 欄位級：verified 時，有媒體能力的 Skill 必須有 media_evidence
     fails3 = [
         sid for sid, d in decisions["skills"].items()

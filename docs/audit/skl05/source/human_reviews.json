@@ -1,0 +1,5 @@
+{
+  "schema_version": "1.0.0",
+  "note": "SKL-05-R01 人工審查紀錄。只有在此逐筆簽核（reviewed=true）的 Skill 才能標 verified；程式不代填。本檔目前為空（0 筆）：R01 開發端不代替社長做語意驗收。",
+  "reviews": []
+}
