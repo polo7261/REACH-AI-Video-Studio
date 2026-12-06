@@ -91,12 +91,22 @@
 
 ## M4：圖片生成與素材版本
 
-- Model Registry 新增 `capabilities`；UI 改讀 Registry（移除寫死）
+- Model Registry 新增 `capabilities`；UI 改讀 Registry（移除寫死）— **IMPLEMENTED**（PR #21）
 - 角色參考圖、分鏡圖 Job；AssetVersion 選定/比較
-- 額度與預授權（token allowance、plan budget）；`approval_required` 流程
+- **雲端額度不足偵測與提醒**（[M4_QUOTA_ALERT_SPEC.md](M4_QUOTA_ALERT_SPEC.md)）：
+  統一辨識 `QUOTA_EXHAUSTED`、重用 `_quota_like`／`mark_model`／`model_status.json`（不新增 PG 表）、
+  UI「〇〇模型額度不足，請儲值」、不建殘缺 job、Model Center 顯示狀態與時間、手動解除／定時試探
+- ~~額度與預授權（token allowance、plan budget）；`approval_required` 流程~~
+  → **延後至多使用者／Agent 全自動階段**（社長 2026-12-07 裁決），不實作；
+  規格留檔 [M4_PREAUTH_SPEC.md](M4_PREAUTH_SPEC.md)（標 DEFERRED）
 
 驗收：
-- [ ] 未授權生成**不呼叫任何 Provider**（以 Mock 計數器驗證為 0）
+- [ ] 額度不足時：Provider 錯誤被歸為 `QUOTA_EXHAUSTED`（與一般錯誤分開，有單元測試）
+- [ ] 額度不足時：UI 顯示「〇〇模型額度不足，請儲值」，不顯示一般錯誤
+- [ ] 額度不足時：**不建立 job**（`app.py:1757`、`app.py:2650` 之前短路；測試斷言無 job 檔）
+- [ ] Model Center 顯示各模型額度狀態與發生時間；可手動清除；可重新試探
+- [ ] 既有 `_quota_like`／`mark_model`／`model_status.json` 相容（舊資料可讀）
+- [ ] ~~未授權生成不呼叫任何 Provider（以 Mock 計數器驗證為 0）~~ → 延後（預授權階段）
 - [ ] 每張圖可追溯 shot_id / character_id → job_id → prompt_hash
 - [ ] ComfyUI 實機（192.168.0.240）flux2-dev 產圖一次：**需社長同意後才執行**；未執行則標示未驗證
 

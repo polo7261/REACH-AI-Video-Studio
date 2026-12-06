@@ -1,6 +1,13 @@
 # M4 收尾 Phase 1 — 生成預授權閘門規格
 
-- 狀態：**DESIGN_ONLY**（裁決已併入；實作待授權）
+> **⚠️ 延後至多使用者階段（社長 2026-12-07 裁決），不實作。**
+> REACH 目前是單機版，使用者自行購買雲端 API 額度；預授權／token allowance／plan budget／approval／
+> scope 綁定／shadow／bypass 全部延後。本文件僅作歷史紀錄，不作為實作依據。
+> M4 現行範圍見 [M4_QUOTA_ALERT_SPEC.md](M4_QUOTA_ALERT_SPEC.md)（雲端額度不足偵測與提醒）。
+>
+> 前次裁決（Q1–Q6）已被此裁決取代；`feat/m4-preauth` 的 commit `ca49d0a` 保留為歷史，不合併。
+
+- 狀態：**DEFERRED**（延後至多使用者／Agent 全自動階段；不實作）
 - 基準：盤點時 main `a87431a`；工作樹 `REACH-AI-Video-Studio-M4P`、分支 `feat/m4-preauth`
 - 上游契約：[IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) M4／[MCP_TOOL_CONTRACT.md](MCP_TOOL_CONTRACT.md) §1／§5／§7／[AI_VIDEO_PRODUCTION_PLATFORM.md](AI_VIDEO_PRODUCTION_PLATFORM.md) §3.3
 - 對應驗收：**未授權生成不呼叫任何 Provider（Mock 計數器＝0）**；AssetVersion 比較、追溯鏈、ComfyUI 實機**不在本 Phase**
