@@ -1,8 +1,8 @@
 # M4 — 雲端額度不足偵測與提醒規格
 
-- 狀態：**IMPLEMENTED**（2026-12-07 實作；測試 `tests/test_m4_quota.py`）
+- 狀態：**IMPLEMENTED**（2026-12-07 實作；r1：對照表讀範例檔、voices.clone 額度測試；測試 `tests/test_m4_quota.py`）
 - 裁決：Q1 顯示層區分／Q2 可設定錯誤碼對照表＋關鍵字後備／Q3 手動解除＋手動「重新測試」／Q4 備援切換不納入
-- 設定：錯誤碼對照表範例見 `config/quota_codes.example.json`，複製到 `data/quota_codes.json` 生效
+- 設定：錯誤碼對照表讀取順序 `data/quota_codes.json` → `config/quota_codes.example.json`（版控內）→ 內建預設；`data/` 版本只做覆寫，不需複製即有效
 - 裁決：社長 2026-12-07——REACH 目前是單機版，使用者自行向 Provider 購買額度；
   預授權／token allowance／plan budget／approval／scope 綁定／shadow／bypass **全部延後**至多使用者／Agent 全自動階段。
 - 基準：盤點時 main `a87431a`；工作樹 `REACH-AI-Video-Studio-M4P`、分支 `feat/m4-preauth`
@@ -305,7 +305,10 @@ def mark_model(provider_id, model_id, status, note="", *, kind="", raw="", at=No
 | `test_mark_gen_records_quota_with_time` | mock `_post` 拋 `ProviderError(code=402)` → `image()` 拋錯後 `model_status.json` 有 `kind=quota_exhausted`、`at` |
 | `test_video_create_quota_records` | `api_shot_video` 的 `video_create` mock 拋額度 → 402、`model_status` 記錄、**無 job 檔** |
 | `test_canvas_video_quota_no_node_error` | `api_canvas_run` 額度失敗 → 402、節點**不**被標 `status=error`、無 job |
-| `test_voices_clone_quota_records` | `voices.clone` mock 拋額度 → 記錄 |
+| `test_clone_quota_writes_model_status` | `voices.clone`：mock `requests.post` upload＋clone 兩次，clone 回 `base_resp.status_code≠0`＋「余额不足」→ `model_status["minimax/speech-2.5-hd-preview"]` 為 `quota`／`quota_exhausted`＋`at` |
+| `test_clone_other_error_not_recorded` | 非額度錯誤（invalid params）不得記成額度不足 |
+| `test_example_table_loaded_when_data_missing` | `data/quota_codes.json` 不存在 → 自動讀 `config/quota_codes.example.json` |
+| `test_both_tables_missing_falls_back_to_keywords` | 兩檔皆無 → 只剩內建預設，仍可由關鍵字判定 |
 | `test_probe_quota_records` | `POST /api/config/test` 回 quota → `model_status` 有 `at` |
 | `test_not_provisioned_not_shown_as_recharge` | `ModelNotOpen` → 422 `model_not_provisioned`，UI 顯示「未開通」 |
 
@@ -315,9 +318,9 @@ def mark_model(provider_id, model_id, status, note="", *, kind="", raw="", at=No
 |---|---|
 | `test_config_exposes_quota_at` | `GET /api/config` 的模型含 `quota_at`／`quota_kind` |
 | `test_quota_clear` | `POST /api/models/<p>/<m>/quota-clear` → `status` 回 `untested`、`cleared_at` 寫入；未登入 401 |
-| `test_quota_clear_requires_csrf` | 缺 `X-Requested-With` → 403 |
+| `test_quota_clear_requires_csrf` | 缺 `X-Requested-With` → 403。**未驗證（需 IAM 環境）**：dev-anon 模式 gate 不檢查 CSRF，無法在此驗 |
 | `test_apply_status_backward_compat` | 舊 `model_status.json`（只有 `status/note`）→ 正常載入、不崩 |
-| `test_model_center_renders_at` | Playwright：Model Center 顯示「額度不足」＋時間（`REACH_DATA_DIR` 隔離、獨立 port） |
+| `test_model_center_renders_at` | Playwright：Model Center 顯示「額度不足」＋時間（`REACH_DATA_DIR` 隔離、獨立 port）。**未驗證（需真實瀏覽器）**：本輪未執行 e2e |
 
 ### 9.4 隔離
 

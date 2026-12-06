@@ -69,6 +69,24 @@ class ClassifierTest(unittest.TestCase):
     def test_rate_limited_429_without_quota_words(self):
         self.assertEqual(quota.classify_message("HTTP 429 too many requests"), quota.RATE_LIMITED)
 
+    def test_example_table_loaded_when_data_missing(self):
+        """資料夾無 quota_codes.json → 自動讀 config/quota_codes.example.json 當預設。"""
+        self.assertFalse((Path(self.tmp) / "quota_codes.json").exists())
+        codes, _mm = quota._table()
+        # 範例檔內的條目（與內建預設互補的也必須進來；此處驗證範例檔被實際讀到）
+        example = json.loads(quota.example_codes_path().read_text(encoding="utf-8"))
+        for group in ("quota", "not_provisioned", "rate_limited"):
+            for c in example.get(group) or []:
+                self.assertIn(c, codes[group], f"範例檔的 {c} 未被載入")
+
+    def test_both_tables_missing_falls_back_to_keywords(self):
+        """兩個對照表都不存在 → 只剩內建預設，再落到關鍵字後備（仍判得出額度不足）。"""
+        with mock.patch.object(quota, "example_codes_path", return_value=Path(self.tmp) / "nope.json"):
+            codes, _mm = quota._table()
+            self.assertEqual(codes["quota"], list(quota.DEFAULT_CODES["quota"]))
+            self.assertEqual(quota.classify(self._err(msg="insufficient balance")), quota.QUOTA_EXHAUSTED)
+            self.assertEqual(quota.classify(self._err(msg="allocation_quota_exhausted")), quota.QUOTA_EXHAUSTED)
+
 
 class StatusRecordTest(unittest.TestCase):
     """§9.2 偵測與記錄（Mock，無網路）＋ §9.3 相容。"""
@@ -160,6 +178,56 @@ class StatusConcurrencyTest(unittest.TestCase):
         self.assertEqual(rec["status"], "untested")
         self.assertEqual(rec["cleared_by"], "manual")
         self.assertTrue(rec["cleared_at"])
+
+
+class VoiceCloneQuotaTest(unittest.TestCase):
+    """§9.2：voices.clone 額度不足 → 寫入 model_status（mock requests.post 的 upload／clone 兩次呼叫）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="reach_m4q_voice_")
+        self.status = Path(self.tmp) / "model_status.json"
+        self.p = mock.patch.object(config, "STATUS_PATH", self.status)
+        self.p.start()
+        self.addCleanup(self.p.stop)
+        from reach_video import voices
+
+        self.voices = voices
+        self.posts = mock.patch.object(voices.requests, "post")
+        self.mpost = self.posts.start()
+        self.addCleanup(self.posts.stop)
+        # clone() 先要 _auth()（缺金鑰會在打 API 前就拋錯）→ 給測試用假金鑰（只存 process 記憶體）
+        self.pk = mock.patch.dict(os.environ, {"MINIMAX_API_KEY": "test-key"})
+        self.pk.start()
+        self.addCleanup(self.pk.stop)
+
+    def _resp(self, body):
+        r = mock.Mock()
+        r.json.return_value = body
+        return r
+
+    def test_clone_quota_writes_model_status(self):
+        # upload 成功；clone 回 MiniMax 額度錯誤（HTTP 200 但 base_resp.status_code ≠ 0）
+        self.mpost.side_effect = [
+            self._resp({"file": {"file_id": "f1"}, "base_resp": {"status_code": 0}}),
+            self._resp({"base_resp": {"status_code": 1008, "status_msg": "余额不足"}}),
+        ]
+        with self.assertRaises(self.voices.VoiceError):
+            self.voices.clone(b"RIFF", "a.mp3", "voice_abc123", created_by=1)
+        self.assertEqual(self.mpost.call_count, 2, "upload＋clone 各一次")
+        rec = json.loads(self.status.read_text(encoding="utf-8"))["minimax/speech-2.5-hd-preview"]
+        self.assertEqual(rec["status"], "quota")
+        self.assertEqual(rec["kind"], quota.QUOTA_EXHAUSTED)
+        self.assertTrue(rec["at"])
+
+    def test_clone_other_error_not_recorded(self):
+        """非額度錯誤（模型不存在等）不得被記成額度不足。"""
+        self.mpost.side_effect = [
+            self._resp({"file": {"file_id": "f1"}, "base_resp": {"status_code": 0}}),
+            self._resp({"base_resp": {"status_code": 2013, "status_msg": "invalid params"}}),
+        ]
+        with self.assertRaises(self.voices.VoiceError):
+            self.voices.clone(b"RIFF", "a.mp3", "voice_abc123", created_by=1)
+        self.assertFalse(self.status.is_file() and "minimax/speech-2.5-hd-preview" in self.status.read_text(encoding="utf-8"))
 
 
 class EndpointTest(unittest.TestCase):

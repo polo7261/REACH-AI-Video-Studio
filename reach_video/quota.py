@@ -57,25 +57,46 @@ _NOT_PROV_KEYWORDS = ("modelnotopen", "unsupportedmodel", "commercial_blocked", 
 _RATE_KEYWORDS = ("rate limit", "rate_limit", "too many requests", "限流", "頻繁")
 
 
-def _codes_path() -> Path:
+def _data_dir() -> Path:
     """延遲解析資料目錄（測試以 REACH_DATA_DIR 指向暫存目錄）。
 
     不 import reach_video.config：config 會 import 本模組（mark_model 分類），反向匯入會循環。
     """
     root = Path(__file__).resolve().parents[1]
-    return Path(os.environ.get("REACH_DATA_DIR") or root / "data").expanduser().resolve() / "quota_codes.json"
+    return Path(os.environ.get("REACH_DATA_DIR") or root / "data").expanduser().resolve()
+
+
+def _codes_path() -> Path:
+    return _data_dir() / "quota_codes.json"
+
+
+def example_codes_path() -> Path:
+    """版控內的範例對照表（repo/config/quota_codes.example.json）；data/quota_codes.json 不存在時當預設。"""
+    return Path(__file__).resolve().parents[1] / "config" / "quota_codes.example.json"
+
+
+def _load_json(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return raw if isinstance(raw, dict) else None
 
 
 def _table() -> tuple[dict[str, list[str]], dict[str, list[int]]]:
-    """讀 data/quota_codes.json（可設定）；缺檔或壞檔 → 內建預設。以 union 合併，不改 Registry。"""
+    """錯誤碼對照表（Q2：無官方文件 → 可設定）。
+
+    優先序：data/quota_codes.json → config/quota_codes.example.json → 內建 DEFAULT_CODES。
+    以 union 合併（兩檔皆不存在時只剩內建預設，再落到 classify 的關鍵字後備）。
+    """
     codes = {k: list(v) for k, v in DEFAULT_CODES.items()}
     minimax = {k: list(v) for k, v in DEFAULT_MINIMAX_STATUS_CODES.items()}
-    path = _codes_path()
-    if path.is_file():
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            raw = None
+    for path in (_codes_path(), example_codes_path()):
+        raw = _load_json(path)
+        if raw is None:
+            continue
         if isinstance(raw, dict):
             for group in ("quota", "not_provisioned", "rate_limited"):
                 extra = raw.get(group)
