@@ -207,6 +207,8 @@ def case_03(tpl, tmp):
     def inj(repo: Path) -> None:
         p = repo / "skill" / "MV音樂" / "idol-mv" / "SKILL.md"
         p.write_text(p.read_text(encoding="utf-8") + "\n<!-- tampered -->\n", encoding="utf-8")
+        run_git(repo, "add", "-A")
+        run_git(repo, "commit", "-m", "inject: tamper skill body")
     return case("03_skill_body_modified", tpl, tmp,
                 [("integrity.hashes", "E_HASH_MISMATCH")], inj)
 
@@ -214,6 +216,8 @@ def case_03(tpl, tmp):
 def case_04(tpl, tmp):
     def inj(repo: Path) -> None:
         (repo / "skill" / "MV音樂" / "idol-mv" / "SKILL.md").unlink()
+        run_git(repo, "add", "-A")
+        run_git(repo, "commit", "-m", "inject: delete skill")
     return case("04_skill_deleted", tpl, tmp,
                 [("integrity.path_set", "E_PATH_SET_MISMATCH")], inj)
 
@@ -221,7 +225,8 @@ def case_04(tpl, tmp):
 def case_05(tpl, tmp):
     def inj(repo: Path) -> None:
         def f(d):
-            d["skills"].append(dict(d["skills"][0]))
+            first = sorted(d["skills"])[0]
+            d["skills"].append(dict(d["skills"][first]))
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
     return case("05_duplicate_skill_id", tpl, tmp,
                 [("coverage.unique_ids", "E_DUPLICATE_SKILL_ID")], inj)
@@ -229,9 +234,6 @@ def case_05(tpl, tmp):
 
 def case_06(tpl, tmp):
     def inj(repo: Path) -> None:
-        def f(d):
-            subprocess.run(["git", "checkout", "--", "docs/audit/skl05/source/review_decisions.json"], cwd=repo)
-        # 缺漏 Skill：直接從 decisions 刪一筆，讓 coverage 與 extract 不一致
         def g(d):
             d["skills"].pop(sorted(d["skills"])[0])
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", g)
@@ -254,7 +256,7 @@ def case_08(tpl, tmp):
             d["skills"]["idol-mv"]["media_evidence"][0]["line"] = 99999
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
     return case("08_wrong_evidence_line", tpl, tmp,
-                [("evidence.backref", "E_EVIDENCE_LINE_INVALID")], inj)
+                [("evidence.line_ref", "E_EVIDENCE_LINE_INVALID")], inj)
 
 
 def case_09(tpl, tmp):
@@ -263,7 +265,7 @@ def case_09(tpl, tmp):
             d["skills"]["idol-mv"]["media_evidence"][0]["quote"] = "這段文字不在原文中"
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
     return case("09_quote_mismatch", tpl, tmp,
-                [("evidence.backref", "E_EVIDENCE_QUOTE_MISMATCH")], inj)
+                [("evidence.quote_ref", "E_EVIDENCE_QUOTE_MISMATCH")], inj)
 
 
 def case_10(tpl, tmp):
@@ -323,7 +325,7 @@ def case_15(tpl, tmp):
             d["skills"]["idol-mv"]["verification_status"] = "verified"
         patch_json(repo, "docs/audit/skl05/source/review_decisions.json", f)
     return case("15_needs_review_marked_verified", tpl, tmp,
-                [("state.transition", "E_VERIFIED_WITH_PENDING_FIELDS")], inj)
+                [("state.pending", "E_VERIFIED_WITH_PENDING_FIELDS")], inj)
 
 
 def case_16(tpl, tmp):

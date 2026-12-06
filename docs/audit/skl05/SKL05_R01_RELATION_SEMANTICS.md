@@ -54,25 +54,62 @@
 
 ## 3. 四組 Spec 近鄰群組的判準
 
-| 群組 | 判定 | 理由 |
+**與正式資料一致**（R02 修正：原版本把兩組判為 `alternative`、一組判為 `composable`，與正式資料不符）：
+
+| 群組 | 正式資料判定 | 理由 |
 |---|---|---|
-| `image-hd-remaster` / `image-hd-restorer` | 兩者皆為 `atomic`；`alternative` 成立（同任務目標：修復圖片） | 同類輸出（圖片），但一為重繪、一為修復放大 |
-| `amano-90s-ethereal-stylizer` / `amano-style-kimono-yokai` | **不成立** `alternative` | 一為風格線條，一為題材；輸出歸屬不同層（風格線 vs 題材設計） |
-| `cinematic-storyboard-upgrader` / `cinema-storyboard-grid-creator` | 兩者皆為 `atomic`；`alternative` 成立 | 同任務目標（產生分鏡成品），方法不同 |
-| `character-headless-three-view-builder` / `character-consistency-assets` | `composable` | 前者是後者的子能力；後者的 Mode 2 直接使用前者 |
+| `image-hd-remaster` / `image-hd-restorer` | **不成立 `alternative`** | 任務目標不同：前者重繪（保留構圖但重新生成），後者修復放大（不改風格）；正文各自明示不適用對方場景 |
+| `amano-90s-ethereal-stylizer` / `amano-style-kimono-yokai` | **不成立 `alternative`** | 一為畫線風格、一為題材，輸出層不同 |
+| `cinematic-storyboard-upgrader` / `cinema-storyboard-grid-creator` | **不成立 `alternative`** | 輸出型別不同：文字分鏡升級 vs 九宮格出圖 |
+| `character-headless-three-view-builder` / `character-consistency-assets` | **不建邊（子能力關係）** | 後者包含前者能力；`composable` 需「輸出→輸入契約同型」的單行可回指證據，本輪未找到，故不建邊 |
 
-## 3-1. 31 對 Jaccard 近鄰候選（原本全部標 alternative）
+## 3-1. 31 對 Jaccard 近鄰候選的處置
 
-本輪必須逐對重判。不可互相替代者，全部降級：
+每一對的處置都記錄在 `source/relation_dispositions.json`（對應 `old_number` 10、11、13、15–30、32–40）。
+`alternative` 只保留兩對，且兩對都必須有**雙側**證據：
 
-- 同管線不同階段 → `sequential` 或 `delegates_to` 或 `unknown`
-- 只在名稱相似（`nanpin-duanju-bianju` / `nvpin-duanju-bianju` 這類「男頻 vs 女頻」）→ `alternative` 的候選但不採信：需在兩邊 description 都找到**同任務目標且適用條件對稱**的字串才能成立。
+| 對 | 證據（雙側） |
+|---|---|
+| `image-prompt-builder` ↔ `seedream-image-prompt-builder` | 兩者的 description 都寫明「只輸出提示詞」；差異為通用 vs Seedream 專用 |
+| `nanpin-duanju-bianju` ↔ `nvpin-duanju-bianju` | 兩者的 description 都寫明「短劇編劇」，輸出同型；差異為受眾分群 |
+
+> R02 修正：`nanpin`/`nvpin` 的正式邊原本只引用男頻單側原文；`relation_dispositions.json`
+> 與 `review_decisions.json` 均需能說明「同一輸出契約」。若後續無法補足雙側證據，
+> 此邊應降為 `not_alternative`，不得以單側原文充當雙側證據。
+
+不成立 `alternative` 的處置：
+
+- 同管線不同階段 → `sequential` 或 `delegates_to`（依主入口階段表）
+- 任務目標或輸出型別不同 → `pair_marked_not_alternative`（保留理由，不消失）
 
 ## 4. 不允許使用的旁證
 
 - 詞袋 Jaccard ≥ 0.30 **不**足以證明 `alternative`。
 - 只在 description 出現相同業務名詞（如「短劇」）不構成 `sequential`。
 - 「XX 路由」標題不構成 `router`（至少要有「本技能負責…路由」的職責宣告）。
+- 一段原文**只能作為其所屬 Skill 的證據**；跨 Skill 借用會讓驗證器的
+  `evidence.ownership` 失敗（R02 新增）。
+
+## 4-1. prerequisite 的條件作用域（R02）
+
+每一條 `prerequisite` 都必須帶 `condition`（非空），說明「在什麼情境下才是真依賴」。例如：
+
+| 邊 | condition |
+|---|---|
+| `short-drama-novel-analyze → short-drama-develop` | 僅當該專案從小説改編 |
+| `short-drama-produce → short-drama-review` | 僅當使用者點名「品質複核」 |
+| `short-drama-video-prompts → short-drama-produce` | 僅當鏡頭標記為 `PLAN-...` 且尚無真檔 |
+
+`short-drama/SKILL.md:37–38` 明准依既有成果直接進入後續階段，因此**不得**把任何
+prerequisite 當成全域硬阻擋。
+
+## 4-2. trigger 語意切分（R02）
+
+| 欄位 | 只放 | 不放 |
+|---|---|---|
+| `positive_triggers` | description 的「」觸發詞、`…時使用` 句、段首 `適用於/適用場景` | 風格示例（如 `ai-song-composer:68` 的「耳語→咆哮→耳語」） |
+| `negative_triggers` | 段首或標題層級的「不適用/不支援」 | 段落內對單一產物的限制 |
+| `scope_limits` | 局部限制（如 `short-drama:115` 的 Dashboard 限制、BGM prompt 限制） | — |
 
 ## 5. 衝突（X1 / X2 / X3）判準
 

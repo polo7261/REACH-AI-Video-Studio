@@ -439,22 +439,35 @@ def check_dispositions(res: Result, dec: dict) -> None:
 
 
 def check_state(res: Result, dec: dict) -> None:
-    unknown_to_verified, pending_verified, router_unreviewed = [], [], []
+    """狀態機：直接把「verified 但欄位仍是 unknown」判為 E_UNKNOWN_TO_VERIFIED。
+
+    這與 R01 不同：R01 只靠 gate / 審查證據間接攔下，`state.transition` 本身仍是 PASS。
+    R02 起，狀態機自己必須拒絕。
+    """
+    unknown_to_verified, pending_verified, bad_unknown, router_unreviewed = [], [], [], []
     for sid, d in dec["skills"].items():
         st = d["verification_status"]
         nrf = d.get("needs_review_fields", [])
-        if st == "verified" and nrf:
-            unknown_to_verified.append(f"{sid}: verified 但有 {nrf}")
+        if st == "verified":
+            # verified 不得帶著任何 unknown 能力欄位
+            if d["media_capability"] == "unknown":
+                unknown_to_verified.append(f"{sid}: verified 但 media_capability=unknown")
+            if d["execution_type"] == "unknown":
+                unknown_to_verified.append(f"{sid}: verified 但 execution_type=unknown")
+            if d["side_effects"].get("unknown") == "present":
+                unknown_to_verified.append(f"{sid}: verified 但 side_effects.unknown=present")
+            if nrf:
+                pending_verified.append(f"{sid}: verified 但有待解欄位 {nrf}")
         if st == "unknown" and (d["media_capability"] != "unknown" or d["execution_type"] != "unknown"):
-            unknown_to_verified.append(f"{sid}: unknown 但 media/exec 非 unknown")
-        if st == "needs_review" and d["media_capability"] == "unknown" and d["execution_type"] == "unknown":
-            pending_verified.append(f"{sid}: needs_review 但應為 unknown")
+            bad_unknown.append(f"{sid}: unknown 但 media/exec 非 unknown")
         if d["execution_type"] == "router" and not d.get("execution_type_manual_verified", False):
             router_unreviewed.append(sid)
     res.add("state.transition", "E_UNKNOWN_TO_VERIFIED", not unknown_to_verified,
             "; ".join(unknown_to_verified[:5]), "state")
     res.add("state.pending", "E_VERIFIED_WITH_PENDING_FIELDS", not pending_verified,
             "; ".join(pending_verified[:5]), "state")
+    res.add("state.unknown_consistency", "E_UNKNOWN_STATE_INCONSISTENT", not bad_unknown,
+            "; ".join(bad_unknown[:5]), "state")
     res.add("state.router", "E_ROUTER_UNREVIEWED", not router_unreviewed,
             f"{router_unreviewed[:5]}", "state")
 
