@@ -28,11 +28,18 @@
   python3 tools/skl05_negative_tests.py                # 全部
   python3 tools/skl05_negative_tests.py --case 14      # 單一
   python3 tools/skl05_negative_tests.py --json
+
+產物寫入（G-10 修正，2026-12-07 社長指令 5）：
+  預設**不寫入 repo**——結果只輸出 stdout；若設 $REACH_DATA_DIR，
+  另存 `$REACH_DATA_DIR/skl05/generated/negative_test_results.json`。
+  唯有加 `--write-artifact` 才會更新 repo 內的
+  `docs/audit/skl05/generated/negative_test_results.json`。
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -465,6 +472,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--case", type=int, default=None)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--write-artifact", action="store_true",
+                    help="更新 docs/audit/skl05/generated/negative_test_results.json"
+                         "（預設不寫 repo；設 $REACH_DATA_DIR 時改寫該目錄）")
     args = ap.parse_args()
 
     selected = [fn for fn in CASES if args.case is None or int(fn.__name__.split("_")[1]) == args.case]
@@ -489,10 +499,22 @@ def main() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    out_path = ROOT / "docs" / "audit" / "skl05" / "generated" / "negative_test_results.json"
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps({"schema_version": "2.0.0", "results": results},
-                                   ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    payload = json.dumps({"schema_version": "2.0.0", "results": results},
+                         ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    if args.write_artifact:
+        out_path = ROOT / "docs" / "audit" / "skl05" / "generated" / "negative_test_results.json"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(payload, encoding="utf-8")
+        print(f"artifact 已更新：{out_path}")
+    else:
+        data_dir = os.environ.get("REACH_DATA_DIR")
+        if data_dir:
+            sink = Path(data_dir) / "skl05" / "generated" / "negative_test_results.json"
+            sink.parent.mkdir(parents=True, exist_ok=True)
+            sink.write_text(payload, encoding="utf-8")
+            print(f"artifact 已寫入 $REACH_DATA_DIR：{sink}")
+        else:
+            print("artifact 未寫入 repo（預設；--write-artifact 才會更新 repo 產物）")
     ok = sum(1 for r in results if r["verdict"] == "PASS")
     print(f"\n{ok}/{len(results)} 案例通過")
     if args.json:
