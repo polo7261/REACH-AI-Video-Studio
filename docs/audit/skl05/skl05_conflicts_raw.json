@@ -1,0 +1,110 @@
+[
+ {
+  "a": "cel-shaded-pv-director",
+  "b": "boarding-pass-travel-transition",
+  "hits": [
+   [
+    "要求使用者輸入序號、",
+    "凡是確認、是／否決定或有限列舉選擇，必須呼叫平台內建智慧體的結構化選擇元件，以按鈕、單選卡或下拉彈窗展示選項並等待點選；",
+    "要求使用者上傳一張角",
+    "必須要求使用者上傳一張角色卡"
+   ]
+  ]
+ },
+ {
+  "a": "toy-figure-animator",
+  "b": "y2k-jelly-aesthetic-director",
+  "hits": [
+   [
+    "先分析手辦",
+    "收到圖片後第一件事，一次性問完所有前置資訊，不得先分析手辦",
+    "先分析",
+    "必須先分析，再原創轉化"
+   ]
+  ]
+ },
+ {
+  "a": "viral-script-architect",
+  "b": "female-drama-character-visual-developer",
+  "hits": [
+   [
+    "輸出：",
+    "禁止輸出：",
+    "輸出：",
+    "每個主要角色必須輸出："
+   ]
+  ]
+ },
+ {
+  "a": "viral-script-architect",
+  "b": "ai-model-talkshow-producer",
+  "hits": [
+   [
+    "輸出：",
+    "禁止輸出：",
+    "輸出：",
+    "必須輸出："
+   ]
+  ]
+ },
+ {
+  "a": "viral-script-architect",
+  "b": "dark-doll-horror-director",
+  "hits": [
+   [
+    "輸出：",
+    "禁止輸出：",
+    "輸出：",
+    "當使用者要完整影片時，必須輸出："
+   ]
+  ]
+ },
+ {
+  "a": "viral-script-architect",
+  "b": "y2k-jelly-aesthetic-director",
+  "hits": [
+   [
+    "輸出：",
+    "禁止輸出：",
+    "輸出：",
+    "必須輸出："
+   ]
+  ]
+ },
+ {
+  "a": "boarding-pass-travel-transition",
+  "b": "glass-crystal-dream-video",
+  "hits": [
+   [
+    "單獨生成",
+    "不得單獨生成 BGM、輸出 `post_bgm_prompt` 或安排後期音樂合成；BGM 為明亮乾淨的時尚旅行電子流行",
+    "單獨生成",
+    "- 產品資產必須單獨生成，保證形狀、瓶身、包裝和 logo 區域穩定"
+   ]
+  ]
+ },
+ {
+  "a": "surrealist-visual-intro",
+  "b": "y2k-jelly-aesthetic-director",
+  "hits": [
+   [
+    "包含：",
+    "提示詞嚴禁包含：",
+    "包含：",
+    "必須包含："
+   ]
+  ]
+ },
+ {
+  "a": "surrealist-visual-intro",
+  "b": "realistic-beauty-product-review",
+  "hits": [
+   [
+    "包含：",
+    "提示詞嚴禁包含：",
+    "包含：",
+    "必須包含："
+   ]
+  ]
+ }
+]
