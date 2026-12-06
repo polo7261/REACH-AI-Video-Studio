@@ -4,17 +4,18 @@
 > 評級依任務規格 §十二：P0 重大資料破壞/安全失效/安裝無法完成；P1 核心模組無法運作/契約失效/必要依賴缺失；P2 非核心改善/低風險邊界；P3 最佳實務/文件品質。
 > 本輪唯讀（r2 修訂同樣零程式碼變更），全部不阻擋開發；G-18（P0）僅阻擋未來 G3 Release——見 W-00；是否阻擋 G2 依 Engineering Gate Policy 認定。
 
-## P0（安裝無法完成——僅限特定路徑）
+## P0（安裝無法完成／誤裝——僅限安裝包路徑）
 
-### G-18 安裝包 Linux 路徑：install_server.sh 於包根執行必中止【Codex 審查 r1 發現，shell 邏輯重現證實】
-- **描述**：`install_server.sh:12` 為 `[[ -f app.py ]] || [[ -f ../app.py ]] && cd ..`——bash and-or 左結合＝`([[ -f app.py ]] || [[ -f ../app.py ]]) && cd ..`：
-  - **包根執行**（安裝包解包後，`app.py` 存在）：`||` 左側短路為真 → `cd ..` **仍執行**，cwd 切到包外層 → `:61` 找不到 app.py 即 die——安裝中止。
+### G-18 安裝包路徑：install_server.sh 包根執行 `cd ..` 缺陷——依父目錄條件「中止」或「於錯誤目錄繼續」【Codex 審查 r1 發現，shell 邏輯重現證實；r3 依 Codex r2 指正條件化改寫】
+- **描述**：`install_server.sh:12` 為 `[[ -f app.py ]] || [[ -f ../app.py ]] && cd ..`——bash and-or 左結合＝`([[ -f app.py ]] || [[ -f ../app.py ]]) && cd ..`（r3 依 Codex r2 指正：**包根有 app.py 時 `cd ..` 仍會執行**，不得以無條件「必中止／必 die」描述；實際結果依原執行目錄與父目錄條件而異）：
+  - **包根執行且父目錄無 app.py**（安裝包解包後的常見情況）：`||` 左側短路為真 → `cd ..` **仍執行**，cwd 切到包外層 → `:61` 找不到 app.py 即 die——**安裝中止**（錯誤訊息「請在包根執行」與使用者實際所在位置不符，屬誤導）。
+  - **包根執行且父目錄恰有 app.py**：`cd ..` 後新 cwd 恰有 app.py → `:61` 通過 → **安裝在錯誤目錄（父目錄）繼續進行**——不中止，屬次生風險（venv/.env/服務建在錯誤位置）。
   - **scripts/ 子目錄執行**（git clone 路徑）：`app.py` 不存在 → `../app.py` 存在 → `cd ..` 回包根——行為正確。
-  - **包根且父層恰好有 app.py**：`cd ..` 後新 cwd 恰有 app.py → 不 die，但安裝會進行到**錯誤目錄**（父目錄）——次生風險。
-  `build_installer.sh:28`（r2 校正；r1 誤引 :26-27）把 `install_server.sh` 複製到包根——**用安裝包部署 Linux 時按其自述用法執行必失敗**。macOS install.command（:7 僅 `cd "$(dirname "$0")"`）與 git clone＋scripts/ 路徑不受影響。
-- **證據**：scripts/install_server.sh:12,61；scripts/build_installer.sh:28；shell 邏輯隔離重現（mktemp 目錄＋app.py fixture）：包根執行後 cwd 變上層（exit 0、無訊息），scripts/ 子目錄執行正確回包根，無 app.py 目錄正確 die。**Runtime 修復狀態：NOT_FIXED**（本輪僅治理文件，未動程式）。
+  - **無 app.py 的任意目錄執行**（兩側皆無）：`(A || B)` 為假 → 不執行 `cd ..` → `:61` 正確 die。
+  `build_installer.sh:28`（r2 校正；r1 誤引 :26-27）把 `install_server.sh` 複製到包根——**安裝包交付路徑（macOS／Linux 皆屬之，腳本 :2 自述支援 macOS／Linux）按包根執行時均受此缺陷影響**：結果視父目錄條件為「中止」或「誤裝」。macOS install.command（:7 僅 `cd "$(dirname "$0")"`）與 git clone＋scripts/ 路徑不受影響。
+- **證據**：scripts/install_server.sh:2（自述支援 macOS／Linux）、:12,61；scripts/build_installer.sh:28；shell 邏輯隔離重現（mktemp 目錄＋app.py fixture）：包根執行後 cwd 變上層（exit 0、無訊息），scripts/ 子目錄執行正確回包根，無 app.py 目錄正確 die。**Runtime 修復狀態：NOT_FIXED**（本輪僅治理文件，未動程式）。
 - **受影響模組**：install-deploy。
-- **影響程度**：高——安裝包 Linux 交付路徑完全不可用（安裝無法完成＝P0）；但僅限該路徑，主程式 runtime 不受影響。
+- **影響程度**：高——安裝包交付路徑（macOS／Linux）於包根執行時：父目錄無 app.py 則安裝中止（安裝無法完成＝P0）；父目錄恰有 app.py 則於錯誤目錄繼續（誤裝）。僅限該路徑，主程式 runtime 不受影響。
 - **最小改善**：`:12` 改為明確雙分支（如 `if [[ ! -f app.py && -f ../app.py ]]; then cd ..; fi`）；重打包後在解包根目錄實測安裝。
 - **驗收**：以 build_installer.sh 產物解包，於包根 `bash install_server.sh --port <測試埠>` 走完前置檢查（隔離 REACH_DATA_DIR 環境）。
 - **阻擋**：**阻擋 G3**（未來 Release 前必補）；因屬「安裝無法完成」，依規格 §十二列 P0；**G3 排程已明確列入 W-00**（prioritized-improvement-plan.md §1 W-00）。
@@ -170,9 +171,9 @@
 
 | 級別 | 數量 | 阻擋 Gate 與否 |
 | --- | --- | --- |
-| P0 | 1（G-18，僅安裝包 Linux 路徑） | 阻擋 G3；**G3 排程明確列入 W-00**（修復＋重打包＋包根實測） |
+| P0 | 1（G-18，僅安裝包路徑） | 阻擋 G3；**G3 排程明確列入 W-00**（修復＋重打包＋包根實測） |
 | P1 | 5（G-01~05） | G-01/G-03 阻擋未來 G3；G-02 建議補；G-04/G-05 列管有守衛（G-05 已隔離重現證實，W-04 升為優先） |
 | P2 | 7（G-06~12） | 不阻擋，G3 前需清 G-10/G-11/G-12 |
 | P3 | 5（G-13~17） | 列管 |
 
-> 註：G-18 為 Codex 獨立審查（2026-12-06，r1）新增；P0 定義「安裝無法完成」限縮於該交付路徑，不影響既有運行系統。
+> 註（r3 更新）：G-18 為 Codex 獨立審查（2026-12-06，r1）新增；r2 完成左結合語意與行號校正；r3 依 Codex r2 指正將「必中止」條件化（父目錄有 app.py 時為誤裝非中止）並放寬風險範圍為 macOS／Linux（腳本 :2 自述）。P0 定義「安裝無法完成」限縮於該交付路徑，不影響既有運行系統。

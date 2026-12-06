@@ -2,9 +2,9 @@
 
 > 依據：main `4d003af`（2026-12-06）唯讀盤點；每格證據為 file:line 或測試入口。
 > Status 定義：IMPLEMENTED（有碼＋有測試＋已合併 main）／PARTIAL（部分實作）／DESIGN_ONLY（僅設計文件）／DEFERRED（明文延後）／UNVERIFIED（有碼但未實機驗證）。
-> 格式註：本矩陣為逐模組段落敘述（非嚴格 15 欄表格）；每模組涵蓋責任/Entry/Service/API/依賴/資料/設定/啟停/Provider/測試/安裝/Failure 等欄位，缺失欄位以「無獨立檔」「N/A」等明示。
+> 格式註（r3 依 Codex r2 指正修正欄位計數）：本矩陣為逐模組段落敘述（非嚴格表格）；全檔實際使用的資訊類別共 **13 類**——責任/Entry/Service/API/依賴/資料/設定/啟停/Provider/資源/測試/安裝/Failure（初版審查 F-07 確認僅 ai-director 段 13 類齊備，其餘模組為其中子集，非每模組皆有全部 13 類）。缺失資訊以「無獨立檔」「N/A」或留空（＝未評估）明示。
 
-## 1. 矩陣（17 模組，逐模組段落含 15 欄位資訊）
+## 1. 矩陣（17 模組，逐模組段落，全檔資訊類別共 13 類）
 
 ### 1. ai-director — IMPLEMENTED
 責任：前期製作中心（劇本/分鏡/角色/場景/Visual Bible 版本化＋turn/proposal）。Entry：app.py:322,344（頁）、:4304（REST）。Service：services/director.py（1269 行；create:253、upsert:333、start_turn:525、apply:903、import_storyboard:999、upgrade_from_legacy:1200）。API：/api/director/projects 全套（app.py:4304-4600）＋MCP 13 支 Director 工具（tools.py:115-385；server.py:152-183 全 17 支 P0 工具＝13 Director＋2 Skill（skill_list/skill_read）＋2 Model（model_list/model_capabilities））。依賴：store、authz、flags、providers.chat、schemas/director-turn/1.json。資料：data/director/dp_*.json＋data/media/director/（director.py:127-131）。設定：DIRECTOR_V3=false、DIRECTOR_LEGACY_WRITE=true（flags.py:23-28）。啟停：隨 app；recover_stale_turns（app.py:4666）。Provider：providers.chat（max_tokens=8000、timeout=300 director.py:580-639）。資源：JSON+flock、turn daemon thread。測試：test_m1_director(24)/test_m3_services(30)/test_m3_rest(6)/test_m3_flags(5)/e2e_director_v3(.visibility)。安裝：flask/waitress/PyJWT/argon2-cffi/opencc（缺→silent passthrough storyboard_import.py:54）。Failure：DirectorError→JSON（app.py:4593-4602）、RevisionConflict 409 帶 current_revision、turn 例外落庫、provider 失敗回原始錯誤。
@@ -55,7 +55,7 @@
 責任（設計意圖）：Canonical Timeline→Premiere(FCP7 XML/XMEML)/Resolve(OTIO)/FCP(FCPXML 1.10)。無碼無測試：rg "xmeml|fcpxml|otio" 僅命中設計文件。NLE_EXPORT_BRIDGE.md:12 明列「計畫（M7）、未驗證」。依賴 Canonical Timeline（同為 DESIGN_ONLY）。
 
 ### 17. install-deploy — PARTIAL（macOS/git clone 路徑 IMPLEMENTED；安裝包 Linux 路徑 BROKEN）
-責任：安裝腳本、systemd/launchd 服務化、migration 執行、健康自癒 cron。Entry：INSTALL.md(189 行)、install.command(73 行)、start.command(43 行)、scripts/install_server.sh(160 行)、scripts/reach_healthcheck.sh（cron 每分鐘：DB 埠檢查→docker restart、HTTP 打首頁、kickstart/restart 自癒）、docs/07-dgx-deploy.md（4 systemd 服務）。Service/API：無（純腳本）；**無 /api/health 端點**。測試：test_config_data_dir；**安裝腳本本身無自動化測試**。Failure：STAB-01 自癒；孤兒 job 回收。**缺口**：無 Dockerfile/compose；無 backup/restore 腳本；無 rollback 流程；README 安裝段過時（僅 3 套件缺 10+）；build_installer.sh 白名單漏 schemas/reach_mcp/reach_cli/skill/workflows（G-01）；**install_server.sh:12 包根執行必中止（G-18，P0）**（見 readiness matrix §3）。
+責任：安裝腳本、systemd/launchd 服務化、migration 執行、健康自癒 cron。Entry：INSTALL.md(189 行)、install.command(73 行)、start.command(43 行)、scripts/install_server.sh(160 行)、scripts/reach_healthcheck.sh（cron 每分鐘：DB 埠檢查→docker restart、HTTP 打首頁、kickstart/restart 自癒）、docs/07-dgx-deploy.md（4 systemd 服務）。Service/API：無（純腳本）；**無 /api/health 端點**。測試：test_config_data_dir；**安裝腳本本身無自動化測試**。Failure：STAB-01 自癒；孤兒 job 回收。**缺口**：無 Dockerfile/compose；無 backup/restore 腳本；無 rollback 流程；README 安裝段過時（僅 3 套件缺 10+）；build_installer.sh 白名單漏 schemas/reach_mcp/reach_cli/skill/workflows（G-01）；**install_server.sh:12 包根執行 `cd ..` 缺陷（G-18，P0：父目錄無 app.py 則 :61 中止、父目錄恰有 app.py 則於錯誤目錄繼續）**（見 readiness matrix §3）。
 
 ## 2. 交叉檢查結果（anti-pattern 掃描）
 

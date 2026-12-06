@@ -24,21 +24,22 @@ reach_mcp/tools.py 17 支→services/*；reach_cli→REST（REST 再進同一批
 
 ### IF-5 Canvas → Generation Job → GPU Worker — PARTIAL
 Canvas run（app.py:2510）：text/image/audio 同步呼叫 providers；video 依 provider 分流——
-- **僅雲端＋ComfyUI**：canvas 拒絕 **local-wan/ltx**（app.py:2617-2618 回 400「地端影片目前請在專案工作室使用」），但 **ComfyUI（is_comfy）允許**：i2v 明確支援（app.py:2629-2630「目前只有 MiniMax-H3 與地端 ComfyUI 支援首幀生成影片」）；提交後走 `providers.video_create`（providers.py:383，ComfyUI 分流 :389）→Job（store.py:567 job_lock、終態協定 :580-606）。
+- **Canvas video 提交面**：拒絕 **local-wan/ltx**（app.py:2617-2618 回 400「地端影片目前請在專案工作室使用」），但 **ComfyUI（is_comfy）允許**：i2v 明確支援（app.py:2629-2630「目前只有 MiniMax-H3 與地端 ComfyUI 支援首幀生成影片」）；提交後走 `providers.video_create`（providers.py:383，ComfyUI 分流 :389）→Job（store.py:567 job_lock、終態協定 :580-606）；job dict 的 `shot_id`＝node ID（app.py:2651），**永不命中真 shot**。
 - **專案工作室 shots video（app.py:1660）**：local-wan/ltx 走**地端 worker**（_local_wan_worker app.py:1601，受 REACH_LOCAL_GPU_CONCURRENCY semaphore app.py:1565-1566）；雲端 provider 走 `providers.video_create`（app.py:1749）。
-- **三條 Job completion flow 不可混為同一流程**：
-  1. **Canvas video job**（雲端/ComfyUI）：`/api/jobs/<jid>`（app.py:1786-1788）輪詢→雲端經 `video_poll`（providers.py:461，ComfyUI 分流 :480）＋`download`（:1827 timeout 300）；完成經 **`_canvas_job_finish`（app.py:2662-2694）寫回節點 output，不寫 shot.video**。local-wan/ltx job 則在 :1808 短路回 job 檔（背景執行緒自管）。
-  2. **shots video 雲端 job**：同一輪詢路由→`_job_finish_download`（app.py:1847-1882）寫 media＋**shot.video**（app.py:1866）＋video_meta→`_shot_version`（app.py:2343，呼叫點 :2771 adopt 時建 AssetVersion）→adopt/bind。
-  3. **shots video 地端 worker**：worker thread 自行寫 job 檔＋**shot.video**（app.py:1640-1646），**不經** `_job_finish_download`，也不經 `_canvas_job_finish`。
+- **四條完成流程不可混為同一流程**（r3 依 Codex r2 指正由三條細分為四條；每條箭頭皆有 file:line 證據）：
+  1. **Local Worker Video Completion**（shots video 地端）：_local_wan_worker（def app.py:1601）背景執行緒自管——download timeout 900（app.py:1627）、鎖內自寫 job＋**shot.video**（app.py:1630-1646，`:1644` `shot["video"] = name`）；**不經**輪詢路由 /api/jobs/<jid>（:1808-1810 對 local-wan/ltx 短路）、**不經** `_job_finish_download`、**不呼叫** `_shot_version`。
+  2. **Cloud Video Completion**（shots video 雲端）：輪詢路由 /api/jobs/<jid>（app.py:1786-1788）→`video_poll`（providers.py:461）→download timeout 300（app.py:1827）→`_job_finish_download`（def app.py:1847）：media 落檔＋job.video/video_url（app.py:1862）＋**shot.video**/video_meta（app.py:1866，僅當 job.shot_id 命中真 shot）；**不呼叫** `_shot_version`（AssetVersion 延後至 adopt，見流程③）。
+  3. **Canvas Adopt／Workbench Image Version Flow**：`_shot_version`（def app.py:2343）**全部呼叫點僅兩處**——app.py:2771（adopt route，def :2708：節點 output→AssetVersion＋_activate_version）與 app.py:3632（workbench image）；即 **AssetVersion 只在採用/工作台出圖時建立**，生成完成本身不建。
+  4. **Canvas ComfyUI/雲端 Video Job Flow**：Canvas video job（shot_id=node ID :2651）→同一輪詢路由→`_job_finish_download` 不命中真 shot（不寫 shot.video）→`_canvas_job_finish`（def app.py:2662-2694，F06 stale-job guard）寫回**節點 output**；**函式內不呼叫 `_shot_version`**（grep 全檔呼叫點僅 :2771/:3632）——AssetVersion 延後至使用者 adopt（app.py:2771）時建立。
 證據：test_canvas_run(4)、test_store_flock(4 程序×40 增量)、孤兒回收 app.py:1570。
 缺口：ComfyUI 提交與雲端 job 不在 semaphore 內（gap register G-08）；per-endpoint 併發上限未實作（M6）。
 
 ### IF-6 Job Result → Asset → Adopt / Bind — OK
-三條完成回寫路徑（與 IF-5 分流一致，不可混寫）：
-1. **shots video 雲端 job**：succeeded→`providers.download`（app.py:1827 timeout 300）→`_job_finish_download`（app.py:1847-1882，鎖內重讀守衛）：media 落檔＋job.video/video_url（:1862）＋**shot.video/video_meta（:1864-1880，僅當 job.shot_id 命中真 shot）**→`_shot_version`（def :2343，av_/g_ 版本紀錄；adopt 時呼叫 :2771）。
-2. **Canvas video job**：同一輪詢路由，但 job.shot_id＝node ID 永不命中真 shot（app.py:2651）→`_job_finish_download` **不寫 shot.video**；由 `_canvas_job_finish`（app.py:2662-2694）寫回**節點 output**（含 generation_id、source_asset_version_ids）→adopt 時以 output 建 AssetVersion（:2771 呼叫 `_shot_version`）。
-3. **shots video 地端 worker**：worker 執行緒鎖內自寫 job＋shot.video（app.py:1630-1646），download timeout 900（:1627）；不經輪詢路由、不經 `_job_finish_download`。
-adopt（app.py:2708）冪等 by generation_id、OCC 409（:2727-2728）、F12 以 asset_version_id 還原（:2736-2749，`_activate_version` def :2696）→bind（:2785）。
+四條完成回寫路徑（與 IF-5 分流一致，不可混寫；r3 對齊四流程）：
+1. **Local Worker Video Completion**：worker 執行緒鎖內自寫 job＋shot.video（app.py:1630-1646，`:1644`）；download timeout 900（:1627）；不經輪詢路由、不經 `_job_finish_download`、不呼叫 `_shot_version`。
+2. **Cloud Video Completion**：succeeded→`providers.download`（app.py:1827 timeout 300）→`_job_finish_download`（def app.py:1847，鎖內重讀守衛）：media 落檔＋job.video/video_url（:1862）＋**shot.video/video_meta（:1864-1880，僅當 job.shot_id 命中真 shot）**；不呼叫 `_shot_version`。
+3. **Canvas Adopt／Workbench Image Version Flow**：`_shot_version`（def app.py:2343，av_/g_ 版本紀錄）呼叫點僅 app.py:2771（adopt）與 app.py:3632（workbench image）；adopt 冪等 by generation_id、OCC 409（:2727-2728）、F12 以 asset_version_id 還原（:2736-2749，`_activate_version` def :2696）→bind（:2785）。
+4. **Canvas ComfyUI/雲端 Video Job Flow**：job.shot_id＝node ID 永不命中真 shot（app.py:2651）→`_job_finish_download` 不寫 shot.video→`_canvas_job_finish`（app.py:2662-2694）寫回**節點 output**（含 generation_id、source_asset_version_ids）→adopt 時以 output 建 AssetVersion（app.py:2771 呼叫 `_shot_version`）。
 證據：test_adopt(30+)、test_shot_identity（sh_/av_legacy_ 穩定性）。
 
 ### IF-7 Authentication → Project Ownership — OK
@@ -53,7 +54,7 @@ Export：**未實作**——無 export route/函式/CLI 子命令（grep 零命�
 ### IF-9 Installer → Configuration → Service Startup — PARTIAL
 install.command/install_server.sh→venv＋.env（chmod 600）→（手動 migrate）→start.command/systemd/launchd→app.py __main__（recover_orphan_local_jobs :4663→waitress :4670）。
 證據：腳本冪等（保留 .env、壞 venv 重建）；test_config_data_dir 驗 REACH_DATA_DIR。
-缺口（詳 readiness matrix）：**G-18（P0：安裝包 Linux 路徑包根執行必中止）**、Python 版本三方矛盾、build_installer.sh 白名單漏 schemas/ 等、無 /api/health、migration 非啟動步驟、PostgreSQL 佈建無文件。**未實際 Clean Install，不得宣告 PASS**（規格 §八）。
+缺口（詳 readiness matrix）：**G-18（P0：安裝包路徑包根執行 `cd ..` 缺陷——依父目錄條件中止或誤裝，見 gap register G-18）**、Python 版本三方矛盾、build_installer.sh 白名單漏 schemas/ 等、無 /api/health、migration 非啟動步驟、PostgreSQL 佈建無文件。**未實際 Clean Install，不得宣告 PASS**（規格 §八）。
 **狀態定義釐清**：IF-9 的 PARTIAL 與 G-01/G-03 的「預期安裝失敗」不矛盾——PARTIAL 指「主幹有碼＋腳本冪等，但存在已知缺口且未實機驗證」；G-01/G-03 是其中兩個**決定性缺陷**（安裝包部署機器 runtime 必壞／Python 3.10 機器安裝必敗），即 PARTIAL 判定的成因之一。git clone＋Python 3.11+ 路徑靜態完整（故非 BROKEN）；缺口未清＋未實機（故非 OK）。
 
 ## 2. Anti-pattern 總表

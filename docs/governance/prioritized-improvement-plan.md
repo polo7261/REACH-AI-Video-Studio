@@ -8,7 +8,7 @@
 
 | 階段 | 工單 | 目標 | 阻擋何者 |
 | --- | --- | --- | --- |
-| C-0（最優先） | W-00 | 清償唯一 P0（G-18 安裝包 Linux 路徑必敗） | 未來 Release（G3）；不阻擋開發。**G3 排程：W-00 清償後該路徑才可排 Clean Install 演練** |
+| C-0（最優先） | W-00 | 清償唯一 P0（G-18 安裝包路徑包根執行缺陷） | 未來 Release（G3）；不阻擋開發。**G3 排程：W-00 清償後該路徑才可排 Clean Install 演練** |
 | C-1（本輪後第一批） | W-01、W-02、W-03 | 清償 G3 阻擋項 | 未來 Release（G3） |
 | C-2 | W-04、W-05 | 安全面收斂＋測試環境可重建 | 不阻擋；G2 建議 |
 | C-3 | W-06～W-10 | 品質/效能/運維 | 列管 |
@@ -17,12 +17,12 @@
 ## 1. 工單（每張含：描述／證據／受影響模組／影響程度／最小改善方案／驗收條件／是否阻擋）
 
 ### W-00（P0→G3）install_server.sh 包根執行缺陷修復【G-18，Codex 審查 r1 發現】
-- **描述**：install_server.sh:12 的 `[[ -f app.py ]] || [[ -f ../app.py ]] && cd ..`（and-or 左結合）在包根執行時仍會 `cd ..` 切出包外，:61 前置檢查必 die——安裝包 Linux 部署完全不可用。改為明確條件（僅當 app.py 不存在且 ../app.py 存在才 cd）。
-- **證據**：scripts/install_server.sh:12,61；scripts/build_installer.sh:28（腳本入包根）；shell 邙輯隔離重現證實（mktemp fixture：包根執行 cwd 變上層）。**Runtime 修復狀態：NOT_FIXED**（r1/r2 皆僅治理文件，未動程式）。
+- **描述**：install_server.sh:12 的 `[[ -f app.py ]] || [[ -f ../app.py ]] && cd ..`（and-or 左結合）在包根執行時仍會 `cd ..` 切出包外——**結果依父目錄條件而異（r3 依 Codex r2 指正條件化）**：父目錄無 app.py → :61 前置檢查 die（安裝中止，錯誤訊息誤導）；父目錄恰有 app.py → 於錯誤目錄繼續安裝（誤裝）。改為明確條件（僅當 app.py 不存在且 ../app.py 存在才 cd）。
+- **證據**：scripts/install_server.sh:2（自述支援 macOS／Linux）、:12,61；scripts/build_installer.sh:28（腳本入包根）；shell 邏輯隔離重現證實（mktemp fixture：包根執行 cwd 變上層）。**Runtime 修復狀態：NOT_FIXED**（r1/r2 皆僅治理文件，未動程式）。
 - **受影響模組**：install-deploy。
-- **影響程度**：高（該路徑安裝無法完成＝P0）；macOS install.command 與 git clone 路徑不受影響。
+- **影響程度**：高（該路徑安裝中止或誤裝＝P0）；macOS install.command 與 git clone 路徑不受影響。
 - **最小改善方案**：一行邏輯修正＋重打包＋解包根目錄實測（≤5 行變更）。
-- **驗收條件**：build_installer.sh 產物解包後，於包根 `bash install_server.sh --port <隔離埠>` 走完前置檢查（REACH_DATA_DIR 隔離）。**G3 排程：W-00 清償＋重打包驗收後，該交付路徑才可排 G3 Clean Install 演練**；在此之前安裝包 Linux 路徑維持 BROKEN/NOT_RUN，不得記 PASS。
+- **驗收條件**：build_installer.sh 產物解包後，於包根 `bash install_server.sh --port <隔離埠>` 走完前置檢查（REACH_DATA_DIR 隔離）。**G3 排程：W-00 清償＋重打包驗收後，該交付路徑才可排 G3 Clean Install 演練**；在此之前安裝包路徑（macOS／Linux）維持 BROKEN/NOT_RUN，不得記 PASS。
 - **是否阻擋**：**阻擋 G3**（P0）；不阻擋開發。
 
 ### W-01（P1→G3）安裝包白名單補齊＋Linux 安裝三缺口
@@ -43,13 +43,14 @@
 - **驗收條件**：新 venv 可跑 pytest --collect-only；在測試環境完成一次 restore 演練（證據歸檔 docs/audit/）。
 - **是否阻擋**：G3 的 Backup/Restore 與 Dependency Integrity 項。
 
-### W-03（P1→G3）/api/health＋migration 啟動自檢＋rollback 文件
+### W-03（P1→G3）/api/health＋migration 啟動自檢＋rollback 文件【r3 依 Codex r2 指正補依賴】
 - **描述**：新增 GET /api/health（DB ping＋版本，不洩內部細節），healthcheck.sh 改接（G-10）；啟動時檢查 schema_migrations 缺表→明確錯誤（不自動 migrate）（G-12）；INSTALL.md 增 rollback 節（規格 G3-8）——**安裝包不含 `.git`，不得以 `git checkout` 當正式回滾方案**：設計適合無 Git 安裝包的版本回退方法（保留上一版安裝包檔案＋解包覆蓋前先備份 data/ 與 .env；如曾手動 migrate，回退前先確認資料相容性、必要時 pg_dump 快照），並要求在隔離環境實測一次回退演練。
+- **依賴（r3 新增，依 Codex r2 指正）**：**W-03 依賴 W-02 的 Backup/Restore**——回滾須先有可信備份（pg_dump＋data/ tar，見 W-02）；回滾產物須包含**程式版本（上一版安裝包）與相容的 DB Snapshot** 兩者；演練須在隔離環境（REACH_DATA_DIR 暫存＋獨立 port＋測試 DB）完成**實際還原**（restore 走到底、非僅備份）；未實測前本工單驗收維持 **NOT_RUN**。
 - **證據**：app.py/serve_asgi.py 無 health route；reach_healthcheck.sh:46-48 只打首頁；iam/__main__.py:24。
 - **受影響模組**：install-deploy、db-migration、authn-authz。
 - **影響程度**：中。
 - **最小改善方案**：一個路由（~20 行）＋啟動檢查（~10 行）＋一節文件。
-- **驗收條件**：DB 停→/api/health 503、恢復→200；未 migrate DB 啟動得明確錯誤；rollback 文件含資料相容性注意事項＋**無 Git 回退演練在隔離環境完成一次（NOT_RUN 直到實測）**。
+- **驗收條件**：DB 停→/api/health 503、恢復→200；未 migrate DB 啟動得明確錯誤；rollback 文件含資料相容性注意事項＋**無 Git 回退演練在隔離環境完成一次——含以 W-02 備份實際還原（程式版本＋相容 DB Snapshot），未實測維持 NOT_RUN**。
 - **是否阻擋**：G3 的 Health Check／Rollback 項。
 
 ### W-04（P1，已證實→優先）director 媒體防護對齊＋MCP_STDIO_DIRECT 警示

@@ -57,7 +57,7 @@
 | 情境 | 路徑 | 判定 |
 | --- | --- | --- |
 | 全新安裝（macOS） | install.command→start.command（+手動 migrate） | 靜態 READY；**NOT_RUN（未實機，不記 PASS）** |
-| 全新安裝（Linux） | install_server.sh→systemd（+DB 佈建無文件、+手動 migrate） | GAP ×2＋**G-18（包根執行必中止，P0）**——安裝包路徑 BROKEN；git clone＋scripts/ 路徑不受 G-18 影響；**NOT_RUN** |
+| 全新安裝（Linux） | install_server.sh→systemd（+DB 佈建無文件、+手動 migrate） | GAP ×2＋**G-18（包根執行 `cd ..` 缺陷——父目錄無 app.py 則中止、恰有 app.py 則誤裝，P0；安裝包路徑 macOS／Linux 皆受影響）**——安裝包路徑 BROKEN；git clone＋scripts/ 路徑不受 G-18 影響；**NOT_RUN** |
 | 升級 | pip install -r requirements.txt＋python -m reach_video.iam migrate（INSTALL.md:74-113） | 靜態 READY；**NOT_RUN（未演練）** |
 | 重啟 | 孤兒 job 回收（app.py:1570,4663）＋recover_stale_turns（:4666） | 機制在；**NOT_RUN（未實機驗證）** |
 | Backup / Restore | **無腳本無文件（G-11）** | GAP（G-11）；**NOT_RUN（未演練）** |
@@ -66,5 +66,5 @@
 ## 5. 總判定
 
 - **本機（macOS）開發/單機路徑**：靜態證據支持可安裝（腳本冪等、.env 保護、recover 掛鉤齊）——**READY-with-conditions**（G-02/G-03/G-12 補齊後）。
-- **Linux Server 交付路徑**：GAP——G-01（若走安裝包）、G-18（安裝包包根執行必中止，P0）、DB 佈建文件、G-03、G-10/G-11/rollback 補齊前，**不得進入 G3**。git clone＋`bash scripts/install_server.sh` 路徑不受 G-18 影響，但仍有 G-03 與 DB 佈建缺口。
+- **Linux Server 交付路徑**：GAP——G-01（若走安裝包）、G-18（安裝包包根執行 `cd ..` 缺陷：父目錄無 app.py 則中止、恰有 app.py 則誤裝，P0）、DB 佈建文件、G-03、G-10/G-11/rollback 補齊前，**不得進入 G3**。git clone＋`bash scripts/install_server.sh` 路徑不受 G-18 影響，但仍有 G-03 與 DB 佈建缺口。
 - **下一步（需所有者批准後執行）**：乾淨機/容器實際 Clean Install 演練一次，證據（指令＋輸出）歸檔 docs/audit/，屆時本表 UNVERIFIED/靜態 READY 項才可翻 PASS。

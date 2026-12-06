@@ -31,13 +31,15 @@
 | 1 | Clean Install | **NOT_RUN**——未執行過，不得宣告 PASS（規格 §八） |
 | 2 | Upgrade from previous version | 路徑存在（INSTALL.md:74-113）；**NOT_RUN**（未演練） |
 | 3 | Service Startup | 腳本/服務化存在；未在乾淨機驗證（NOT_RUN） |
-| 4 | Health Check | 缺 /api/health（G-10）；現行代理檢查可用 |
-| 5 | Functional Smoke Test | 未定義 smoke 清單——G3 前需定 |
+| 4 | Health Check | 缺 /api/health（G-10）；現行代理檢查可用；**NOT_RUN（未實機驗證——代理檢查靜態存在不等於 Health Check 驗收 PASS）** |
+| 5 | Functional Smoke Test | 未定義 smoke 清單——G3 前需定；**NOT_RUN（未定義亦未執行）** |
 | 6 | Restart Persistence | 孤兒回收機制在；未實機驗證（NOT_RUN） |
 | 7 | Backup / Restore | 缺（G-11）；**NOT_RUN** |
 | 8 | Rollback | 缺文件與流程（改善計畫 W-03：無 Git 安裝包回退設計＋隔離環境實測）；**NOT_RUN** |
-| 9 | Dependency Integrity | G-01/G-02/G-03 補齊後才能過 |
-| 10 | Release Artifact Integrity | build_installer.sh 白名單修正後重驗 |
+| 9 | Dependency Integrity | G-01/G-02/G-03 補齊後才能過；**NOT_RUN（僅靜態盤點，未在安裝環境實測依賴完整性）** |
+| 10 | Release Artifact Integrity | build_installer.sh 白名單修正後重驗；**NOT_RUN（未產生發行包並驗證產物完整性）** |
+
+> **狀態釐清（r3）**：本表任何「語法檢查／腳本存在／靜態盤點」證據**不得視為**實際安裝或服務驗收 PASS；G3 十項中僅列 1/2/3/6/7/8 於 r2 標 NOT_RUN，r3 補齊 4/5/9/10——**十項現況全部 NOT_RUN**，與 readiness matrix §4 執行狀態聲明一致。
 
 **不要求每次 Commit 執行完整 Release 電池；Gate 依變更範圍及風險選擇必要測試。**
 

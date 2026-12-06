@@ -48,12 +48,12 @@
 | 16 | nle-bridge | DESIGN_ONLY | （設計上位於 Canonical Timeline 下游，兩者皆未實作） |
 | 17 | install-deploy | PARTIAL | requirements.txt, .env, PostgreSQL, ffmpeg, systemd/launchd |
 
-> 註（r2）：install-deploy 狀態依路徑分列——macOS install.command 與 git clone＋scripts/ 路徑 IMPLEMENTED（腳本冪等、systemd/launchd 模板在）；**安裝包 Linux 路徑 BROKEN**（G-18 包根執行必中止，P0，見 W-00）。與 [module-capability-matrix.md](module-capability-matrix.md) §17 一致。
+> 註（r2，r3 依 Codex r2 指正條件化）：install-deploy 狀態依路徑分列——macOS install.command 與 git clone＋scripts/ 路徑 IMPLEMENTED（腳本冪等、systemd/launchd 模板在）；**安裝包路徑（macOS／Linux）BROKEN**（G-18 包根執行 `cd ..` 缺陷——父目錄無 app.py 則 :61 中止、父目錄恰有 app.py 則於錯誤目錄繼續，P0，見 W-00）。與 [module-capability-matrix.md](module-capability-matrix.md) §17 一致。
 
 ## 3. 模組間資料流（單向為主）
 
 - **Workbench→Canvas**：`_wb_canvas_nodes`（app.py:3803）→ canvas PUT → adopt（app.py:2708），冪等 by `_ingested`＋content_hash。
-- **Canvas→Job→Asset**：video 節點→job（app.py:2510；**拒 local-wan/ltx** :2617-2618，**ComfyUI 與雲端允許**）→完成回寫分流（_job_finish_download :1847 僅命中真 shot 才寫 shot.video；Canvas job shot_id=node ID → `_canvas_job_finish`（app.py:2662-2694）寫回節點 output→adopt 時建 AssetVersion）。專案工作室 shots video（app.py:1660）：雲端走同一輪詢路由；local-wan/ltx 走地端 worker（_local_wan_worker :1601，自行寫 job＋shot.video :1640-1646）→`_shot_version`（app.py:2343）→adopt/bind 還原（F12）。
+- **Canvas→Job→Asset**：video 節點→job（app.py:2510；**拒 local-wan/ltx** :2617-2618，**ComfyUI 與雲端允許**）→完成回寫分流（Canvas job shot_id=node ID :2651 → `_canvas_job_finish`（app.py:2662-2694）寫回節點 output、**不呼叫 `_shot_version`**；AssetVersion 延後至 adopt app.py:2771 時建）。專案工作室 shots video（app.py:1660）完成分流：**地端 worker**（_local_wan_worker :1601，自行寫 job＋shot.video :1640-1646，不經 `_job_finish_download`）／**雲端**（輪詢 :1786→`_job_finish_download` :1847 寫 shot.video :1866，不呼叫 `_shot_version`）。`_shot_version`（def :2343）呼叫點僅 adopt（:2771）與 workbench image（:3632）——即 AssetVersion 只在採用/工作台出圖時建立；F12 還原走 `_activate_version`（:2696）。
 - **Director（V3）**：隔離於 `data/director/`，不寫 Canvas；→Canvas 直連為 M5 DESIGN_ONLY（CanvasBinding 全域 grep 零程式碼命中；`affected_canvas_nodes` 恆空陣列 reach_mcp/tools.py:293）。
 - **外部 Agent**：一律 CLI/MCP→services；AST 守門禁止 reach_mcp import store/providers（tests/test_mcp_tools.py:33-56）。
 
