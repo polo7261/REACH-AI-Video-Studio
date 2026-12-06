@@ -395,7 +395,23 @@ def case_20_unknown_side_effect_executable(tmp: Path) -> dict:
     return expect_fail("20_unknown_side_effect_executable", dst, r"\[state\] 狀態轉換合法")
 
 
+def case_21_verified_without_human_review(tmp: Path) -> dict:
+    """verified 卻沒有 human_review 簽核。"""
+    dst = tmp / "c21"
+    copy_project(dst)
+    init_repo(dst)
+    def f(dec):
+        d = dec["skills"]["image-hd-remaster"]
+        d["verification_status"] = "verified"
+        d["needs_review_fields"] = []
+        d.pop("human_review", None)
+    patch_decisions(dst, f)
+    return expect_fail("21_verified_without_human_review", dst,
+                       r"\[state\] verified 皆有有效人工審查紀錄|\[state\] 狀態轉換合法")
+
+
 CASES = [
+    (21, case_21_verified_without_human_review),
     (1, case_01_committed_scope), (2, case_02_uncommitted_scope),
     (3, case_03_skill_body_modified), (4, case_04_skill_renamed_or_deleted),
     (5, case_05_duplicate_skill_id), (6, case_06_missing_skill),

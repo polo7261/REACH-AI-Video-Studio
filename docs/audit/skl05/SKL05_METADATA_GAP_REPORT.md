@@ -1,5 +1,8 @@
 # SKL-05 元資料缺口報告（METADATA_GAP_REPORT）
 
+> **部分 SUPERSEDED（SKL-05-R01）**：缺口數字（109／87／120／110／207）與舊版分類口徑不一致；R01 起改以 `generated/registry_stats.json` 的 `gap_flags` 為準（`no_positive_trigger` 156、`no_negative_trigger` 232、`media_unknown` 48、`execution_type_unknown` 55、`side_effects_unknown` 60）。本檔保留供追溯。
+
+
 - 產出日：2026-12-06｜基線 `a1fb154`
 - 範圍：297 個 Skill 的可證實欄位缺口
 - **原則：缺口 ≠ 無限制**。無禁止句不代表可任意行動，只代表「正文未給出禁止規則」→ 標記 `unknown`，Router 遇到時 MUST 要求人工確認，不得自動放行。
