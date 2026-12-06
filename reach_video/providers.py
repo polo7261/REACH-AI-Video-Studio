@@ -16,14 +16,18 @@ from typing import Any
 import requests
 
 from . import comfyui
+from . import quota as _quota
 from .config import PROVIDERS, key_for, mark_model
 
 TIMEOUT = 120
 
 
 def _quota_like(msg: str) -> bool:
-    low = str(msg).lower()
-    return any(t in low for t in ("429", "quota", "額度", "balance", "餘額", "insufficient"))
+    """額度類文字（M4：改由 quota.classify_message 判定，含「額度／餘額／balance／quota／insufficient」）。
+
+    保留原簽名與 bool 回傳：既有呼叫點（_mark_gen、video_poll）不需改。
+    """
+    return _quota.classify_message(str(msg)) == _quota.QUOTA_EXHAUSTED
 
 
 def _mark_gen(fn):
@@ -33,8 +37,10 @@ def _mark_gen(fn):
         try:
             out = fn(provider, model, *a, **kw)
         except ProviderError as exc:
-            if _quota_like(str(exc)):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{str(exc)[:100]}")
+            kind = _quota.classify(exc)
+            if kind in (_quota.QUOTA_EXHAUSTED, _quota.NOT_PROVISIONED):
+                mark_model(provider, model, "quota", note=_quota.user_message(kind, provider, model)[:100],
+                           kind=kind, raw=str(exc)[:120])
             raise
         mark_model(provider, model, "ok", note="實際生成成功")
         return out
@@ -50,7 +56,7 @@ def _libtv_rpc(session: "requests.Session", payload: dict, timeout: int) -> dict
     except requests.RequestException as exc:
         raise ProviderError("libtv", f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError("libtv", _err_text(r), r.status_code)
+        raise ProviderError("libtv", _err_text(r), r.status_code, _err_meta(r))
     if "text/event-stream" in r.headers.get("Content-Type", ""):
         for line in r.text.splitlines():
             if line.startswith("data:"):
@@ -96,10 +102,12 @@ def _libtv_call(tool: str, arguments: dict, timeout: int = 600) -> dict:
 
 
 class ProviderError(RuntimeError):
-    def __init__(self, provider: str, message: str, code: Any = None):
+    def __init__(self, provider: str, message: str, code: Any = None, meta: dict | None = None):
         super().__init__(f"[{provider}] {message}")
         self.provider = provider
         self.code = code
+        # M4：結構化錯誤欄位（error.type／error.code／base_resp.status_code）供 quota.classify 判斷
+        self.meta = meta or {}
 
 
 def _comfy(provider: str, fn, *args, **kw):
@@ -131,7 +139,7 @@ def _post(provider: str, path: str, payload: dict, timeout: int = TIMEOUT) -> di
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     try:
         return r.json()
     except ValueError as exc:
@@ -144,7 +152,7 @@ def _post_url(url: str, payload: dict, provider: str = "minimax", timeout: int =
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     try:
         return r.json()
     except ValueError as exc:
@@ -157,7 +165,7 @@ def _get_url(url: str, params: dict, provider: str = "minimax", timeout: int = 6
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     return r.json()
 
 
@@ -172,8 +180,37 @@ def _get(provider: str, path: str, params: dict | None = None, timeout: int = 60
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     return r.json()
+
+
+def _err_meta(r: requests.Response) -> dict:
+    """M4：結構化錯誤欄位（OpenAI error.type/code、MiniMax base_resp.status_code）。
+
+    不含金鑰；只取分類所需欄位。非 JSON 或格式未知 → 空 dict（落到關鍵字判斷）。
+    """
+    meta: dict = {"http_status": r.status_code}
+    try:
+        body = r.json()
+    except ValueError:
+        return meta
+    if not isinstance(body, dict):
+        return meta
+    err = body.get("error")
+    if isinstance(err, dict):
+        for k in ("type", "code"):
+            if err.get(k) is not None:
+                meta[k] = err[k]
+    base = body.get("base_resp") or {}
+    if isinstance(base, dict):
+        if base.get("status_code") not in (None, 0):
+            meta["status_code"] = base.get("status_code")
+        if base.get("status_msg"):
+            meta["status_msg"] = base.get("status_msg")
+    for k in ("status", "status_msg", "code"):
+        if k not in meta and isinstance(body.get(k), (str, int)):
+            meta[k] = body[k]
+    return meta
 
 
 def _err_text(r: requests.Response) -> str:
@@ -197,7 +234,8 @@ def _minimax_ok(provider: str, body: dict) -> dict:
     base = body.get("base_resp") or {}
     code = base.get("status_code")
     if code not in (0, None):
-        raise ProviderError(provider, base.get("status_msg") or f"status_code {code}", code)
+        raise ProviderError(provider, base.get("status_msg") or f"status_code {code}", code,
+                            {"status_code": code, "status_msg": base.get("status_msg") or ""})
     return body
 
 
@@ -422,7 +460,8 @@ def video_create(provider: str, model: str, prompt: str, duration: int = 6,
         task = body.get("task_id")
         base = body.get("base_resp") or {}
         if base.get("status_code") not in (0, None):
-            raise ProviderError(provider, base.get("status_msg") or "建立任務失敗", base.get("status_code"))
+            raise ProviderError(provider, base.get("status_msg") or "建立任務失敗", base.get("status_code"),
+                                {"status_code": base.get("status_code"), "status_msg": base.get("status_msg") or ""})
         if not task:
             raise ProviderError(provider, f"無 task_id：{str(body)[:160]}")
         return {"task_id": task, "raw": body}
@@ -458,6 +497,14 @@ def video_create(provider: str, model: str, prompt: str, duration: int = 6,
     raise last or ProviderError(provider, "無法建立影片任務")
 
 
+def _record_poll_failure(provider: str, model: str, msg: str) -> None:
+    """M4：任務失敗訊息若屬額度／未開通 → 回寫 model_status（與同步生成同一套分類）。"""
+    kind = _quota.classify_message(msg)
+    if kind in (_quota.QUOTA_EXHAUSTED, _quota.NOT_PROVISIONED):
+        mark_model(provider, model, "quota", note=_quota.user_message(kind, provider, model)[:100],
+                   kind=kind, raw=msg[:120])
+
+
 def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
     """回傳 {state: queued|running|succeeded|failed, url?, message?}。"""
     if provider == "libtv":
@@ -472,8 +519,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "succeeded", "url": url, "raw": res}
         if status in ("failed", "cancelled", "canceled"):
             msg = str(res.get("error") or res)[:200]
-            if model and _quota_like(msg):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{msg[:100]}")
+            if model:
+                _record_poll_failure(provider, model, msg)
             return {"state": "failed", "message": msg}
         return {"state": "running" if status else "queued", "raw": res}
 
@@ -493,8 +540,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "succeeded", "url": url, "raw": task}
         if status in ("failed", "cancelled"):
             msg = str((task.get("error") or task))[:200]
-            if model and _quota_like(msg):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{msg[:100]}")
+            if model:
+                _record_poll_failure(provider, model, msg)
             return {"state": "failed", "message": msg}
         return {"state": "running", "raw": task}
     if provider == "minimax":
@@ -526,8 +573,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "succeeded", "url": url, "raw": body}
         if status in ("failed", "cancelled"):
             msg = str(body.get("error") or status)
-            if model and _quota_like(msg):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{msg[:100]}")
+            if model:
+                _record_poll_failure(provider, model, msg)
             return {"state": "failed", "message": msg}
         return {"state": "running", "raw": body}
 

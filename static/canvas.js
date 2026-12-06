@@ -503,7 +503,7 @@
         return `<div class="pop-group">${scope === "cloud" ? "雲端" : "地端"}</div>` + items.map((x) => `
           <button type="button" data-v="${esc(x.v)}" class="${x.v === mv ? "on" : ""}">${svg(IC[n.kind], 15)}
             <span class="pm-name">${esc(x.id)}<small>${esc(x.p.name)}</small></span>
-            <em class="chip ${x.m.status === "ok" ? "ok" : x.m.status === "quota" ? "warn" : x.m.status === "builtin" ? "use" : ""}">${x.m.status === "ok" ? "已實測" : x.m.status === "quota" ? "需付費開通" : x.m.status === "builtin" ? "內建" : "未實測"}</em></button>`).join("");
+            <em class="chip ${x.m.status === "ok" ? "ok" : x.m.status === "quota" ? (x.m.quota_kind === "not_provisioned" ? "err" : "warn") : x.m.status === "builtin" ? "use" : ""}">${x.m.status === "ok" ? "已實測" : x.m.status === "quota" ? (x.m.quota_kind === "not_provisioned" ? "未開通" : "額度不足") : x.m.status === "builtin" ? "內建" : "未實測"}</em></button>`).join("");
       }).join("");
       openPop(e.currentTarget, html, (v) => { n.model = v; closePop(); renderPanel(); save(); });
     });

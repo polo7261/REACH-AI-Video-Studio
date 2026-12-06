@@ -1,6 +1,8 @@
 # M4 — 雲端額度不足偵測與提醒規格
 
-- 狀態：**DESIGN_ONLY**（規格；實作待授權）
+- 狀態：**IMPLEMENTED**（2026-12-07 實作；測試 `tests/test_m4_quota.py`）
+- 裁決：Q1 顯示層區分／Q2 可設定錯誤碼對照表＋關鍵字後備／Q3 手動解除＋手動「重新測試」／Q4 備援切換不納入
+- 設定：錯誤碼對照表範例見 `config/quota_codes.example.json`，複製到 `data/quota_codes.json` 生效
 - 裁決：社長 2026-12-07——REACH 目前是單機版，使用者自行向 Provider 購買額度；
   預授權／token allowance／plan budget／approval／scope 綁定／shadow／bypass **全部延後**至多使用者／Agent 全自動階段。
 - 基準：盤點時 main `a87431a`；工作樹 `REACH-AI-Video-Studio-M4P`、分支 `feat/m4-preauth`

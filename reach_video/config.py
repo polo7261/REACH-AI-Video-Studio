@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import time
 from pathlib import Path
+
+try:  # POSIX：model_status.json 的跨執行緒／跨程序寫入鎖（M4 R2）
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover — 非 POSIX 平台退回單程序寫入
+    _fcntl = None
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_PATH = ROOT / ".env"
@@ -308,6 +314,8 @@ for _pid in _load_hidden():
 
 
 # ---- 生成結果回寫模型狀態（data/model_status.json；重啟後由 apply_status 還原）----
+# M4 額度偵測：記錄「何時、哪一類」（kind=quota_exhausted/not_provisioned/rate_limited），
+# 供 Model Center 顯示與手動解除；不新增 PG 表（規格 §4）。
 
 STATUS_PATH = DATA / "model_status.json"
 
@@ -326,29 +334,99 @@ def _save_status(d: dict) -> None:
     STATUS_PATH.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def mark_model(provider_id: str, model_id: str, status: str, note: str = "") -> None:
-    """實際生成後回寫模型狀態（ok＝實測成功；quota＝額度上限）。"""
+def _update_status(mutate) -> dict:
+    """讀-改-寫 model_status.json，以 fcntl.flock 序列化（M4 R2：多執行緒／多程序同時寫不互相覆蓋）。
+
+    mutate(rec, d) 就地修改；回傳更新後的整個 dict。無 fcntl（非 POSIX）時退回單程序寫入。
+    """
+    STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = STATUS_PATH.with_suffix(STATUS_PATH.suffix + ".lock")
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        _fcntl.flock(fd, _fcntl.LOCK_EX)
+        d = _load_status()
+        mutate(d)
+        _save_status(d)
+        return d
+    finally:
+        _fcntl.flock(fd, _fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def _now_iso() -> str:
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def mark_model(provider_id: str, model_id: str, status: str, note: str = "", *,
+               kind: str = "", raw: str = "") -> None:
+    """實際生成後回寫模型狀態（ok＝實測成功；quota＝額度不足／上限）。
+
+    kind／raw 為 M4 額度偵測新增（向後相容：既有呼叫不傳即不寫）；寫入時間 `at` 一律更新，
+    `raw` 只存分類所需的錯誤碼（不含金鑰、不含完整回應）。
+    """
     if provider_id in PROVIDERS and model_id:
         for m in PROVIDERS[provider_id]["models"]:
             if m.get("id") == model_id:
                 m["status"] = status
                 m["note"] = note or ("實際生成成功" if status == "ok" else m.get("note", ""))
                 break
-    d = _load_status()
-    rec: dict = {"status": status}
-    if note:
-        rec["note"] = note
-    d[f"{provider_id}/{model_id}"] = rec
-    _save_status(d)
+
+    def mutate(d: dict) -> None:
+        off = status == "quota"
+        rec: dict = {"status": status, "at": _now_iso()}
+        if note:
+            rec["note"] = note
+        if kind:
+            rec["kind"] = kind
+        if raw:
+            rec["raw"] = raw[:120]
+        if off:
+            rec["cleared_at"] = None
+            rec["cleared_by"] = None
+        d[f"{provider_id}/{model_id}"] = rec
+
+    _update_status(mutate)
+
+
+def clear_quota(provider_id: str, model_id: str, *, by: str = "manual") -> dict | None:
+    """手動解除額度狀態（Model Center「清除」）：status 回 untested，記 cleared_at/cleared_by。
+
+    回傳更新後的 rec；模型或紀錄不存在 → None。
+    """
+    key = f"{provider_id}/{model_id}"
+    out: dict = {}
+
+    def mutate(d: dict) -> None:
+        rec = d.get(key)
+        if not isinstance(rec, dict):
+            return
+        rec["status"] = "untested"
+        rec["cleared_at"] = _now_iso()
+        rec["cleared_by"] = by
+        out.update(rec)
+
+    _update_status(mutate)
+    if out and provider_id in PROVIDERS:
+        for m in PROVIDERS[provider_id]["models"]:
+            if m.get("id") == model_id:
+                m["status"] = "untested"
+                break
+    return out or None
 
 
 def apply_status() -> None:
-    """啟動時把持久化的生成實測結果套回 PROVIDERS。"""
+    """啟動時把持久化的生成實測結果套回 PROVIDERS。
+
+    向後相容：舊資料只有 status/note；新資料多 kind/at/raw/cleared_*。`cleared_at` 已寫入者
+    （手動解除）不再套 quota。
+    """
     d = _load_status()
     for pid, pp in PROVIDERS.items():
         for m in pp["models"]:
             rec = d.get(f"{pid}/{m['id']}")
-            if rec and rec.get("status") in ("ok", "quota"):
+            if not isinstance(rec, dict):
+                continue
+            if rec.get("status") in ("ok", "quota") and not rec.get("cleared_at"):
                 m["status"] = rec["status"]
                 if rec.get("note"):
                     m["note"] = rec["note"]
@@ -513,7 +591,45 @@ def key_for(provider_id: str) -> str:
     return env(PROVIDERS[provider_id]["key_env"])
 
 
+_STATUS_CACHE: dict[str, dict] = {}
+
+
+def _status_rec(provider_id: str, model_id: str) -> dict:
+    """public_config 用：一次讀 model_status.json（避免每個模型各讀一次檔）。"""
+    if "__loaded__" not in _STATUS_CACHE:
+        _STATUS_CACHE["__loaded__"] = _load_status()
+    rec = _STATUS_CACHE["__loaded__"].get(f"{provider_id}/{model_id}")
+    return rec if isinstance(rec, dict) else {}
+
+
+def _model_view(provider_id: str, m: dict) -> dict:
+    """模型顯示檢視：額度狀態與發生時間（M4 §6.2）。不寫回 Registry。"""
+    rec = _status_rec(provider_id, m["id"])
+    out = dict(m)
+    kind = rec.get("kind")
+    if m.get("status") == "quota":
+        out["quota_kind"] = kind or "quota_exhausted"  # 舊資料無 kind：手寫 quota 一律視為額度不足
+        out["quota_at"] = rec.get("at") or ""
+        out["quota_raw"] = rec.get("raw") or ""
+        out["quota_cleared_at"] = rec.get("cleared_at")
+        out["quota_untested"] = bool(kind)  # 命中對照表／關鍵字皆非實測確認（Q2）
+    elif rec.get("cleared_at"):
+        out["quota_cleared_at"] = rec.get("cleared_at")
+        out["quota_cleared_by"] = rec.get("cleared_by")
+    return out
+
+
+def quota_codes() -> dict:
+    """目前生效的錯誤碼對照表（Q2：無官方文件，可設定）。"""
+    from . import quota
+
+    codes, minimax = quota._table()
+    return {"codes": codes, "minimax_status_code": minimax,
+            "file": str(quota._codes_path()), "custom": quota._codes_path().is_file()}
+
+
 def public_config() -> dict:
+    _STATUS_CACHE.clear()  # 每次請求重讀 model_status.json（額度狀態可能剛被寫入）
     refresh_comfy()
     out = []
     for pid, p in PROVIDERS.items():
@@ -532,7 +648,8 @@ def public_config() -> dict:
                 "note": p.get("note", ""),
                 "key_state": "configured" if key else ("optional" if p.get("key_optional") else "missing"),
                 "key_mask": mask(key),
-                "models": p["models"],
+                # M4：額度狀態只加在「顯示層」欄位（裁決 Q1：不改 Registry 的 status/note）
+                "models": [_model_view(pid, m) for m in p["models"]],
             }
         )
     return {

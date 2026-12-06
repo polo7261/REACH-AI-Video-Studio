@@ -1,0 +1,7 @@
+{
+  "_comment": "M4 額度錯誤碼對照表。複製到 data/quota_codes.json 生效（data/ 不入版控）。Q2：無官方文件，未經實測。",
+  "quota": ["insufficient_quota", "allocation_quota_exhausted"],
+  "not_provisioned": ["ModelNotOpen", "UnsupportedModel"],
+  "rate_limited": ["rate_limit_exceeded"],
+  "minimax_status_code": { "quota": [], "rate_limited": [] }
+}

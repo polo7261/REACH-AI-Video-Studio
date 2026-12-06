@@ -36,11 +36,28 @@
         }
         window.REACH?.showAuth?.();
       }
-      throw new Error((body && body.error) || `HTTP ${res.status}`);
+      // M4：保留 body（錯誤碼 quota_exhausted／not_provisioned／rate_limited）供 UI 分級顯示
+      const e = new Error((body && body.error) || `HTTP ${res.status}`);
+      e.status = res.status;
+      e.body = body;
+      throw e;
     }
     return body;
   }
   const badge = (st) => { const [cls, label] = STATUS[st] || ["", st]; return `<span class="chip ${cls}">${label}</span>`; };
+  // M4 額度偵測：只在此顯示層區分「額度不足／未開通／限流」（裁決 Q1：不改 Registry）
+  const QUOTA_KIND = { quota_exhausted: ["warn", "額度不足"], not_provisioned: ["err", "未開通"], rate_limited: ["warn", "限流"] };
+  const quotaBadge = (m) => {
+    if (m.status !== "quota") {
+      const cleared = m.quota_cleared_at ? `<span class="muted" style="font-size:11px">已解除 ${esc(m.quota_cleared_at)}</span>` : "";
+      return badge(m.status) + cleared;
+    }
+    const [cls, label] = QUOTA_KIND[m.quota_kind] || ["warn", "額度不足"];
+    const at = m.quota_at ? `<span class="muted" style="font-size:11px">${esc(m.quota_at)}</span>` : "";
+    const btn = m.status === "quota"
+      ? `<button class="ghost small" data-quota-clear="${esc(m.id)}">清除</button>` : "";
+    return `<span class="chip ${cls}">${label}</span>${at}${btn}`;
+  };
   // 線條 SVG 圖示（stroke 跟隨文字色）
   const svg = (body, size = 22) => `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const ICON = {
@@ -129,7 +146,10 @@
   const expanded = new Set(), editing = new Set();
   const statusOf = (p) => {
     const sts = p.models.map((m) => m.status);
-    if (sts.includes("quota")) return ["warn", "需付費開通"];
+    if (sts.includes("quota")) {
+      const k = (p.models.find((m) => m.status === "quota") || {}).quota_kind;
+      return k === "not_provisioned" ? ["err", "未開通"] : ["warn", "額度不足"];
+    }
     if (sts.includes("ok")) return ["ok", "已連線"];
     if (p.key_editable && p.key_state === "missing") return ["warn", "未設金鑰"];
     if (sts.length && sts.every((s) => s === "license")) return ["err", "條款限制"];
@@ -182,7 +202,7 @@
           <table class="map"><tr><th>模型</th><th>類型</th><th>狀態</th><th>對應步驟</th></tr>
             ${!p.models.length && p.kind === "comfyui" ? `<tr><td colspan="4" class="muted" style="font-size:12px">尚未匯入 workflow。ComfyUI 的模型要搭配 workflow 才能生成，請由下方匯入。</td></tr>` : ""}
             ${p.models.map((m) => `<tr><td class="mono">${esc(m.id)}</td><td class="kind">${kindIcon(m.kind)} ${esc(KIND[m.kind] || m.kind)}</td>
-              <td><span style="display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap">${badge(m.status)}${m.note && m.note !== (STATUS[m.status] || [])[1] ? `<span class="muted" style="font-size:11px">${esc(m.note)}</span>` : ""}</span></td>
+              <td><span style="display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap">${quotaBadge(m)}${m.status !== "quota" && m.note && m.note !== (STATUS[m.status] || [])[1] ? `<span class="muted" style="font-size:11px">${esc(m.note)}</span>` : ""}</span></td>
               <td>${stepChips(p.id, m)}</td></tr>`).join("")}
           </table>
           ${p.kind === "comfyui" ? `
@@ -247,6 +267,16 @@
       } catch (err) { if (out) out.textContent = `✗ ${err.message}`; }
     }));
     document.querySelectorAll("[data-test]").forEach((btn) => btn.addEventListener("click", () => runTest(btn.dataset.test)));
+    // M4：手動解除額度（儲值後由使用者觸發；不做背景定時試探）
+    document.querySelectorAll("[data-quota-clear]").forEach((btn) => btn.addEventListener("click", async (e) => {
+      const pid = btn.closest("[data-toggle]")?.dataset.toggle;
+      if (!pid) return;
+      e.stopPropagation();
+      try {
+        await api(`/api/models/${encodeURIComponent(pid)}/${encodeURIComponent(btn.dataset.quotaClear)}/quota-clear`, { method: "POST" });
+        toast("已清除額度狀態"); await reload();
+      } catch (err) { toast(err.message, true); }
+    }));
     document.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", async () => {
       const pid = btn.dataset.del;
       const prov = cfg.providers.find((p) => p.id === pid);

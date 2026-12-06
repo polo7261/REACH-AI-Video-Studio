@@ -93,7 +93,7 @@
 
 - Model Registry 新增 `capabilities`；UI 改讀 Registry（移除寫死）— **IMPLEMENTED**（PR #21）
 - 角色參考圖、分鏡圖 Job；AssetVersion 選定/比較
-- **雲端額度不足偵測與提醒**（[M4_QUOTA_ALERT_SPEC.md](M4_QUOTA_ALERT_SPEC.md)）：
+- **雲端額度不足偵測與提醒**（[M4_QUOTA_ALERT_SPEC.md](M4_QUOTA_ALERT_SPEC.md)）— **IMPLEMENTED**：
   統一辨識 `QUOTA_EXHAUSTED`、重用 `_quota_like`／`mark_model`／`model_status.json`（不新增 PG 表）、
   UI「〇〇模型額度不足，請儲值」、不建殘缺 job、Model Center 顯示狀態與時間、手動解除／定時試探
 - ~~額度與預授權（token allowance、plan budget）；`approval_required` 流程~~
