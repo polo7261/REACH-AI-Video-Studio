@@ -217,7 +217,7 @@ def check_scope_committed(res: Result, base: str, candidate: str) -> None:
     renamed: list[str] = []
     deleted: list[str] = []
     for st, old, new in rows:
-        path = new if st in ("A", "M", "R", "C") else old
+        path = new if st in ("R", "C") and new else old
         actual.add(path)
         if st in ("R", "C"):
             renamed.append(f"{old}->{new}")
