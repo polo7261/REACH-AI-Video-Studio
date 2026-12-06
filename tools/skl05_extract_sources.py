@@ -159,8 +159,12 @@ def main() -> int:
         if not OUT.exists():
             print(f"DRIFT extract.json 不存在：{OUT}", file=sys.stderr)
             return 1
-        cur = canonical(json.loads(OUT.read_text(encoding="utf-8")))
-        ok = cur == text
+        existing = json.loads(OUT.read_text(encoding="utf-8"))
+        # drift 只看「內容」：skill_tree、extractor_version 與全部 skills；
+        # generated_from_commit 是產生當時的 HEAD，可能隨 commit 前進，不列入 drift。
+        def content(obj: dict) -> dict:
+            return {k: obj[k] for k in ("schema_version", "skill_tree", "extractor_version", "skills")}
+        ok = canonical(content(existing)) == canonical(content(payload))
         print(f"{'PASS' if ok else 'FAIL'} extract.json: skill_tree={tree} skills={len(payload['skills'])} drift={not ok}")
         return 0 if ok else 1
 
