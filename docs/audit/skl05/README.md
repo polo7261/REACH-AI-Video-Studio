@@ -15,6 +15,8 @@
 | `generated/SKL05_PRECONDITION_12_REPORT.md` | 由 builder 自動生成的正式報告 |
 | `generated/SKL05_RELATION_MATRIX.md` | 由 builder 自動生成的關係矩陣 |
 | `generated/negative_test_results.json` | 24 個隔離負向測試的結構化結果 |
+
+> repo 內的 `negative_test_results.json` 只有加 `--write-artifact` 時才會更新。
 | `skill_relationships.json` | **由 builder 產出的正式衍生資料**（`render_relationships()`） |
 | `skill_schema.json` | Schema 定義（人工維護，非 builder 產出） |
 

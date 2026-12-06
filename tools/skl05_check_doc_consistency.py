@@ -195,8 +195,7 @@ def runtime_validator_count() -> tuple[int, int, int]:
 
     env = dict(os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"   # 不得讓 __pycache__ 汙染工作樹
-    # 必須沿用正式驗收的 base（4d003af），否則 scope.committed 會因預設 base
-    # 不同而誤判未授權變更，導致項目數由 42 掉到 41。
+    # 沿用 manifest 指定的正式驗收 base，讓 scope.committed 與受檢差異保持一致。
     manifest = json.loads((DATA / "source" / "change_manifest.json").read_text(encoding="utf-8"))
     base = manifest.get("base", "4d003af")
     proc = subprocess.run([sys.executable, str(tool), "--base", base, "--json"],
