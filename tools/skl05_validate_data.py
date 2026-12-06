@@ -174,7 +174,8 @@ def _git_name_status(base: str, candidate: str) -> list[tuple[str, str, str]]:
     parts = out.split("\0")
     rows: list[tuple[str, str, str]] = []
     i = 0
-    while i < len(parts):
+    n = len(parts)
+    while i < n:
         st = parts[i]
         if not st:
             i += 1
@@ -183,9 +184,9 @@ def _git_name_status(base: str, candidate: str) -> list[tuple[str, str, str]]:
             rows.append((st[0], parts[i + 1], parts[i + 2]))
             i += 3
         else:
-            rows.append((st[0], parts[i + 1], ""))
+            rows.append((st[0], parts[i + 1] if i + 1 < n else "", ""))
             i += 2
-    return rows
+    return [r for r in rows if r[1] and r[0]]
 
 
 def load_change_manifest() -> dict:
