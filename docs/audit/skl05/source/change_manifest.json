@@ -1,0 +1,21 @@
+{
+  "changed": [
+    "codex-audits/skl05-pr01-independent-audit-2026-12-06.md",
+    "docs/audit/skl05/SKL05_R01_RELATION_SEMANTICS.md",
+    "docs/audit/skl05/generated/SKL05_PRECONDITION_12_REPORT.md",
+    "docs/audit/skl05/generated/SKL05_RELATION_MATRIX.md",
+    "docs/audit/skl05/generated/registry_stats.json",
+    "docs/audit/skl05/skill_schema.json",
+    "docs/audit/skl05/source/extract.json",
+    "docs/audit/skl05/source/review_decisions.json",
+    "docs/audit/skl05/source/skl04e_approved_skill_hashes.csv",
+    "tools/skl05_bootstrap_decisions.py",
+    "tools/skl05_build_registry.py",
+    "tools/skl05_extract_sources.py",
+    "tools/skl05_rebuild_decisions.py",
+    "tools/skl05_validate_data.py"
+  ],
+  "note": "SKL-05-R01 授權變更清單。驗證器以此比對 base→candidate 的實際 Git diff；任何未列出的變更都視為越權。",
+  "r01": true,
+  "schema_version": "1.0.0"
+}

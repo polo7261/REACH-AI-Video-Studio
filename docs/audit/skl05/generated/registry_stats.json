@@ -1,0 +1,119 @@
+{
+  "atomic_total": 65,
+  "builder_version": "1.0.0",
+  "conflicts": {
+    "conditional": 1,
+    "conditional_ids": [
+      "X1"
+    ],
+    "confirmed": 0,
+    "confirmed_ids": [],
+    "needs_review": 0,
+    "needs_review_ids": [],
+    "retracted": 2,
+    "retracted_ids": [
+      "X2",
+      "X3"
+    ]
+  },
+  "execution_gate": {
+    "auto_executable": 14,
+    "blocked_unverified": 278,
+    "requires_confirmation": 5
+  },
+  "execution_type": {
+    "atomic": 65,
+    "router": 3,
+    "unknown": 55,
+    "workflow": 174
+  },
+  "gap_flags": {
+    "execution_type_unknown": 55,
+    "media_unknown": 48,
+    "no_negative_trigger": 232,
+    "no_positive_trigger": 156,
+    "side_effects_unknown": 60
+  },
+  "generated_from_commit": "4d003af163dec4da9d864f5449edb8cd445d8c99",
+  "io_channels_present": {
+    "io.external_api": 12,
+    "io.project_state": 1,
+    "io.read": 67,
+    "io.write": 76
+  },
+  "media_capability": {
+    "no": 220,
+    "partial": 27,
+    "unknown": 48,
+    "yes": 2
+  },
+  "media_unknown_non_atomic": 18,
+  "media_unknown_total": 48,
+  "non_atomic_total": 232,
+  "relations": {
+    "bidirectional_pairs": [
+      {
+        "count": 2,
+        "endpoints": [
+          "short-drama-edit",
+          "short-drama-produce"
+        ],
+        "type": "sequential"
+      }
+    ],
+    "by_subtype": {
+      "sequential/rework": 5
+    },
+    "by_type": {
+      "alternative": 2,
+      "delegates_to": 10,
+      "prerequisite": 6,
+      "sequential": 14
+    },
+    "raw_edge_entries": 32,
+    "unique_edges": 32
+  },
+  "script_referencing_skills": [
+    "canghe-seedance-video",
+    "canghe-volcengine-video-understanding",
+    "chaoge-storyboard",
+    "ecommerce-ugc-ad-planner",
+    "human-writing",
+    "luxury-brand-tvc-creator",
+    "movie-development-skill",
+    "neo-chinese-aesthetic-tvc",
+    "novel-art",
+    "novel-characters",
+    "novel-outline",
+    "novel-script",
+    "novel-storyboard",
+    "promo-video-0",
+    "rn-niulai-style-image",
+    "short-drama",
+    "short-drama-assets",
+    "short-drama-develop",
+    "short-drama-edit",
+    "short-drama-image-prompts",
+    "short-drama-novel-analyze",
+    "short-drama-produce",
+    "short-drama-review",
+    "short-drama-storyboard",
+    "short-drama-video-prompts",
+    "short-drama-write",
+    "topdown-blocking",
+    "video-shots",
+    "video-sync"
+  ],
+  "side_effects_channels_present": {
+    "side.gpu": 3,
+    "side.paid": 23,
+    "side.unknown": 60
+  },
+  "skill_tree": "ba297a9aad88a1175cb1b9290d06c351974e5b91",
+  "total_skills": 297,
+  "verification_status": {
+    "needs_review": 277,
+    "unknown": 1,
+    "verified": 19
+  }
+}
