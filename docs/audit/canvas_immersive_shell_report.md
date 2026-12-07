@@ -131,3 +131,45 @@ READY_FOR_REVIEW（本地驗證通過；未 merge、未 push）
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十、R4 輪（2026-12-08 社長複檢修正＋影片合成第五型）
+
+### 首輪複檢三修正
+| # | 項目 | 實作 | 驗證 |
+|---|---|---|---|
+| 1 | 送出固定 L4 同行最右；放不下時次要項收進 More | `.cv-panel .ccp-l4{flex-wrap:nowrap}`＋auto margin 改掛 submit（est 隱藏時仍貼右）；`fitL4()` 逐級收納（資源預估→More → 參數圖示化 → 風格/鏡頭圖示化）＋MutationObserver 隨 drawL4 重測；模型名稱 120px 省略 | 1440/1280 影片節點：submit 同行、右緣差 0px、無溢出、est 於 More 內（點開顯示「資源預估：待 M4 預授權」）；text 節點 est 維持 inline |
+| 2 | 連線切換圖示改「連線＋斜線」＋動態 tooltip | canvas.html 改 3 圓點＋斜線 SVG（ref 16）；`applyEdgeVis()` 依 `cvSet.showEdges` 設 title/aria-label「隱藏連線／顯示連線」；**附帶修正 `#cv-edges` id 撞名**（svg 容器改 `#cv-edges-svg`、按鈕 `#cv-edges-btn`） | 圖示 3 dots＋slash、膠囊第一個；切換 title 正確、edges display 跟動 |
+| 3 | Composer 展開時被遮節點自動平移（不改縮放；收合不移回） | `ensureNodeVisible()`：視覺 rect 量測，清出方向取位移小者（右移優先、需仍在視窗內）；340ms cubic ease 動畫；reduced-motion 直接跳；`waitStable` 等面板高度穩定＋3 次複檢收斂 | 節點 [102,525,198,591] vs 面板 top 605：完整露出、縮放不變（30%）、收合後視角保持 |
+
+### 影片合成（第五種節點類型，§4.5 補列）
+| 需求 | 實作 | 驗證 |
+|---|---|---|
+| 頂部節點名＋進度 | `renderComposePanel` 進度改「N／M 段已生成」 | 0/1/5 段實測：「尚未連接影片節點」「1／1」「5／5」 |
+| 兩行片段卡 | `.cmp-row` 重構為 `.cmp-l1`（序號/縮圖/標題/狀態）＋`.cmp-l2`（頭/尾/聲音來源/台詞鈕/勾選/排序）；handler 選擇器（data-k/data-mv/data-lines/.cmp-orig）全保留＝業務邏輯未動 | row1=[cmp-no,cmp-th,cmp-t]、row2=[trim,trim,orig,lbtn,on,sort]、twoLines=true |
+| 底部工具列 | 既有（轉場/角色聲音/AI 配音/預估＋合成最右主要鈕） | barBtns=[硬切,角色聲音·1,AI 配音,合成]、goRightmost=true |
+| 清單捲動＋高度 ≤ viewport | `.cv-panel.cvp-wide{max-height:calc(100vh - 48px);display:flex}`＋`.cmp-list{flex:1;min-height:0}` | fitsViewport=true |
+| 加寬 720px | `.cv-panel.cvp-wide{width:min(720px, calc(100vw - 48px))}`（非合成節點移除 class） | pw=720 |
+| 狀態文字 nowrap | `.cmp-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`＋title tooltip | statusNowrap=true、statusFits=true |
+
+截圖：`/tmp/ccomp-preview/cmp{0,1,5}-{dark,light}.png`（6 張；0 段＝空清單引導＋合成停用、1 段＝1／1、5 段＝5／5 全縮圖 24.0s）。
+
+### 連線繞圈（目標在來源左側）
+`git diff 63e0f23..HEAD`：`edgePath`/`renderEdges` 零變更（僅 select() context 行）→ **既有行為，列觀察項**，本輪不修。
+
+### 暫態
+- `fit()` 在載入競態下 `state.canvas` null → 加 `if (!ns || !ns.length) return` 防禦。
+- `Cannot read 'nodes'` 競態：乾淨重跑 0 次重現，維持觀察項。
+
+### §4.5 總表（第五列補上）
+| 節點 | Tabs | L4 | placeholder |
+|---|---|---|---|
+| 文字 | 提示詞／Agent(停用) | 模型、Skill(停用)、送出 | 描述要產生的劇本、分鏡或提示詞… |
+| 圖片 | 文生圖／參考圖生圖／Agent(停用) | 模型、風格、鏡頭、參數、送出 | 描述你想要生成的畫面… |
+| 影片 | 文生影片／首幀／首尾幀／Agent(停用) | 模型、風格、鏡頭、參數、送出 | 描述你想要生成的影片… |
+| 配音 | 配音／Agent(停用) | 模型、參數(音色)、送出 | 輸入要配音的文字；上游文字節點的內容會自動帶入 |
+| **影片合成** | （無 Tab；專屬面板） | 頂部進度＋兩行片段卡＋底部轉場/角色聲音/AI 配音/合成 | —（面板寬 720px、清單內部捲動） |
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）

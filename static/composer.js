@@ -284,6 +284,7 @@
           ${o.l4 && o.l4.style === false ? "" : `<button type="button" class="ccp-tool" data-l4="style" title="${esc(L.styleBtn[1])}" disabled>${I.style}<span>${esc(L.styleBtn[0])}</span></button>`}
           ${o.l4 && o.l4.camera === false ? "" : `<button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>`}
           ${o.params === false ? "" : `<button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>`}
+          ${o.tightL4 ? `<button type="button" class="ccp-tool ccp-more" data-l4="more" title="更多" hidden>${I.more || "⋯"}</button>` : ""}
           <span class="ccp-est">${esc(L.est)}</span>
           ${sendBtn()}`;
         l4.querySelectorAll("[data-l4]").forEach((b) => {
@@ -291,6 +292,7 @@
             const id = b.dataset.l4;
             if (id === "model") togglePop("model", b);
             else if (id === "params") { if (o.onParams) { closePop(); o.onParams(b); } else togglePop("params", b); }
+            else if (id === "more") o.onMore?.(b);
           };
         });
       }

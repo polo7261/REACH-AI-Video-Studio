@@ -357,9 +357,15 @@ main.full { padding: 0; }
 .cv-zoom-pill { display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line);
   border-radius: 999px; padding: 3px 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
 .cv-zoom-pill .icon-btn.sm { border: 0; background: none; }
-/* §4.6 L4 溢出：畫布面板內允許換行——est 為次要項，送出固定卡片內右下 */
-.cv-panel .ccp-l4 { flex-wrap: wrap; row-gap: 6px; }
-.cv-panel .ccp-est { margin-right: auto; }
+/* §4.6 L4：送出固定同行最右；放不下時資源預估收進 More（.l4-tight），送出不得換行 */
+.cv-panel .ccp-l4 { flex-wrap: nowrap; }
+.cv-panel .ccp-l4 [data-l4] { flex: none; }
+.cv-panel .ccp-est { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-panel .ccp-l4 [data-l4="submit"] { margin-left: auto; }
+.cv-panel.l4-tight .ccp-est { display: none; }
+.cv-panel .l4-slim [data-l4="params"] span { display: none; }
+.cv-panel .l4-icons [data-l4="style"] span, .cv-panel .l4-icons [data-l4="camera"] span { display: none; }
+.cv-panel .ccp-mbtn { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn.sm { width: 30px; height: 30px; }
 .cv-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px 6px 6px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
@@ -618,8 +624,16 @@ main.full { padding: 0; }
 
 /* 畫布：影片合成 */
 .cmp-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; }
-.cmp-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 9px; background: var(--panel-2); font-size: 12px; }
+/* 總整理 §4.5 第五型：影片合成＝兩行片段卡（一行序號/縮圖/狀態，一行頭尾/聲音/勾選/排序） */
+.cmp-row { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; border-radius: 10px; background: var(--panel-2); font-size: 12px; }
 .cmp-row.off { opacity: .45; }
+.cmp-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cmp-l2 { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+.cmp-sort { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.cmp-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 合成面板加寬＋高度不超出 viewport；清單內部捲動 */
+.cv-panel.cvp-wide { width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+.cv-panel.cvp-wide .cmp-list { flex: 1; min-height: 0; max-height: none; }
 .cmp-no { width: 18px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cmp-th { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; background: var(--thumb); display: grid; place-items: center; color: var(--faint); flex-shrink: 0; }
 .cmp-th video { width: 100%; height: 100%; object-fit: cover; }
