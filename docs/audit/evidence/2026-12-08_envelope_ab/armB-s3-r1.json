@@ -1,0 +1,9 @@
+{
+ "scenario": 3,
+ "repeat": 1,
+ "raw": "請提供您目前現有的鏡頭提示詞（shots）或原始劇本/分鏡素材，我將為您逐一優化畫面細節、運鏡與光線設計，並輸出最終的 JSON shots。\n\n```json\n{\n  \"response_type\": \"question\",\n  \"text\": \"請提供您目前現有的鏡頭提示詞（shots）或原始劇本/分鏡素材，我將為您逐一優化畫面細節、運鏡與光線設計，並輸出最終的 JSON shots。\",\n  \"question\": {\n    \"options\": [\n      \"我將貼上現有的鏡頭提示詞\",\n      \"我將貼上劇本或分鏡大綱\",\n      \"請先幫我生成一組範例鏡頭並優化\"\n    ]\n  }\n}\n```",
+ "response_type": "question",
+ "parse_warning": null,
+ "tail_strings": [],
+ "text_has_table": false
+}

@@ -1,0 +1,9 @@
+{
+ "scenario": 1,
+ "repeat": 3,
+ "raw": "以下為您列出三個鏡頭的畫面與秒數（以【清晨的咖啡館】為例）。若您有特定的故事或主題，請隨時告訴我，我將為您量身打造！\n\n| 鏡頭編號 | 畫面描述 | 秒數 |\n| :--- | :--- | :--- |\n| Shot 01 | **特寫**：一杯剛沖泡好的手沖咖啡，熱氣騰騰，咖啡液滴入玻璃下壺。 | 3秒 |\n| Shot 02 | **中景**：主角坐在木質桌前，雙手捧起咖啡杯，輕輕吹了吹熱氣。 | 4秒 |\n| Shot 03 | **全景**：主角轉頭看向窗外，陽光灑在她的側臉上，窗外是熙熙攘攘的街道。 | 5秒 |\n\n```json\n{\n  \"response_type\": \"proposal\",\n  \"text\": \"以上為三個鏡頭的畫面與秒數表格。已將此分鏡寫入專案中，若您想調整主題、角色或場景，請告訴我！\",\n  \"proposal\": {\n    \"script\": {},\n    \"shots\": [\n      {\n        \"scene_id\": \"scene_001\",\n        \"description\": \"特寫：一杯剛沖泡好的手沖咖啡，熱氣騰騰，咖啡液滴入玻璃下壺。\",\n        \"duration\": 3,\n        \"camera_movement\": \"靜止\",\n        \"angle\": \"特寫 (CU)\"\n      },\n      {\n        \"scene_id\": \"scene_001\",\n        \"description\": \"中景：主角坐在木質桌前，雙手捧起咖啡杯，輕輕吹了吹熱氣。\",\n        \"duration\": 4,\n        \"camera_movement\": \"緩慢推進\",\n        \"angle\": \"中景 (MCU)\"\n      },\n      {\n        \"scene_id\": \"scene_001\",\n        \"description\": \"全景：主角轉頭看向窗外，陽光灑在她的側臉上，窗外是熙熙攘攘的街道。\",\n        \"duration\": 5,\n        \"camera_movement\": \"固定\",\n        \"angle\": \"全景 (WS)\"\n      }\n    ],\n    \"characters\": [],\n    \"scenes\": [],\n    \"visual_bible\": {}\n  }\n}\n```",
+ "response_type": "text",
+ "parse_warning": "envelope 驗證失敗：#/proposal/shots/0/duration: additionalProperties=false 不允許; #/proposal/shots/0/camera_movement: additionalProperties=false 不允許; #/proposal/shots/0/angle: additionalProperties=false 不允許; #/proposal/shots/1/duration: additionalProperties=false 不允許; #/proposal/shots/1/camera_movement: additionalProperties=false 不允許; #/proposal/shots/1/angle: additionalProperties=false 不允許; #/proposal/shots/2/duration: additionalProperties=false 不允許; #/proposal/shots/2/camera_movement: additionalProperties=false 不允許; #/proposal/shots/2/angle: additionalProperties=false 不允許",
+ "tail_strings": [],
+ "text_has_table": true
+}

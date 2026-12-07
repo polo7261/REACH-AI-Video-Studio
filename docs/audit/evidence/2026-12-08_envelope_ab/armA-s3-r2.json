@@ -1,0 +1,9 @@
+{
+ "scenario": 3,
+ "repeat": 2,
+ "raw": "請提供您目前的故事大綱、角色設定，或是已經寫好的各節點提示詞（草稿）。有了這些基礎素材，我才能為您逐一優化畫面細節、運鏡與光線，並輸出最終的 JSON shots。\n\n```json\n{\n  \"response_type\": \"question\",\n  \"text\": \"請提供您目前的故事大綱、角色設定，或是已經寫好的各節點提示詞（草稿）。有了這些基礎素材，我才能為您逐一優化畫面細節、運鏡與光線，並輸出最終的 JSON shots。\",\n  \"question\": {\n    \"options\": [\n      \"我將提供故事大綱與角色設定\",\n      \"我將提供現有的節點提示詞草稿\",\n      \"我還沒有具體想法，請先幫我發想一個故事大綱與分鏡\"\n    ]\n  }\n}\n```",
+ "response_type": "question",
+ "parse_warning": null,
+ "tail_strings": [],
+ "text_has_table": false
+}

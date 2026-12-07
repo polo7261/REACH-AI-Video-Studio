@@ -1,0 +1,9 @@
+{
+ "scenario": 3,
+ "repeat": 1,
+ "raw": "請提供您想要優化的原始鏡頭（shots）或節點描述素材。您可以直接貼上文字，或提供現有的 JSON 格式鏡頭列表，我將為您逐一優化畫面細節、運鏡與光線，並輸出最終的 JSON shots。\n\n```json\n{\n  \"response_type\": \"question\",\n  \"text\": \"請提供您想要優化的原始鏡頭（shots）或節點描述素材。您可以直接貼上文字，或提供現有的 JSON 格式鏡頭列表，我將為您逐一優化畫面細節、運鏡與光線，並輸出最終的 JSON shots。\",\n  \"question\": {\n    \"options\": [\n      \"我將貼上文字描述的鏡頭列表\",\n      \"我將貼上現有的 JSON 格式鏡頭\",\n      \"請先提供一個優化範例供我參考\"\n    ]\n  }\n}\n```",
+ "response_type": "question",
+ "parse_warning": null,
+ "tail_strings": [],
+ "text_has_table": false
+}

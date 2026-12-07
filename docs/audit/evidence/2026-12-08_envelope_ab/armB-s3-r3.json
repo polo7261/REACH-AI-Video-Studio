@@ -1,0 +1,9 @@
+{
+ "scenario": 3,
+ "repeat": 3,
+ "raw": "導演您好！我是您的編劇導演助手。目前尚未收到您的原始素材或節點提示詞。\n\n為了能精準優化畫面具體度、運鏡（如 Dolly in, Tracking shot, Pan）與光線（如 Chiaroscuro, Golden hour, Volumetric lighting），請提供您的原始分鏡、提示詞或故事大綱。\n\n收到素材後，我會逐一優化各節點，並按照您的要求，將最終結果輸出為結構化的 JSON shots 格式。請選擇以下其中一種方式提供您的素材：\n\n```json\n{\n  \"response_type\": \"question\",\n  \"text\": \"導演您好！我是您的編劇導演助手。目前尚未收到您的原始素材或節點提示詞。\\n\\n為了能精準優化畫面具體度、運鏡（如 Dolly in, Tracking shot, Pan）與光線（如 Chiaroscuro, Golden hour, Volumetric lighting），請提供您的原始分鏡、提示詞或故事大綱。\\n\\n收到素材後，我會逐一優化各節點，並按照您的要求，將最終結果輸出為結構化的 JSON shots 格式。請選擇以下其中一種方式提供您的素材：\",\n  \"question\": {\n    \"options\": [\n      \"直接在對話中貼上原始提示詞或分鏡表\",\n      \"提供故事大綱，由我從頭構思分鏡與提示詞\",\n      \"上傳參考圖片或腳本檔案\"\n    ]\n  }\n}\n```",
+ "response_type": "question",
+ "parse_warning": null,
+ "tail_strings": [],
+ "text_has_table": false
+}

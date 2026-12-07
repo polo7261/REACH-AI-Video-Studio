@@ -61,3 +61,31 @@ MERGE_GATE：
 ## ROLLBACK
 
 `git revert <COMMIT>`；prompt 屬純文字變更，無 DB/data 遷移。
+
+# A/B Smoke Test 結果（2026-12-08，社長核准上限 20 次）
+
+- **執行**：18 次 chat 呼叫（2 arms × 3 情境 × 3 重複；0 次重試），provider/model＝**aliyun / qwen3.7-plus**（`config.resolve("script")` 預設路由）。隔離環境（暫存 `REACH_DATA_DIR`），未寫正式 data/。
+- **原始回覆**：`docs/audit/evidence/2026-12-08_envelope_ab/`（逐則 JSON＋summary.json）。
+
+## 結論：**INCONCLUSIVE（依裁示判準）**
+
+判準「A 組③（原始重現）必須至少 1 次重現問題（裸 JSON 或 `--ar/--v` 尾串），否則 INCONCLUSIVE、不得宣稱 B 有效」——A③ 重現 **0/3** → 標 INCONCLUSIVE，樣本數 3×3，僅作 smoke 觀察，不作統計宣稱。
+
+## 觀察（非宣稱）
+
+| 情境 | Arm A（舊 prompt） | Arm B（新 prompt） |
+|---|---|---|
+| ① 格式要求（表格） | **2/3 降級**（表格先出、信封區塊在尾端且解析失敗） | **0/3 降級**——3/3 為有效 `text` 信封，表格在 `text` 欄內 ✅ |
+| ② 無格式要求 | 3/3 降級（純散文、無 json 區塊） | 3/3 降級（同左）；尾串 0/3 |
+| ③ 原始重現（優化 shots） | 0/3 問題——3/3 為有效 `question` 信封（模型反問素材） | 同左（3× question 信封） |
+| `--ar/--v/--style` 尾串 | 全 18 則 **0 筆** | 同左 |
+
+- 情境①呈現正向訊號（B 臂信封遵循改善），但因 A③ 未重現、且②情境兩臂皆未走信封（模型對「單純要提示」的請求直接輸出散文——降級防線在 UI 端接住），**不足以支撐有效性結論**。
+- 尾串紀律（Phase F 第二句）在本組情境無法被觸發（qwen3.7-plus 對這些 prompt 自發附加尾串 0 次）——需設計能誘發尾串的情境（例如明確提到 Midjourney 風格的 prompt）才能驗證。
+- 情境③兩臂都正確以 `question` 信封反問——與 DIRRENDER 報告「模型自發附加」的原始觀察情境（長對話、有 history）不同；單輪短 prompt 的重現條件尚未找到。
+
+## 後續建議（待社長裁示）
+
+1. A③ 重現需更接近原案條件：帶 history（多輪對話）＋既有 shots 素材；或先在 UI 端用真實對話蒐集重現樣本再設計 A/B。
+2. 尾串驗證情境：prompt 明確寫「電影感、Midjourney 風格」誘發自發附加，再比對兩臂。
+3. 兩項都需另報呼叫次數估計（估 ≤14 次），經核准後執行。

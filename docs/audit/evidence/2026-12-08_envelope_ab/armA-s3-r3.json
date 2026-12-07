@@ -1,0 +1,9 @@
+{
+ "scenario": 3,
+ "repeat": 3,
+ "raw": "沒問題！為了幫您把畫面、運鏡和光線優化得更精準，請提供您目前的「各節點提示詞」或「原始分鏡/劇本素材」。您可以直接貼在這裡，我會逐一為您深化細節，並輸出最終的 JSON shots。\n\n```json\n{\n  \"response_type\": \"question\",\n  \"text\": \"沒問題！為了幫您把畫面、運鏡和光線優化得更精準，請提供您目前的「各節點提示詞」或「原始分鏡/劇本素材」。您可以直接貼在這裡，我會逐一為您深化細節，並輸出最終的 JSON shots。\",\n  \"question\": {\n    \"options\": [\n      \"直接貼上原始節點提示詞/分鏡\",\n      \"提供故事大綱，由我從頭生成並優化\",\n      \"先給我一個優化範例看看效果\"\n    ]\n  }\n}\n```",
+ "response_type": "question",
+ "parse_warning": null,
+ "tail_strings": [],
+ "text_has_table": false
+}
