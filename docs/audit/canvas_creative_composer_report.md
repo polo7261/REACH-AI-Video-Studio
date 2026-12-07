@@ -274,3 +274,41 @@ Compose 另經 `_compose_run`→`_tts_cached`。**Composer P0 不新增後端路
 | 8 | — | 風格/鏡頭預覽圖 P0 占位（D3）；鏡頭濾鏡須標類型（D4）——皆 P1，僅留存約束 |
 
 P0 新增檔案：`static/composer.js`（共用元件）、`static/composer.css`；零後端變更。
+
+---
+
+# P0 實作輪 1：共用元件＋①Skill 庫首頁（待社長驗收）
+
+## 變更範圍
+
+| 檔案 | 內容 |
+|---|---|
+| `static/composer.js`（新） | `ReachComposer.mount(root, opts)`：四層版面（A）、Prompt/Agent 模式切換＋每模式獨立未送出狀態（B）、C-01 模型選擇器（搜尋＋kind 切換＋名稱/供應商/CLOUD·LOCAL/狀態/能力/勾選，來源限 Provider Registry）、C-04 生成參數（比例形狀圖示×6、解析度、數量、生成時新增節點開關）、gen_mode 二次確認控制項（D6）、Popover 底座（ESC／點外／防溢出／獨立捲動）；全 SVG 圖示 |
+| `static/composer.css`（新） | 共用樣式，全 Design System 變數（Light/Dark 自動）；`.ccp-host{position:relative}` 為 Popover 定位容器 |
+| `templates/skills.html` | `.skp-box` 內改掛 Composer；移除舊 `#pin`/`#send`/`tb-model`/`tb-mode`/`pop-model`/`pop-mode` 及其 JS（drawModel/drawMode/drawChips/allModels 共 ~110 行）；保留 Skill 選擇 Popover（掛第一層工具）與 `/` 快速觸發（改由 composer `onInput`）；送出契約不變（`sessionStorage['reach.workbench.new']`：skill/skill_name/models/gen_mode/text，**新增** composer_params/composer_mode）；19 行死樣式移除 |
+
+## 約束 D 落實
+
+- D1：模型清單僅 `cfg.providers`（`/api/config`）；零寫死
+- D2：比例依 `capabilities.sizes` 過濾（image-01 → 16:9/9:16/4:3/1:1 可用、3:4/21:9 停用）；未宣告 sizes／解析度／數量 → 停用＋「NEEDS_APPROVAL 待擴充」原因文字
+- D6：gen_mode 手動/自動沿用既有 localStorage＋送出 payload 契約；資源預估僅顯示「待 M4 預授權」佔位、無數字
+- D5：Agent 模式送出走既有 handoff（`composer_mode:'agent'` 標記）；Agent 選擇器未渲染
+- P1 項呈現：素材列（＋新增素材停用）、智慧引用/範本/AI 幫寫/翻譯/展開（停用＋tooltip「P1 提供」）、風格/鏡頭（停用＋tooltip「P1 提供」）
+
+## 驗證（Playwright 實測 @35394，Chrome headless）
+
+- 版面幾何：第一層工具無重疊；第四層齊位；送出鈕 36px 圓形（未輸入＝停用灰）
+- 能力驅動：選 `image-01`（有 sizes）→ 比例 4 選項全可點；未選/無宣告模型 → 停用＋原因
+- 模式切換：Prompt→Agent→Prompt，文字保留 ✓
+- 長提示詞輸入：自動長高 ✓
+- Mobile 390px：無水平溢出、第四層自動換行（收納至 More Menu 屬 §13，現以換行處理——P1 可再收）
+- Light/Dark：兩主題對比正常
+- Console Error / PageError：**0**
+
+## 已知限制（P1 處理）
+
+1. composer 標籤暫固定繁中（i18n 接線 P1）
+2. `composer_params` 已隨 payload 傳遞，下游（workbench）尚未消費——P1 接線；本頁參數為「保留設定」語意
+3. Undo/Redo、@ 引用、素材列實功能＝P1（補充 E）
+
+預覽：http://127.0.0.1:35394/skills（帳號 preview@reach.test / Ccomp-Preview1!）

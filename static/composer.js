@@ -1,0 +1,367 @@
+/* CANVAS-COMPOSER-01 P0：Creative Composer 共用元件（framework-free）。
+   四層版面（補充 A）＋Prompt/Agent 模式切換（B）＋C-01 模型選擇器＋C-04 生成參數。
+   約束：模型清單只來自 cfg（Provider Registry，D1）；參數依 capabilities 顯示，
+   未宣告者停用＋原因（D2）；資源預估只預留位置（D6）；所有圖示 SVG（不使用 Emoji）。
+   Popover：ESC／點外關閉、Viewport 防溢出、獨立捲動、鍵盤可聚焦（§13）。 */
+(() => {
+  "use strict";
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* ── SVG 圖示庫（統一 18px，線性風格）── */
+  const I = {
+    prompt: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>',
+    agent: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9.5" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.2" fill="currentColor" stroke="none"/><path d="M12 7V4M8 4h8"/></svg>',
+    quote: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+    template: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 9v11"/></svg>',
+    magic: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 1 2.2L18.2 7.3l-2.2 1L15 10.5l-1-2.2-2.2-1 2.2-1zM4 20l9.5-9.5M18 14l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg>',
+    translate: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h10M8 3v2M11 5c-1 4-4 7-7 8.5M6 8c1.5 3 4 5 7 6"/><path d="m13 20 4-9 4 9M14.5 17h5"/></svg>',
+    expand: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 21h6v-15"/><path d="M3 3l7 7M21 21l-7-7"/></svg>',
+    plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    model: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2.8 20.5 7.5v9L12 21.2 3.5 16.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9.2"/></svg>',
+    style: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l2.4 5.3 5.6.6-4.2 3.9 1.2 5.7L12 15.6 7 18.5l1.2-5.7L4 8.9l5.6-.6z"/></svg>',
+    camera: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="7" width="13" height="11" rx="2.5"/><path d="m16 11 5-3v9l-5-3z"/></svg>',
+    params: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 7.5h14M5 12h14M5 16.5h14"/><circle cx="9" cy="7.5" r="1.8" fill="var(--panel)"/><circle cx="15" cy="12" r="1.8" fill="var(--panel)"/><circle cx="8" cy="16.5" r="1.8" fill="var(--panel)"/></svg>',
+    skill: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M8 16h8"/><path d="M18 2.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg>',
+    assets: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    up: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>',
+    ck: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+    hand: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L6 14"/></svg>',
+    auto: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
+    kind: {
+      text: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h12M4 18h8"/></svg>',
+      image: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+      video: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg>',
+      tts: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+      music: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="7" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M10 18V5l10-2v13"/></svg>',
+    },
+  };
+
+  const RATIO_SHAPES = { "16:9": [22, 12], "9:16": [12, 22], "4:3": [20, 15], "1:1": [17, 17], "3:4": [15, 20], "21:9": [24, 10] };
+  const shapeSvg = (r) => {
+    const [w, h] = RATIO_SHAPES[r] || [18, 18];
+    return `<svg width="${w + 6}" height="${h + 6}" viewBox="0 0 ${(w + 6)} ${(h + 6)}"><rect class="ccp-shape" x="3" y="3" width="${w}" height="${h}" rx="2"/></svg>`;
+  };
+
+  const STATUS_LABEL = { ok: "可用", untested: "未實測", license: "未授權", quota: "額度受限" };
+
+  function modelList(cfg, kind) {
+    return (cfg?.providers || []).flatMap((p) =>
+      (p.models || []).filter((m) => m.kind === kind && m.status !== "license" && m.status !== "quota")
+        .map((m) => ({ provider: p, model: m, key: p.id + "|" + m.id })));
+  }
+
+  /**
+   * ReachComposer.mount(root, opts)
+   * opts:
+   *   cfg          /api/config body（Provider Registry 單一來源）
+   *   tabs         [{id,label}]（例：prompt/agent；導演頁傳自有模式）
+   *   tools        [{id,label,icon,disabled,tip,onclick}]（第一層右側）
+   *   kinds        {modeId: 'image'|'video'|'text'|'tts'|'music'|'script'}（該模式的模型 kind）
+   *   modelKinds   ['image','video',...]（模型選擇器內的 kind 切換；單一 kind 可省）
+   *   agentBar     ['material','skill','style','assets','estimate','submit']（Agent 模式第四層）
+   *   params       {carry:bool} carry=true → 參數由呼叫端於 onSubmit 自行傳遞
+   *   genMode      {value:'manual'|'auto', onChange} → 二次確認設定（D6）；缺省則隱藏（D7 導演頁）
+   *   placeholder  {modeId: text}
+   *   onSubmit     (modeId, state)；state={text, model:{providerId,modelId,kind}, modelsByKind, params}
+   */
+  function mount(root, opts) {
+    const o = Object.assign({ tabs: [], tools: [], kinds: {}, modelKinds: null, agentBar: null, params: {}, labels: {} }, opts);
+    const cfg = o.cfg || { providers: [] };
+    const modes = o.tabs.map((t) => t.id);
+    const modeState = {};   // 每模式獨立狀態（B：切換不遺失）
+    modes.forEach((id) => { modeState[id] = { text: "", model: null, modelsByKind: {}, params: null }; });
+    let mode = modes[0];
+    let modelKind = (o.modelKinds && o.modelKinds[0]) || null;
+    const defParams = () => ({ ratio: "16:9", resolution: "2K", count: 1, newNode: true });
+    modes.forEach((id) => { modeState[id].params = defParams(); });
+
+    root.classList.add("ccp-host");
+    root.innerHTML = `
+      <div class="ccp">
+        <div class="ccp-l1">
+          <div class="ccp-tabs"></div>
+          <div class="ccp-l1-tools"></div>
+        </div>
+        <div class="ccp-l2">
+          <button type="button" class="ccp-add" title="新增參考素材（P1 提供）" disabled>${I.plus}</button>
+          <div class="ccp-l2-chips"></div>
+          <span class="ccp-l2-right"><button type="button" class="ccp-tool" title="素材管理（P1 提供）" disabled>素材管理</button></span>
+        </div>
+        <div class="ccp-l3"><textarea rows="2" spellcheck="false"></textarea></div>
+        <div class="ccp-l4"></div>
+      </div>
+      <div class="ccp-pop" hidden></div>`;
+
+    const $ = (s) => root.querySelector(s);
+    const ta = $(".ccp-l3 textarea");
+    const pop = $(".ccp-pop");
+    
+    /* ── 第一層 ── */
+    const tabsEl = $(".ccp-tabs");
+    tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab" data-mode="${esc(t.id)}">${esc(t.label)}</button>`).join("");
+    tabsEl.querySelectorAll(".ccp-tab").forEach((b) => {
+      b.onclick = () => { switchMode(b.dataset.mode); };
+    });
+
+    const toolsEl = $(".ccp-l1-tools");
+    function drawTools() {
+      const gm = o.genMode ? `<button type="button" class="ccp-tool ccp-keep" data-tool="genmode" title="二次確認設定（手動／自動）">${o.genMode.value === "auto" ? I.auto : I.hand}<span>${o.genMode.value === "auto" ? "自動" : "手動"}</span></button>` : "";
+      toolsEl.innerHTML = gm + o.tools.map((t) =>
+        `<button type="button" class="ccp-tool" data-tool="${esc(t.id)}" ${t.disabled ? "disabled" : ""} ${t.tip ? `title="${esc(t.tip)}"` : ""}>${t.icon || ""}<span>${esc(t.label)}</span></button>`).join("");
+      toolsEl.querySelectorAll("[data-tool]").forEach((b) => {
+        const t = o.tools.find((x) => x.id === b.dataset.tool);
+        if (b.dataset.tool === "genmode") b.onclick = () => togglePop("genmode", b);
+        else if (t && t.onclick) b.onclick = t.onclick;
+      });
+    }
+
+    /* ── 第三層：自動長高＋每模式狀態 ── */
+    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(240, Math.max(44, ta.scrollHeight)) + "px"; };
+    ta.addEventListener("input", () => { modeState[mode].text = ta.value; grow(); drawL4(); refreshSend(); o.onInput?.(ta.value, ta); });
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
+    });
+
+    function switchMode(next) {
+      if (next === mode) return;
+      modeState[mode].text = ta.value;   // 保存現模式內容
+      mode = next;
+      ta.value = modeState[mode].text;
+      grow(); drawTabs(); drawL4(); closePop(); refreshSend();
+    }
+    function drawTabs() {
+      tabsEl.querySelectorAll(".ccp-tab").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+      const ph = (o.placeholder && o.placeholder[mode]) || "輸入你的創作靈感…";
+      ta.placeholder = ph;
+    }
+
+    /* ── 第四層 ── */
+    const l4 = $(".ccp-l4");
+    function modelLabel() {
+      const st = modeState[mode];
+      const sel = st.model || st.modelsByKind[modelKind] || null;
+      if (!sel) return "選擇模型";
+      const p = (cfg.providers || []).find((x) => x.id === sel.providerId);
+      const m = p && (p.models || []).find((x) => x.id === sel.modelId);
+      return m ? m.id : "選擇模型";
+    }
+    function ratioAvail(kind, model) {
+      // D2：僅 image.sizes 有宣告 → 該模型的比例選項由 sizes 過濾；未宣告 → 全停用＋原因
+      const rmap = cfg.ratio_sizes || {};
+      if (kind !== "image") return { enabled: false, allow: null, why: "目前 Registry 僅宣告圖片 sizes 能力，此模型未提供比例能力（擴充屬 NEEDS_APPROVAL）" };
+      const sizes = model && model.capabilities && model.capabilities.sizes;
+      if (!Array.isArray(sizes) || !sizes.length) return { enabled: false, allow: null, why: "此模型未宣告 sizes 能力（NEEDS_APPROVAL 待擴充），比例暫停用" };
+      const allow = Object.keys(rmap).filter((r) => sizes.includes(rmap[r]));
+      return { enabled: allow.length > 0, allow, why: allow.length ? null : "此模型宣告的 sizes 不符合任何常用比例" };
+    }
+    function drawL4() {
+      if (mode === "agent" && Array.isArray(o.agentBar)) {
+        const items = o.agentBar.map((id) => {
+          if (id === "submit") return "";
+          const map = { material: ["新增素材", I.plus, "素材引用 P1 提供"], skill: ["創作技能", I.skill, "Skill 選擇器 P2 提供"], style: ["風格", I.style, "風格庫 P1 提供"], assets: ["專案資產", I.assets, "專案資產引用 P1 提供"] };
+          const [label, icon, tip] = map[id] || [id, "", ""];
+          return `<button type="button" class="ccp-tool" data-l4="${esc(id)}" title="${esc(tip)}" disabled>${icon}<span>${esc(label)}</span></button>`;
+        }).join("");
+        l4.innerHTML = items + `<span class="ccp-est">資源預估：待 M4 預授權</span>` + sendBtn();
+      } else {
+        const kind = curKind();
+        const list = modelList(cfg, kind);
+        const st = modeState[mode];
+        const sel = st.model || st.modelsByKind[modelKind];
+        const selModel = sel && list.find((x) => x.key === sel.providerId + "|" + sel.modelId);
+        const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
+        const hasRatioOpt = ra.enabled;
+        l4.innerHTML = `
+          <button type="button" class="ccp-tool" data-l4="model" title="選擇模型">${I.model}<span>${esc(modelLabel())}</span></button>
+          <button type="button" class="ccp-tool" data-l4="style" title="風格庫 P1 提供" disabled>${I.style}<span>風格</span></button>
+          <button type="button" class="ccp-tool" data-l4="camera" title="鏡頭工具 P1 提供" disabled>${I.camera}<span>鏡頭</span></button>
+          <button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="生成參數">${I.params}<span>${esc(paramsLabel())}</span></button>
+          <span class="ccp-est">資源預估：待 M4 預授權</span>
+          ${sendBtn()}`;
+        l4.querySelectorAll("[data-l4]").forEach((b) => {
+          b.onclick = () => {
+            const id = b.dataset.l4;
+            if (id === "model") togglePop("model", b);
+            else if (id === "params") togglePop("params", b);
+          };
+        });
+      }
+    }
+    function sendBtn() {
+      return `<button type="button" class="ccp-send" data-l4="submit" title="送出">${I.up}</button>`;
+    }
+    l4.addEventListener("click", (e) => {
+      const b = e.target.closest('[data-l4="submit"]');
+      if (b) submit();
+    });
+    function curKind() {
+      const k = o.kinds[mode] || (modelKind || "text");
+      return k === "script" ? "text" : k;
+    }
+    function paramsLabel() {
+      const p = modeState[mode].params;
+      const kind = curKind();
+      return kind === "image" ? `${p.ratio} · ${p.resolution}` : kind === "video" ? `${p.ratio}` : "參數";
+    }
+
+    /* ── Popover 底座（§13：防溢出／ESC／點外／鍵盤） ── */
+    function openPop(anchor, html, onMount) {
+      pop.innerHTML = html;
+      pop.hidden = false;
+      const r = anchor.getBoundingClientRect(), host = root.getBoundingClientRect();
+      const pw = Math.min(430, Math.max(240, pop.offsetWidth || 260));
+      let left = r.left - host.left;
+      left = Math.max(6, Math.min(left, host.width - pw - 6));
+      const ph = pop.offsetHeight || 200;
+      const spaceBelow = window.innerHeight - r.bottom;
+      let top;
+      if (spaceBelow < ph + 12 && r.top - host.top > ph + 12) { pop.style.bottom = (host.bottom - r.top + 6) + "px"; pop.style.top = "auto"; }
+      else { top = r.bottom - host.top + 6; pop.style.top = top + "px"; pop.style.bottom = "auto"; }
+      pop.style.left = left + "px";
+      const q = pop.querySelector(".ccp-q");
+      if (q) setTimeout(() => q.focus(), 0);
+      if (onMount) onMount(pop);
+    }
+    function closePop() { pop.hidden = true; pop.innerHTML = ""; pop.dataset.for = ""; }
+    function togglePop(name, anchor) {
+      if (!pop.hidden && pop.dataset.for === name) { closePop(); return; }
+      pop.dataset.for = name;
+      if (name === "model") drawModelPop(anchor);
+      else if (name === "params") drawParamsPop(anchor);
+      else if (name === "genmode") drawGenModePop(anchor);
+    }
+    document.addEventListener("mousedown", (e) => { if (!pop.hidden && !e.target.closest(".ccp-pop") && !e.target.closest("[data-l4],.ccp-keep")) closePop(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) closePop(); });
+
+    /* ── C-01 模型選擇器 ── */
+    function drawModelPop(anchor) {
+      const kinds = (o.modelKinds || [curKind()]).filter(Boolean);
+      if (!modelKind) modelKind = kinds[0];
+      const kindTabs = kinds.length > 1
+        ? `<div class="ccp-kindrow">${kinds.map((k) => `<button type="button" class="ccp-kind ${k === modelKind ? "on" : ""}" data-kind="${esc(k)}">${esc(KIND_LABEL[k] || k)}模型</button>`).join("")}</div>` : "";
+      openPop(anchor, `${kindTabs}<input class="ccp-q" placeholder="搜尋模型"><div class="ccp-list"></div><div class="ccp-foot">模型清單來自 Provider Registry；狀態為 Registry 實測標記</div>`, (w) => {
+        const listEl = w.querySelector(".ccp-list"), q = w.querySelector(".ccp-q");
+        const render = () => {
+          const kw = (q.value || "").trim().toLowerCase();
+          const items = modelList(cfg, modelKind).filter((x) =>
+            !kw || (x.model.id + " " + x.provider.name + " " + (x.model.note || "")).toLowerCase().includes(kw));
+          listEl.innerHTML = items.length ? items.map((x) => {
+            const st = modeState[mode];
+            const sel = st.model || st.modelsByKind[modelKind];
+            const on = sel && sel.providerId === x.provider.id && sel.modelId === x.model.id;
+            const capKeys = x.model.capabilities ? Object.keys(x.model.capabilities) : [];
+            const CAP_LABEL = { sizes: "比例", max_refs: "參考圖上限", durations: "時長", i2v: "圖生影片", speakers: "聲音清單", negative_prompt: "負向詞" };
+            const caps = capKeys.map((k) => CAP_LABEL[k.split(".")[1] || k] || k).join("・");
+            const scope = x.provider.scope === "local" ? '<span class="ccp-chip local">LOCAL</span>' : '<span class="ccp-chip">CLOUD</span>';
+            const stl = STATUS_LABEL[x.model.status] || x.model.status;
+            return `<button type="button" class="ccp-mrow ${on ? "on" : ""}" data-key="${esc(x.key)}">
+              ${I.kind[x.model.kind] || I.model}
+              <span class="ccp-mmeta"><span class="ccp-mname">${esc(x.model.id)}</span>
+                <span class="ccp-msub"><span>${esc(x.provider.name)}</span>${scope}
+                  <span class="ccp-chip ${esc(x.model.status)}">${esc(stl)}</span>${caps ? `<span class="cap">${esc(caps)}</span>` : ""}</span>
+              </span><span class="ccp-mck">${I.ck}</span></button>`;
+          }).join("") : `<div class="ccp-empty">沒有符合的模型</div>`;
+          listEl.querySelectorAll(".ccp-mrow").forEach((b) => {
+            b.onclick = () => {
+              const [pid, mid] = b.dataset.key.split("|");
+              const st = modeState[mode];
+              st.model = { providerId: pid, modelId: mid, kind: modelKind };
+              st.modelsByKind[modelKind] = st.model;
+              drawL4(); closePop();
+            };
+          });
+        };
+        w.querySelectorAll(".ccp-kind").forEach((b) => { b.onclick = () => { modelKind = b.dataset.kind; drawModelPop(anchor); }; });
+        q.oninput = render;
+        render();
+      });
+    }
+
+    /* ── C-04 生成參數 ── */
+    const KIND_LABEL = { text: "文字", image: "圖片", video: "影片", tts: "語音", music: "音樂", script: "劇本" };
+    function drawParamsPop(anchor) {
+      const st = modeState[mode], p = st.params;
+      const kind = curKind();
+      const list = modelList(cfg, kind);
+      const sel = st.model || st.modelsByKind[modelKind];
+      const selModel = sel && list.find((x) => x.key === sel.providerId + "|" + sel.modelId);
+      const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
+      const ratios = Object.keys(RATIO_SHAPES).filter((r) => (cfg.ratios || Object.keys(RATIO_SHAPES)).includes(r));
+      const ratioOpts = ratios.map((r) => {
+        const allowed = ra.enabled && (!ra.allow || ra.allow.includes(r));
+        return `<button type="button" class="ccp-opt ${p.ratio === r ? "on" : ""}" data-ratio="${esc(r)}" ${allowed ? "" : "disabled"} title="${ra.enabled ? esc(r) : esc(ra.why || r)}">${shapeSvg(r)}<span>${esc(r)}</span></button>`;
+      }).join("");
+      const resOpts = ["1K", "2K", "4K"].map((v) =>
+        `<button type="button" class="ccp-opt ${p.resolution === v ? "on" : ""}" data-res="${v}" disabled title="Registry 尚未宣告解析度能力（NEEDS_APPROVAL 待擴充）">${v}</button>`).join("");
+      const cntOpts = [1, 2, 4].map((v) =>
+        `<button type="button" class="ccp-opt ${p.count === v ? "on" : ""}" data-cnt="${v}" disabled title="Registry 尚未宣告生成數量能力（NEEDS_APPROVAL 待擴充）">${v}</button>`).join("");
+      openPop(anchor, `
+        <div class="ccp-sec"><b>比例</b><div class="ccp-opts">${ratioOpts}</div>
+          ${ra.enabled ? "" : `<div class="ccp-why">${esc(ra.why || "")}</div>`}</div>
+        <div class="ccp-sec"><b>解析度</b><div class="ccp-opts">${resOpts}</div><div class="ccp-why">解析度能力鍵尚未進 Registry（NEEDS_APPROVAL）</div></div>
+        <div class="ccp-sec"><b>生成數量</b><div class="ccp-opts">${cntOpts}</div><div class="ccp-why">生成數量能力鍵尚未進 Registry（NEEDS_APPROVAL）</div></div>
+        <div class="ccp-toggle"><span class="lbl">生成時新增節點</span><button type="button" class="ccp-sw ${p.newNode ? "on" : ""}" data-newnode aria-label="生成時新增節點"></button></div>`,
+        (w) => {
+          w.querySelectorAll("[data-ratio]").forEach((b) => { b.onclick = () => { p.ratio = b.dataset.ratio; drawL4(); closePop(); }; });
+          w.querySelector("[data-newnode]").onclick = (e) => { p.newNode = !p.newNode; e.target.classList.toggle("on", p.newNode); };
+        });
+    }
+
+    /* ── gen_mode（二次確認設定，D6） ── */
+    function drawGenModePop(anchor) {
+      if (!o.genMode) return;
+      const items = [
+        ["manual", I.hand, "手動", "先列出假設並在結尾詢問，確認後再執行"],
+        ["auto", I.auto, "自動", "不要反問，直接產出完整可執行的結果"],
+      ];
+      openPop(anchor, items.map(([k, ic, t, d]) =>
+        `<button type="button" class="ccp-gm ${o.genMode.value === k ? "on" : ""}" data-gm="${k}">${ic}<span><span class="t">${t}</span><br><span class="d">${d}</span></span><span class="ck">${I.ck}</span></button>`).join(""),
+        (w) => {
+          w.querySelectorAll("[data-gm]").forEach((b) => {
+            b.onclick = () => { o.genMode.value = b.dataset.gm; o.genMode.onChange?.(b.dataset.gm); drawTools(); closePop(); };
+          });
+        });
+    }
+
+    /* ── 送出 ── */
+    let sendOk = false;
+    function refreshSend() {
+      sendOk = o.validate ? !!o.validate(mode, modeState[mode]) : !!ta.value.trim();
+      const b = l4.querySelector('[data-l4="submit"]');
+      if (b) b.disabled = !sendOk;
+    }
+    function submit() {
+      const st = modeState[mode];
+      refreshSend();
+      if (!sendOk) return;
+      const sel = st.model || Object.values(st.modelsByKind)[0] || null;
+      o.onSubmit?.(mode, {
+        text: ta.value.trim(),
+        model: sel,
+        modelsByKind: { ...st.modelsByKind },
+        params: { ...st.params },
+      });
+    }
+
+    /* ── 對外 API ── */
+    drawTools(); drawTabs(); drawL4(); grow(); refreshSend();
+    return {
+      setText(v) { ta.value = v; modeState[mode].text = v; grow(); drawL4(); refreshSend(); },
+      getText() { return ta.value; },
+      setPickChip(html) { $(".ccp-l2-chips").innerHTML = html; },
+      focus() { ta.focus(); },
+      /** 頁面側狀態（如已選 Skill）變更後重算送出鈕；validate 需把它納入計算 */
+      refreshSend,
+      /** 注入各模式的已選模型：{kind: {providerId, modelId}} */
+      setModels(byKind) {
+        modes.forEach((id) => { Object.assign(modeState[id].modelsByKind, byKind || {}); });
+        drawL4();
+      },
+      refresh(cfg2) { Object.assign(cfg, cfg2 || {}); drawL4(); },
+      state() { return modeState[mode]; },
+    };
+  }
+
+  window.ReachComposer = { mount };
+})();
