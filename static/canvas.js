@@ -14,7 +14,8 @@
     spark: '<path d="M12 3.5 13.8 9l5.7 1.5-5.7 1.6L12 17.5l-1.8-5.4-5.7-1.6L10.2 9z"/>',
     sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     compose: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
-    up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', dl: '<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>',
+    up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+    grip: '<circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none"/>', dl: '<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>',
     chev: '<path d="m6 9 6 6 6-6"/>', ratio: '<rect x="3" y="7" width="18" height="10" rx="2"/>',
   };
   const KIND = {
@@ -36,7 +37,7 @@
   const DEFAULT_PARAMS = { video: { ratio: "16:9", duration: 5, resolution: "768P" }, image: { ratio: "16:9" }, audio: { voice: "male-qn-qingse" }, text: {}, compose: { transition: "cut", tdur: 0.5, clips: [] } };
 
   const { projectLabel, dropdownProjects, initialRoute, noticeFor } = REACH_CANVAS_PROJECTS;
-  const state = { pid: null, cfg: null, canvas: null, sel: null, selEdge: null, polls: new Set(), saveTimer: null, roles: [], openLines: new Set(), projects: [], loadSeq: 0, epoch: 0 };
+  const state = { pid: null, cfg: null, canvas: null, sel: null, selEdge: null, polls: new Set(), saveTimer: null, roles: [], openLines: new Set(), openMore: null, projects: [], loadSeq: 0, epoch: 0 };
   const { contextOf, sameContext: ctxMatches } = REACH_CANVAS_CONTEXT;
   const context = () => contextOf(state);
   const sameContext = (ctx) => ctxMatches(state, ctx);
@@ -403,25 +404,25 @@
       </div>
       <div class="cmp-list">${ups.length ? ups.map((u, i) => {
         const c = p.clips[i], ok = u.output && u.output.type === "video";
-        const status = ok ? `<span data-dur="${i}">—</span>` : "尚未生成（會略過）";
-        return `<div class="cmp-row ${c.on && ok ? "" : "off"}" data-i="${i}">
-          <div class="cmp-l1">
+        const more = state.openMore === u.id;
+        return `<div class="cmp-row ${c.on && ok ? "" : "off"}" data-i="${i}" tabindex="0" aria-label="片段 ${i + 1}：${esc(u.title)}">
+          <div class="cmp-li">
+            <button type="button" class="cmp-handle" title="拖曳排序（鍵盤：Alt＋↑／↓）" aria-label="拖曳排序">${svg(IC.grip || IC.layers, 14)}</button>
             <span class="cmp-no">${i + 1}</span>
-            <span class="cmp-th">${ok ? `<video src="${esc(u.output.url)}#t=0.5" muted preload="metadata"></video>` : svg(IC.video, 18)}</span>
-            <span class="cmp-t"><b>${esc(u.title)}</b><small title="${ok ? "已生成" : "尚未生成（會略過）"}">${status}</small></span>
-          </div>
-          <div class="cmp-l2">
-            <label class="cmp-trim" title="剪掉開頭秒數">頭 <input type="number" min="0" step="0.1" value="${c.cut_in}" data-k="cut_in"></label>
-            <label class="cmp-trim" title="剪掉結尾秒數">尾 <input type="number" min="0" step="0.1" value="${c.cut_out}" data-k="cut_out"></label>
+            <span class="cmp-th">${ok ? `<video src="${esc(u.output.url)}#t=0.5" muted preload="metadata"></video>` : svg(IC.video, 14)}</span>
+            <span class="cmp-t" title="${esc(u.title)}${ok ? "" : "（尚未生成，會略過）"}">${esc(u.title)}</span>
+            <span class="cmp-dur">${ok ? `<span data-dur="${i}">—</span>` : '<span title="尚未生成（會略過）">略過</span>'}</span>
             <select class="cmp-orig" data-k="orig" title="聲音來源（影片原聲）">${ORIG.map(([v, l]) => `<option value="${v}" ${c.orig === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-            <button type="button" class="cmp-lbtn ${state.openLines.has(u.id) ? "on" : ""}" data-lines="${esc(u.id)}" title="台詞／口白">${svg(IC.audio, 13)}${c.lines.length || ""}</button>
-            <label class="cmp-on" title="是否納入成片"><input type="checkbox" ${c.on ? "checked" : ""} data-k="on"></label>
-            <span class="cmp-sort">
-              <button type="button" class="cmp-mv" data-mv="-1" ${i ? "" : "disabled"} title="上移">${svg(IC.up, 14)}</button>
-              <button type="button" class="cmp-mv" data-mv="1" ${i < ups.length - 1 ? "" : "disabled"} title="下移">${svg(IC.down, 14)}</button>
-            </span>
+            <label class="cmp-on" title="是否納入成片"><input type="checkbox" ${c.on ? "checked" : ""} data-k="on" aria-label="納入成片"></label>
+            <button type="button" class="cmp-more-btn ${more ? "on" : ""}" data-more="${esc(u.id)}" title="更多設定（頭／尾／台詞）" aria-label="更多設定">${more ? svg(IC.x, 13) : svg(IC.chev, 13)}</button>
           </div>
-        </div>${state.openLines.has(u.id) ? linesEditor(c, i) : ""}`; }).join("") : '<div class="muted" style="padding:14px 4px;font-size:12.5px">從影片節點右側的 + 拖一條線到這張卡片；也可以按上方工具列的「合成分鏡」自動連好全部分鏡。</div>'}</div>
+          ${more ? `<div class="cmp-more">
+            <label class="cmp-trim" title="剪掉開頭秒數">頭 <input type="number" min="0" step="0.1" value="${c.cut_in}" data-k="cut_in" aria-label="剪掉開頭秒數"></label>
+            <label class="cmp-trim" title="剪掉結尾秒數">尾 <input type="number" min="0" step="0.1" value="${c.cut_out}" data-k="cut_out" aria-label="剪掉結尾秒數"></label>
+            <button type="button" class="cmp-lbtn ${state.openLines.has(u.id) ? "on" : ""}" data-lines="${esc(u.id)}" title="台詞／口白">${svg(IC.audio, 13)}${c.lines.length || ""} 台詞</button>
+          </div>
+          ${state.openLines.has(u.id) ? linesEditor(c, i) : ""}` : ""}
+        </div>`; }).join("") : '<div class="muted" style="padding:14px 4px;font-size:12.5px">從影片節點右側的 + 拖一條線到這張卡片；也可以按上方工具列的「合成分鏡」自動連好全部分鏡。</div>'}</div>
       <div class="cvp-bar">
         <button type="button" class="cvp-btn" id="cmp-trans">${svg(IC.layers, 14)}<span>${esc((TRANS.find((t) => t[0] === p.transition) || TRANS[0])[1])}${p.transition !== "cut" ? ` · ${p.tdur}s` : ""}</span>${svg(IC.chev, 12)}</button>
         <button type="button" class="cvp-btn" id="cmp-voices" title="每個角色固定一個聲音（內建或克隆）">${svg(IC.audio, 14)}<span>角色聲音 · ${state.roles.length}</span></button>
@@ -448,6 +449,49 @@
     panel.querySelectorAll("[data-lines]").forEach((b) => b.addEventListener("click", () => {
       const id = b.dataset.lines; state.openLines.has(id) ? state.openLines.delete(id) : state.openLines.add(id); renderPanel();
     }));
+    panel.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => {
+      state.openMore = state.openMore === b.dataset.more ? null : b.dataset.more; renderPanel();
+    }));
+    // R8 拖曳排序（放置指示線）＋鍵盤替代（Alt＋↑／↓）；只動 p.clips 順序，欄位不動
+    const moveClip = (i, j, refocus) => {
+      if (i === j || i < 0 || j < 0 || i >= p.clips.length || j >= p.clips.length) return;
+      const [c] = p.clips.splice(i, 1); p.clips.splice(j, 0, c);
+      save(); renderPanel();
+      if (refocus) panel.querySelector(`.cmp-row[data-i="${j}"]`)?.focus();
+    };
+    panel.querySelectorAll(".cmp-handle").forEach((h) => {
+      h.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const rows = [...panel.querySelectorAll(".cmp-row")];
+        const from = +h.closest(".cmp-row").dataset.i;
+        const row = h.closest(".cmp-row"); row.classList.add("dragging");
+        const listEl = panel.querySelector(".cmp-list");
+        const targetIdx = (y) => { const k = rows.filter((r) => r.getBoundingClientRect().top + r.offsetHeight / 2 < y).length; return Math.max(0, Math.min(rows.length, k)); };
+        const move = (ev) => {
+          const lr = listEl.getBoundingClientRect(); // 邊緣自動捲動：讓指示線與放置位置可達清單下方／上方
+          if (ev.clientY < lr.top + 24) listEl.scrollTop -= 7;
+          else if (ev.clientY > lr.bottom - 24) listEl.scrollTop += 7;
+          const k = targetIdx(ev.clientY);
+          rows.forEach((r) => r.classList.remove("cmp-drop-above", "cmp-drop-below"));
+          if (k !== from && k !== from + 1 && rows[k]) rows[k].classList.add("cmp-drop-above");
+          else if (k === from + 1 && rows[k]) rows[k].classList.add("cmp-drop-below");
+          else if (k !== from && rows[k - 1]) rows[k - 1].classList.add("cmp-drop-below");
+        };
+        const up = (ev) => {
+          removeEventListener("pointermove", move); removeEventListener("pointerup", up);
+          rows.forEach((r) => r.classList.remove("cmp-drop-above", "cmp-drop-below", "dragging"));
+          const k = targetIdx(ev.clientY), to = k > from ? k - 1 : k;
+          if (to !== from && to !== from + 0) moveClip(from, to === from + 1 ? from : to);
+        };
+        addEventListener("pointermove", move); addEventListener("pointerup", up);
+      });
+    });
+    panel.querySelectorAll(".cmp-row").forEach((r) => r.addEventListener("keydown", (e) => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      const i = +r.dataset.i, j = e.key === "ArrowUp" ? i - 1 : i + 1;
+      moveClip(i, j, true);
+    }));
     panel.querySelectorAll(".cmp-lines").forEach((box) => {
       const c = p.clips[+box.dataset.i];
       box.addEventListener("change", (e) => {
@@ -471,7 +515,7 @@
         const r = await api(`/api/projects/${ctx.pid}/canvas/${n.id}/audio-plan`, { method: "POST", body: "{}" });
         if (!sameContext(ctx)) return;
         state.roles = r.roles; n.params.clips = r.node.params.clips;
-        n.params.clips.forEach((c) => { if (c.lines && c.lines.length) state.openLines.add(c.id); });
+        n.params.clips.forEach((c) => { if (c.lines && c.lines.length) { state.openLines.add(c.id); state.openMore = state.openMore || c.id; } });
         toast(`已配置 ${r.roles.length} 個角色聲音、${n.params.clips.reduce((k, c) => k + (c.lines || []).length, 0)} 句台詞`);
         renderPanel();
       } catch (err) {
@@ -483,10 +527,6 @@
       const c = p.clips[+inp.closest(".cmp-row").dataset.i];
       if (inp.dataset.k === "on") c.on = inp.checked; else c[inp.dataset.k] = Math.max(0, +inp.value || 0);
       inp.closest(".cmp-row").classList.toggle("off", !c.on); total(); save();
-    }));
-    panel.querySelectorAll("[data-mv]").forEach((b) => b.addEventListener("click", () => {
-      const i = +b.closest(".cmp-row").dataset.i, j = i + +b.dataset.mv;
-      [p.clips[i], p.clips[j]] = [p.clips[j], p.clips[i]]; save(); renderPanel();
     }));
     $("#cvp-run").addEventListener("click", () => runNode(n.id).catch(() => {}));
     $("#cmp-trans").addEventListener("click", (e) => {
@@ -545,7 +585,7 @@
     const vw = innerWidth, dw = dock.offsetWidth;
     const pillW = document.querySelector(".cv-zoom-pill")?.offsetWidth || 220;
     const maxPanelRight = vw - 16 - pillW - 16 - dw - 16; // 膠囊＋間距＋dock＋16px 面板間距
-    const want = Math.min(720, vw - 48);
+    const want = Math.min(520, vw - 48);
     panel.style.width = maxPanelRight - 16 < want ? Math.max(480, maxPanelRight - 16) + "px" : "";
     requestAnimationFrame(() => {
       const pr = panel.getBoundingClientRect();

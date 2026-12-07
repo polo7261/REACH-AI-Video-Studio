@@ -221,3 +221,24 @@ READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收�
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十四、R8 輪（2026-12-08 社長五檢：合成面板縮小一半）
+
+| # | 需求 | 實作 | 實測 |
+|---|---|---|---|
+| 1 | 單行精簡列高約 40px：把手｜序號｜縮圖 40×24｜名稱（省略＋tooltip）｜秒數｜聲音（精簡下拉 ≤76px）｜勾選｜⋯ | `.cmp-li{height:40px}`；名稱單行省略＋title（未生成註記併入 tooltip）；秒數欄 tabular-nums；未生成顯示「略過」 | rowH=40、thumb=40×24、12 列 ✓ |
+| 2 | 頭／尾收進「⋯」，列下展開編輯，一次一列 | `state.openMore`（單一 id）；`.cmp-more` 展開區含頭/尾 number inputs＋台詞鈕（lines editor 內嵌其下）；AI 配音後自動展開第一段有台詞的 ⋯ | moreEditors=1、trims=2、台詞鈕=1 ✓ |
+| 3 | 拖曳把手排序＋Alt＋↑／↓，移除上下箭頭，放置指示線 | `.cmp-handle` pointer 拖曳（`p.clips` splice 重排＝沿用原 data-mv 語義）；指示線 `inset 2px accent`（上方/下方）；列邊緣自動捲動（24px 觸發帶）；`.cmp-row` tabindex＋Alt+Arrow 鍵盤替代（focus 跟隨） | 拖曳 row0→尾部：順序實變 ✓；mid-drag `.cmp-drop-above` 落在可見列＋scrollTop 217 ✓；Alt+↑ swap、focus 1→0、Alt+↓ 還原 ✓；`.cmp-mv[data-mv]` 數量=0 ✓ |
+| 4 | 面板寬約 520、高 ≤35% viewport、內部捲動、頂/底固定 | `.cvp-wide{width:min(520px,100vw-48px);max-height:min(100vh-48px,35vh)}`；layoutDock want 720→520 | 520×315（=35vh）✓、listScrolls ✓、頂/底 flex:none ✓ |
+| 5 | 1px 分隔線＋hover/選中淡底 | `.cmp-row{border-bottom:1px var(--line)}`、`:hover,.sel{accent 7% mix}` | hover 實測 `rgb(0.43 0.66 0.996 / 0.07)` ✓ |
+| 6 | 業務邏輯不動 | `p.clips` 欄位（id/on/cut_in/cut_out/orig/lines）、total()、orig/trim/lines/AI 配音/轉場/合成 handler 選擇器全保留 | node --check ✓、互動測試 0 error |
+
+Light 主題面板解析 `rgb(251,249,244)` ✓（先前一張誤判已用裁切複審排除）。
+
+截圖：`r8-12seg-{dark,light}.png`、`r8-more-{dark,light}.png`（⋯展開）、`r8-1seg-dark.png`（1 段）、`r8-drop-indicator.png`（拖曳指示線）、`r8-light-panel-crop.png`。
+錄影：`vid5/*.webm`（拖曳＋鍵盤＋捲動）、`vid6/*.webm`（含自動捲動的完整拖曳）。
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
