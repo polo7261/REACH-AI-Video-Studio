@@ -6,16 +6,18 @@
   border: 1px solid var(--line); border-radius: 20px; padding: 10px 12px 12px;
   display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .ccp *, .ccp *::before, .ccp *::after { box-sizing: border-box; }
-.ccp button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
-.ccp button:disabled { cursor: default; }
+/* :where() 歸零 specificity——reset 不得蓋過元件類別（.ccp-send 底色、.ccp-tab 底線） */
+.ccp-host :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.ccp-host :where(button:disabled) { cursor: default; }
+.ccp-host :where(input) { font: inherit; }
 
 /* ── 第一層：模式 Tab＋輔助工具 ── */
 .ccp-l1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ccp-tabs { display: flex; gap: 4px; flex-shrink: 0; }
-.ccp-tab { padding: 5px 12px; border-radius: 999px; color: var(--muted); border: 1px solid transparent; white-space: nowrap; }
+.ccp-tab { padding: 5px 2px; margin-right: 14px; border-radius: 0; color: var(--muted); border: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
 .ccp-tab:hover { color: var(--fg); }
-.ccp-tab.on { color: var(--fg); background: var(--active-bg); border-color: var(--tint-accent-line); }
-.ccp-l1-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+.ccp-tab.on { color: var(--fg); font-weight: 700; background: transparent; border-bottom-color: var(--accent); }
+.ccp-l1-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
 .ccp-tool { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 8px;
   color: var(--muted); white-space: nowrap; }
 .ccp-tool:hover:not(:disabled) { color: var(--fg); background: var(--active-bg); }
@@ -46,7 +48,7 @@
 .ccp-send { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
   display: grid; place-items: center; flex-shrink: 0; margin-left: 8px; }
 .ccp-send:hover:not(:disabled) { filter: brightness(1.08); }
-.ccp-send:disabled { background: var(--panel-2); color: var(--faint); }
+.ccp-send:disabled { background: var(--accent); color: var(--on-accent); opacity: .38; }
 
 /* ── Popover 共用 ── */
 .ccp-pop { position: absolute; z-index: 90; min-width: 240px; max-width: min(430px, calc(100vw - 24px));
@@ -63,17 +65,21 @@
 /* 模型選擇器列 */
 .ccp-kindrow { display: flex; gap: 4px; padding: 0 2px 2px; }
 .ccp-kind { padding: 3px 10px; border-radius: 999px; color: var(--muted); font-size: 12.5px; }
-.ccp-kind.on { color: var(--fg); background: var(--active-bg); border: 1px solid var(--tint-accent-line); }
+.ccp-kind.on { color: var(--fg); background: transparent; font-weight: 700; border-bottom: 2px solid var(--accent); border-radius: 0; }
 .ccp-mrow { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; text-align: left; width: 100%; }
-.ccp-mrow:hover { background: var(--active-bg); }
-.ccp-mrow.on { background: var(--active-bg); outline: 1px solid var(--tint-accent-line); }
+.ccp-mrow:hover { background: var(--panel-2); }
+.ccp-mrow.on { background: transparent; }
+.ccp-mrow .ccp-mck { visibility: hidden; }
+.ccp-mrow.on .ccp-mck { visibility: visible; color: var(--accent); }
+.ccp-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccp-msub-p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.ccp-mbtn { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ccp-mrow svg { flex-shrink: 0; color: var(--muted); }
 .ccp-mmeta { min-width: 0; flex: 1; }
 .ccp-mname { color: var(--fg); font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ccp-msub { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; overflow: hidden; }
 .ccp-msub .cap { color: var(--muted); }
-.ccp-mck { flex-shrink: 0; color: var(--accent); visibility: hidden; }
-.ccp-mrow.on .ccp-mck { visibility: visible; }
+.ccp-mck { flex-shrink: 0; color: var(--accent); }
 .ccp-chip { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .ccp-chip.local { color: var(--warn); border-color: var(--warn-line); }
 .ccp-chip.ok { color: var(--ok); border-color: var(--ok-line); }
@@ -104,7 +110,9 @@
 /* gen_mode（二次確認設定）列 */
 .ccp-gm { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border-radius: 10px; text-align: left; width: 100%; }
 .ccp-gm:hover { background: var(--active-bg); }
-.ccp-gm.on { background: var(--active-bg); outline: 1px solid var(--tint-accent-line); }
+.ccp-gm.on { background: transparent; }
+.ccp-gm .ck { visibility: hidden; }
+.ccp-gm.on .ck { visibility: visible; }
 .ccp-gm svg { flex-shrink: 0; color: var(--muted); margin-top: 1px; }
 .ccp-gm .t { color: var(--fg); font-weight: 600; font-size: 13px; }
 .ccp-gm .d { color: var(--muted); font-size: 12px; }

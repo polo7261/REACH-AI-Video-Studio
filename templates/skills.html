@@ -137,9 +137,57 @@
 (()=>{
 const LMAP={'zh-Hant':'tc','zh-Hans':'sc','en':'en'};
 const I18N={
-  tc:{hero:'一個 Skill，一部作品',ph:'輸入你的創作靈感，或從下方挑選一個 Skill 開始',hint:'⌘ + Enter 開啟 Skill 工作台',all:'全部',fav:'收藏',search:'搜尋 Skill',use:'使用此 Skill',empty:'沒有符合的 Skill',fm:'顯示／隱藏 frontmatter',fmMismatch:'名稱不一致（匯入來源與目錄 slug 不同）',extra:'附屬檔',loading:'載入中…',skill:'Skill',mdl:'選擇模型',img:'圖片',vid:'影片',st:{ok:'可用',untested:'未實測',license:'授權'},mode:'生成模式',man:'手動生成',manD:'AI 會在每次生成前詢問',aut:'自動生成',autD:'AI 直接呼叫模型生成',gen:'通用',mine:'我的',mineE:'尚未建立自己的 Skill',allBtn:'全部',none:'沒有可用的模型'},
-  sc:{hero:'一个 Skill，一部作品',ph:'输入你的创作灵感，或从下方挑选一个 Skill 开始',hint:'⌘ + Enter 打开 Skill 工作台',all:'全部',fav:'收藏',search:'搜索 Skill',use:'使用此 Skill',empty:'没有符合的 Skill',fm:'显示／隐藏 frontmatter',fmMismatch:'名称不一致（导入来源与目录 slug 不同）',extra:'附属文件',loading:'加载中…',skill:'Skill',mdl:'选择模型',img:'图片',vid:'视频',st:{ok:'可用',untested:'未实测',license:'授权'},mode:'生成模式',man:'手动生成',manD:'AI 会在每次生成前询问',aut:'自动生成',autD:'AI 直接调用模型生成',gen:'通用',mine:'我的',mineE:'尚未创建自己的 Skill',allBtn:'全部',none:'没有可用的模型'},
-  en:{hero:'One Skill, One Film',ph:'Describe your idea, or pick a Skill below to start',hint:'⌘ + Enter to open Skill Workbench',all:'All',fav:'Saved',search:'Search Skills',use:'Use this Skill',empty:'No matching Skills',fm:'Show / hide frontmatter',fmMismatch:'Name mismatch (source name ≠ directory slug)',extra:'Attachment',loading:'Loading…',skill:'Skill',mdl:'Select model',img:'Image',vid:'Video',st:{ok:'Ready',untested:'Untested',license:'License'},mode:'Generation',man:'Manual',manD:'AI asks before each generation',aut:'Auto',autD:'AI generates directly',gen:'General',mine:'Mine',mineE:'No custom Skills yet',allBtn:'All',none:'No models available'}
+  tc:{hero:'一個 Skill，一部作品',ph:'輸入你的創作靈感，或從下方挑選一個 Skill 開始',all:'全部',fav:'收藏',search:'搜尋 Skill',use:'使用此 Skill',empty:'沒有符合的 Skill',fm:'顯示／隱藏 frontmatter',fmMismatch:'名稱不一致（匯入來源與目錄 slug 不同）',extra:'附屬檔',loading:'載入中…',skill:'Skill',gen:'通用',mine:'我的',mineE:'尚未建立自己的 Skill',allBtn:'全部'},
+  sc:{hero:'一个 Skill，一部作品',ph:'输入你的创作灵感，或从下方挑选一个 Skill 开始',all:'全部',fav:'收藏',search:'搜索 Skill',use:'使用此 Skill',empty:'没有符合的 Skill',fm:'显示／隐藏 frontmatter',fmMismatch:'名称不一致（导入来源与目录 slug 不同）',extra:'附属文件',loading:'加载中…',skill:'Skill',gen:'通用',mine:'我的',mineE:'尚未创建自己的 Skill',allBtn:'全部'},
+  en:{hero:'One Skill, One Film',ph:'Describe your idea, or pick a Skill below to start',all:'All',fav:'Saved',search:'Search Skills',use:'Use this Skill',empty:'No matching Skills',fm:'Show / hide frontmatter',fmMismatch:'Name mismatch (source name ≠ directory slug)',extra:'Attachment',loading:'Loading…',skill:'Skill',gen:'General',mine:'Mine',mineE:'No custom Skills yet',allBtn:'All'}
+};
+/* Composer 文案（CANVAS-COMPOSER-01 #8）：三語由頁面注入，經 ReachComposer.setLabels */
+const CCP_I18N={
+  tc:{tabNames:{prompt:'提示詞',agent:'Agent 對話'},toolNames:{skill:'Skill',quote:'智慧引用',tpl:'範本',aiw:'AI 幫寫',i18n:'翻譯',exp:'展開'},toolP1:'P1 提供',
+    addAsset:'新增參考素材（P1 提供）',manageAsset:['素材管理','素材管理（P1 提供）'],
+    genModeTitle:'二次確認設定（手動／自動）',
+    gmManual:['手動','AI 先提出假設並在結尾詢問，確認後再執行'],
+    gmAuto:['自動','AI 不反問，直接產出完整可執行的結果'],
+    chooseModel:'選擇模型',modelBtnTip:'選擇模型',
+    styleBtn:['風格','風格庫 P1 提供'],cameraBtn:['鏡頭','鏡頭工具 P1 提供'],paramsBtn:['參數','生成參數'],
+    est:'資源預估：待 M4 預授權',
+    agentBar:{material:['新增素材','素材引用 P1 提供'],skill:['創作技能','Skill 選擇器 P2 提供'],style:['風格','風格庫 P1 提供'],assets:['專案資產','專案資產引用 P1 提供']},
+    searchModel:'搜尋模型',modelFoot:'模型清單來自 Provider Registry；狀態為 Registry 實測標記',noModel:'沒有符合的模型',
+    kindNames:{text:'文字模型',image:'圖片模型',video:'影片模型'},
+    paramRatio:'比例',paramRes:'解析度',paramCount:'生成數量',paramNewNode:'生成時新增節點',
+    whyRes:'解析度能力鍵尚未進 Registry（NEEDS_APPROVAL）',whyCount:'生成數量能力鍵尚未進 Registry（NEEDS_APPROVAL）',
+    status:{ok:'可用',untested:'未實測',license:'未授權',quota:'額度受限'},
+    placeholder:{prompt:'輸入你的創作靈感，或從下方挑選一個 Skill 開始',agent:'描述你要 Agent 執行的創作任務…'}},
+  sc:{tabNames:{prompt:'提示词',agent:'Agent 对话'},toolNames:{skill:'Skill',quote:'智慧引用',tpl:'範本',aiw:'AI 帮寫',i18n:'翻译',exp:'展开'},toolP1:'P1 提供',
+    addAsset:'新增参考素材（P1 提供）',manageAsset:['素材管理','素材管理（P1 提供）'],
+    genModeTitle:'二次确认设定（手动／自动）',
+    gmManual:['手动','AI 先提出假设并在结尾询问，确认后再执行'],
+    gmAuto:['自动','AI 不反问，直接产出完整可执行的结果'],
+    chooseModel:'选择模型',modelBtnTip:'选择模型',
+    styleBtn:['风格','风格库 P1 提供'],cameraBtn:['镜头','镜头工具 P1 提供'],paramsBtn:['参数','生成参数'],
+    est:'资源预估：待 M4 预授权',
+    agentBar:{material:['新增素材','素材引用 P1 提供'],skill:['创作技能','Skill 选择器 P2 提供'],style:['风格','风格库 P1 提供'],assets:['专案资产','专案资产引用 P1 提供']},
+    searchModel:'搜索模型',modelFoot:'模型清单来自 Provider Registry；状态为 Registry 实测标记',noModel:'没有符合的模型',
+    kindNames:{text:'文字模型',image:'图片模型',video:'视频模型'},
+    paramRatio:'比例',paramRes:'解析度',paramCount:'生成数量',paramNewNode:'生成时新增节点',
+    whyRes:'解析度能力键尚未进 Registry（NEEDS_APPROVAL）',whyCount:'生成数量能力键尚未进 Registry（NEEDS_APPROVAL）',
+    status:{ok:'可用',untested:'未实测',license:'未授权',quota:'额度受限'},
+    placeholder:{prompt:'输入你的创作灵感，或从下方挑选一个 Skill 开始',agent:'描述你要 Agent 执行的创作任务…'}},
+  en:{tabNames:{prompt:'Prompt',agent:'Agent Chat'},toolNames:{skill:'Skill',quote:'Smart Quote',tpl:'Template',aiw:'AI Write',i18n:'Translate',exp:'Expand'},toolP1:'Coming in P1',
+    addAsset:'Add reference asset (P1)',manageAsset:['Manage assets','Manage assets (P1)'],
+    genModeTitle:'Confirmation mode (manual / auto)',
+    gmManual:['Manual','AI proposes assumptions and asks before executing'],
+    gmAuto:['Auto','AI proceeds directly without asking'],
+    chooseModel:'Choose model',modelBtnTip:'Choose model',
+    styleBtn:['Style','Style library (P1)'],cameraBtn:['Camera','Camera tools (P1)'],paramsBtn:['Params','Generation params'],
+    est:'Est. usage: pending M4 pre-auth',
+    agentBar:{material:['Add asset','Asset reference (P1)'],skill:['Skills','Skill picker (P2)'],style:['Style','Style library (P1)'],assets:['Project assets','Project asset reference (P1)']},
+    searchModel:'Search models',modelFoot:'Model list from Provider Registry; status reflects registry testing',noModel:'No matching models',
+    kindNames:{text:'Text models',image:'Image models',video:'Video models'},
+    paramRatio:'Aspect',paramRes:'Resolution',paramCount:'Count',paramNewNode:'Create node on generate',
+    whyRes:'Resolution capability key not in Registry yet (NEEDS_APPROVAL)',whyCount:'Count capability key not in Registry yet (NEEDS_APPROVAL)',
+    status:{ok:'Ready',untested:'Untested',license:'Unlicensed',quota:'Quota-limited'},
+    placeholder:{prompt:'Describe your idea, or pick a Skill below to start',agent:'Describe the task for the Agent…'}},
 };
 const CAT={'MV音樂':['MV音乐','Music Video'],'分鏡前期':['分镜前期','Storyboard'],'劇本喜劇':['剧本喜剧','Script & Comedy'],'動畫動漫':['动画动漫','Animation'],'廣告TVC':['广告TVC','Commercial'],'旅拍生活':['旅拍生活','Travel & Life'],'短劇漫劇':['短剧漫剧','Short Drama'],'自媒體口播':['自媒体口播','Creator Talk'],'視覺風格':['视觉风格','Visual Style'],'遊戲運動':['游戏运动','Game & Sport'],'電商帶貨':['电商带货','E-commerce'],'電影美學':['电影美学','Film Aesthetics']};
 const $=id=>document.getElementById(id);
@@ -255,15 +303,15 @@ const CCP=window.ReachComposer.mount($('ccomp'),{
   tabs:[{id:'prompt',label:'提示詞'},{id:'agent',label:'Agent 對話'}],
   kinds:{prompt:'image',agent:'text'},
   modelKinds:['image','video'],
-  placeholder:{prompt:'輸入你的創作靈感，或從下方挑選一個 Skill 開始',agent:'描述你要 Agent 執行的創作任務…'},
   tools:[
     {id:'skill',label:'Skill',onclick:popOpenSkill},
-    {id:'quote',label:'智慧引用',disabled:true,tip:'P1 提供'},
-    {id:'tpl',label:'範本',disabled:true,tip:'P1 提供'},
-    {id:'aiw',label:'AI 幫寫',disabled:true,tip:'P1 提供'},
-    {id:'i18n',label:'翻譯',disabled:true,tip:'P1 提供'},
-    {id:'exp',label:'展開',disabled:true,tip:'P1 提供'},
+    {id:'quote',label:'智慧引用',disabled:true},
+    {id:'tpl',label:'範本',disabled:true},
+    {id:'aiw',label:'AI 幫寫',disabled:true},
+    {id:'i18n',label:'翻譯',disabled:true},
+    {id:'exp',label:'展開',disabled:true},
   ],
+  labels:CCP_I18N[LANG],
   genMode:{value:GMODE,onChange:(v)=>{GMODE=v;store.set('reach.gen.mode',v);}},
   validate:(mode,st)=>!!((st.text||'').trim())||PICK>=0,
   onInput:(txt,ta)=>{
@@ -311,7 +359,7 @@ $('d-x').onclick=close;$('mask').onclick=close;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 $('q').oninput=render;
 $('d-use').onclick=()=>{if(CUR<0)return;pick(CUR);close();$('skp').scrollTo({top:0,behavior:'smooth'});CCP.focus();};
-window.REACH&&REACH.onLang(l=>{LANG=LMAP[l]||'tc';texts();tabs();cats();render();if(!SKILL_POP.hidden)drawSkill();if(PICK>=0)pick(PICK);if(CUR>=0)open(CUR);});
+window.REACH&&REACH.onLang(l=>{LANG=LMAP[l]||'tc';texts();tabs();cats();render();CCP.setLabels(CCP_I18N[LANG]);if(!SKILL_POP.hidden)drawSkill();if(PICK>=0)pick(PICK);if(CUR>=0)open(CUR);});
 texts();
 fetch('/api/skills').then(r=>r.json()).then(d=>{DATA=d.skills||[];FAV=new Set([...FAV].filter(x=>DATA.some(s=>s.slug===x)));tabs();cats();render();});
 })();

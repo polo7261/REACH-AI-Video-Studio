@@ -312,3 +312,26 @@ P0 新增檔案：`static/composer.js`（共用元件）、`static/composer.css`
 3. Undo/Redo、@ 引用、素材列實功能＝P1（補充 E）
 
 預覽：http://127.0.0.1:35394/skills（帳號 preview@reach.test / Ccomp-Preview1!）
+
+---
+
+# P0 輪 1 修正（社長實機檢視不通過 → 9 項修正，疊在 0cddbd3 上）
+
+| # | 問題 | 根因 | 修正 |
+|---|---|---|---|
+| 1 | 模型清單每項咖啡色實心底 | `app.css` 全域 `button{background:var(--accent)}`（Light 主題 accent=#c2603f）；composer reset 寫 `.ccp button`，Popover 是 `.ccp` 的兄弟層吃不到 | reset 改 `.ccp-host :where(button)`（涵蓋 Popover＋specificity 歸零）；項目預設透明、hover `--panel-2` 淡底、選中僅勾選記號 |
+| 2 | kind Tab 選中咖啡字疊咖啡底 | 同上外洩 | 同上 reset；選中改「加粗＋accent 底線、無底色」 |
+| 3 | L1 工具缺圖示、文字黏在一起 | tools 未帶 icon、gap 2px | composer 內建 TOOL_ICON（skill/quote/tpl/aiw/i18n/exp）；gap 12px；停用工具 title=「P1 提供」（實測 5 個停用工具皆有） |
+| 4 | 模式 Tab 選中不明確 | 舊樣式為藥丸底 | 改「加粗＋2px accent 底線」（Light/Dark 實測 computed：fw 700＋border-bottom 2px） |
+| 5 | 送出鈕不是實心圓 | reset（0,1,1）蓋過 `.ccp-send`（0,1,0）→ 背景透明；另 `CCP.refresh()`（config 載入）重繪後未重算停用態 | `:where()` 修 specificity；refresh/setModels/setLabels 一律補 `refreshSend()`；停用態＝實心圓 opacity .38（可見）、啟用＝實心 accent 圓 |
+| 6 | 參數鈕停用仍顯示「2K」 | paramsLabel 寫死組合 | 只顯示實際生效參數：無模型→「參數」；選 image-01→「16:9」；解析度/數量能力未進 Registry → 不顯示；停用選項也不標選中記號 |
+| 7 | 模型名稱顯示 | Registry 無 per-model 顯示名欄位（僅 id/kind/status/note/capabilities） | 支援 `model.label` 優先、fallback id；模型鈕與清單列 title tooltip＝「供應商 · 原始 id」；名稱/供應商過長省略號 |
+| 8 | Composer 標籤寫死繁中 | P0 未接 i18n | `setLabels()` API＋skills 頁 `CCP_I18N` 三語字典；onLang 注入；實測 UI 語系選單切 EN/SC：Tab/工具/placeholder/模型 popover/參數 popover 全隨語系 |
+| 9 | autD 三語未修 | drawMode 刪除後 man/manD/aut/autD/mode/mdl/none 鍵無使用 | 未用鍵全刪；文案改由 CCP_I18N.gmManual/gmAuto 承接，語義與 composer 一致（手動＝先列假設結尾詢問；自動＝不反問直接產出） |
+
+## 驗證（Playwright @35394＋影像自審）
+
+- 影像自審（vision 逐張檢查）：Dark/Light 模型 popover（透明底＋勾選選中＋kind Tab 底線）、Dark/Light 參數 popover（單一選中、無誤導標記、停用原因可讀）、Dark/Light 整頁（Tab 加粗底線、工具圖示＋文字、36px 實心圓送出鈕）、genmode popover——全數通過
+- 互動回歸：模式切換文字保留 ✓；送出→sessionStorage handoff（skill/models/gen_mode/text/composer_params/composer_mode）→ 落 /workbench ✓；停用鈕 tooltip ✓；模型列/模型鈕 tooltip ✓
+- 送出鈕生命週期：初始 disabled（實心圓 0.38）→ 輸入後 enabled（1.0）→ handoff ✓（此為輪 1 未測到的回歸，已修）
+- Console/PageError：0

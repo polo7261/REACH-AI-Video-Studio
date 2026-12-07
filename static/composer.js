@@ -45,6 +45,50 @@
 
   const STATUS_LABEL = { ok: "可用", untested: "未實測", license: "未授權", quota: "額度受限" };
 
+  /* 預設文案（zh-Hant）；頁面以 labels/setLabels 覆蓋（多語系由頁面注入） */
+  const DEFAULT_LABELS = {
+    addAsset: "新增參考素材（P1 提供）",
+    manageAsset: ["素材管理", "素材管理（P1 提供）"],
+    toolP1: "P1 提供",
+    genModeTitle: "二次確認設定（手動／自動）",
+    gmManual: ["手動", "先列出假設並在結尾詢問，確認後再執行"],
+    gmAuto: ["自動", "不要反問，直接產出完整可執行的結果"],
+    chooseModel: "選擇模型",
+    modelBtnTip: "選擇模型",
+    styleBtn: ["風格", "風格庫 P1 提供"],
+    cameraBtn: ["鏡頭", "鏡頭工具 P1 提供"],
+    paramsBtn: ["參數", "生成參數"],
+    est: "資源預估：待 M4 預授權",
+    submit: "送出",
+    agentBar: {
+      material: ["新增素材", "素材引用 P1 提供"],
+      skill: ["創作技能", "Skill 選擇器 P2 提供"],
+      style: ["風格", "風格庫 P1 提供"],
+      assets: ["專案資產", "專案資產引用 P1 提供"],
+    },
+    searchModel: "搜尋模型",
+    modelFoot: "模型清單來自 Provider Registry；狀態為 Registry 實測標記",
+    kindNames: { text: "文字模型", image: "圖片模型", video: "影片模型", tts: "語音模型", music: "音樂模型" },
+    paramRatio: "比例", paramRes: "解析度", paramCount: "生成數量", paramNewNode: "生成時新增節點",
+    noModel: "沒有符合的模型",
+    whyRes: "解析度能力鍵尚未進 Registry（NEEDS_APPROVAL）",
+    whyCount: "生成數量能力鍵尚未進 Registry（NEEDS_APPROVAL）",
+    status: STATUS_LABEL,
+    tabNames: {},      // {modeId: 顯示名稱}（多語系）
+    toolNames: {},     // {toolId: 顯示名稱}（多語系）
+    placeholder: {},   // {modeId: placeholder}（多語系）
+  };
+  function deepMerge(base, patch) {
+    for (const k of Object.keys(patch || {})) {
+      const v = patch[k];
+      if (v && typeof v === "object" && !Array.isArray(v) && base[k] && typeof base[k] === "object" && !Array.isArray(base[k])) deepMerge(base[k], v);
+      else base[k] = v;
+    }
+    return base;
+  }
+  /* 第一層右側工具的預設圖示（照原型：圖示＋文字） */
+  const TOOL_ICON = { skill: I.skill, quote: I.quote, tpl: I.template, aiw: I.magic, i18n: I.translate, exp: I.expand, material: I.plus };
+
   function modelList(cfg, kind) {
     return (cfg?.providers || []).flatMap((p) =>
       (p.models || []).filter((m) => m.kind === kind && m.status !== "license" && m.status !== "quota")
@@ -67,6 +111,7 @@
    */
   function mount(root, opts) {
     const o = Object.assign({ tabs: [], tools: [], kinds: {}, modelKinds: null, agentBar: null, params: {}, labels: {} }, opts);
+    const L = deepMerge({ ...DEFAULT_LABELS, agentBar: { ...DEFAULT_LABELS.agentBar }, kindNames: { ...DEFAULT_LABELS.kindNames }, status: { ...DEFAULT_LABELS.status } }, o.labels || {});
     const cfg = o.cfg || { providers: [] };
     const modes = o.tabs.map((t) => t.id);
     const modeState = {};   // 每模式獨立狀態（B：切換不遺失）
@@ -84,9 +129,9 @@
           <div class="ccp-l1-tools"></div>
         </div>
         <div class="ccp-l2">
-          <button type="button" class="ccp-add" title="新增參考素材（P1 提供）" disabled>${I.plus}</button>
+          <button type="button" class="ccp-add" data-l2="add" disabled>${I.plus}</button>
           <div class="ccp-l2-chips"></div>
-          <span class="ccp-l2-right"><button type="button" class="ccp-tool" title="素材管理（P1 提供）" disabled>素材管理</button></span>
+          <span class="ccp-l2-right"><button type="button" class="ccp-tool" data-l2="manage" disabled></button></span>
         </div>
         <div class="ccp-l3"><textarea rows="2" spellcheck="false"></textarea></div>
         <div class="ccp-l4"></div>
@@ -99,16 +144,25 @@
     
     /* ── 第一層 ── */
     const tabsEl = $(".ccp-tabs");
-    tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab" data-mode="${esc(t.id)}">${esc(t.label)}</button>`).join("");
-    tabsEl.querySelectorAll(".ccp-tab").forEach((b) => {
-      b.onclick = () => { switchMode(b.dataset.mode); };
-    });
+    function buildTabs() {
+      tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab${t.id === mode ? " on" : ""}" data-mode="${esc(t.id)}">${esc((L.tabNames && L.tabNames[t.id]) || t.label)}</button>`).join("");
+      tabsEl.querySelectorAll(".ccp-tab").forEach((b) => {
+        b.onclick = () => { switchMode(b.dataset.mode); };
+      });
+    }
+    buildTabs();
 
     const toolsEl = $(".ccp-l1-tools");
+    function drawL2() {
+      $('[data-l2="add"]').title = L.addAsset;
+      const m = $('[data-l2="manage"]');
+      m.textContent = L.manageAsset[0];
+      m.title = L.manageAsset[1];
+    }
     function drawTools() {
-      const gm = o.genMode ? `<button type="button" class="ccp-tool ccp-keep" data-tool="genmode" title="二次確認設定（手動／自動）">${o.genMode.value === "auto" ? I.auto : I.hand}<span>${o.genMode.value === "auto" ? "自動" : "手動"}</span></button>` : "";
+      const gm = o.genMode ? `<button type="button" class="ccp-tool ccp-keep" data-tool="genmode" title="${esc(L.genModeTitle)}">${o.genMode.value === "auto" ? I.auto : I.hand}<span>${esc(o.genMode.value === "auto" ? L.gmAuto[0] : L.gmManual[0])}</span></button>` : "";
       toolsEl.innerHTML = gm + o.tools.map((t) =>
-        `<button type="button" class="ccp-tool" data-tool="${esc(t.id)}" ${t.disabled ? "disabled" : ""} ${t.tip ? `title="${esc(t.tip)}"` : ""}>${t.icon || ""}<span>${esc(t.label)}</span></button>`).join("");
+        `<button type="button" class="ccp-tool" data-tool="${esc(t.id)}" ${t.disabled ? "disabled" : ""} title="${esc(t.tip || (t.disabled ? L.toolP1 : ""))}">${t.icon || TOOL_ICON[t.id] || ""}<span>${esc((L.toolNames && L.toolNames[t.id]) || t.label)}</span></button>`).join("");
       toolsEl.querySelectorAll("[data-tool]").forEach((b) => {
         const t = o.tools.find((x) => x.id === b.dataset.tool);
         if (b.dataset.tool === "genmode") b.onclick = () => togglePop("genmode", b);
@@ -131,20 +185,29 @@
       grow(); drawTabs(); drawL4(); closePop(); refreshSend();
     }
     function drawTabs() {
-      tabsEl.querySelectorAll(".ccp-tab").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
-      const ph = (o.placeholder && o.placeholder[mode]) || "輸入你的創作靈感…";
+      buildTabs();
+      const ph = (L.placeholder && L.placeholder[mode]) || (o.placeholder && o.placeholder[mode]) || "…";
       ta.placeholder = ph;
     }
 
     /* ── 第四層 ── */
     const l4 = $(".ccp-l4");
-    function modelLabel() {
+    function selModelInfo() {
       const st = modeState[mode];
       const sel = st.model || st.modelsByKind[modelKind] || null;
-      if (!sel) return "選擇模型";
+      if (!sel) return null;
       const p = (cfg.providers || []).find((x) => x.id === sel.providerId);
       const m = p && (p.models || []).find((x) => x.id === sel.modelId);
-      return m ? m.id : "選擇模型";
+      return p && m ? { provider: p, model: m } : null;
+    }
+    function modelLabel() {
+      const info = selModelInfo();
+      if (!info) return L.chooseModel;
+      return info.model.label || info.model.id;   // Registry 顯示名（label）優先，無則 id
+    }
+    function modelBtnTitle() {
+      const info = selModelInfo();
+      return info ? `${info.provider.name} · ${info.model.id}` : L.modelBtnTip;
     }
     function ratioAvail(kind, model) {
       // D2：僅 image.sizes 有宣告 → 該模型的比例選項由 sizes 過濾；未宣告 → 全停用＋原因
@@ -157,13 +220,13 @@
     }
     function drawL4() {
       if (mode === "agent" && Array.isArray(o.agentBar)) {
+        const icons = { material: I.plus, skill: I.skill, style: I.style, assets: I.assets };
         const items = o.agentBar.map((id) => {
           if (id === "submit") return "";
-          const map = { material: ["新增素材", I.plus, "素材引用 P1 提供"], skill: ["創作技能", I.skill, "Skill 選擇器 P2 提供"], style: ["風格", I.style, "風格庫 P1 提供"], assets: ["專案資產", I.assets, "專案資產引用 P1 提供"] };
-          const [label, icon, tip] = map[id] || [id, "", ""];
-          return `<button type="button" class="ccp-tool" data-l4="${esc(id)}" title="${esc(tip)}" disabled>${icon}<span>${esc(label)}</span></button>`;
+          const ent = L.agentBar[id] || [id, ""];
+          return `<button type="button" class="ccp-tool" data-l4="${esc(id)}" title="${esc(ent[1])}" disabled>${icons[id] || ""}<span>${esc(ent[0])}</span></button>`;
         }).join("");
-        l4.innerHTML = items + `<span class="ccp-est">資源預估：待 M4 預授權</span>` + sendBtn();
+        l4.innerHTML = items + `<span class="ccp-est">${esc(L.est)}</span>` + sendBtn();
       } else {
         const kind = curKind();
         const list = modelList(cfg, kind);
@@ -172,12 +235,14 @@
         const selModel = sel && list.find((x) => x.key === sel.providerId + "|" + sel.modelId);
         const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
         const hasRatioOpt = ra.enabled;
+        const pl = paramsLabel(ra);
+        const pText = pl || L.paramsBtn[0];
         l4.innerHTML = `
-          <button type="button" class="ccp-tool" data-l4="model" title="選擇模型">${I.model}<span>${esc(modelLabel())}</span></button>
-          <button type="button" class="ccp-tool" data-l4="style" title="風格庫 P1 提供" disabled>${I.style}<span>風格</span></button>
-          <button type="button" class="ccp-tool" data-l4="camera" title="鏡頭工具 P1 提供" disabled>${I.camera}<span>鏡頭</span></button>
-          <button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="生成參數">${I.params}<span>${esc(paramsLabel())}</span></button>
-          <span class="ccp-est">資源預估：待 M4 預授權</span>
+          <button type="button" class="ccp-tool" data-l4="model" title="${esc(modelBtnTitle())}">${I.model}<span class="ccp-mbtn">${esc(modelLabel())}</span></button>
+          <button type="button" class="ccp-tool" data-l4="style" title="${esc(L.styleBtn[1])}" disabled>${I.style}<span>${esc(L.styleBtn[0])}</span></button>
+          <button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>
+          <button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>
+          <span class="ccp-est">${esc(L.est)}</span>
           ${sendBtn()}`;
         l4.querySelectorAll("[data-l4]").forEach((b) => {
           b.onclick = () => {
@@ -199,10 +264,12 @@
       const k = o.kinds[mode] || (modelKind || "text");
       return k === "script" ? "text" : k;
     }
-    function paramsLabel() {
+    function paramsLabel(ra) {
+      // 只顯示實際生效的參數：解析度／數量能力鍵尚未進 Registry → 不顯示（社長修復 #6）
       const p = modeState[mode].params;
-      const kind = curKind();
-      return kind === "image" ? `${p.ratio} · ${p.resolution}` : kind === "video" ? `${p.ratio}` : "參數";
+      const parts = [];
+      if (ra && ra.enabled) parts.push(p.ratio);
+      return parts.length ? parts.join(" · ") : null;
     }
 
     /* ── Popover 底座（§13：防溢出／ESC／點外／鍵盤） ── */
@@ -239,8 +306,8 @@
       const kinds = (o.modelKinds || [curKind()]).filter(Boolean);
       if (!modelKind) modelKind = kinds[0];
       const kindTabs = kinds.length > 1
-        ? `<div class="ccp-kindrow">${kinds.map((k) => `<button type="button" class="ccp-kind ${k === modelKind ? "on" : ""}" data-kind="${esc(k)}">${esc(KIND_LABEL[k] || k)}模型</button>`).join("")}</div>` : "";
-      openPop(anchor, `${kindTabs}<input class="ccp-q" placeholder="搜尋模型"><div class="ccp-list"></div><div class="ccp-foot">模型清單來自 Provider Registry；狀態為 Registry 實測標記</div>`, (w) => {
+        ? `<div class="ccp-kindrow">${kinds.map((k) => `<button type="button" class="ccp-kind ${k === modelKind ? "on" : ""}" data-kind="${esc(k)}">${esc(L.kindNames[k] || (k + "模型"))}</button>`).join("")}</div>` : "";
+      openPop(anchor, `${kindTabs}<input class="ccp-q" placeholder="${esc(L.searchModel)}"><div class="ccp-list"></div><div class="ccp-foot">${esc(L.modelFoot)}</div>`, (w) => {
         const listEl = w.querySelector(".ccp-list"), q = w.querySelector(".ccp-q");
         const render = () => {
           const kw = (q.value || "").trim().toLowerCase();
@@ -254,14 +321,15 @@
             const CAP_LABEL = { sizes: "比例", max_refs: "參考圖上限", durations: "時長", i2v: "圖生影片", speakers: "聲音清單", negative_prompt: "負向詞" };
             const caps = capKeys.map((k) => CAP_LABEL[k.split(".")[1] || k] || k).join("・");
             const scope = x.provider.scope === "local" ? '<span class="ccp-chip local">LOCAL</span>' : '<span class="ccp-chip">CLOUD</span>';
-            const stl = STATUS_LABEL[x.model.status] || x.model.status;
-            return `<button type="button" class="ccp-mrow ${on ? "on" : ""}" data-key="${esc(x.key)}">
+            const stl = L.status[x.model.status] || STATUS_LABEL[x.model.status] || x.model.status;
+            const mname = x.model.label || x.model.id;   // Registry 顯示名（label）優先；原始 id 於 title tooltip
+            return `<button type="button" class="ccp-mrow ${on ? "on" : ""}" data-key="${esc(x.key)}" title="${esc(x.provider.name + " · " + x.model.id)}">
               ${I.kind[x.model.kind] || I.model}
-              <span class="ccp-mmeta"><span class="ccp-mname">${esc(x.model.id)}</span>
-                <span class="ccp-msub"><span>${esc(x.provider.name)}</span>${scope}
+              <span class="ccp-mmeta"><span class="ccp-mname">${esc(mname)}</span>
+                <span class="ccp-msub"><span class="ccp-msub-p">${esc(x.provider.name)}</span>${scope}
                   <span class="ccp-chip ${esc(x.model.status)}">${esc(stl)}</span>${caps ? `<span class="cap">${esc(caps)}</span>` : ""}</span>
               </span><span class="ccp-mck">${I.ck}</span></button>`;
-          }).join("") : `<div class="ccp-empty">沒有符合的模型</div>`;
+          }).join("") : `<div class="ccp-empty">${esc(L.noModel)}</div>`;
           listEl.querySelectorAll(".ccp-mrow").forEach((b) => {
             b.onclick = () => {
               const [pid, mid] = b.dataset.key.split("|");
@@ -290,18 +358,19 @@
       const ratios = Object.keys(RATIO_SHAPES).filter((r) => (cfg.ratios || Object.keys(RATIO_SHAPES)).includes(r));
       const ratioOpts = ratios.map((r) => {
         const allowed = ra.enabled && (!ra.allow || ra.allow.includes(r));
-        return `<button type="button" class="ccp-opt ${p.ratio === r ? "on" : ""}" data-ratio="${esc(r)}" ${allowed ? "" : "disabled"} title="${ra.enabled ? esc(r) : esc(ra.why || r)}">${shapeSvg(r)}<span>${esc(r)}</span></button>`;
+        const on = ra.enabled && p.ratio === r;
+        return `<button type="button" class="ccp-opt ${on ? "on" : ""}" data-ratio="${esc(r)}" ${allowed ? "" : "disabled"} title="${ra.enabled ? esc(r) : esc(ra.why || r)}">${shapeSvg(r)}<span>${esc(r)}</span></button>`;
       }).join("");
       const resOpts = ["1K", "2K", "4K"].map((v) =>
-        `<button type="button" class="ccp-opt ${p.resolution === v ? "on" : ""}" data-res="${v}" disabled title="Registry 尚未宣告解析度能力（NEEDS_APPROVAL 待擴充）">${v}</button>`).join("");
+        `<button type="button" class="ccp-opt" data-res="${v}" disabled title="${esc(L.whyRes)}">${v}</button>`).join("");
       const cntOpts = [1, 2, 4].map((v) =>
-        `<button type="button" class="ccp-opt ${p.count === v ? "on" : ""}" data-cnt="${v}" disabled title="Registry 尚未宣告生成數量能力（NEEDS_APPROVAL 待擴充）">${v}</button>`).join("");
+        `<button type="button" class="ccp-opt" data-cnt="${v}" disabled title="${esc(L.whyCount)}">${v}</button>`).join("");
       openPop(anchor, `
-        <div class="ccp-sec"><b>比例</b><div class="ccp-opts">${ratioOpts}</div>
+        <div class="ccp-sec"><b>${esc(L.paramRatio)}</b><div class="ccp-opts">${ratioOpts}</div>
           ${ra.enabled ? "" : `<div class="ccp-why">${esc(ra.why || "")}</div>`}</div>
-        <div class="ccp-sec"><b>解析度</b><div class="ccp-opts">${resOpts}</div><div class="ccp-why">解析度能力鍵尚未進 Registry（NEEDS_APPROVAL）</div></div>
-        <div class="ccp-sec"><b>生成數量</b><div class="ccp-opts">${cntOpts}</div><div class="ccp-why">生成數量能力鍵尚未進 Registry（NEEDS_APPROVAL）</div></div>
-        <div class="ccp-toggle"><span class="lbl">生成時新增節點</span><button type="button" class="ccp-sw ${p.newNode ? "on" : ""}" data-newnode aria-label="生成時新增節點"></button></div>`,
+        <div class="ccp-sec"><b>${esc(L.paramRes)}</b><div class="ccp-opts">${resOpts}</div><div class="ccp-why">${esc(L.whyRes)}</div></div>
+        <div class="ccp-sec"><b>${esc(L.paramCount)}</b><div class="ccp-opts">${cntOpts}</div><div class="ccp-why">${esc(L.whyCount)}</div></div>
+        <div class="ccp-toggle"><span class="lbl">${esc(L.paramNewNode)}</span><button type="button" class="ccp-sw ${p.newNode ? "on" : ""}" data-newnode aria-label="${esc(L.paramNewNode)}"></button></div>`,
         (w) => {
           w.querySelectorAll("[data-ratio]").forEach((b) => { b.onclick = () => { p.ratio = b.dataset.ratio; drawL4(); closePop(); }; });
           w.querySelector("[data-newnode]").onclick = (e) => { p.newNode = !p.newNode; e.target.classList.toggle("on", p.newNode); };
@@ -312,8 +381,8 @@
     function drawGenModePop(anchor) {
       if (!o.genMode) return;
       const items = [
-        ["manual", I.hand, "手動", "先列出假設並在結尾詢問，確認後再執行"],
-        ["auto", I.auto, "自動", "不要反問，直接產出完整可執行的結果"],
+        ["manual", I.hand, L.gmManual[0], L.gmManual[1]],
+        ["auto", I.auto, L.gmAuto[0], L.gmAuto[1]],
       ];
       openPop(anchor, items.map(([k, ic, t, d]) =>
         `<button type="button" class="ccp-gm ${o.genMode.value === k ? "on" : ""}" data-gm="${k}">${ic}<span><span class="t">${t}</span><br><span class="d">${d}</span></span><span class="ck">${I.ck}</span></button>`).join(""),
@@ -345,7 +414,7 @@
     }
 
     /* ── 對外 API ── */
-    drawTools(); drawTabs(); drawL4(); grow(); refreshSend();
+    drawL2(); drawTools(); drawTabs(); drawL4(); grow(); refreshSend();
     return {
       setText(v) { ta.value = v; modeState[mode].text = v; grow(); drawL4(); refreshSend(); },
       getText() { return ta.value; },
@@ -356,9 +425,15 @@
       /** 注入各模式的已選模型：{kind: {providerId, modelId}} */
       setModels(byKind) {
         modes.forEach((id) => { Object.assign(modeState[id].modelsByKind, byKind || {}); });
-        drawL4();
+        drawL4(); refreshSend();
       },
-      refresh(cfg2) { Object.assign(cfg, cfg2 || {}); drawL4(); },
+      refresh(cfg2) { Object.assign(cfg, cfg2 || {}); drawL4(); refreshSend(); },
+      /** 多語系：頁面注入文案（深層合併）；開啟中的 Popover 一併關閉 */
+      setLabels(patch) {
+        deepMerge(L, patch || {});
+        drawL2(); drawTools(); drawTabs(); drawL4(); refreshSend();
+        if (!pop.hidden) closePop();
+      },
       state() { return modeState[mode]; },
     };
   }
