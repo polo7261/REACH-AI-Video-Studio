@@ -66,8 +66,7 @@
       <div class="dv3-pane" id="dv3-pane-chat">
         <div class="dv3-msgs" id="dv3-msgs" aria-live="polite"></div>
         <form class="dv3-composer" id="dv3-composer">
-          <textarea id="dv3-input" rows="2" placeholder="輸入指示…" data-i18n-ph="dv3.inputPh"></textarea>
-          <div class="dv3-composer-bar">
+          <div class="dv3-composer-top">
             <label class="dv3-mode"><span data-i18n="dv3.mode">模式</span>
               <select id="dv3-mode-sel" aria-label="模式">
                 <option value="original" data-i18n="dv3.modeOriginal">原創</option>
@@ -75,6 +74,9 @@
                 <option value="direct" data-i18n="dv3.modeDirect">直導</option>
               </select>
             </label>
+          </div>
+          <textarea id="dv3-input" rows="2" placeholder="輸入指示…" data-i18n-ph="dv3.inputPh"></textarea>
+          <div class="dv3-composer-bar">
             <span class="dv3-save-state" id="dv3-turn-state" aria-live="polite"></span>
             <button type="submit" class="primary small" id="dv3-send" data-i18n="dv3.send">送出</button>
           </div>

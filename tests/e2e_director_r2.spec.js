@@ -220,6 +220,8 @@ test.describe.serial("DIR-RENDER R2：Phase C/D/E", () => {
     await expect(page.locator(".dv3-warn", { hasText: "回覆格式警告" }).first())
       .toBeVisible({ timeout: 30000 });
     await expect(page.locator(".dv3-msg.ai .dv3-msg-body").last()).toContainText("這不是信封");
+    await expect(page.locator(".dv3-msg.ai .dv3-warn", { hasText: "模型未依協定回覆，分鏡未寫入" }).first())
+      .toBeVisible(); // D.3b（R3）：降級不得靜默
     await expect(page.locator(".dv3-shot-card")).toHaveCount(0);
     // 程式碼：```json 區塊無 response_type → 不得誤判為 proposal（不出現套用區／卡片）
     await page.fill("#dv3-input", "有一段程式碼");
@@ -229,5 +231,52 @@ test.describe.serial("DIR-RENDER R2：Phase C/D/E", () => {
     await page.waitForTimeout(800);
     await expect(page.locator(".dv3-shot-card")).toHaveCount(0);
     await expect(page.locator(".dv3-actions .primary", { hasText: "套用" })).toHaveCount(0);
+  });
+});
+
+test.describe.serial("R3：D 降級提示＋E composer 版面", () => {
+  test("D.3b：裸 shots（缺 response_type）→ 提示＋原始 JSON 收合可展開、不寫入", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openWs(page, request);
+    await page.fill("#dv3-input", "裸分鏡");
+    await page.click("#dv3-send");
+    const warn = page.locator(".dv3-msg.ai .dv3-warn", { hasText: "模型未依協定回覆，分鏡未寫入" }).first();
+    await expect(warn).toBeVisible({ timeout: 30000 });
+    const det = page.locator("details.dv3-degraded-raw").first();
+    await expect(det).toBeAttached();
+    expect(await det.evaluate((d) => d.open), "原始 JSON 預設收合").toBe(false);
+    await det.locator("summary").click();
+    expect(await det.evaluate((d) => d.open), "可展開").toBe(true);
+    await expect(det.locator("pre")).toContainText("shots");
+    await expect(page.locator(".dv3-shot-card")).toHaveCount(0);
+    await expect(page.locator(".dv3-actions .primary", { hasText: "套用" })).toHaveCount(0);
+    // reload 後提示仍在（不得靜默）
+    await page.reload({ waitUntil: "load" });
+    await expect(page.locator(".dv3-msg.ai .dv3-warn", { hasText: "模型未依協定回覆，分鏡未寫入" }).first())
+      .toBeVisible({ timeout: 15000 });
+  });
+
+  test("E.1/E.2：模式選單在輸入框上方、送出右下、label 不直排", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openWs(page, request);
+    const m = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const mode = box(document.querySelector(".dv3-mode"));
+      const input = box(document.querySelector("#dv3-input"));
+      const send = box(document.querySelector("#dv3-send"));
+      const composer = box(document.querySelector(".dv3-composer"));
+      const label = document.querySelector(".dv3-mode");
+      return {
+        modeAboveInput: mode.bottom <= input.top + 1,
+        sendBottomRight: send.right <= composer.right + 1 && send.bottom <= composer.bottom + 1
+          && send.bottom >= composer.bottom - 24,
+        modeLabelWs: getComputedStyle(label).whiteSpace,
+        labelH: Math.round(mode.height),
+      };
+    });
+    expect(m.modeAboveInput, "模式在輸入框上方").toBe(true);
+    expect(m.sendBottomRight, "送出在右下").toBe(true);
+    expect(m.modeLabelWs, "label nowrap").toBe("nowrap");
+    expect(m.labelH, "模式兩字不直排（單行高）").toBeLessThan(30);
   });
 });

@@ -1007,11 +1007,11 @@ body.wb-immersive aside { display: none; }
 .dv3-composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
 .dv3-composer textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
   color:var(--fg);font:inherit;font-size:13px;padding:8px;resize:vertical}
-.dv3-composer-bar{display:flex;align-items:center;gap:10px}
-.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dv3-composer-bar{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
 .dv3-mode select{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
   font:inherit;font-size:12px;padding:3px 6px}
-.dv3-composer-bar #dv3-send{margin-left:auto}
+
 
 /* 表單元件 */
 .dv3-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:2px 0}
@@ -1126,3 +1126,9 @@ body.dv3-immersive .dv3-composer{flex:none}
 .dv3-shot-card-raw summary{color:var(--muted);cursor:pointer}
 .dv3-shot-card-raw pre{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
   padding:8px 10px;overflow:auto;font-size:11px;max-height:260px}
+
+/* ===== DIR-RENDER-01 R3：降級回覆提示＋原始回覆收合（D.3b） ===== */
+.dv3-degraded-raw{margin:6px 0 0;font-size:12px}
+.dv3-degraded-raw summary{color:var(--muted);cursor:pointer}
+.dv3-degraded-raw pre{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;overflow:auto;font-size:11px;max-height:260px;white-space:pre-wrap;word-break:break-all}

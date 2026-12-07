@@ -165,3 +165,48 @@ requestfailed、HTTP ≥400 全數 0。
 ## ROLLBACK（Round 2）
 
 `git revert <R2_COMMIT>`；基線隨 revert 還原，無 DB/data 遷移。
+
+# Round 3（2026-12-08，裁示 D＋E 之 E 部分：Composer 版面）
+
+## ROOT_CAUSE（R3）
+
+社長實測發現：①「模式」選單在輸入框下方（未先選模式再輸入）；②`.dv3-mode` label 缺
+`white-space:nowrap`，「模式」兩字直排。D 部分（結構化輸出降級）見 DIR-RENDER 報告 Round 3。
+
+## CHANGED_FILES（R3，E 部分）
+
+| 檔案 | 變更 |
+|---|---|
+| `templates/director3.html:68-83` | `.dv3-mode` 移至 `.dv3-composer-top`（輸入框上方）；`.dv3-composer-bar` 只留 turn-state＋送出（右下） |
+| `static/app.css:1010-1012` | `.dv3-composer-bar` 加 `justify-content:flex-end`（送出右下）；`.dv3-mode` 加 `white-space:nowrap` |
+| `tests/e2e_director_r2.spec.js` | 新增「E.1/E.2」測試（幾何斷言） |
+| `docs/audit/evidence/2026-12-08_round2/r3-composer-{light,dark,mobile-dark}.png` | E.3 截圖（目視驗證：模式上方、送出右下、橫排） |
+
+## TEST_RESULTS（R3，E 部分）
+
+| 檢查 | 結果 |
+|---|---|
+| E.1 模式在輸入框上方（mode.bottom ≤ input.top） | PASS（spec E.1/E.2 幾何斷言） |
+| E.1 送出維持右下 | PASS |
+| E.2 label nowrap、單行高（<30px） | PASS |
+| E.3 截圖亮／暗／手機 | DONE（evidence 目錄三檔；亮色版經目視複核） |
+| 全套 e2e | 22/22 PASS |
+
+## BASELINE（R3）
+
+| 基線 | 狀態 |
+|---|---|
+| `desktop-ws-shots-light` | **壞基線修正**——R2 授權 update run 當時 store 被先前測試的對話污染，捕捉到「對話」tab（XSS 氣泡＋r2-* 清單）而非分鏡 tab（dark 版與其餘 6 檔皆正確）。乾淨 store 重拍 |
+| `mobile-ws-{dark,light}` | R3 composer 版面變更（模式移上方）的真實像素差異，隨 update 更新 |
+
+（合計 3 檔變動；`git status` 可驗。）
+
+## MERGE_GATE（R3）
+
+- [x] 範圍內實作完成、隔離測試全綠
+- [x] 基線變動已列差異並記錄（ws-shots-light＝壞捕捉修正；mobile-ws＝E.1 真實變更）
+- [ ] 社長實機目視驗收後始可 merge（本輪未授權 merge/push/deploy）
+
+## ROLLBACK（R3）
+
+`git revert <R3_COMMIT>`；基線隨 revert 還原，無 DB/data 遷移。

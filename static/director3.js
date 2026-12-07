@@ -250,11 +250,30 @@
     if (!S.msgs.length) {
       box.innerHTML = `<p class="muted dv3-empty-msg">${esc(T("dv3.noMsgs"))}</p>`;
     }
+    const turns = (S.conv && S.conv.turns) || {};
     for (const m of S.msgs) {
       const bubble = document.createElement("div");
       bubble.className = `dv3-msg ${m.role === "user" ? "me" : "ai"}`;
-      const body = m.role === "user" ? esc(m.content || "") : renderAiBody(m.content);
-      bubble.innerHTML = `<div class="dv3-msg-body">${body}</div>`;
+      if (m.role === "user") {
+        bubble.innerHTML = `<div class="dv3-msg-body">${esc(m.content || "")}</div>`;
+      } else {
+        // D.3b（R3）：降級回覆（turn 帶 parse_warning）→ 明確提示「分鏡未寫入」；
+        // 內容為 JSON 物件（如裸 {"shots":…}）時收合於 <details> 可展開，不得靜默。
+        const turn = m.turn_id ? turns[m.turn_id] : null;
+        const degraded = turn && turn.parse_warning;
+        let inner;
+        if (degraded) {
+          const raw = String(m.content || "");
+          const looksJson = /^\s*[[{]/.test(raw);
+          inner = `<p class="muted dv3-warn">${esc(T("dv3.degraded"))}（${esc(turn.parse_warning)}）</p>`
+            + (looksJson
+              ? `<details class="dv3-degraded-raw"><summary>${esc(T("dv3.rawReply"))}</summary><pre>${esc(raw)}</pre></details>`
+              : `<div class="dv3-msg-body">${renderAiBody(raw)}</div>`);
+        } else {
+          inner = `<div class="dv3-msg-body">${renderAiBody(m.content)}</div>`;
+        }
+        bubble.innerHTML = inner;
+      }
       box.appendChild(bubble);
     }
     box.scrollTop = box.scrollHeight;
