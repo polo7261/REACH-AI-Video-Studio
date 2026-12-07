@@ -37,14 +37,23 @@
     },
   };
 
-  // F5：模型開發商 logo（Registry model_vendor 指定；僅列出 static/brand/ 已收錄者，無資料＝通用 kind 圖示）
-  const VENDOR_ICON = {
-    bytedance: "/static/brand/bytedance.png",
-    minimax: "/static/brand/minimax.svg",
+  // F5：模型開發商 logo（Registry model_vendor 指定；無資料＝通用 kind 圖示）
+  // 單色版＝官方 logo path inline（currentColor 跟隨主題；simple-icons 收錄之官方圖形）
+  const VENDOR_SVG = {
+    minimax: '<svg viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="MiniMax"><path d="M11.43 3.92a.86.86 0 1 0-1.718 0v14.236a1.999 1.999 0 0 1-3.997 0V9.022a.86.86 0 1 0-1.718 0v3.87a1.999 1.999 0 0 1-3.997 0V11.49a.57.57 0 0 1 1.139 0v1.404a.86.86 0 0 0 1.719 0V9.022a1.999 1.999 0 0 1 3.997 0v9.134a.86.86 0 0 0 1.719 0V3.92a1.998 1.998 0 1 1 3.996 0v11.788a.57.57 0 1 1-1.139 0zm10.572 3.105a2 2 0 0 0-1.999 1.997v7.63a.86.86 0 0 1-1.718 0V3.923a1.999 1.999 0 0 0-3.997 0v16.16a.86.86 0 0 1-1.719 0V18.08a.57.57 0 1 0-1.138 0v2a1.998 1.998 0 0 0 3.996 0V3.92a.86.86 0 0 1 1.719 0v12.73a1.999 1.999 0 0 0 3.996 0V9.023a.86.86 0 1 1 1.72 0v6.686a.57.57 0 0 0 1.138 0V9.022a2 2 0 0 0-1.998-1.997"/></svg>',
+    deepseek: '<svg viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="DeepSeek"><path d="M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45"/></svg>',
+    bytedance: '<svg viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="ByteDance"><path d="M19.8772 1.4685L24 2.5326v18.9426l-4.1228 1.0563V1.4685zm-13.3481 9.428l4.115 1.0641v8.9786l-4.115 1.0642v-11.107zM0 2.572l4.115 1.0642v16.7354L0 21.428V2.572zm17.4553 5.6205v11.107l-4.1228-1.0642V9.2568l4.1228-1.0642z"/></svg>',
+  };
+  // 彩色版＝官方 favicon 原圖（官方未提供單色版）
+  const VENDOR_IMG = {
     tongyi: "/static/brand/tongyi.png",
-    deepseek: "/static/brand/deepseek.svg",
     lightricks: "/static/brand/lightricks.png",
     liblib: "/static/brand/liblib.png",
+  };
+  const vendorIconHtml = (vendor, cls) => {
+    if (VENDOR_SVG[vendor]) return VENDOR_SVG[vendor].replace('viewBox', 'class="' + cls + '" viewBox');
+    if (VENDOR_IMG[vendor]) return `<img class="${cls}" src="${esc(VENDOR_IMG[vendor])}" alt="${esc(vendor)}">`;
+    return "";
   };
   const RATIO_SHAPES = { "16:9": [22, 12], "9:16": [12, 22], "4:3": [20, 15], "1:1": [17, 17], "3:4": [15, 20], "21:9": [24, 10] };
   const shapeSvg = (r) => {
@@ -252,12 +261,16 @@
         const st = modeState[mode];
         const sel = st.model || st.modelsByKind[modelKind()];
         const selModel = sel && list.find((x) => x.key === sel.providerId + "|" + sel.modelId);
+        // F5：按鈕圖示跟所選模型的開發商走；無 vendor 資料＝通用方塊圖示
+        const selVendor = selModel && (selModel.model.model_vendor || selModel.provider.model_vendor);
+        const selIcon = (selVendor && (VENDOR_SVG[selVendor] || VENDOR_IMG[selVendor]))
+          ? vendorIconHtml(selVendor, "ccp-mbrand-l4") : I.model;
         const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
         const hasRatioOpt = ra.enabled;
         const pl = paramsLabel(ra);
         const pText = pl || L.paramsBtn[0];
         l4.innerHTML = `
-          <button type="button" class="ccp-tool" data-l4="model" title="${esc(modelBtnTitle())}">${I.model}<span class="ccp-mbtn">${esc(modelLabel())}</span></button>
+          <button type="button" class="ccp-tool" data-l4="model" title="${esc(modelBtnTitle())}">${selIcon}<span class="ccp-mbtn">${esc(modelLabel())}</span></button>
           <button type="button" class="ccp-tool" data-l4="style" title="${esc(L.styleBtn[1])}" disabled>${I.style}<span>${esc(L.styleBtn[0])}</span></button>
           <button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>
           <button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>
@@ -350,10 +363,10 @@
             const scope = x.provider.scope === "local" ? '<span class="ccp-chip local">LOCAL</span>' : '<span class="ccp-chip">CLOUD</span>';
             const stl = L.status[x.model.status] || STATUS_LABEL[x.model.status] || x.model.status;
             const mname = x.model.label || x.model.id;   // Registry 顯示名（label）優先；原始 id 於 title tooltip
-            // F5：開發商 logo 依 Registry model_vendor（provider 預設＋model 覆寫）；白名單外或無欄位 → 通用 kind 圖示
+            // F5：開發商 logo 依 Registry model_vendor（provider 備用）；單色 inline 跟隨主題、彩色為官方原圖；無資料 → 通用 kind 圖示
             const vendor = x.model.model_vendor || x.provider.model_vendor;
-            const brandSrc = VENDOR_ICON[vendor];
-            const micon = brandSrc ? `<img class="ccp-mbrand" src="${esc(brandSrc)}" alt="${esc(vendor)}" width="16" height="16">` : (I.kind[x.model.kind] || I.model);
+            const vicon = vendorIconHtml(vendor, "ccp-mbrand");
+            const micon = `<span class="ccp-mtile">${vicon || I.kind[x.model.kind] || I.model}</span>`;
             return `<button type="button" class="ccp-mrow ${on ? "on" : ""}" data-key="${esc(x.key)}" title="${esc(x.provider.name + " · " + x.model.id)}">
               ${micon}
               <span class="ccp-mmeta"><span class="ccp-mname">${esc(mname)}</span>

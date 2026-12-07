@@ -446,3 +446,29 @@ Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scr
 
 - /api/config：38 模型全數帶 `model_vendor`（0 缺漏，腳本核對）
 - 模型選單 Dark/Light×圖片/影片 Tab 截圖自審：各列廠商 logo 正確、寬字標高 16 清楚、選中列淡底＋✓、無跑版；Console 0
+
+---
+
+# P0 輪 7：logo 底框樣式（ref 11；疊在 00bf47b 上）
+
+依社長 5 點裁示＋參考圖 11-ref-model-logo-tile.png（已複製到 docs/specs/ccomp/）：
+
+1. **底框**：40px 圓角方塊（radius 10px、`--panel-2` 底＋`--line` 1px 邊框）；logo 本體 24px 置中；與兩行文字垂直置中（DOM 實測 tile 40×40）
+2. **單色版**：minimax／deepseek／bytedance 採官方 logo path inline SVG（`fill="currentColor"` 跟隨主題，simple-icons 收錄之官方圖形，未自行重繪改色）；tongyi／lightricks／liblib 官方未提供單色版 → 彩色官方 favicon 原圖（符合 fallback）；zhipu／openformosa 未取得 → 通用圖示
+3. **方形符號版**：MiniMax 換聲波符號（棄用 wordmark）、DeepSeek 換鯨魚符號（棄用 wordmark）；其餘原即符號版
+4. **L4 模型按鈕**：顯示目前所選模型的 vendor logo（18px 單色 inline／彩色 img），無 vendor 資料才用通用方塊圖示；setModels/挑選後 drawL4 均重繪
+5. **字級**：模型名稱 13.5 → 15px（供應商行維持 12px）
+
+## vendor 資產清單
+
+| vendor | 檔案 | 單色/彩色 | 來源 |
+|---|---|---|---|
+| minimax | inline SVG（`VENDOR_SVG.minimax`，官方 path） | 單色 currentColor | simple-icons（官方圖形收錄）；官方 favicon 僅 32px ICO |
+| deepseek | inline SVG（`VENDOR_SVG.deepseek`） | 單色 currentColor | 同上 |
+| bytedance | inline SVG（`VENDOR_SVG.bytedance`） | 單色 currentColor | 同上 |
+| tongyi | `static/brand/tongyi.png`（64×64） | 彩色 | tongyi.aliyun.com favicon（g.alicdn.com） |
+| lightricks | `static/brand/lightricks.png`（32×32） | 彩色 | lightricks.com favicon |
+| liblib | `static/brand/liblib.png`（48×48） | 彩色 | liblib.art favicon |
+| zhipu／openformosa | — | — | 未取得→通用圖示 |
+
+驗證：Dark/Light×圖片/影片 Tab＋L4 按鈕特寫共 6 張截圖自審（單色跟隨主題、彩色清楚、tile 40×40、名稱字級加大、無跑版）；搜尋過濾回歸（wan→1 列）；Console 0

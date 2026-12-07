@@ -76,7 +76,7 @@
 .ccp-mbtn { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ccp-mrow svg { flex-shrink: 0; color: var(--muted); }
 .ccp-mmeta { min-width: 0; flex: 1; }
-.ccp-mname { color: var(--fg); font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccp-mname { color: var(--fg); font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ccp-msub { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; overflow: hidden; }
 .ccp-msub .cap { color: var(--muted); }
 .ccp-mck { flex-shrink: 0; color: var(--accent); }
@@ -130,5 +130,13 @@
 .wb-input-ccp { border: 0; background: none; padding: 0; }
 .wb-input-ccp:focus-within { border: 0; }
 
-/* F5：模型列廠商 logo（Registry model_vendor；無資料用通用圖示）——寬字標以高度 16 自適應 */
-.ccp-mbrand { flex-shrink: 0; border-radius: 3px; object-fit: contain; height: 16px; width: auto; max-width: 44px; }
+/* F5：模型列廠商 logo（Registry model_vendor；無資料用通用圖示）——40px 圓角底框、符號版約 24px 置中 */
+.ccp-mtile { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2);
+  border: 1px solid var(--line);
+  display: inline-grid; place-items: center; }
+.ccp-mtile .ccp-msvg, .ccp-mtile img { width: 24px; height: 24px; object-fit: contain; }
+.ccp-mtile .ccp-msvg { color: var(--fg); }
+/* L4 模型按鈕：所選模型 vendor logo（約 18px 單色，無底框） */
+.ccp-mbrand-l4 { display: inline-grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; }
+.ccp-mbrand-l4 .ccp-msvg, .ccp-mbrand-l4 img { width: 18px; height: 18px; object-fit: contain; }
+.ccp-mbrand-l4 .ccp-msvg { color: var(--fg); }
