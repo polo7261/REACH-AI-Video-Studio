@@ -33,13 +33,22 @@
   <div class="cv-panel" id="cv-panel" hidden></div>
   <div class="cv-pop" id="cv-pop" hidden></div>
 
+  <div class="cv-mini" id="cv-mini" hidden>
+    <svg id="cv-mini-svg" width="200" height="120" viewBox="0 0 200 120"></svg>
+  </div>
   <div class="cv-view">
     <div class="cv-zoom-pill">
-      <button class="icon-btn sm" id="cv-fit" type="button" title="置中全部節點">
+      <button class="icon-btn sm" id="cv-edges" type="button" title="顯示／隱藏連線" aria-label="顯示／隱藏連線">
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18 18 4"/><path d="M3 3l18 18" opacity=".9"/></svg></button>
+      <button class="icon-btn sm" id="cv-settings" type="button" title="畫布設定" aria-label="畫布設定">
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="8" cy="12" r="1"/><path d="M12 10.5h6M12 13.5h4"/></svg></button>
+      <button class="icon-btn sm" id="cv-mini-btn" type="button" title="小地圖" aria-label="小地圖開關">
+        <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 4 4 6v14l5-2 6 2 5-2V4l-5 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+      <button class="icon-btn sm" id="cv-fit" type="button" title="置中全部節點" aria-label="置中全部節點">
         <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
       <button class="icon-btn sm" id="cv-zoom-out" type="button" title="縮小">
         <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
-      <span class="mono muted" id="cv-zoom">100%</span>
+      <button class="mono muted cv-zoom-reset" id="cv-zoom" type="button" title="重設 100%" aria-label="重設縮放 100%">100%</button>
       <button class="icon-btn sm" id="cv-zoom-in" type="button" title="放大">
         <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>

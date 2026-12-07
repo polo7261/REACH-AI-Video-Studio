@@ -86,3 +86,48 @@ READY_FOR_REVIEW（本地驗證通過；未 merge、未 push）
 | 18 | /skills、/workbench（wb-immersive 自身）、/director、/studio 均正常 Sidebar | ✓ |
 
 **暫態註記**：一輪解析度循環中出現兩次 `Cannot read properties of null (reading 'nodes')`（載入競態，R2 未動載入路徑）；後續三輪完整重跑（含同序列）無法重現，Console 乾淨。列為既有 load race 觀察項，不在本輪範圍。
+
+---
+
+## 九、R3 輪（2026-12-08 畫布總整理）結果
+
+範圍：CANVAS_MASTER_BRIEF §4.3 收合動畫、§4.5/§4.6 L4 可配置與溢出、§7.1 小地圖、§7.2 畫布設定、§2 nowrap、§3 右上錯位修正。
+
+### 變更檔案
+| 檔案 | 內容 |
+|---|---|
+| `static/composer.js` | `o.l4`（skill/style/camera 三鍵可關）＋`DEFAULT_LABELS.skillBtn`；未傳 `o.l4` 行為不變（①②不受影響） |
+| `static/canvas.js` | `cvSet`（localStorage `reach.canvas.settings`：composerStart/autoExpand/showSize/showEdges/minimap）；44px 收合膠囊（idle「選取節點以編輯」＋GAP title；selected＝節點圖示＋名稱）；`cvp-enter`(380ms)/`cvp-exit`(260ms) transform+opacity 動畫＋`foldComposer`/`unfoldComposer` 中途反向；`select()` autoExpand；右下視圖膠囊（連線/設定/小地圖/fit/縮放/%重設）；小地圖 200×120（節點框＋視窗框＋pointerdown 拖曳平移）；畫布設定對話框（一般/檢視/快捷鍵）；`openPop` 錨定改「觸發按鈕上方」（§4.6 不得浮畫布中央）；placeholder §4.5 文案 |
+| `templates/canvas.html` | `#cv-mini`+svg、`#cv-edges/#cv-settings/#cv-mini-btn`、尺寸 chip、設定對話框骨架 |
+| `static/app.css` | `.cvp-pill` 44px、`.cvp-enter/.cvp-exit`+reduced-motion fallback、`.cv-mini*`、`.cvx-*`（對話框）、`.cv-panel .ccp-l4{flex-wrap:wrap}`+`.ccp-est{margin-right:auto}`、`.cv-save nowrap`、`#cv-edges.off`、cv-top-right top:60px（殘字修正） |
+
+### 驗證記錄（@35394，1440×900 為主；截圖 `/tmp/ccomp-preview/mb-*.png`、錄影 `vid2/*.webm`）
+| § | 項目 | 結果 |
+|---|---|---|
+| §2 | 「已儲存」nowrap；左上元素齊 | ✓ |
+| §3 | topbar top:12 / cv-top-right top:60 分層，殘字不再重疊（3x 截圖確認） | ✓ |
+| §4.2 | idle pill 44px@16/16「選取節點以編輯」；selected pill「影片節點 1」 | ✓ |
+| §4.3 | 收合 260ms/展開 380ms 漸進動畫（影格條驗證有中間態）；動畫中途反向（exit class 掛上後點 pill 平滑還原）；reduced-motion 走淡入淡出 fallback | ✓ |
+| §4.5 | text：模型/Skill(停用)/送出＋Agent Tab 停用；audio：模型/參數/送出（無風格鏡頭）；image/video：含風格/鏡頭/參數 | ✓ |
+| §4.5 | placeholder：text「描述要產生的劇本、分鏡或提示詞…」、image「…畫面…」、video「…影片…」、audio「輸入要配音的文字；上游文字節點的內容會自動帶入」 | ✓ |
+| §4.6 | L4 溢出：est 換行左置、送出固定卡片內右下（dark/light × 4 節點 8 張截圖） | ✓ |
+| §4.6 | Popover 錨定：47%/157% 參數選單皆貼按鈕上方 gap 6px（修正前 157% 浮畫布中央＝已修）；音色選單貼按鈕 | ✓ |
+| §7.1 | 小地圖 4 節點框＋視窗框；pointerdown 拖曳即時平移（錄影影格漸進同步） | ✓ |
+| §7.2 | 設定對話框：分類 一般/檢視/快捷鍵；composerStart/autoExpand/showSize/showEdges/minimap 全生效；全部重設/取消/儲存；主題/語言沿用 shell 機制 | ✓ |
+| §G | 連線切換 display none＋鈕 off 態；% 點擊重設 100%；尺寸 chip 顯示/隱藏 | ✓ |
+| §11 | 收合/展開/中途反向＋小地圖拖曳 錄影（webm→影格自審） | ✓ |
+| §11 | 四解析度 1280/1440/1920/2560：L4 1280 一行收下、2560 面板不過寬 | ✓ |
+| §15 | 節點拖曳（fit 後真實滑鼠）✓；port 拖曳連線 4→5 edges ✓；help popover ✓ | ✓ |
+| 回歸 | /skills、/workbench、/director、/studio 全 200 | ✓ |
+
+### §9 待補資料狀態
+1. **vendor 對照表（38 模型）**：已於前輪提交（`e05f68e` 統一 star-video2.5→bytedance 等）；本輪無 vendor 變更。
+2. **SOURCES.md**：已補齊。
+3. **「首頁 Composer 模型鈕顯示選擇模型」**：查證為**刻意設計**——`composer.js:226-244`：Prompt（模式本業）顯示 Registry routing 預設（實測 /skills 顯示 `doubao-seedream-5-5-261028`）；Agent 模式依 D5 決策顯示「選擇模型」（模型由 Agent/使用者指定，不偷跑預設）。非退步。
+
+### GAP（不假造）
+- 專案級 Agent API、分享/資料夾/改名、搜尋/框選/自動排列/多選、Minimap 跨裝置同步：維持原 GAP 記錄。
+- 暫態：`Cannot read properties of null (reading 'nodes'/'viewport')` 載入競態——本輪多輪測試各出現 0–1 次，乾淨單流程重跑皆無法重現；既有 load race 觀察項（本輪未動載入路徑）。
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）

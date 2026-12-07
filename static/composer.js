@@ -82,6 +82,7 @@
     modelBtnTip: "選擇模型",
     styleBtn: ["風格", "風格庫 P1 提供"],
     cameraBtn: ["鏡頭", "鏡頭工具 P1 提供"],
+    skillBtn: ["Skill", "Skill 選用：畫布待 Agent API（GAP）"],
     paramsBtn: ["參數", "生成參數"],
     est: "資源預估：待 M4 預授權",
     submit: "送出",
@@ -279,8 +280,9 @@
         const pText = (o.paramsLabel && o.paramsLabel()) || pl || L.paramsBtn[0];
         l4.innerHTML = `
           <button type="button" class="ccp-tool" data-l4="model" title="${esc(modelBtnTitle())}">${selIcon}<span class="ccp-mbtn">${esc(modelLabel())}</span></button>
-          <button type="button" class="ccp-tool" data-l4="style" title="${esc(L.styleBtn[1])}" disabled>${I.style}<span>${esc(L.styleBtn[0])}</span></button>
-          <button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>
+          ${o.l4 && o.l4.skill ? `<button type="button" class="ccp-tool" data-l4="skill" disabled title="${esc(o.l4.skillNote || "Skill（P1）")}">${I.skill}<span>${esc(L.skillBtn ? L.skillBtn[0] : "Skill")}</span></button>` : ""}
+          ${o.l4 && o.l4.style === false ? "" : `<button type="button" class="ccp-tool" data-l4="style" title="${esc(L.styleBtn[1])}" disabled>${I.style}<span>${esc(L.styleBtn[0])}</span></button>`}
+          ${o.l4 && o.l4.camera === false ? "" : `<button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>`}
           ${o.params === false ? "" : `<button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>`}
           <span class="ccp-est">${esc(L.est)}</span>
           ${sendBtn()}`;

@@ -111,13 +111,16 @@
   });
 
   // ---------------------------------------------------------------- 視圖
-  // F2-06：視圖控制（P0 外觀）——−/＋沿用既有縮放數學，錨點＝視窗中心
-  function zoomStep(f) {
-    const v = vp(), r = cv.getBoundingClientRect();
-    const cx = r.width / 2, cy = r.height / 2;
-    const k = Math.max(0.2, Math.min(2.5, v.k * f));
+  // F2-06：視圖控制——沿用既有縮放數學；錨點可指定（預設＝視窗中心）
+  function zoomAt(cx, cy, kNext) {
+    const v = vp();
+    const k = Math.max(0.2, Math.min(2.5, kNext));
     v.x = cx - (cx - v.x) * (k / v.k); v.y = cy - (cy - v.y) * (k / v.k); v.k = k;
     applyView();
+  }
+  function zoomStep(f) {
+    const r = cv.getBoundingClientRect();
+    zoomAt(r.width / 2, r.height / 2, vp().k * f);
   }
   function applyView() {
     const v = vp();
@@ -125,6 +128,7 @@
     cv.style.backgroundPosition = `${v.x}px ${v.y}px`;
     cv.style.backgroundSize = `${20 * v.k}px ${20 * v.k}px`;
     $("#cv-zoom").textContent = `${Math.round(v.k * 100)}%`;
+    drawMini();
   }
   function toWorld(cx, cy) {
     const r = cv.getBoundingClientRect(), v = vp();
@@ -175,6 +179,7 @@
       <div class="cv-label">${svg(IC[n.kind], 13)}<span>${esc(n.title)}</span>
         ${n.status === "done" ? '<span class="chip ok">完成</span>' : n.status === "error" ? '<span class="chip err">失敗</span>' : ""}
         ${n.kind === "compose" && n.output && n.output.duration ? `<span class="chip">${n.output.clips} 段 · ${n.output.duration}s</span>` : ""}
+        ${cvSet.showSize ? `<span class="chip mono cv-size-chip">${W}×${H}</span>` : ""}
         <button class="cv-del" type="button" data-del title="刪除節點">${svg(IC.x, 13)}</button></div>
       <div class="cv-card">${preview(n)}${n.status === "error" && n.message ? `<div class="cv-msg">${esc(n.message)}</div>` : ""}</div>
       <button class="cv-port in" type="button" data-port="in" title="新增上游節點">${svg(IC.plus, 15)}</button>
@@ -233,6 +238,7 @@
   function select(id) {
     state.sel = id; state.selEdge = null;
     nodesEl.querySelectorAll(".cv-node").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
+    if (id && ccpFolded && cvSet.autoExpand) { ccpFolded = false; lastFoldedId = id; }
     renderEdges(); renderPanel();
   }
 
@@ -243,9 +249,8 @@
     const pw = pop.offsetWidth, ph = pop.offsetHeight;
     let left = r.left - c.left, top = r.bottom - c.top + 6;
     if (top + ph > c.height - 8) {
-      // 往上開：若錨點在底部面板內，改貼在整個面板上方，避免蓋住提示詞
-      const box = (anchor.closest(".cv-panel") || anchor).getBoundingClientRect();
-      top = box.top - c.top - ph - 8;
+      // 往上開：貼著觸發按鈕上方（§4.6：Popover 不得浮到畫布中央）
+      top = r.top - c.top - ph - 6;
     }
     left = Math.max(8, Math.min(left, c.width - pw - 8));
     pop.style.left = `${left}px`; pop.style.top = `${Math.max(8, top)}px`;
@@ -480,8 +485,26 @@
       openPop(e.currentTarget, html, (v) => { if (v[0] === "d") p.tdur = +v.slice(1); else p.transition = v; closePop(); save(); renderPanel(); });
     });
   }
+  // ---- 畫布設定（CANVAS-SHELL-01 R2 §7.2；P0 存 localStorage；跨裝置同步＝NEEDS_APPROVAL）
+  const CV_SET_KEY = "reach.canvas.settings";
+  const CV_SET_DEFAULTS = { composerStart: "expand", autoExpand: false, showSize: false, showEdges: true, minimap: false };
+  const loadCvSet = () => { try { return { ...CV_SET_DEFAULTS, ...JSON.parse(localStorage.getItem(CV_SET_KEY) || "{}") }; } catch { return { ...CV_SET_DEFAULTS }; } };
+  let cvSet = loadCvSet();
+  const saveCvSet = () => { try { localStorage.setItem(CV_SET_KEY, JSON.stringify(cvSet)); } catch {} };
+
   // ---- Creative Composer（CANVAS-COMPOSER-01 ④；F4：依節點類型配置 L1 Tab／L4 工具列）
   let CCP = null;
+  let lastFoldedId = null, foldTimer = null;
+  function foldComposer(id) {
+    ccpFolded = true; lastFoldedId = id;
+    panel.classList.add("cvp-exit");                    // 縮回膠囊（260ms；中途點膠囊可反向）
+    clearTimeout(foldTimer);
+    foldTimer = setTimeout(() => { panel.classList.remove("cvp-exit"); renderPanel(); }, 240);
+  }
+  function unfoldComposer(id) {
+    clearTimeout(foldTimer); panel.classList.remove("cvp-exit");
+    ccpFolded = false; lastFoldedId = id; renderPanel(); // cvp-enter 由 renderPanel 掛上
+  }
   function composerTabs(n) {
     const modes = MODES[n.kind];
     if (n.kind === "image") return modes.map(([v, l]) => ({ id: v, label: l }));
@@ -489,20 +512,25 @@
     return [{ id: "prompt", label: n.kind === "audio" ? "配音" : "提示詞" }];
   }
   // CANVAS-SHELL-01 R2 §6/§7A：左下停靠；未選節點＝收合 pill（專案級 Agent 尚無畫布 API＝GAP）
-  let ccpFolded = false;
+  let ccpFolded = cvSet.composerStart === "collapse";
   function renderPanel() {
     const n = state.sel && node(state.sel);
     if (CCP) { CCP.destroy(); CCP = null; }
     if (!state.cfg) { panel.hidden = true; return; }
     if (!n) {
       panel.hidden = false;
-      panel.classList.add("cvp-idle"); panel.classList.remove("cvp-folded");
-      panel.innerHTML = `<span class="cvp-pill">${svg(IC.spark, 14)}<span>選取節點以編輯</span></span>`;
+      panel.classList.add("cvp-idle"); panel.classList.remove("cvp-folded", "cvp-enter");
+      panel.innerHTML = `<button type="button" class="cvp-pill" title="畫布尚未提供專案級 Agent API（GAP）">${svg(IC.spark, 14)}<span>選取節點以編輯</span></button>`;
+      $("#cv-panel .cvp-pill").addEventListener("click", () => toast("畫布尚未提供專案級 Agent（GAP）"));
       return;
     }
     panel.hidden = false;
     panel.classList.remove("cvp-idle");
     panel.classList.toggle("cvp-folded", ccpFolded);
+    const pillBtn = ccpFolded
+      ? `<button type="button" class="cvp-pill cvp-pill-node" id="cvp-pill" title="展開 ${esc(n.title)}">${svg(IC[n.kind], 14)}<span>${esc(n.title)}</span></button>`
+      : "";
+    const foldBtn = ccpFolded ? "" : `<button type="button" class="icon-btn sm cvp-fold" id="cvp-fold" title="收合">${svg(IC.down, 14)}</button>`;
     if (n.kind === "compose") { renderComposePanel(n); return; }
     const mv = currentModel(n);
     const mk = KIND[n.kind].modelKind;
@@ -512,12 +540,23 @@
     const tabs = composerTabs(n).concat([{ id: "agent", label: "Agent 對話", disabled: true, note: "專案級 Agent：畫布尚未提供 Agent API（GAP）" }]);
     panel.innerHTML = `
       <div class="cvp-top">
-        <span class="muted">${svg(IC[n.kind], 14)} ${esc(n.title)}</span>
-        ${ups.length ? `<span class="cvp-ups">上游：${ups.map((u) => `<span class="chip">${esc(u.title)}${u.output ? " ✓" : ""}</span>`).join(" ")}</span>` : '<span class="muted" style="font-size:11.5px">未連接上游</span>'}
-        <button type="button" class="icon-btn sm cvp-fold" id="cvp-fold" title="${ccpFolded ? "展開" : "收合"}">${svg(ccpFolded ? IC.up : IC.down, 14)}</button>
+        ${pillBtn || `<span class="muted">${svg(IC[n.kind], 14)} ${esc(n.title)}</span>
+        ${ups.length ? `<span class="cvp-ups">上游：${ups.map((u) => `<span class="chip">${esc(u.title)}${u.output ? " ✓" : ""}</span>`).join(" ")}</span>` : '<span class="muted" style="font-size:11.5px">未連接上游</span>'}`}
+        ${foldBtn}
       </div>
-      <div class="cvp-ccomp" id="cvp-ccomp"></div>`;
-    $("#cvp-fold").addEventListener("click", () => { ccpFolded = !ccpFolded; renderPanel(); });
+      ${ccpFolded ? "" : '<div class="cvp-ccomp" id="cvp-ccomp"></div>'}`;
+    $("#cvp-fold")?.addEventListener("click", () => foldComposer(n.id));
+    $("#cvp-pill")?.addEventListener("click", () => unfoldComposer(n.id));
+    // §4.3：從膠囊位置滑出（transform+opacity；內容晚 60ms 淡入）——
+    // 插入首影格必須停在 scale(.62)（transition 先關、reflow 後放行），移除 class 才會滑出
+    if (!ccpFolded && lastFoldedId === n.id) {
+      panel.style.transition = "none";
+      panel.classList.add("cvp-enter");
+      void panel.offsetWidth;
+      panel.style.transition = "";
+      requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.remove("cvp-enter")));
+    }
+    lastFoldedId = null;
     CCP = window.ReachComposer && window.ReachComposer.mount($("#cvp-ccomp"), {
       cfg: state.cfg,
       tabs,
@@ -525,10 +564,15 @@
       kinds: Object.fromEntries(tabs.map((t) => [t.id, mk])),
       modelKinds: [mk],
       l2: { manage: false },
-      // F4：參數依節點類型——文字節點無參數；其餘沿用畫布自身參數選單（時長／聲音等，比例已依 capabilities）
+      // §4.5：文字＝模型/Skill/送出；配音＝模型/音色/參數/生成（皆不顯示風格、鏡頭）
+      l4: n.kind === "text" ? { style: false, camera: false, skill: true }
+        : n.kind === "audio" ? { style: false, camera: false } : {},
       placeholder: {
-        prompt: n.kind === "text" ? "描述要產生的劇本、分鏡或提示詞…" : "描述你想要生成的畫面；上游文字節點的內容會自動帶入",
+        prompt: n.kind === "text" ? "描述要產生的劇本、分鏡或提示詞…" : "輸入要配音的文字；上游文字節點的內容會自動帶入",
+        t2i: "描述你想要生成的畫面…", i2i: "描述你想要生成的畫面…",
+        t2v: "描述你想要生成的影片…", i2v: "描述你想要生成的影片…",
       },
+      // F4：參數依節點類型——文字節點無參數；其餘沿用畫布自身參數選單（時長／聲音等，比例已依 capabilities）
       params: n.kind === "text" ? false : undefined,
       paramsLabel: n.kind === "text" ? null : () => paramSummary(n),
       onParams: (anchor) => { openParams(anchor, n); },
@@ -588,6 +632,106 @@
     $("#dur-r")?.addEventListener("input", (e) => { p.duration = +e.target.value; $("#dur-v").textContent = `${p.duration}s`; renderPanelBarOnly(n); save(); });
   }
   function renderPanelBarOnly(n) { const s = $("#cvp-params span"); if (s) s.textContent = paramSummary(n); }
+
+  // ---------------------------------------------------------------- 小地圖（G3）
+  const mini = $("#cv-mini"), miniSvg = $("#cv-mini-svg");
+  function applyMiniVis() { mini.hidden = !cvSet.minimap; }
+  function drawMini() {
+    if (mini.hidden || !state.canvas) return;
+    const ns = state.canvas.nodes; if (!ns.length) { miniSvg.innerHTML = '<text x="100" y="62" text-anchor="middle" font-size="10" fill="currentColor" opacity=".5">無節點</text>'; return; }
+    const pad = 60, bx0 = Math.min(...ns.map((n) => n.x)) - pad, by0 = Math.min(...ns.map((n) => n.y)) - pad;
+    const bx1 = Math.max(...ns.map((n) => n.x + W)) + pad, by1 = Math.max(...ns.map((n) => n.y + H)) + pad;
+    const s = Math.min(200 / (bx1 - bx0), 120 / (by1 - by0));
+    const px = (x) => (x - bx0) * s, py = (y) => (y - by0) * s;
+    let html = ns.map((n) => `<rect x="${px(n.x)}" y="${py(n.y)}" width="${Math.max(4, W * s)}" height="${Math.max(3, H * s)}" rx="2"
+      class="cv-mini-node ${n.id === state.sel ? "on" : ""}" data-id="${n.id}"/>`).join("");
+    const r = cv.getBoundingClientRect(), v = vp();
+    // 視窗範圍框（世界座標 → mini）
+    const wx0 = -v.x / v.k, wy0 = -v.y / v.k, wx1 = (r.width - v.x) / v.k, wy1 = (r.height - v.y) / v.k;
+    html += `<rect class="cv-mini-win" x="${px(wx0)}" y="${py(wy0)}" width="${Math.max(6, (wx1 - wx0) * s)}" height="${Math.max(6, (wy1 - wy0) * s)}" rx="3"/>`;
+    miniSvg.innerHTML = html;
+  }
+  const miniPan = (ev) => {
+    const r = mini.getBoundingClientRect(), v = vp(), cr = cv.getBoundingClientRect();
+    const ns = state.canvas.nodes; if (!ns.length) return;
+    const pad = 60, bx0 = Math.min(...ns.map((n) => n.x)) - pad, by0 = Math.min(...ns.map((n) => n.y)) - pad;
+    const bx1 = Math.max(...ns.map((n) => n.x + W)) + pad, by1 = Math.max(...ns.map((n) => n.y + H)) + pad;
+    const s = Math.min(200 / (bx1 - bx0), 120 / (by1 - by0));
+    const wx = bx0 + (ev.clientX - r.left) / s, wy = by0 + (ev.clientY - r.top) / s;
+    v.x = cr.width / 2 - wx * v.k; v.y = cr.height / 2 - wy * v.k;
+    applyView();
+  };
+  mini.addEventListener("pointerdown", (e) => { e.stopPropagation(); mini.setPointerCapture(e.pointerId); miniPan(e);
+    const mv = (m) => miniPan(m), up = () => { mini.removeEventListener("pointermove", mv); mini.removeEventListener("pointerup", up); };
+    mini.addEventListener("pointermove", mv); mini.addEventListener("pointerup", up); });
+
+  // ---------------------------------------------------------------- 畫布設定對話框（G2）
+  const CV_SHORTCUTS = [["Delete／Backspace", "刪除選取節點"], ["Esc", "關閉選單／提示"], ["拖曳空白處", "平移畫布"], ["觸控板捏合／⌘+滾輪", "縮放"], ["從節點右側 + 拖曳", "連到另一張卡片"]];
+  function openCanvasSettings() {
+    const dlg = document.createElement("div"); dlg.className = "vx-mask";
+    const cat = (id, t) => `<button type="button" class="cvx-cat ${id === "general" ? "on" : ""}" data-cat="${id}">${t}</button>`;
+    dlg.innerHTML = `<div class="cvx-dlg" role="dialog" aria-label="畫布設定">
+      <div class="cvx-side">
+        ${cat("general", "一般")}${cat("view", "檢視")}${cat("keys", "快捷鍵")}
+      </div>
+      <div class="cvx-body">
+        <div class="cvx-pane" data-pane="general">
+          <label class="cvx-row"><span>主題</span>
+            <select id="cvx-theme"><option value="dark">深色</option><option value="light">淺色</option></select></label>
+          <label class="cvx-row"><span>語言</span>
+            <select id="cvx-lang"><option value="zh-Hant">繁體中文</option><option value="zh-Hans">简体中文</option><option value="en">English</option></select></label>
+          <label class="cvx-row"><span>輸入框預設</span>
+            <select id="cvx-start"><option value="expand">展開</option><option value="collapse">收合</option></select></label>
+          <label class="cvx-row"><span>選取節點時自動展開輸入框</span><input type="checkbox" id="cvx-auto"></label>
+          <label class="cvx-row"><span>顯示節點尺寸資訊</span><input type="checkbox" id="cvx-size"></label>
+        </div>
+        <div class="cvx-pane" data-pane="view" hidden>
+          <label class="cvx-row"><span>連線顯示</span><input type="checkbox" id="cvx-edges"></label>
+          <label class="cvx-row"><span>小地圖</span><input type="checkbox" id="cvx-mini"></label>
+        </div>
+        <div class="cvx-pane" data-pane="keys" hidden>
+          <div class="cvx-keys">${CV_SHORTCUTS.map(([k, d]) => `<div class="cvx-krow"><kbd>${k}</kbd><span>${d}</span></div>`).join("")}</div>
+        </div>
+      </div>
+      <div class="cvx-foot">
+        <button type="button" class="ghost small" id="cvx-reset">全部重設</button>
+        <span style="flex:1"></span>
+        <button type="button" class="ghost small" id="cvx-cancel">取消</button>
+        <button type="button" class="primary small" id="cvx-save">儲存</button>
+      </div></div>`;
+    document.body.appendChild(dlg);
+    const $d = (s) => dlg.querySelector(s);
+    // 現值
+    $d("#cvx-theme").value = document.documentElement.dataset.theme || "dark";
+    $d("#cvx-lang").value = localStorage.getItem("reach.lang") || "zh-Hant";
+    $d("#cvx-start").value = cvSet.composerStart;
+    $d("#cvx-auto").checked = cvSet.autoExpand;
+    $d("#cvx-size").checked = cvSet.showSize;
+    $d("#cvx-edges").checked = cvSet.showEdges;
+    $d("#cvx-mini").checked = cvSet.minimap;
+    // 分類切換（空分類不建立）
+    dlg.querySelectorAll(".cvx-cat").forEach((b) => b.addEventListener("click", () => {
+      dlg.querySelectorAll(".cvx-cat").forEach((x) => x.classList.toggle("on", x === b));
+      dlg.querySelectorAll(".cvx-pane").forEach((pn) => (pn.hidden = pn.dataset.pane !== b.dataset.cat));
+    }));
+    $d("#cvx-cancel").addEventListener("click", () => dlg.remove());
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.remove(); });
+    $d("#cvx-reset").addEventListener("click", () => {
+      $d("#cvx-theme").value = "dark"; $d("#cvx-lang").value = "zh-Hant"; $d("#cvx-start").value = "expand";
+      $d("#cvx-auto").checked = false; $d("#cvx-size").checked = false; $d("#cvx-edges").checked = true; $d("#cvx-mini").checked = false;
+    });
+    $d("#cvx-save").addEventListener("click", () => {
+      // 主題／語言沿用全站設定（同 shell.js 機制）
+      document.documentElement.dataset.theme = $d("#cvx-theme").value;
+      try { localStorage.setItem("reach.theme", $d("#cvx-theme").value); } catch {}
+      const lb = document.querySelector(`#lang-menu [data-lang="${$d("#cvx-lang").value}"]`); lb?.click();
+      cvSet = { composerStart: $d("#cvx-start").value, autoExpand: $d("#cvx-auto").checked, showSize: $d("#cvx-size").checked, showEdges: $d("#cvx-edges").checked, minimap: $d("#cvx-mini").checked };
+      saveCvSet(); applyEdgeVis(); applyMiniVis(); drawMini();
+      state.canvas?.nodes.forEach(renderNode);
+      ccpFolded = cvSet.composerStart === "collapse"; renderPanel();
+      dlg.remove(); toast("畫布設定已儲存");
+    });
+  }
 
   // ---------------------------------------------------------------- 執行
   async function runNode(id) {
@@ -749,6 +893,12 @@
   $("#cv-fit").addEventListener("click", fit);
   $("#cv-zoom-out").addEventListener("click", () => zoomStep(1 / 1.25));
   $("#cv-zoom-in").addEventListener("click", () => zoomStep(1.25));
+  $("#cv-zoom").addEventListener("click", () => { const v = vp(), r = cv.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1); });
+  function applyEdgeVis() { edgesEl.style.display = cvSet.showEdges ? "" : "none"; $("#cv-edges").classList.toggle("off", !cvSet.showEdges); }
+  $("#cv-edges").addEventListener("click", () => { cvSet.showEdges = !cvSet.showEdges; saveCvSet(); applyEdgeVis(); });
+  $("#cv-mini-btn").addEventListener("click", () => { cvSet.minimap = !cvSet.minimap; saveCvSet(); applyMiniVis(); drawMini(); });
+  $("#cv-settings").addEventListener("click", () => openCanvasSettings());
+  applyEdgeVis(); applyMiniVis();
   // §4 更多選單：刪除專案（沿用既有 API＋權限；無分享/改名/資料夾功能＝GAP 不做鈕）
   const moreBtn = $("#cv-more"), moreMenu = $("#cv-more-menu");
   moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; });
