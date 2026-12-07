@@ -309,6 +309,27 @@
       box.appendChild(row);
     }
     if (turn.response_type === "proposal" && turn.proposal) {
+      // DIR-RENDER-01 R2 Phase C/D：分鏡卡片——欄位僅取既有 production-package schema（$defs/shot），
+      // 不自創欄位；原始 JSON 以 <details> 預設收合。個別採用缺口見報告（無既有寫入路徑）。
+      const shots = Array.isArray(turn.proposal.shots) ? turn.proposal.shots : [];
+      if (shots.length) {
+        const wrap = document.createElement("div"); wrap.className = "dv3-proposal-shots";
+        for (const s of shots) {
+          if (!s || typeof s !== "object") continue;
+          const card = document.createElement("div"); card.className = "card dv3-shot-card";
+          const meta = [];
+          if (s.duration_estimate) meta.push(esc(String(s.duration_estimate)));
+          if (s.scene_id) meta.push(`scene_id: ${esc(String(s.scene_id))}`);
+          card.innerHTML = `<div class="dv3-shot-card-head"><strong>${esc(s.title || "(未命名鏡頭)")}</strong>`
+            + `<span class="muted">${meta.join(" · ")}</span></div>`
+            + (s.description ? `<p class="dv3-shot-card-desc">${esc(String(s.description))}</p>` : "")
+            + (s.prompt ? `<p class="muted mono dv3-shot-card-prompt">${esc(String(s.prompt))}</p>` : "")
+            + `<details class="dv3-shot-card-raw"><summary>${esc(T("dv3.rawJson"))}</summary>`
+            + `<pre>${esc(JSON.stringify(s, null, 2))}</pre></details>`;
+          wrap.appendChild(card);
+        }
+        box.appendChild(wrap);
+      }
       const row = document.createElement("div"); row.className = "dv3-actions";
       const summary = Object.entries(turn.proposal)
         .filter(([, v]) => v && (Array.isArray(v) ? v.length : Object.keys(v).length))
@@ -741,6 +762,9 @@
     $("dv3-import-sb").onclick = () => importStoryboardDialog("new");
     $("dv3-import-sb-ws").onclick = () => importStoryboardDialog(S.dp ? S.dp.id : "new");
     $("dv3-back").onclick = () => { location.href = "/director"; };
+    // UI-IMMERSIVE R2 §三：工作台內建導覽（鍵盤可操作：原生 button）
+    $("dv3-go-home").onclick = () => { location.href = "/"; };
+    $("dv3-go-list").onclick = () => { location.href = "/director"; };
     $("dv3-conv-new").onclick = newConvDialog;
     $("dv3-composer").addEventListener("submit", sendMessage);
     document.querySelectorAll("#dv3-tabs [data-tab]").forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });

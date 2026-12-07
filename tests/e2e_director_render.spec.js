@@ -36,6 +36,8 @@ test.describe.serial("director v3 訊息渲染（DIR-RENDER-01）", () => {
     await page.setViewportSize(DESKTOP);
     await page.goto(`/director/${dp.id}`);
     await expect(page.locator("#dv3-msgs")).toBeVisible();
+    // 等 openProject/openConv 完成（S.activeConv 就緒），否則送出會打到前一個對話（race）
+    await page.waitForSelector(".dv3-conv.on", { state: "attached" });
 
     // 1) 使用者訊息：HTML 一律以純文字呈現（不建元素、不執行）
     await page.fill("#dv3-input", '<img src=x onerror="window.__xssUser=1">');

@@ -2,6 +2,7 @@
 {% set active = "director" %}
 {% set main_class = "full" %}
 {% block title %}AI 導演 V3{% endblock %}
+{% block body_class %}{{ 'dv3-immersive' if dv3_ws }}{% endblock %}
 {% block content %}
 <div class="dv3" id="dv3">
   <!-- 列表檢視 -->
@@ -20,6 +21,15 @@
 
   <!-- 工作區檢視（三欄） -->
   <section class="dv3-ws hidden" id="dv3-ws" data-mview="center">
+    <!-- UI-IMMERSIVE R2 §三：工作台內建導覽（Sidebar 隱藏後的回首頁／專案列表途徑） -->
+    <nav class="dv3-toolbar" id="dv3-toolbar" aria-label="工作台導覽">
+      <button type="button" class="dv3-tool-btn" id="dv3-go-home" title="回首頁" aria-label="回首頁">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>
+      </button>
+      <button type="button" class="dv3-tool-btn" id="dv3-go-list" title="專案列表" aria-label="專案列表">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="4" y="9" width="16" height="10" rx="2"/><path d="M6 6h12M8 3.5h8"/></svg>
+      </button>
+    </nav>
     <div class="dv3-mobile-nav" id="dv3-mobile-nav">
       <button type="button" data-mview="side" data-i18n="dv3.mSide">專案</button>
       <button type="button" data-mview="center" class="on" data-i18n="dv3.mCenter">工作區</button>

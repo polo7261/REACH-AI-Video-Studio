@@ -89,3 +89,79 @@ MERGE_GATE：
 ## ROLLBACK
 
 `git revert <CANDIDATE_COMMIT>`（單一 commit，可整體回退）；截圖基線隨 revert 一併還原，無 DB／data 遷移，無需其他步驟。
+
+# Round 2（2026-12-08，branch `fix/director-structured-response-rendering`）
+
+## ROOT_CAUSE（Round 2）
+
+第一輪 candidate（`165066c`）仍有五項未達 §八 裁示：無工作台內 Toolbar、欄保留卡片樣式
+（padding/圓角/陰影/外框）、高度未以 `100dvh` 為基準、body class 由 JS 注入（解析期空白 → 閃爍）、
+未做多解析度驗收。本輪（R2）全部補完。
+
+## CHANGED_FILES（Round 2）
+
+| 檔案 | 變更 |
+|---|---|
+| `app.py:344-350` | `page_director_workspace()` 傳 `dv3_ws=True`（伺服器端 flag） |
+| `templates/director3.html:5,24-32` | `{% block body_class %}` 帶 `dv3-immersive`（防閃爍）；新增 `nav.dv3-toolbar`（`#dv3-go-home`／`#dv3-go-list`，SVG path 取自 `templates/_icons.html:3-4`） |
+| `static/director3.js:744-746` | toolbar 接線：`location.href = "/"`／`"/director"` |
+| `static/app.css`（檔尾 R2 區塊） | `--dv3-chrome-h:62px`（實測 topbar 高）、`--dv3-toolbar-h:36px`；`.dv3` 高度 `calc(100dvh - var(--dv3-chrome-h))`；欄去卡片樣式（`background:none;border:none;border-radius:0;box-shadow:none;padding:10px`）、`gap:0`；side `border-right:1px`、props `border-left:1px`；toolbar `grid-column:1/-1`＋`.dv3-ws` `grid-template-rows:auto minmax(0,1fr)`（toolbar 混入 grid 自動排放會壞版——修正過的坑） |
+| `tests/e2e_director_r2.spec.js`（新） | §八 18 項驗收＋DIR-RENDER Phase C/D/E（見另份報告 Round 2） |
+| `playwright.config.js:87-95` | 新 project `director-r2`（隔離 server port 35392） |
+| 截圖基線 8 檔 | `tests/e2e_director_v3.spec.js-snapshots/` desktop-ws-{shots,script}、mobile-{ws,side} × dark/light |
+
+## TEST_RESULTS（Round 2）
+
+隔離環境：`REACH_DATA_DIR=/tmp/dirr2-e2e/data`＋DB `reach_iam_e2e_r2` @127.0.0.1:55440＋
+port 35392＋Mock Provider。`npx playwright test --project=director-r2`：**12/12 PASS**
+（版面驗收 ×5 解析度＋⑫⑬⑭⑮⑯⑰⑱）；全套（directorv3vis＋directorv3＋director-r2＋directorrender）
+乾淨 store 下 **20/20 PASS**。
+
+註：R1 的 turn-restore 測試與 R2 spec 對同一專案建同名對話，重跑不冪等（strict mode
+duplicate）——非本輪代碼缺陷，重跑前需清 store＋重啟 server（harness 已知限制）。
+
+## §八 18 項驗收對照（原文未隨任務附上，18 項由裁示 A.1–A.4＋R1 範圍枚舉，待社長確認）
+
+| # | 項目 | 狀態 |
+|---|---|---|
+| ① | body 解析期即帶 `dv3-immersive`（防閃爍） | PASS（spec ⑬：raw HTML `<body>` 含 class；`app.py:344-350`） |
+| ② | 全域 sidebar 於工作區收合 | PASS（`display:none`，列表頁不受影響） |
+| ③ | `.dv3` 無外層 padding | PASS（computed `0px/0px`） |
+| ④ | 欄無圓角、無陰影 | PASS（computed `0px`、`none`） |
+| ⑤ | 欄間僅 1px 分隔線（gap 0） | PASS（side `border-right:1px solid`、props `border-left:1px solid`） |
+| ⑥ | 欄內 padding 8–12px | PASS（10px；chat pane 刻意 0，由 composer 自帶 10px——spec 改量 script pane） |
+| ⑦ | 欄內部捲動（overflow auto） | PASS（side/pane `auto`） |
+| ⑧ | composer 貼工作區底部 | PASS（composer bottom ＝ ws bottom，5 解析度皆然） |
+| ⑨ | msgs 於 composer 上方正常流 | PASS |
+| ⑩ | toolbar 高度變數化 | PASS（`--dv3-toolbar-h:36px`） |
+| ⑪ | 高度基準 100dvh | PASS（`calc(100dvh - 62px)`；`--dv3-chrome-h` 為實測 topbar 高 62px——初值 50px 會造成 ws bottom 812>800 的 12px 溢出，已修正） |
+| ⑫ | toolbar aria-label／Tooltip／鍵盤操作 | PASS（aria-label＝title＝「回首頁」/「專案列表」；Tab→Enter 導航實測） |
+| ⑬ | 列表路由不帶沉浸 class | PASS |
+| ⑭ | tabs 互斥不退步 | PASS（⑭＋directorv3vis 回歸） |
+| ⑮ | composer 送出正常 | PASS（含 proposal 卡片渲染） |
+| ⑯–⑱ | Phase D/E、解析失敗 | PASS（見 DIR-RENDER 報告 Round 2） |
+| ⑰ | 版面驗收 ×5 解析度 | PASS（1280×800、1440×900、1920×1080、2560×1440、mobile 390×844） |
+| ⑱ | 長對話捲動實測 | NOT TESTED（Mock 資料量少；同 R1） |
+
+## BASELINE（Round 2）
+
+Flat 改版再次改變工作區像素：差異 846,800 px（ratio 0.83，bbox 全區）。
+對照圖 `docs/audit/evidence/2026-12-08_round2/r2-ws-diff-stack.png`（左原版／右 R2）；
+回歸 5 頁 pixel-identical（前輪 studio/workbench 偽差異經 3 次隔離實驗確認為頁面動態內容）。
+**社長已目視核准對照圖並授權更新**（2026-12-08）；`--update-snapshots` 後 `git status`
+恰為 8 檔、全套重跑 20/20 PASS。
+
+## CONSOLE_NETWORK_ERRORS（Round 2）
+
+無。工作區（含 proposal 卡片渲染＋解析失敗 warn＋tab 巡覽＋toolbar 導航）：console error、
+requestfailed、HTTP ≥400 全數 0。
+
+## MERGE_GATE（Round 2）
+
+- [x] 範圍內實作完成、隔離測試全綠（12/12＋全套 20/20）
+- [x] 基線更新經社長授權（條件「更新後全套重跑、變動恰 8 檔」已滿足）
+- [ ] 社長實機目視驗收後始可 merge（本輪未授權 merge/push/deploy）
+
+## ROLLBACK（Round 2）
+
+`git revert <R2_COMMIT>`；基線隨 revert 還原，無 DB/data 遷移。
