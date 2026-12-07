@@ -1,0 +1,257 @@
+# CANVAS-COMPOSER-01 — As-Is 稽核＋P0 規劃（唯讀，零程式碼變更）
+
+- 日期：2026-12-08
+- BASE_COMMIT：`3096bc9`（main）
+- WORKTREE：`/Users/sky/REACH-AI-Video-Studio-CCOMP`
+- BRANCH：`feat/canvas-creative-composer`
+- 規格文件：**未隨任務附上**（訊息僅引用 §2/§9/§12/§15；8 張參考截圖亦未收到）——本報告以裁示段落＋代碼實證枚舉，§2 項目清單待社長補規格後對帳
+- 範圍：只做稽核＋P0 規劃；不改程式碼、不 commit 程式碼（§1 唯讀裁示優先於規格 §15）
+
+## AS_IS（現況稽核，均附 檔案:行號）
+
+### 1. 畫布輸入與生成鏈路
+
+| 元件 | 位置 | 說明 |
+|---|---|---|
+| 節點面板 textarea | `static/canvas.js:488`（`#cvp-prompt`） | 唯一輸入框；rows=3、`input` 即寫回節點並 save（`:496`）；無 Undo/Redo、無 @ 引用、無素材列、無附件 |
+| 面板工具列 | `static/canvas.js:489-495`（`.cvp-bar`） | 模型鈕（`#cvp-model`，Popover 選單 `:498-509`）、模式鈕（`#cvp-mode`，`:510`）、參數鈕（`#cvp-params`→`openParams` `:518-549`）、生成鈕（`#cvp-run`，`:497`） |
+| 模式目錄 | `static/canvas.js:31-34`（`MODES`） | video：t2v/i2v/flf；image：t2i/i2i；text/audio/compose 無模式 |
+| 參數預設 | `static/canvas.js:36`（`DEFAULT_PARAMS`） | video：ratio/duration/resolution(+audio)；image：ratio；audio：voice；compose：transition/tdur/clips |
+| 模型清單來源 | `static/canvas.js:251-259`（`modelsFor`） | `state.cfg.providers`（`/api/config`，`app.py:559-563`；附 `ratios`/`ratio_sizes`）→ **Provider Registry 單一來源已成立** |
+| 生成請求 | `static/canvas.js:554-585`（`runNode`） | `POST /api/projects/<pid>/canvas/run`（`:567`）→ 輪詢 `GET /api/jobs/<jid>`（`:587`） |
+| 全域輸入框 | **無** | 畫布沒有全域 Composer；輸入綁定單一選取節點 |
+| Popover 系統 | `static/canvas.js:228-246`（`openPop`/`closePop`） | 定位＋點外關閉＋data-v 事件派發；可重用為共用 Popover 底座 |
+
+### 2. 後端生成路由（`app.py`，對照 M4 預授權 §1.2 呼叫點總表）
+
+| 路由 | 位置 | M4 盤點 # | Provider 呼叫 |
+|---|---|---|---|
+| `GET/PUT /api/projects/<pid>/canvas` | `app.py:2260`/`:2296` | —（非生成） | 畫布讀寫（`_clean_canvas` `:2220`） |
+| `POST .../canvas/run`（compose） | `app.py:2510`→`_compose_run` `:2104` | #13 | `_tts_cached`（`:2197`）＋ffmpeg |
+| `POST .../canvas/run`（text） | `api_canvas_run` `app.py:2583` | #14 | `providers.chat`（max_tokens=1500，`app.py:2589` 附近） |
+| `POST .../canvas/run`（image） | `app.py:2593-2600` | #15 | `image_size_allowed`（M4-1 預檢）→ `providers.image`＋`download` |
+| `POST .../canvas/run`（audio） | `app.py:2610` | #16 | `providers.tts`（prompt 截 2000 字） |
+| `POST .../canvas/run`（video） | `app.py:2634` | #17 | `providers.video_create`（duration clamp 1–30、MiniMax-H3 特例 `:2637`） |
+| `POST .../canvas/<nid>/adopt` | `app.py:2708`（R1 已稽核） | — | 單節點採用 AssetVersion |
+| `POST .../canvas/<nid>/audio-plan` | `app.py:808` | — | 配音計畫 |
+
+- 現有檢查：工作區 `project:write`；image 走 `image_size_allowed`（`config.py:399`）。**生成呼叫目前不記稽核、無額度/預授權**（M4 盤點 §1.2「可繞過 UI 直接觸發＝是」）。
+
+### 3. Model Registry capabilities 現況（§9 前提）
+
+- 機制：`config.py:386-396`（`model_capability`：未宣告＝寬鬆不擋）；唯一實作鍵＝`image.sizes`
+  （`image_size_allowed` `config.py:399+`）；providers.json 僅 2 個模型宣告 `sizes`（`config.py` 內建註冊表 `:82,:84`）。
+- `image.max_refs`／`video.durations`／`video.i2v`／`tts.speakers`：**僅存在於註解設計**（`config.py:388-389`），無實作。
+
+### 4. AI 導演 Composer（以 `fix/director-structured-response-rendering` `3edc753` R3 版為準）
+
+| 元件 | 位置 | 說明 |
+|---|---|---|
+| Composer 標記 | `templates/director3.html:68-83` | `.dv3-composer`：`.dv3-composer-top`（模式選單，R3 移上方）→ textarea（`#dv3-input`）→ `.dv3-composer-bar`（turn-state＋送出，右下） |
+| 送出流程 | `static/director3.js:265-281`（`sendMessage`） | `POST /api/director/projects/<dp>/conversations/<conv>/turns` → 202 `{turn_id}` → `pollTurn`（`:283-299`，1.2s 輪詢）→ `renderTurnExtras`（question/proposal 操作區 `:311-332`） |
+| Turn API 參數 | `app.py:4431-4443` | `text`／`mode`（original/adapt/direct）／`provider`／`model`／`attachment`／`attachment_name`；權限 `director:write`（PAT scope 支援） |
+| 模型覆寫 | `app.py:4452-4456` 慣例 | body `model="prov|mid"` → `valid_choice("script",…)` 驗證後覆寫 `resolve("script")` |
+| 邊界（裁示 §2.5） | — | 導演送出→turn→proposal→使用者 apply；**不直接觸發生成**（生成在 Workbench/Canvas 端，走 #13–#17 呼叫點） |
+
+## GAP_ANALYSIS
+
+| 缺口 | 端 | 規格依據（裁示引用） |
+|---|---|---|
+| 全域輸入框（Composer 第一層：模式列） | 前端 | §四層骨架 |
+| 素材列（拖引用既有素材/AssetVersion） | 前端（＋後端引用契約待定） | §2.5 共用骨架 |
+| 輸入區：自動長高、Undo/Redo、@ 引用 | 前端 | §2.5 共用 |
+| Popover 系統共用化（現 canvas.js 內建，director3.js 無） | 前端 | §2.5 共用 |
+| 模型選擇器共用（兩端來源同為 Provider Registry，但實作兩套：`cvp-model` vs `dv3` 無選擇器） | 前端 | §2.5 共用 |
+| capabilities：`max_refs`/`durations`/`i2v`/`speakers`/`negative_prompt` | **後端**（NEEDS_APPROVAL） | §9、§12 |
+| 生成請求接 M4 預授權（二次確認、額度、費用預估） | **後端**（依賴 M4 merge） | §4 跨案依賴 |
+| Agent Mode（經 Director turn API） | 前端＋既有後端 | §2.5 邊界 |
+
+## 三問（裁示 §2 a/b/c）
+
+### a. 節點面板 textarea 與「全域 Composer」共存或取代
+
+| 方案 | 說明 | 優 | 缺 |
+|---|---|---|---|
+| **共存（建議）** | 全域 Composer 服務「從零描述→新建節點/多節點編排」；選取節點時面板保留現有 `#cvp-prompt` 供微調該節點。共用元件抽出後，兩處嵌入同一骨架（面板模式不顯示第一層模式列） | 漸進、不破壞既有操作習慣；面板微調與全域創作是不同任務；風險低 | 短期存在兩個輸入位置，需導引（選取節點時聚焦面板、未選取時聚焦全域） |
+| 取代 | 面板不再有 textarea，輸入一律走全域 Composer（自動指向選取節點） | 單一輸入介面，徹底符合「不得兩套輸入介面」字面 | 面板失去就地微調；節點級 prompt 編輯變繞路；回歸風險大 |
+
+裁示「不得做出兩套輸入介面」指**共用元件**（同一骨架、同一 Popover、同一模型選擇器），非單一輸入位置；共存且共用骨架即符合。**待社長確認。**
+
+### b. capabilities 需擴充的欄位（支撐 §9；標示目前有/沒有）
+
+| 參數鍵 | 現況 | 用途（§9 上下文） |
+|---|---|---|
+| `image.sizes` | **有**（唯一實作，`config.py:399`） | 比例→尺寸預檢 |
+| `image.max_refs` | **沒有**（註解設計 `config.py:388`） | i2i 參考圖數量上限（Composer 素材列需知上限） |
+| `image.negative_prompt` | **沒有** | 負向詞支援與否（§12 參數面） |
+| `video.durations` | **沒有**（註解 `config.py:389`） | 時長選單按模型過濾（現為 clamp 1–30＋H3 特例，`app.py:2637`） |
+| `video.i2v` | **沒有** | i2v/flf 支援與否（模式鈕停用態） |
+| `video.resolutions` | **沒有** | 768P/1080P 選單過濾 |
+| `tts.speakers` | **沒有** | 聲音清單按模型過濾（現寫死 4 個，`canvas.js:35`） |
+| `chat.max_tokens` | **沒有** | text 節點上限現在寫死 1500（`app.py:2589` 附近） |
+
+### c. 生成請求的 REST 路由（對照 M4 預授權盤點）
+
+見 AS_IS §2 表——畫布生成全走單一 `POST /api/projects/<pid>/canvas/run`（M4 呼叫點 #13–#17），
+Compose 另經 `_compose_run`→`_tts_cached`。**Composer P0 不新增後端路由；未來若 Composer 直接
+送生成（跳過節點），會新增呼叫點，必須併入 M4 預授權總表（NEEDS_APPROVAL）。**
+
+## P0_PLAN（最小變更；前端為主）
+
+### 共用元件抽出（每檔變更）
+
+| 檔案 | 變更 | 端 |
+|---|---|---|
+| `static/composer.js`（**新**） | 四層骨架＋素材列＋輸入區（自動長高/Undo/Redo/@ 引用）＋Popover 系統＋模型選擇器；以 config API 注入 registry | 前端 |
+| `static/composer.css`（**新**） | 共用樣式（相容 Light/Dark 變數） | 前端 |
+| `static/canvas.js` | 面板改嵌共用骨架（面板態：隱藏第一層模式列）；移除內建 `openPop`/`modelsFor` 重複實作改呼叫共用 | 前端 |
+| `templates/canvas.html` | 載入 composer.js/css；加全域 Composer 容器 | 前端 |
+| `static/director3.js`＋`templates/director3.html` | **僅規劃不動**——導演接入待 Director 分支 merge 後另輪（前置條件 §2.5） | 前端 |
+| 後端 | **P0 零後端變更**（模型清單走既有 `/api/config`） | — |
+
+### 畫布接入（P0）
+
+1. `canvas.html` 底部（或節點面板上方）掛全域 Composer 容器。
+2. 全域送出→依情境新建 text 節點（prompt=輸入）→ 可選自動接 image/video 下游（不加；由使用者連線，避免越權編排）。
+3. 生成仍走 `canvas/run`（不改後端）。
+
+### 導演接入（P0 第二部分；前置＝Director merge）
+
+1. `dv3-composer` 改嵌共用骨架：共用＝素材列/輸入區/Popover/模型選擇器；差異＝第一層模式（原創/改編/直導）＋第四層工具列＋送出動作。
+2. 送出維持 `sendMessage`（turn API `text/mode/attachment`；模型覆寫走既有 `model="prov|mid"` 慣例）。
+3. 邊界：送出→turn→proposal→apply；**不得直接觸發圖片/影片生成**、不得另建 Agent 執行路徑（Agent Mode＝turn API 既有能力）。
+
+**P0 結論：若僅做「畫布接入＋共用元件抽出」＝零後端變更；任何 capabilities 擴充／Composer 直送生成＝NEEDS_APPROVAL。**
+
+## DEPENDENCIES（不得自建替代品）
+
+| 依賴 | 來源 | 影響階段 |
+|---|---|---|
+| M4 預授權（二次確認/額度/費用預估） | `feat/m4-preauth`（`docs/architecture/M4_PREAUTH_SPEC.md` §1.2 呼叫點總表） | P3；無點數制度（裁示） |
+| Skill Router（唯讀瀏覽 UI 依賴） | ARCH-SKL-001 DEFERRED、`router-p1` 未合併 | P2 Skill Selector（只規劃瀏覽，不接路由） |
+| Envelope 協定／模型參數紀律 | `fix/director-envelope-protocol`（`21ba805`，A/B 待跑） | §12 模型專屬參數 |
+| Director 分支 merge | `fix/director-structured-response-rendering` `3edc753` 凍結待驗收 | 導演接入前置 |
+
+## P1–P3_ROADMAP
+
+| 階段 | 內容 | 前置 |
+|---|---|---|
+| P0 | 共用元件抽出＋畫布全域 Composer＋（merge 後）導演接入 | 本報告裁示；Director merge（導演部分） |
+| P1 | 素材列接 AssetVersion（唯讀引用）、@ 引用實體（shot/character/scene） | P0；Director entities API（既有 `app.py:4377`） |
+| P2 | Skill Selector（唯讀瀏覽 Skill Library，`skill/` 257 個；不接 Router） | P0；router-p1 merge 後才接觸發 |
+| P3 | 生成二次確認＋額度/費用預估（走 M4 預授權；Composer 生成呼叫點併入總表） | P0＋M4 merge；NEEDS_APPROVAL |
+
+## RISKS
+
+1. 規格 §2/§9/§12/§15 原文未附——本報告為裁示枚舉，項目可能缺漏；實作前需對帳。
+2. canvas.js（826 行）抽出共用元件的回歸面大：`openPop` 被 compose 面板/型別選單共用（`:239` 面板定位特例），抽出需保留該特例。
+3. 兩端 CSS 變數體系一致（皆走 Design System），但 director3.css 有 R2 flat 版面假設；共用骨架需雙模式測試（面板嵌入 vs 全域嵌入）。
+4. `providers.json` 僅 2 模型宣告 capabilities；擴充鍵位若採「未宣告＝寬鬆」，Composer 選單無法過濾＝功能名存實亡；資料補宣告屬契約面（NEEDS_APPROVAL）。
+
+## OPEN_QUESTIONS
+
+1. 規格全文與 8 張參考截圖未收到——請社長補附或確認以裁示段為準。
+2. 共存 vs 取代（三問 a）待裁示；本計畫依共存＋共用骨架擬定。
+3. 全域 Composer 送出後「不建節點、只提示詞預覽」是否需要？（影響 P0 送出動作設計）
+
+## SCOPE_CONFIRMATION
+
+本輪**零程式碼變更**：僅新增本報告（`docs/audit/canvas_creative_composer_report.md`）；
+無程式碼 commit、無 merge、無 push。等待社長裁示後才可實作 P0。
+
+---
+
+# §2.5 擴充稽核：全站四處輸入介面（社長裁示 2026-12-08 第二輪）
+
+> 目標：四處統一為**一個**共用元件，不得新增第 5 套。本節為唯讀稽核＋規劃更新；SCOPE_CONFIRMATION 不變（零程式碼變更）。
+
+## 四處輸入介面總表（DOM／送出／後端／模型來源）
+
+| # | 介面 | DOM | 送出流程 | 後端路由 | 模型清單來源 |
+|---|---|---|---|---|---|
+| 1 | 畫布節點面板 | `static/canvas.js:488`（`#cvp-prompt`）＋`.cvp-bar :489-495` | `runNode` `:554`→`POST .../canvas/run` `:567`→`pollJob` `:578`（5s×180 輪詢） | `app.py:2510` `api_canvas_run`（#13–#17 呼叫點收斂） | `/api/config` providers（`app.py:559`）＝Provider Registry ✅ |
+| 2 | AI 導演（R3 版） | `templates/director3.html:68-83`（`.dv3-composer`：模式上方→`#dv3-input`→右下送出） | `sendMessage` `static/director3.js:265-281`→202 `{turn_id}`→`pollTurn` `:283`（1.2s 輪詢）→`renderTurnExtras` `:311` | `app.py:4431` `api_director_turn_start`（`text/mode/provider/model/attachment/attachment_name`；`director:write`） | 無 UI 選擇器：`resolve("script")`＋body `model="prov\|mid"` 覆寫（`app.py:4452-4456`）；registry 同源 ✅ |
+| 3 | Skill 工作台 | `#wb-text`（textarea）＋`wb-set` chips `static/workbench.js:191-197`（Skill／圖片模型／影片模型／模式 ⇄） | `⌘+Enter` `:263`→`send` `:265`→`POST .../workbench/<sid>/chat` `:275`（附 `st.chatModel` 覆寫；`rev` 樂觀鎖） | `app.py:4102` `api_wb_chat`（`project:write`；`resolve("script")`＋同款 model 覆寫 `:4121-4124`） | `/api/config`＝Provider Registry ✅ |
+| 4 | Skill 庫首頁 | `templates/skills.html:129`（`#pin` 大輸入框）＋`tb-model :132`（模型 Popover `pop-model`）＋`tb-mode`（生成模式）＋`skp-send :138` | `send()` `:271-276`：**不直接送後端**——打包 `{skill, models, gen_mode, text}` 進 `sessionStorage['reach.workbench.new']` `:274`→`location.href='/workbench'` | 間接：workbench `createSession` `static/workbench.js:736-737`→`POST /api/projects/<pid>/workbench`（`app.py:3493`） | `allModels()` `:298`＝`CFG.providers`（Provider Registry ✅） |
+
+**結論：四處模型清單皆源自 Provider Registry（`/api/config`）；無第二來源。** 差異在呈現（Popover 樣式三套：`cvp` 內建 `openPop`、skills `.skp-pop`、director 無）與送出動作。
+
+## 既有「手動／自動」生成模式稽核（＝規格 §11 託管模式既有實作）
+
+| 面向 | 事實（檔案:行號） |
+|---|---|
+| 前端狀態 | `skills.html:279`——`GMODE=store.get('reach.gen.mode','manual')`（localStorage，預設 manual）；模型選擇 `reach.gen.models`（per-kind） |
+| 傳遞 | `send()` 把 `gen_mode` 包進 `sessionStorage['reach.workbench.new']`（`:274`）→ workbench 讀取後 `createSession({gen_mode})`（`workbench.js:992-999`） |
+| 後端儲存 | `app.py:2961-2966`——session settings 持久化 `gen_mode`，**白名單驗證**（非 auto 即 manual，`:2966`） |
+| 執行位置 | **後端 prompt 組裝**：`app.py:3174`（legacy chat 同款）——`auto`→system 加「生成模式：自動。不要反問使用者，直接產出完整可執行的結果」；`manual`→「可先列出假設並在結尾詢問」。**不是 agent 迴圈、不自主呼叫 Provider**；切換走 `PUT /workbench/<sid>`（`workbench.js:197-200`；允許鍵 `app.py:3540-3563`） |
+| 契約對照 | `gen_mode ∈ {manual, auto}`；語意＝「提問紀律」（先問 vs 少問直接產出），非「託管執行」。**§11 若定義更強的託管（AI 連續執行工具/生成），現行實作僅覆蓋提問紀律面——差異需在計畫標註，不得另建模式**（裁示） |
+| 導演側 | 同一慣例已存在：`_director_settings(body, d)`（`app.py:3480` 共用檢查）＋V3 turn 組裝讀同一 settings（`gen_mode` auto/manual 兩句） |
+
+**沿用方式**：共用 Composer 的「生成模式」控制項直接綁此契約（localStorage 快取＋session 持久化＋後端 prompt 紀律），不改語意、不新增值。
+
+## Markdown 渲染器統一方案（只提案，不實作）
+
+| 現況 | 位置 | 能力 | 風險 |
+|---|---|---|---|
+| 手寫 `md()` | `static/workbench.js:107-121` | esc 優先→有限支援（**、inline code、h1-h6、清單、quote、``` 區塊）；無表格/連結 | 維護成本；行為與 Director 不一致（同內容兩種呈現） |
+| marked＋DOMPurify | `static/director3.js:243-247`（vendor 本地，R1） | 完整 Markdown（GFM 表格/連結）；sanitized | marked 較寬鬆（連結 href 經 DOMPurify 過濾） |
+
+**提案（統一）**：以 Director 的 `marked.parse＋DOMPurify.sanitize` 為唯一渲染路徑——抽 `static/md.js`（`renderAiBody` 進駐＋vendor 載入失敗退回 `esc()` 的既有防線），workbench `md()` 改呼叫、原實作移除。理由：①單一行為、單一消毒點；②vendor 已本地化＋sha256 記錄（R1 完成）；③workbench 的 esc-first 語意可由「DOMPurify 允許清單」等價覆蓋。**風險**：workbench 現有訊息的渲染快照/截圖若 pin 了 `md()` 的輸出（粗體 vs 標題的細節差異）會有像素差異——接入時依新基線規則**先回報再更新**。屬 P1（隨頁面接入一起，避免單獨為渲染器開輪）。
+
+## P0_PLAN（按頁面分列＋接入順序＋回歸風險）
+
+**共用元件（第 0 步，先行）**：`static/composer.js`＋`static/composer.css`（新）——四層骨架、素材列、輸入區（自動長高/Undo/Redo/@ 引用/⌘+Enter）、Popover 系統、模型選擇器；registry 由 `/api/config` 注入。各頁以 config 傳入「差異」：第一層模式清單、第四層工具列、送出 callback。
+
+| 順序 | 頁面 | 接入內容 | 送出後走向（邊界不變） | 回歸風險 |
+|---|---|---|---|---|
+| 1 | **畫布** | 節點面板嵌共用骨架（面板態：隱藏第一層模式列）；新增全域 Composer（送出→新建 text 節點，生成仍走 `canvas/run`） | 既有 `canvas/run`（#13–#17） | 高——`openPop` 面板定位特例（`canvas.js:239`）被 compose/型別選單共用；`runAll`/`audio-plan` 鏈路需全回歸 |
+| 2 | **Skill 庫首頁** | `#pin`＋`tb-model`＋`tb-mode`＋`skp-send` 改嵌共用（第四層＝Skill 選擇＋模型＋生成模式） | 既有 `sessionStorage→/workbench` 契約（`skills.html:274`，不改） | 中——三語 i18n（`tc/sc/en :169-171`）、⌘+Enter 路由提示、`PICK` 選取態 |
+| 3 | **Skill 工作台** | `#wb-text`＋`wb-set` chips 改嵌共用（第四層＝Skill／模型 chips／模式 ⇄；`st.chatModel` 覆寫） | 既有 `workbench/<sid>/chat`（`rev` 樂觀鎖不變） | 中——`putSession` 409 衝突流程（`:96-103`）、chips 模型覆寫、`md()` 換渲染器的視覺差異（依新基線規則先回報） |
+| 4 | **AI 導演** | `.dv3-composer` 改嵌共用（第一層＝原創/改編/直導；第四層＝turn-state＋送出；attachment 既有參數保留） | 既有 turn API→proposal→apply；**只產草稿、不直接生成** | 中——R2 flat 幾何斷言（`assertLayout`）、`dv3-composer` padding 假設（chat pane 刻意 0）、turn 輪詢 |
+
+**導演接入前置：`fix/director-structured-response-rendering`（`3edc753`）merge 進 main 之後**（裁示）；此順序即為接入順序裁示建議，可由社長調整。
+
+**NEEDS_APPROVAL 標記（承接前節）**：capabilities 擴充（§9 欄位）、Composer 直送生成（新增 M4 呼叫點）——本節 P0 四頁接入**皆不含**這兩項，維持零後端變更。
+
+## 補充 OPEN_QUESTIONS
+
+4. §11 託管模式的完整定義未附——現行 `gen_mode` 僅覆蓋「提問紀律」；若 §11 含 AI 連續執行，需另案擴充（不得另建模式的前提下，擴充 `gen_mode` 契約需 NEEDS_APPROVAL）。
+5. 四處接入是否一次全做（P0 一輪）或按順序分輪驗收——影響回歸測試的批次規劃。
+
+---
+
+# 裁示記錄與計畫修訂（2026-12-08 第三輪）
+
+## 裁示 → 修訂對照
+
+| 裁示 | 修訂 |
+|---|---|
+| 1. 接入順序：共用元件 → ①Skill 庫首頁 → ②Skill 工作台 → ③AI 導演（等 3edc753 merge）→ ④畫布（最高風險放最後） | 前節 P0 順序表**以本順序為準**（畫布由 1 移 4） |
+| 2. gen_mode 沿用契約、不另建模式；查證 auto 是否自動觸發生成 | 查證完成——**無任何自動觸發路徑**（證據見下）；skills.html `autD` 標示與行為不符 → **列 P0 修正項** |
+| 3. Markdown 統一排 P1、隨頁面接入；基線變動先回報 | 前節提案定案為 P1；新基線規則已記 |
+| 4. capabilities 擴充／直送生成 | 維持 NEEDS_APPROVAL，本輪不做 |
+| 5. 規格全文與截圖稍後補附；**補附前不得開始 P0 實作** | P0 凍結待規格 |
+
+## 查證：auto 模式是否自動觸發產圖/影片（結論：否）
+
+`gen_mode=="auto"` 的**全部**消費點僅三處，皆為 system prompt 組裝（提問紀律），無 Provider 生成呼叫：
+
+| 消費點 | 行為 |
+|---|---|
+| `app.py:3174-3175`（legacy director chat） | system 加「生成模式：自動。不要反問使用者，直接產出完整可執行的結果。」 |
+| `app.py:4135-4136`（workbench chat） | system 加「使用者偏好：盡量少提問，資訊不足時用合理假設直接產出，並在說明中標註假設。」 |
+| `app.py:2966` | 白名單驗證（非 auto 即 manual），非行為觸發 |
+
+- 工作台 chat 區（app.py:4102 起）唯一的 Provider 呼叫＝`providers.chat`（`app.py:4142`）；該區的 `providers.image`（`app.py:3603`）屬 `api_wb_shot_image`（`POST .../shots/<int:index>/image`），僅由分鏡卡「產圖」按鈕觸發（`workbench.js:474`），與 gen_mode 無關。
+- V3 turn 服務層（`reach_video/services/director.py`）**0 筆** gen_mode 引用——V3 turn 目前未消費 gen_mode（差異點記入 OPEN_QUESTION）。
+- 對照 M4 預授權 §1.2：#13–#17（canvas/run 系）與工作台產圖呼叫點的觸發來源皆為**明確 REST/UI 動作**，無 gen_mode 條件分支。
+
+## P0 修正項（新增）：skills.html `autD` 文案與行為不符
+
+- 現況：`templates/skills.html:169`（tc）`autD:'AI 直接呼叫模型生成'`、`:170`（sc）`'AI 直接调用模型生成'`、`:171`（en）`'AI generates directly'`——暗示會自動呼叫模型，實際僅 prompt 紀律。
+- 修正（三語同步）：tc「AI 不反問、直接產出劇本與分鏡」、sc「AI 不反问、直接产出剧本与分镜」、en「AI asks no questions and drafts the script and shots directly」。
+- 一併檢視的相鄰文案（不動，僅記錄）：`workbench.js:197` chip「自動（少提問）」——正確，不需改；`static/director_legacy.js:230`「自動生成」——legacy 頁面，屆 Director merge 後隨 legacy 退役路線處理。
+
+## 補充 OPEN_QUESTION
+
+6. V3 turn（services/director.py）未消費 gen_mode——導演接入（P0 第 3 步）時，共用 Composer 的生成模式控制項在導演頁要「隱藏」還是「補上 V3 對 gen_mode 的消費」（後端契約不變、僅讀既有 settings）——待社長裁示。
