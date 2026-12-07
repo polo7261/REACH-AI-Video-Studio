@@ -242,3 +242,27 @@ Light 主題面板解析 `rgb(251,249,244)` ✓（先前一張誤判已用裁切
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十五、R9 輪（2026-12-08 ③導演頁接入 Creative Composer；P0 四頁完成）
+
+**前置**：DIRRENDER（`fix/director-structured-response-rendering`，`684d72f`）尚未 merge main——本輪直接在 CCOMP 分支實作（director3.html/director3.js/app.css director 區；DIRRENDER merge 時 app.css 可能有文字衝突，其 R4 baseline 截圖測試因 `.dv3-center` 高度修正需重生成＝NEEDS_APPROVAL 註記）。
+
+| 項目 | 實作 | 實測 |
+|---|---|---|
+| 第一層＝導演自有模式 | tabs `original/adapt/direct`（i18n：dv3.modeOriginal/Adapt/Direct），取代舊 `dv3-mode-sel` 下拉 | tabs=原創/改編/直導 ✓ |
+| gen_mode 隱藏（D7） | mount 不傳 genMode；V3 不補讀 | genmode 數量=0 ✓ |
+| L4 | 模型（kind=text，Registry 清單）＋送出；style/camera/params 隱藏（`l4:{style:false,camera:false}`＋`params:false`） | l4=[model,submit] ✓ |
+| 送出 | `onSubmit(mode, s)` → POST turns `{text, mode, provider, model}`（後端 `start_turn` 既有欄位）；送出後 setText("")、鎖定沿 setSendDisabled | 202 ✓ body 帶 provider/model ✓ |
+| 模型持久化 | localStorage `reach.dv3.model`（providerId\|modelId）；mount 時 setModels 還原 | 送出後 saved=`aliyun\|qwen3.7-plus`；reload 後 label 還原 ✓ |
+| 建議按鈕（question options） | `CCP.setText(opt)`＋點擊 `[data-l4='submit']`（同送出路徑） | 程式碼路徑與送出相同 |
+| i18n | `REACH.onLang` → `setLabels`（tabNames/placeholder 跟隨） | EN：Original/Adapt/Direct＋placeholder "Type an instruction…"；切回繁中 ✓ |
+| 版面修正 | `.dv3-center` `min-height`→`height:calc(100vh - 140px)`：訊息多時頁面被撐高（實測溢出 133px、L4 落在 fold 下）→ 改固定高度＋`.dv3-msgs` 內部捲動 | docScroll 133→**0**、L4 758–794 完整可見、msgs 內部捲動 ✓、腳本分頁不受影響 ✓ |
+
+舊 composer 移除：`dv3-input/dv3-mode-sel/dv3-send`（grep 0 殘留）；`dv3-turn-state` 指示移至 composer 下方（`#dv3-pane-chat .dv3-save-state`）。
+
+截圖：`r9-director-{dark,light}.png`（影像自審：四層完整、無跑版、Light 一致）。
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
