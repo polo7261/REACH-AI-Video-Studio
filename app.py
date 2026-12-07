@@ -311,7 +311,9 @@ def page_assets():
 
 @app.get("/canvas")
 def page_canvas():
-    return render_template("canvas.html")
+    # CANVAS-SHELL-01 R2：伺服器端先標記沉浸模式（body class 於解析時即帶，避免閃爍；
+    # 比照 DIRRENDER dv3-immersive——merge 後統一成同一套機制）
+    return render_template("canvas.html", immersive=True)
 
 
 @app.get("/workbench")

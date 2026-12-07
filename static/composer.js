@@ -172,7 +172,7 @@
     /* ── 第一層 ── */
     const tabsEl = $(".ccp-tabs");
     function buildTabs() {
-      tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab${t.id === mode ? " on" : ""}" data-mode="${esc(t.id)}" ${t.disabled ? 'disabled title="即將支援"' : ""}>${esc((L.tabNames && L.tabNames[t.id]) || t.label)}</button>`).join("");
+      tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab${t.id === mode ? " on" : ""}" data-mode="${esc(t.id)}" ${t.disabled ? `disabled title="${esc(t.note || "即將支援")}"` : ""}>${esc((L.tabNames && L.tabNames[t.id]) || t.label)}</button>`).join("");
       tabsEl.querySelectorAll(".ccp-tab").forEach((b) => {
         b.onclick = () => { if (b.disabled) return; switchMode(b.dataset.mode); };
       });

@@ -351,11 +351,8 @@ main.full { padding: 0; }
 .cv-port.in { left: -40px; } .cv-port.out { right: -40px; }
 .cv-node:hover .cv-port, .cv-node.sel .cv-port { opacity: 1; }
 .cv-port:hover { border-color: var(--accent); color: var(--accent); transform: scale(1.12); }
-.cv-bar { position: absolute; left: 16px; top: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; }
-.cv-bar select { width: auto; max-width: 220px; padding: 6px 10px; font-size: 12.5px; background: var(--panel); }
-.cv-bar button { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); }
 .cv-save { font-size: 11.5px; }
-.cv-foot-left { position: absolute; left: 16px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+.cv-view { position: absolute; right: 16px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
 /* F2-06：視圖控制膠囊（P0 外觀；沿用既有縮放功能） */
 .cv-zoom-pill { display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line);
   border-radius: 999px; padding: 3px 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
@@ -365,8 +362,16 @@ main.full { padding: 0; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px 6px 6px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
 .cv-dock-add { width: 36px; height: 36px; padding: 0; border-radius: 10px; display: grid; place-items: center; }
 .cv-hint { font-size: 11.5px; white-space: nowrap; }
-.cv-panel { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 6; width: min(760px, calc(100% - 40px));
+.cv-panel { position: absolute; left: 16px; bottom: 16px; z-index: 6; width: min(560px, calc(100% - 340px));
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+/* CANVAS-SHELL-01 R2 §6/§7A：收合態與未選節點 pill */
+.cvp-fold { margin-left: auto; }
+.cv-panel.cvp-folded #cvp-ccomp { display: none; }
+.cv-panel.cvp-idle { padding: 8px 12px; box-shadow: none; background: transparent; border: 0; width: auto; }
+.cvp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel); font-size: 12.5px; color: var(--muted); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.cv-help-body { display: grid; gap: 6px; padding: 4px 6px 8px; font-size: 12.5px; color: var(--fg); }
+.cv-help-body p { margin: 0; }
 .cvp-top { display: flex; align-items: center; gap: 10px; font-size: 12.5px; margin-bottom: 8px; flex-wrap: wrap; }
 .cvp-top .chip { font-size: 10.5px; }
 .cvp-ups { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; color: var(--muted); }
@@ -583,6 +588,23 @@ main.full { padding: 0; }
 /* 沉浸式工作台：隱藏全域側欄，滿版單欄，保留頂部工具列 */
 body.wb-immersive .layout { grid-template-columns: 1fr; }
 body.wb-immersive aside { display: none; }
+/* CANVAS-SHELL-01 R2：畫布沉浸模式（伺服器端 body class；DIRRENDER merge 後統一機制） */
+body.cv-immersive .layout { grid-template-columns: 1fr; }
+body.cv-immersive aside { display: none; }
+body.cv-immersive .topbar { position: absolute; right: 16px; top: 12px; left: auto; width: auto; background: transparent;
+  border: 0; padding: 0; z-index: 30; }
+body.cv-immersive .topbar .crumb { display: none; }
+body.cv-immersive main { height: 100dvh; padding: 0; }
+body.cv-immersive .cv { height: 100%; }
+.cv-top-left { position: absolute; left: 16px; top: 12px; z-index: 25; display: flex; align-items: center; gap: 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.cv-top-left select { max-width: 220px; border: 0; background: transparent; font-weight: 500; }
+.cv-home { display: inline-flex; }
+.cv-top-right { position: absolute; top: 12px; right: 0; z-index: 25; display: flex; align-items: center; gap: 8px;
+  padding-right: 8px; }
+.cv-top-right .ghost { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.cv-save { font-size: 11.5px; }
 
 /* 沉浸式工作台左上角的「首頁」品牌入口（側欄隱藏後仍需一條回主系統的錨點） */
 .crumbs .wb-home { display: inline-flex; align-items: center; gap: 7px; color: var(--fg); font-weight: 500; }

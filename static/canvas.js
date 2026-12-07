@@ -488,24 +488,36 @@
     if (n.kind === "video") return modes.map(([v, l, off]) => ({ id: v, label: l, disabled: !!off }));
     return [{ id: "prompt", label: n.kind === "audio" ? "配音" : "提示詞" }];
   }
+  // CANVAS-SHELL-01 R2 §6/§7A：左下停靠；未選節點＝收合 pill（專案級 Agent 尚無畫布 API＝GAP）
+  let ccpFolded = false;
   function renderPanel() {
     const n = state.sel && node(state.sel);
     if (CCP) { CCP.destroy(); CCP = null; }
-    if (!n || !state.cfg) { panel.hidden = true; return; }
+    if (!state.cfg) { panel.hidden = true; return; }
+    if (!n) {
+      panel.hidden = false;
+      panel.classList.add("cvp-idle"); panel.classList.remove("cvp-folded");
+      panel.innerHTML = `<span class="cvp-pill">${svg(IC.spark, 14)}<span>選取節點以編輯</span></span>`;
+      return;
+    }
     panel.hidden = false;
+    panel.classList.remove("cvp-idle");
+    panel.classList.toggle("cvp-folded", ccpFolded);
     if (n.kind === "compose") { renderComposePanel(n); return; }
     const mv = currentModel(n);
     const mk = KIND[n.kind].modelKind;
     const ups = upstream(n);
     const [mvp, mvm] = String(mv).split("|");
     const byKind = mvp && mvm ? { [mk]: { providerId: mvp, modelId: mvm } } : {};
-    const tabs = composerTabs(n);
+    const tabs = composerTabs(n).concat([{ id: "agent", label: "Agent 對話", disabled: true, note: "專案級 Agent：畫布尚未提供 Agent API（GAP）" }]);
     panel.innerHTML = `
       <div class="cvp-top">
         <span class="muted">${svg(IC[n.kind], 14)} ${esc(n.title)}</span>
         ${ups.length ? `<span class="cvp-ups">上游：${ups.map((u) => `<span class="chip">${esc(u.title)}${u.output ? " ✓" : ""}</span>`).join(" ")}</span>` : '<span class="muted" style="font-size:11.5px">未連接上游</span>'}
+        <button type="button" class="icon-btn sm cvp-fold" id="cvp-fold" title="${ccpFolded ? "展開" : "收合"}">${svg(ccpFolded ? IC.up : IC.down, 14)}</button>
       </div>
       <div class="cvp-ccomp" id="cvp-ccomp"></div>`;
+    $("#cvp-fold").addEventListener("click", () => { ccpFolded = !ccpFolded; renderPanel(); });
     CCP = window.ReachComposer && window.ReachComposer.mount($("#cvp-ccomp"), {
       cfg: state.cfg,
       tabs,
@@ -653,7 +665,7 @@
   // ---------------------------------------------------------------- 互動
   let drag = null;
   cv.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest(".cv-panel, .cv-pop, .cv-bar, .cv-dock, .cv-foot-left, video, audio, textarea")) return;
+    if (e.button !== 0 || e.target.closest(".cv-panel, .cv-pop, .cv-top-left, .cv-top-right, .cv-view, .cv-dock, video, audio, textarea")) return;
     closePop();
     const el = e.target.closest(".cv-node");
     const port = e.target.closest("[data-port]");
@@ -737,6 +749,26 @@
   $("#cv-fit").addEventListener("click", fit);
   $("#cv-zoom-out").addEventListener("click", () => zoomStep(1 / 1.25));
   $("#cv-zoom-in").addEventListener("click", () => zoomStep(1.25));
+  // §4 更多選單：刪除專案（沿用既有 API＋權限；無分享/改名/資料夾功能＝GAP 不做鈕）
+  const moreBtn = $("#cv-more"), moreMenu = $("#cv-more-menu");
+  moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; });
+  document.addEventListener("click", (e) => { if (!moreMenu.hidden && !e.target.closest("#cv-more-menu")) moreMenu.hidden = true; });
+  $("#cv-del-project").addEventListener("click", async () => {
+    moreMenu.hidden = true;
+    if (!state.pid) return;
+    const pr = (state.projects || []).find((x) => x.id === state.pid);
+    if (!confirm(`刪除專案「${esc(projectLabel(pr) || state.pid)}」？此操作不可復原。`)) return;
+    try {
+      await api(`/api/projects/${state.pid}`, { method: "DELETE" });
+      toast("專案已刪除"); location.href = "/";
+    } catch (err) { toast(err.message || "刪除失敗", true); }
+  });
+  // §9 長提示改「?」說明 popover
+  $("#cv-help").addEventListener("click", (e) => {
+    e.stopPropagation();
+    openPop(e.currentTarget, `<div class="pop-title">快捷鍵與操作</div><div class="cv-help-body">
+      <p>拖曳空白處平移</p><p>觸控板捏合／⌘+滾輪縮放</p><p>從節點右側 + 拖到另一張卡片即可連線</p><p>Delete 刪除選取節點</p><p>點選節點，在左下編輯提示詞</p></div>`);
+  });
   $("#cv-run-all").addEventListener("click", runAll);
   // 一鍵：把所有影片節點接到一個合成節點（優先「分鏡 N」）
   $("#cv-compose").addEventListener("click", () => {
