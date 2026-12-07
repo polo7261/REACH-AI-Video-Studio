@@ -312,7 +312,7 @@ const CCP=window.ReachComposer.mount($('ccomp'),{
     {id:'exp',label:'展開',disabled:true},
   ],
   labels:CCP_I18N[LANG],
-  genMode:{value:GMODE,onChange:(v)=>{GMODE=v;store.set('reach.gen.mode',v);}},
+  genMode:{value:GMODE,modes:['agent'],onChange:(v)=>{GMODE=v;store.set('reach.gen.mode',v);}},
   validate:(mode,st)=>!!((st.text||'').trim())||PICK>=0,
   onInput:(txt,ta)=>{
     const m=txt.slice(0,ta.selectionStart).match(/(^|\s)\/([^\s]*)$/);

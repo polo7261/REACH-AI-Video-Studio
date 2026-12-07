@@ -335,3 +335,16 @@ P0 新增檔案：`static/composer.js`（共用元件）、`static/composer.css`
 - 互動回歸：模式切換文字保留 ✓；送出→sessionStorage handoff（skill/models/gen_mode/text/composer_params/composer_mode）→ 落 /workbench ✓；停用鈕 tooltip ✓；模型列/模型鈕 tooltip ✓
 - 送出鈕生命週期：初始 disabled（實心圓 0.38）→ 輸入後 enabled（1.0）→ handoff ✓（此為輪 1 未測到的回歸，已修）
 - Console/PageError：0
+
+---
+
+# P0 輪 2：①驗收通過後 4 點小修（疊在 5b54069 上）
+
+| # | 修正 | 實測 |
+|---|---|---|
+| 1 | Agent 模式模型鈕不再顯示從未挑選的 Registry 預設（D5：模型由 Agent 或使用者指定）——未挑選顯示「選擇模型」，挑選後與 Prompt 模式同一 `label||id` 路徑顯示 | agent 未挑選＝「選擇模型」、挑選後＝「MiniMax-Hailuo-02」✓。註：Registry 尚無 per-model 顯示名欄位，按鈕顯示所選模型 id；Registry 加 `label` 欄即自動生效 |
+| 2 | 模型選單開啟時 Tab 自動切到目前所選模型所屬 kind | prompt 選影片模型後重開→停在「影片模型」✓ |
+| 3 | gen_mode 控制項依補充 B 只在 Agent 模式顯示（`genMode.modes` 限定；D7 導演頁仍以缺省隱藏） | prompt 模式 0 顆、agent 模式有「手動」✓。**頁面例外（已記錄）**：「Skill」工具在 Skill 庫首頁兩種模式都保留（此頁兩模式都以 Skill 為入口）；其他頁面照補充 B |
+| 4 | Dark 截圖補齊：模型選單／Skill 選單／參數選單（已存檔並影像自審） | d1-dark-model/skill/params.png；agent 模式未選模型時參數全停用＋原因、無誤導選中 ✓ |
+
+實作調整：`modelKind` 改為 per-mode 狀態（`modeState[mode].modelKind`），模型選擇器與 L4 顯示跟隨各模式；`switchMode` 補 `drawTools()`。

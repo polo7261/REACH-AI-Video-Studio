@@ -105,7 +105,9 @@
    *   modelKinds   ['image','video',...]（模型選擇器內的 kind 切換；單一 kind 可省）
    *   agentBar     ['material','skill','style','assets','estimate','submit']（Agent 模式第四層）
    *   params       {carry:bool} carry=true → 參數由呼叫端於 onSubmit 自行傳遞
-   *   genMode      {value:'manual'|'auto', onChange} → 二次確認設定（D6）；缺省則隱藏（D7 導演頁）
+   *   genMode      {value:'manual'|'auto', onChange, modes?:[...]} → 二次確認設定（D6）；
+   *                modes 省略＝所有模式顯示；缺省整個 genMode＝隱藏（D7 導演頁）。
+   *                補充 B：一般只在 Agent 模式顯示，由呼叫端傳 modes 限定。
    *   placeholder  {modeId: text}
    *   onSubmit     (modeId, state)；state={text, model:{providerId,modelId,kind}, modelsByKind, params}
    */
@@ -115,9 +117,9 @@
     const cfg = o.cfg || { providers: [] };
     const modes = o.tabs.map((t) => t.id);
     const modeState = {};   // 每模式獨立狀態（B：切換不遺失）
-    modes.forEach((id) => { modeState[id] = { text: "", model: null, modelsByKind: {}, params: null }; });
+    modes.forEach((id) => { modeState[id] = { text: "", model: null, modelsByKind: {}, params: null, modelKind: (o.modelKinds && o.modelKinds[0]) || null }; });
     let mode = modes[0];
-    let modelKind = (o.modelKinds && o.modelKinds[0]) || null;
+    const modelKind = () => modeState[mode].modelKind;
     const defParams = () => ({ ratio: "16:9", resolution: "2K", count: 1, newNode: true });
     modes.forEach((id) => { modeState[id].params = defParams(); });
 
@@ -160,7 +162,8 @@
       m.title = L.manageAsset[1];
     }
     function drawTools() {
-      const gm = o.genMode ? `<button type="button" class="ccp-tool ccp-keep" data-tool="genmode" title="${esc(L.genModeTitle)}">${o.genMode.value === "auto" ? I.auto : I.hand}<span>${esc(o.genMode.value === "auto" ? L.gmAuto[0] : L.gmManual[0])}</span></button>` : "";
+      const gmVisible = o.genMode && (!o.genMode.modes || o.genMode.modes.includes(mode));
+      const gm = gmVisible ? `<button type="button" class="ccp-tool ccp-keep" data-tool="genmode" title="${esc(L.genModeTitle)}">${o.genMode.value === "auto" ? I.auto : I.hand}<span>${esc(o.genMode.value === "auto" ? L.gmAuto[0] : L.gmManual[0])}</span></button>` : "";
       toolsEl.innerHTML = gm + o.tools.map((t) =>
         `<button type="button" class="ccp-tool" data-tool="${esc(t.id)}" ${t.disabled ? "disabled" : ""} title="${esc(t.tip || (t.disabled ? L.toolP1 : ""))}">${t.icon || TOOL_ICON[t.id] || ""}<span>${esc((L.toolNames && L.toolNames[t.id]) || t.label)}</span></button>`).join("");
       toolsEl.querySelectorAll("[data-tool]").forEach((b) => {
@@ -182,7 +185,7 @@
       modeState[mode].text = ta.value;   // 保存現模式內容
       mode = next;
       ta.value = modeState[mode].text;
-      grow(); drawTabs(); drawL4(); closePop(); refreshSend();
+      grow(); drawTabs(); drawTools(); drawL4(); closePop(); refreshSend();
     }
     function drawTabs() {
       buildTabs();
@@ -194,7 +197,13 @@
     const l4 = $(".ccp-l4");
     function selModelInfo() {
       const st = modeState[mode];
-      const sel = st.model || st.modelsByKind[modelKind] || null;
+      let sel = st.model || null;
+      if (!sel) {
+        // 未挑選時：僅在「模式本業 kind」顯示 Registry 預設（如 Prompt 模式帶 routing 預設）；
+        // 其他模式（如 Agent，D5：模型由 Agent 或使用者指定）顯示「選擇模型」，不偷跑預設
+        const mk = modelKind();
+        if (o.kinds[mode] === mk) sel = st.modelsByKind[mk] || null;
+      }
       if (!sel) return null;
       const p = (cfg.providers || []).find((x) => x.id === sel.providerId);
       const m = p && (p.models || []).find((x) => x.id === sel.modelId);
@@ -231,7 +240,7 @@
         const kind = curKind();
         const list = modelList(cfg, kind);
         const st = modeState[mode];
-        const sel = st.model || st.modelsByKind[modelKind];
+        const sel = st.model || st.modelsByKind[modelKind()];
         const selModel = sel && list.find((x) => x.key === sel.providerId + "|" + sel.modelId);
         const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
         const hasRatioOpt = ra.enabled;
@@ -261,7 +270,7 @@
       if (b) submit();
     });
     function curKind() {
-      const k = o.kinds[mode] || (modelKind || "text");
+      const k = o.kinds[mode] || (modelKind() || "text");
       return k === "script" ? "text" : k;
     }
     function paramsLabel(ra) {
@@ -304,18 +313,21 @@
     /* ── C-01 模型選擇器 ── */
     function drawModelPop(anchor) {
       const kinds = (o.modelKinds || [curKind()]).filter(Boolean);
-      if (!modelKind) modelKind = kinds[0];
+      const st0 = modeState[mode];
+      // #2：開啟選單時，Tab 自動切到目前所選模型所屬的 kind；無所選則用該模式既有 kind
+      const cand = (st0.model && st0.model.kind) || st0.modelKind || kinds[0];
+      st0.modelKind = kinds.includes(cand) ? cand : kinds[0];
       const kindTabs = kinds.length > 1
-        ? `<div class="ccp-kindrow">${kinds.map((k) => `<button type="button" class="ccp-kind ${k === modelKind ? "on" : ""}" data-kind="${esc(k)}">${esc(L.kindNames[k] || (k + "模型"))}</button>`).join("")}</div>` : "";
+        ? `<div class="ccp-kindrow">${kinds.map((k) => `<button type="button" class="ccp-kind ${k === modelKind() ? "on" : ""}" data-kind="${esc(k)}">${esc(L.kindNames[k] || (k + "模型"))}</button>`).join("")}</div>` : "";
       openPop(anchor, `${kindTabs}<input class="ccp-q" placeholder="${esc(L.searchModel)}"><div class="ccp-list"></div><div class="ccp-foot">${esc(L.modelFoot)}</div>`, (w) => {
         const listEl = w.querySelector(".ccp-list"), q = w.querySelector(".ccp-q");
         const render = () => {
           const kw = (q.value || "").trim().toLowerCase();
-          const items = modelList(cfg, modelKind).filter((x) =>
+          const items = modelList(cfg, modelKind()).filter((x) =>
             !kw || (x.model.id + " " + x.provider.name + " " + (x.model.note || "")).toLowerCase().includes(kw));
           listEl.innerHTML = items.length ? items.map((x) => {
             const st = modeState[mode];
-            const sel = st.model || st.modelsByKind[modelKind];
+            const sel = st.model || st.modelsByKind[modelKind()];
             const on = sel && sel.providerId === x.provider.id && sel.modelId === x.model.id;
             const capKeys = x.model.capabilities ? Object.keys(x.model.capabilities) : [];
             const CAP_LABEL = { sizes: "比例", max_refs: "參考圖上限", durations: "時長", i2v: "圖生影片", speakers: "聲音清單", negative_prompt: "負向詞" };
@@ -334,13 +346,13 @@
             b.onclick = () => {
               const [pid, mid] = b.dataset.key.split("|");
               const st = modeState[mode];
-              st.model = { providerId: pid, modelId: mid, kind: modelKind };
-              st.modelsByKind[modelKind] = st.model;
+              st.model = { providerId: pid, modelId: mid, kind: modelKind() };
+              st.modelsByKind[modelKind()] = st.model;
               drawL4(); closePop();
             };
           });
         };
-        w.querySelectorAll(".ccp-kind").forEach((b) => { b.onclick = () => { modelKind = b.dataset.kind; drawModelPop(anchor); }; });
+        w.querySelectorAll(".ccp-kind").forEach((b) => { b.onclick = () => { modeState[mode].modelKind = b.dataset.kind; drawModelPop(anchor); }; });
         q.oninput = render;
         render();
       });
@@ -352,7 +364,7 @@
       const st = modeState[mode], p = st.params;
       const kind = curKind();
       const list = modelList(cfg, kind);
-      const sel = st.model || st.modelsByKind[modelKind];
+      const sel = st.model || st.modelsByKind[modelKind()];
       const selModel = sel && list.find((x) => x.key === sel.providerId + "|" + sel.modelId);
       const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
       const ratios = Object.keys(RATIO_SHAPES).filter((r) => (cfg.ratios || Object.keys(RATIO_SHAPES)).includes(r));
