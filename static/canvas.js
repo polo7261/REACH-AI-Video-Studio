@@ -399,6 +399,7 @@
         <span class="muted">${svg(IC.compose, 14)} ${esc(n.title)}</span>
         <span class="muted" style="font-size:11.5px">${ups.length ? `${ready.length}／${ups.length} 段已生成` : "尚未連接影片節點"}</span>
         ${o ? `<a class="cvp-btn" style="margin-left:auto;text-decoration:none" href="${esc(o.url)}" download>${svg(IC.dl, 14)}<span>下載成片 · ${o.duration || ""}s</span></a>` : ""}
+        <button type="button" class="icon-btn sm cvp-fold" id="cvp-fold" title="收合" aria-label="收合">${svg(IC.down, 14)}</button>
       </div>
       <div class="cmp-list">${ups.length ? ups.map((u, i) => {
         const c = p.clips[i], ok = u.output && u.output.type === "video";
@@ -494,6 +495,7 @@
         + '<div class="pop-title">轉場長度</div>' + [0.3, 0.5, 0.8, 1.2].map((d) => `<button type="button" data-v="d${d}" class="${p.tdur === d ? "on" : ""}"><span>${d} 秒</span></button>`).join("");
       openPop(e.currentTarget, html, (v) => { if (v[0] === "d") p.tdur = +v.slice(1); else p.transition = v; closePop(); save(); renderPanel(); });
     });
+    $("#cvp-fold").addEventListener("click", () => foldComposer(n.id));
     requestAnimationFrame(layoutDock);
   }
   // ---- 畫布設定（CANVAS-SHELL-01 R2 §7.2；P0 存 localStorage；跨裝置同步＝NEEDS_APPROVAL）
@@ -592,6 +594,13 @@
   }
   // CANVAS-SHELL-01 R2 §6/§7A：左下停靠；未選節點＝收合 pill（專案級 Agent 尚無畫布 API＝GAP）
   let ccpFolded = cvSet.composerStart === "collapse";
+  function renderFoldedPill(n) {
+    panel.hidden = false;
+    panel.classList.remove("cvp-idle", "cvp-wide"); layoutDock();
+    panel.classList.add("cvp-folded"); panel.classList.remove("cvp-enter");
+    panel.innerHTML = `<button type="button" class="cvp-pill cvp-pill-node" id="cvp-pill" title="展開 ${esc(n.title)}" aria-label="展開 ${esc(n.title)}">${svg(IC[n.kind], 14)}<span>${esc(n.title)}</span></button>`;
+    $("#cv-panel .cvp-pill").addEventListener("click", () => unfoldComposer(n.id));
+  }
   function renderPanel() {
     const n = state.sel && node(state.sel);
     if (CCP) { CCP.destroy(); CCP = null; }
@@ -599,7 +608,7 @@
     if (!n) {
       panel.hidden = false;
       panel.classList.add("cvp-idle"); panel.classList.remove("cvp-folded", "cvp-enter");
-      panel.innerHTML = `<button type="button" class="cvp-pill" title="畫布尚未提供專案級 Agent API（GAP）">${svg(IC.spark, 14)}<span>選取節點以編輯</span></button>`;
+      panel.innerHTML = `<button type="button" class="cvp-pill" title="畫布尚未提供專案級 Agent API（GAP）" aria-label="選取節點以編輯">${svg(IC.spark, 14)}<span>選取節點以編輯</span></button>`;
       $("#cv-panel .cvp-pill").addEventListener("click", () => toast("畫布尚未提供專案級 Agent（GAP）"));
       return;
     }
@@ -607,10 +616,10 @@
     panel.classList.remove("cvp-idle", "cvp-wide"); layoutDock();
     panel.classList.toggle("cvp-folded", ccpFolded);
     const pillBtn = ccpFolded
-      ? `<button type="button" class="cvp-pill cvp-pill-node" id="cvp-pill" title="展開 ${esc(n.title)}">${svg(IC[n.kind], 14)}<span>${esc(n.title)}</span></button>`
+      ? `<button type="button" class="cvp-pill cvp-pill-node" id="cvp-pill" title="展開 ${esc(n.title)}" aria-label="展開 ${esc(n.title)}">${svg(IC[n.kind], 14)}<span>${esc(n.title)}</span></button>`
       : "";
-    const foldBtn = ccpFolded ? "" : `<button type="button" class="icon-btn sm cvp-fold" id="cvp-fold" title="收合">${svg(IC.down, 14)}</button>`;
-    if (n.kind === "compose") { renderComposePanel(n); return; }
+    const foldBtn = ccpFolded ? "" : `<button type="button" class="icon-btn sm cvp-fold" id="cvp-fold" title="收合" aria-label="收合">${svg(IC.down, 14)}</button>`;
+    if (n.kind === "compose") { if (ccpFolded) { renderFoldedPill(n); return; } renderComposePanel(n); return; }
     const mv = currentModel(n);
     const mk = KIND[n.kind].modelKind;
     const ups = upstream(n);
@@ -928,7 +937,7 @@
       drag = { type: "pan", sx: e.clientX, sy: e.clientY, ox: vp().x, oy: vp().y, moved: false };
       cv.classList.add("panning");
     }
-    cv.setPointerCapture(e.pointerId);
+    try { cv.setPointerCapture(e.pointerId); } catch {}
   });
   cv.addEventListener("pointermove", (e) => {
     if (!drag) return;

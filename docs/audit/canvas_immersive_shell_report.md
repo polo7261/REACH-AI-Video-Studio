@@ -186,3 +186,21 @@ READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收�
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十二、R6 輪（2026-12-08 社長三檢三點）
+
+| # | 需求 | 實作 | 驗證 |
+|---|---|---|---|
+| 1 | 所有節點類型（含影片合成）Composer 右上角收合鍵 | renderComposePanel cvp-top 補 `#cvp-fold`（同款 `icon-btn sm cvp-fold`、⌄ 圖示、tooltip「收合」＋aria-label）→ `foldComposer(n.id)`；一般節點 fold 鈕補 aria-label；展開鈕補 aria-label | 合成展開態 fold=true、點擊 → `cvp-folded`＋pill「影片合成」✓ |
+| 2 | 合成面板卡片底色/外框/陰影消失（清單浮在畫布上） | **根因**：`ccpFolded=true`（composerStart=collapse 或曾收合）時選 compose 節點 → 面板掛 `cvp-folded`（透明、無框、padding 0）卻渲染整份清單。**修法**：抽出 `renderFoldedPill(n)`，compose 折疊時走同一條 pill 路徑；展開才渲染完整卡片 | 修正後：expanded bg=rgb(20,24,29)＋1px 框＋陰影＋清單卡內捲動 ✓；folded=pill「影片合成」（透明＋膠囊）✓ |
+| 3 | 收合膠囊對稱＋貼合內容 | `.cvp-pill{width:fit-content; gap:8px; padding:0 16px}`；`max-width:300px` 省略＋title 既有 | 實測 118×44、padL=padR=17（16+1px 框）、gap=8 ✓；未沿用展開寬度 ✓ |
+
+### 附帶
+- `cv.setPointerCapture()` 補 try/catch（合成事件／罕見釋放時序下不拋未捕捉錯誤）。
+- 收合/展開動畫錄影：`/tmp/ccomp-preview/vid4/*.webm`（1440×900，含影片合成收合→展開→中途反向→再展開＋一般節點收合/展開；影格 f_012=展開態、f_017=收合膠囊態，錄影中 dock 亦隨面板還原置中）。
+- 截圖：`fix6-compose-foldbtn.png`（合成展開＋收合鍵）、`fix6-pill-node.png`（已選節點膠囊 118×44）、`fix6-pill-idle.png`（未選節點膠囊）。
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）

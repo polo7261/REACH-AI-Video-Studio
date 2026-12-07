@@ -377,7 +377,7 @@ main.full { padding: 0; }
 .cvp-fold { margin-left: auto; }
 .cv-panel.cvp-folded #cvp-ccomp { display: none; }
 .cv-panel.cvp-idle, .cv-panel.cvp-folded { padding: 0; box-shadow: none; background: transparent; border: 0; width: auto; }
-.cvp-pill { display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 16px; border: 1px solid var(--line);
+.cvp-pill { display: inline-flex; align-items: center; gap: 8px; width: fit-content; height: 44px; padding: 0 16px; border: 1px solid var(--line);
   border-radius: 999px; background: var(--panel); font-size: 13px; color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.14);
   cursor: pointer; max-width: 300px; }
 .cvp-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
