@@ -85,6 +85,15 @@ module.exports = defineConfig({
       },
     },
     {
+      // DIR-RENDER-01：AI 訊息 Markdown 渲染＋XSS 負向（<script>/onerror=/javascript:）
+      name: "directorrender",
+      testMatch: /e2e_director_render\.spec\.js/,
+      dependencies: ["setup"],
+      use: {
+        storageState: "tests/.auth/state.json",
+      },
+    },
+    {
       // isolationGuard auto fixture 的執行回歸（第五輪 P1-b）：不登入、不連 server，
       // 驗證 context.route 攔截真的註冊（fixture tuple 寫錯時此 project 會真連 35350 而失敗）。
       name: "fixture-probe",

@@ -156,4 +156,8 @@
   </dialog>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('director3.js') }}"></script>{% endblock %}
+{% block scripts %}
+<script src="{{ asset('vendor/marked-12.0.2.min.js') }}"></script>
+<script src="{{ asset('vendor/purify-3.2.4.min.js') }}"></script>
+<script src="{{ asset('director3.js') }}"></script>
+{% endblock %}

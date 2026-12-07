@@ -238,6 +238,13 @@
     box.appendChild(row);
     box.scrollTop = box.scrollHeight;
   }
+  // DIR-RENDER-01：AI 訊息以 Markdown 呈現——一律先 marked.parse 再 DOMPurify 消毒才寫入 DOM；
+  // 使用者訊息維持純文字 esc()。vendor 未載入時退回純文字（不得讓未消毒 HTML 進 DOM）。
+  function renderAiBody(text) {
+    const raw = String(text || "");
+    if (!window.marked || !window.DOMPurify) return esc(raw);
+    return DOMPurify.sanitize(marked.parse(raw, { breaks: true }));
+  }
   function renderMsgs() {
     const box = $("dv3-msgs"); box.innerHTML = "";
     if (!S.msgs.length) {
@@ -246,7 +253,8 @@
     for (const m of S.msgs) {
       const bubble = document.createElement("div");
       bubble.className = `dv3-msg ${m.role === "user" ? "me" : "ai"}`;
-      bubble.innerHTML = `<div class="dv3-msg-body">${esc(m.content || "")}</div>`;
+      const body = m.role === "user" ? esc(m.content || "") : renderAiBody(m.content);
+      bubble.innerHTML = `<div class="dv3-msg-body">${body}</div>`;
       box.appendChild(bubble);
     }
     box.scrollTop = box.scrollHeight;
