@@ -23,10 +23,14 @@
 - （已修訂，見 F5）模型廠商 logo 可用，但須符合 F5 條件
 - 「最快 6 秒」等效能宣稱：Registry 無實測數據不得顯示
 
-## F5 模型廠商 logo（社長裁示：可用）
-目的：讓使用者一眼知道是哪家的模型。只需兩點：
-1. 對應正確：顯示實際提供服務的廠商（wan 系列＝阿里雲、MiniMax＝MiniMax…），由 Registry 欄位（如 provider_icon）指定，前端不得用名稱猜；無資料用通用圖示
-2. 用官方原圖：下載廠商官網 SVG，不改色、不變形，存 static/brand/，SOURCES.md 記錄來源網址
+## F5 模型廠商 logo（社長 2026-12-08 04:25 核准，含 Registry 新增 model_vendor 欄位）
+目的：讓使用者一眼知道是「哪家開發的模型」，同時保留「由哪個供應商提供」。
+1. 主圖示＝模型開發商 logo：doubao-seedream＝字節跳動／豆包、Hailuo／H3＝MiniMax、wan（含地端）＝阿里通義萬相、ltxv＝Lightricks，其餘依實際開發商
+   由 Registry 模型層欄位 model_vendor 指定（provider 層可給預設值），前端不得用名稱猜；無資料用通用圖示
+   原則：同一個供應商可能提供多家模型（例：火山方舟上的 DeepSeek 模型 → 顯示 DeepSeek logo；火山方舟上的 doubao-seedream → 顯示豆包 logo），logo 一律跟「模型」走，不跟供應商走
+2. 供應商資訊保留：第二行維持現有供應商文字（例：火山方舟 Ark、MiniMax（中國站）、地端 Wan2.2），CLOUD／LOCAL 標籤照舊
+3. 用官方原圖：下載廠商官網 SVG，不改色、不變形，存 static/brand/<vendor>.svg，SOURCES.md 記錄來源網址與日期
+範圍：只加 Registry 資料欄位與前端讀取，不動 Provider 呼叫邏輯
 
 ## F4 畫布 Composer 依節點類型
 文字／對話、圖片、影片、聲音四種節點，各自配置第一層模式 Tab 與第四層工具列（參數依 capabilities）。

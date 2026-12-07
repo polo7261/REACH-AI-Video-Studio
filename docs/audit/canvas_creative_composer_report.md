@@ -408,3 +408,41 @@ Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scr
 - **F3 遵守**：未新增點數制度、未新增行銷宣稱；資源預估維持「待 M4 預授權」
 - F2 畫布元件（06–08）留待 ④
 - 驗證：模型選單 Dark/Light（選中列淡色底＋✓＋Tab 淡色膠囊）、L4 工具列 Dark/Light 特寫（膠囊邊框清晰）皆影像自審通過；Console 0
+
+---
+
+# P0 輪 6：F5 model_vendor 施行（社長 2026-12-08 核准；疊在 c6e078d 上）
+
+## 變更
+
+| 檔案 | 內容 |
+|---|---|
+| `reach_video/config.py` | Registry 新增 `model_vendor`：**38 個模型逐一標記**（provider 層僅備用預設）；`public_config` provider 輸出加 `model_vendor`（models 本就整包直出）。不動 Provider 呼叫邏輯 |
+| `static/composer.js` | 模型列圖示：`model.model_vendor`（provider 層備用）→ `VENDOR_ICON` 白名單（僅 static/brand/ 已收錄者）→ 無對應檔或無欄位＝通用 kind 圖示。前端不依名稱猜 |
+| `static/composer.css` | `.ccp-mbrand`：高 16px、寬自適應（max 44px）——寬字標（MiniMax/DeepSeek SVG）不再被壓成小色塊 |
+| `static/brand/` | 新目錄：bytedance.png、minimax.svg、deepseek.svg、tongyi.png、lightricks.png、liblib.png＋SOURCES.md（來源網址＋下載日期） |
+| `docs/specs/ccomp/SUPPLEMENT_F_canvas.md` | F5 更新為社長最新版（logo 跟模型走；模型層逐一標記） |
+
+## 模型 → vendor 對照（供社長核對）
+
+| Provider（服務商） | 模型 | model_vendor（開發商） | logo |
+|---|---|---|---|
+| 阿里雲 MaaS | qwen3.7-plus／qwen3.6-flash／qwen3.8-max／wan2.7-image／wan3.0-video／qwen-audio-3.0-tts-plus／qwen-image-3.0-pro | tongyi | 官方 favicon PNG（官網無 SVG） |
+| 阿里雲 MaaS | glm-5.2 | zhipu | 未取得→通用圖示 |
+| MiniMax（中國站） | MiniMax-M2.5／image-01／image-01-live／speech-2.5-hd-preview／MiniMax-H3／MiniMax-H3-Highspeed／MiniMax-Hailuo-02／music-1.5 | minimax | 官方 SVG ✓ |
+| 地端 Wan2.2 | wan2.2-ti2v-5b | tongyi | 同上 |
+| 地端 LTXV | ltxv-2b-0.9.x | lightricks | 官方 favicon PNG |
+| 地端 BlueMagpie | bluemagpie-48k | openformosa | 未取得→通用圖示 |
+| LibTV | seedream-5.0-pro | bytedance | 官方 favicon PNG |
+| LibTV | star-video2.5 | liblib | 官方 favicon PNG（icon 轉存） |
+| 火山方舟 Agent Plan | doubao-seedream-5.5／-5-0-pro／-5.0-flash、doubao-seedance-2.5／-2.5-flash／-2.0、doubao-seed-2.1-pro | bytedance | 官方 favicon PNG |
+| 火山方舟 Ark | doubao-seedream-5-5-261028／-5-0-flash-260915／-5-0-pro-260628／-4-5-251128、doubao-seedance-2-5-flash-261115／-2-5-260628／-2-0-mini-260615、doubao-seed-2-1-pro-260915 | bytedance | 官方 favicon PNG |
+| 火山方舟 Ark | deepseek-v4-pro-ga-260813 | deepseek | 官方 SVG ✓ |
+| 火山方舟 Ark | glm-5-3-flash-260828 | zhipu | 未取得→通用圖示 |
+
+範例符合裁示：火山方舟上的 deepseek-v4 → DeepSeek logo；doubao-seedream → 豆包（字節）logo；wan（雲端＋地端）→ 通義萬相 logo。
+
+## 驗證
+
+- /api/config：38 模型全數帶 `model_vendor`（0 缺漏，腳本核對）
+- 模型選單 Dark/Light×圖片/影片 Tab 截圖自審：各列廠商 logo 正確、寬字標高 16 清楚、選中列淡底＋✓、無跑版；Console 0

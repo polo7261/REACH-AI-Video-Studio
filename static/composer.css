@@ -130,5 +130,5 @@
 .wb-input-ccp { border: 0; background: none; padding: 0; }
 .wb-input-ccp:focus-within { border: 0; }
 
-/* F5：模型列廠商 logo（Registry provider_icon；無資料用通用圖示） */
-.ccp-mbrand { flex-shrink: 0; border-radius: 3px; object-fit: contain; }
+/* F5：模型列廠商 logo（Registry model_vendor；無資料用通用圖示）——寬字標以高度 16 自適應 */
+.ccp-mbrand { flex-shrink: 0; border-radius: 3px; object-fit: contain; height: 16px; width: auto; max-width: 44px; }

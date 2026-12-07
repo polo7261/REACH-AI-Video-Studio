@@ -37,6 +37,15 @@
     },
   };
 
+  // F5：模型開發商 logo（Registry model_vendor 指定；僅列出 static/brand/ 已收錄者，無資料＝通用 kind 圖示）
+  const VENDOR_ICON = {
+    bytedance: "/static/brand/bytedance.png",
+    minimax: "/static/brand/minimax.svg",
+    tongyi: "/static/brand/tongyi.png",
+    deepseek: "/static/brand/deepseek.svg",
+    lightricks: "/static/brand/lightricks.png",
+    liblib: "/static/brand/liblib.png",
+  };
   const RATIO_SHAPES = { "16:9": [22, 12], "9:16": [12, 22], "4:3": [20, 15], "1:1": [17, 17], "3:4": [15, 20], "21:9": [24, 10] };
   const shapeSvg = (r) => {
     const [w, h] = RATIO_SHAPES[r] || [18, 18];
@@ -341,9 +350,10 @@
             const scope = x.provider.scope === "local" ? '<span class="ccp-chip local">LOCAL</span>' : '<span class="ccp-chip">CLOUD</span>';
             const stl = L.status[x.model.status] || STATUS_LABEL[x.model.status] || x.model.status;
             const mname = x.model.label || x.model.id;   // Registry 顯示名（label）優先；原始 id 於 title tooltip
-            // F5：廠商 logo 由 Registry provider_icon 指定（後端欄位 NEEDS_APPROVAL）；無資料 → 通用 kind 圖示
-            const brand = x.provider.provider_icon || x.model.provider_icon;
-            const micon = brand ? `<img class="ccp-mbrand" src="${esc(brand)}" alt="" width="16" height="16">` : (I.kind[x.model.kind] || I.model);
+            // F5：開發商 logo 依 Registry model_vendor（provider 預設＋model 覆寫）；白名單外或無欄位 → 通用 kind 圖示
+            const vendor = x.model.model_vendor || x.provider.model_vendor;
+            const brandSrc = VENDOR_ICON[vendor];
+            const micon = brandSrc ? `<img class="ccp-mbrand" src="${esc(brandSrc)}" alt="${esc(vendor)}" width="16" height="16">` : (I.kind[x.model.kind] || I.model);
             return `<button type="button" class="ccp-mrow ${on ? "on" : ""}" data-key="${esc(x.key)}" title="${esc(x.provider.name + " · " + x.model.id)}">
               ${micon}
               <span class="ccp-mmeta"><span class="ccp-mname">${esc(mname)}</span>
