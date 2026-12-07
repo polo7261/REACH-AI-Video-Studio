@@ -355,8 +355,12 @@ main.full { padding: 0; }
 .cv-view { position: absolute; right: 16px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
 /* F2-06：視圖控制膠囊（P0 外觀；沿用既有縮放功能） */
 .cv-zoom-pill { display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 999px; padding: 3px 6px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  border-radius: 999px; padding: 3px 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
 .cv-zoom-pill .icon-btn.sm { border: 0; background: none; }
+/* R7 底部一排統一：膠囊/Dock/視圖列外框 36px、按鈕 28px、圖示 16px、文字 13px、bottom 16 對齊 */
+.cv-view .icon-btn.sm, .cv-dock .icon-btn.sm { width: 28px; height: 28px; }
+.cv-view svg.ico, .cv-dock svg.ico, .cvp-pill svg { width: 16px; height: 16px; }
+.cv-dock .cv-hint { font-size: 13px; }
 /* §4.6 L4：送出固定同行最右；放不下時資源預估收進 More（.l4-tight），送出不得換行 */
 .cv-panel .ccp-l4 { flex-wrap: nowrap; }
 .cv-panel .ccp-l4 [data-l4] { flex: none; }
@@ -367,9 +371,9 @@ main.full { padding: 0; }
 .cv-panel .l4-icons [data-l4="style"] span, .cv-panel .l4-icons [data-l4="camera"] span { display: none; }
 .cv-panel .ccp-mbtn { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn.sm { width: 30px; height: 30px; }
-.cv-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px 6px 6px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
-.cv-dock-add { width: 36px; height: 36px; padding: 0; border-radius: 10px; display: grid; place-items: center; }
+.cv-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 3px 12px 3px 3px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.cv-dock-add { width: 28px; height: 28px; padding: 0; border-radius: 8px; display: grid; place-items: center; }
 .cv-hint { font-size: 11.5px; white-space: nowrap; }
 .cv-panel { position: absolute; left: 16px; bottom: 16px; z-index: 6; width: min(560px, calc(100% - 340px));
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
@@ -377,7 +381,7 @@ main.full { padding: 0; }
 .cvp-fold { margin-left: auto; }
 .cv-panel.cvp-folded #cvp-ccomp { display: none; }
 .cv-panel.cvp-idle, .cv-panel.cvp-folded { padding: 0; box-shadow: none; background: transparent; border: 0; width: auto; }
-.cvp-pill { display: inline-flex; align-items: center; gap: 8px; width: fit-content; height: 44px; padding: 0 16px; border: 1px solid var(--line);
+.cvp-pill { display: inline-flex; align-items: center; gap: 8px; width: fit-content; height: 36px; padding: 0 14px; border: 1px solid var(--line);
   border-radius: 999px; background: var(--panel); font-size: 13px; color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.14);
   cursor: pointer; max-width: 300px; }
 .cvp-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -666,7 +670,7 @@ body.cv-immersive .cv { height: 100%; }
 .cv-top-left select { max-width: 220px; border: 0; background: transparent; font-weight: 500; }
 .cv-home { display: inline-flex; }
 .cv-top-right { position: absolute; top: 60px; right: 16px; z-index: 25; display: flex; align-items: center; gap: 8px; }
-.cv-top-right .ghost { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.cv-top-right .ghost { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); height: 34px; display: inline-flex; align-items: center; }
 .cv-save { font-size: 11.5px; white-space: nowrap; }
 
 /* 沉浸式工作台左上角的「首頁」品牌入口（側欄隱藏後仍需一條回主系統的錨點） */

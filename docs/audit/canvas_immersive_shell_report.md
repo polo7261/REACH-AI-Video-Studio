@@ -204,3 +204,20 @@ READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收�
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十三、R7 輪（2026-12-08 社長四檢：底部一排統一）
+
+| # | 需求 | 實作 | 實測（1440×900，Dark/Light 一致） |
+|---|---|---|---|
+| 1 | 左下膠囊／中央 Dock／右下視圖列外框統一 36px | `.cvp-pill{height:36px}`、`.cv-dock{padding:3px 12px 3px 3px}`（3+28+3+2border=36）、`.cv-zoom-pill{padding:3px 8px}`（3+28+3+2=36） | pill=36、dock=36、zoomPill=36 ✓（原 44/50/38） |
+| 2 | 底邊 16px 對齊＋垂直中線對齊 | 三者皆 `bottom:16px`、內部 `align-items:center` | bottom=884（900−16）、cy=866 三者相同 ✓ |
+| 3 | 圖示按鈕 28px、Dock ＋ 28px 圓角方塊、圖示 16px、文字 13px | `.cv-view/.cv-dock .icon-btn.sm{28px}`、`.cv-dock-add{28px;border-radius:8px}`、`.cv-view/.cv-dock svg.ico＋.cvp-pill svg{16px}`、`.cv-zoom-reset/.cv-hint{13px}` | dockAdd/help/fit=28×28 ✓ |
+| 4 | 膠囊左右內距對稱（0 14px） | `.cvp-pill{padding:0 14px}` | ✓（同 R6 對稱機制） |
+| 5 | 右上執行整條流程／合成分鏡統一 34px（32–36 區間，與 header 帳號列一致） | `.cv-top-right .ghost{height:34px; inline-flex center}` | top-right=[34,34]、header 按鈕=34 ✓ |
+
+截圖：`r7-annotated-{dark,light}.png`（底部一排特寫＋黃/橘量測標註：h=36、btn=28、bottom=884、cy=866）、`r7-full-{dark,light}.png`。
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
