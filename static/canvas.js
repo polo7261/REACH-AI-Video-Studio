@@ -494,6 +494,7 @@
         + '<div class="pop-title">轉場長度</div>' + [0.3, 0.5, 0.8, 1.2].map((d) => `<button type="button" data-v="d${d}" class="${p.tdur === d ? "on" : ""}"><span>${d} 秒</span></button>`).join("");
       openPop(e.currentTarget, html, (v) => { if (v[0] === "d") p.tdur = +v.slice(1); else p.transition = v; closePop(); save(); renderPanel(); });
     });
+    requestAnimationFrame(layoutDock);
   }
   // ---- 畫布設定（CANVAS-SHELL-01 R2 §7.2；P0 存 localStorage；跨裝置同步＝NEEDS_APPROVAL）
   const CV_SET_KEY = "reach.canvas.settings";
@@ -533,6 +534,22 @@
       if (t < 1) panAnim = requestAnimationFrame(step); else finish();
     };
     panAnim = requestAnimationFrame(step);
+  }
+  // 寬面板（影片合成）不壓底部 Dock：dock 右移保留 ≥16px；空間不足先縮面板寬（右側仍須讓出視圖膠囊）
+  function layoutDock() {
+    const dock = $("#cv-dock"); if (!dock) return;
+    const wide = !panel.hidden && panel.classList.contains("cvp-wide");
+    if (!wide) { dock.style.left = ""; dock.style.transform = ""; panel.style.width = ""; return; }
+    const vw = innerWidth, dw = dock.offsetWidth;
+    const pillW = document.querySelector(".cv-zoom-pill")?.offsetWidth || 220;
+    const maxPanelRight = vw - 16 - pillW - 16 - dw - 16; // 膠囊＋間距＋dock＋16px 面板間距
+    const want = Math.min(720, vw - 48);
+    panel.style.width = maxPanelRight - 16 < want ? Math.max(480, maxPanelRight - 16) + "px" : "";
+    requestAnimationFrame(() => {
+      const pr = panel.getBoundingClientRect();
+      dock.style.left = pr.right + 16 + "px";
+      dock.style.transform = "none";
+    });
   }
   // 送出固定同行最右：量測 L4 溢出，依序收納次要項——資源預估→More、參數文字→圖示、風格/鏡頭文字→圖示
   let l4Observer = null;
@@ -587,7 +604,7 @@
       return;
     }
     panel.hidden = false;
-    panel.classList.remove("cvp-idle", "cvp-wide");
+    panel.classList.remove("cvp-idle", "cvp-wide"); layoutDock();
     panel.classList.toggle("cvp-folded", ccpFolded);
     const pillBtn = ccpFolded
       ? `<button type="button" class="cvp-pill cvp-pill-node" id="cvp-pill" title="展開 ${esc(n.title)}">${svg(IC[n.kind], 14)}<span>${esc(n.title)}</span></button>`
@@ -989,7 +1006,7 @@
   $("#cv-mini-btn").addEventListener("click", () => { cvSet.minimap = !cvSet.minimap; saveCvSet(); applyMiniVis(); drawMini(); });
   $("#cv-settings").addEventListener("click", () => openCanvasSettings());
   applyEdgeVis(); applyMiniVis();
-  addEventListener("resize", () => fitL4());
+  addEventListener("resize", () => { fitL4(); layoutDock(); });
   // §4 更多選單：刪除專案（沿用既有 API＋權限；無分享/改名/資料夾功能＝GAP 不做鈕）
   const moreBtn = $("#cv-more"), moreMenu = $("#cv-more-menu");
   moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; });

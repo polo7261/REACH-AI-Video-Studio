@@ -173,3 +173,16 @@ READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收�
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十一、R5 輪（2026-12-08 社長二檢三點）
+
+| # | 需求 | 實作 | 驗證 |
+|---|---|---|---|
+| 1 | 片段清單最大高、Composer 總高 ≤ viewport 60%，內部捲動、頂/底工具列固定 | `.cv-panel.cvp-wide{max-height:min(calc(100vh - 48px), 60vh)}`＋`.cvp-top/.cvp-bar{flex:none}`＋`.cmp-list{flex:1;min-height:0}`（既有） | 12 段實測（1440×900）：面板高 540＝60%、清單捲動（scrollTop 721 後末段可見）、頂 y=357／底 y=871 捲動前後不動；`cmp12-dark.png`、`cmp12-scrolled.png` |
+| 2 | 寬面板不碰底部 Dock（≥16px）；空間不足縮面板或 Dock 讓位 | `layoutDock()`：cvp-wide 時 Dock 左緣 = 面板右緣+16（`transform:none`）；右側需讓出視圖膠囊（vw−16−pillW−16−dockW−16 上限），超過時面板寬縮至 min(720, 上限−16)、下限 480；非寬面板還原置中；resize 重算 | 1280×800：面板 720×480（60%）、dock gap **16px**、不碰膠囊、全在 viewport；1440×900 同驗 gap 16。截圖 `cmp12-1280-dock.png` |
+| 3 | 連線繞圈（影片節點 2～12 → 合成）是否既有 | `git show main:static/canvas.js` 的 `edgePath` 與本分支 **diff 為空（完全一致）**：`C(x1+dx,y1)(x2-dx,y2)` 控制點在目標位於左側時跨越→迴圈 | **既有行為，列觀察項**，本輪不修；108% 放大截圖 `edge-loop-zoomed.png`（曲線自輸出埠先向右繞半圈再回折向左） |
+
+### MERGE_GATE
+READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）

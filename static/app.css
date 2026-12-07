@@ -631,8 +631,9 @@ main.full { padding: 0; }
 .cmp-l2 { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
 .cmp-sort { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
 .cmp-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 合成面板加寬＋高度不超出 viewport；清單內部捲動 */
-.cv-panel.cvp-wide { width: min(720px, calc(100vw - 48px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
+/* 合成面板加寬＋總高 ≤ viewport 60%（清單內部捲動、頂/底工具列固定）；清單內部捲動 */
+.cv-panel.cvp-wide { width: min(720px, calc(100vw - 48px)); max-height: min(calc(100vh - 48px), 60vh); display: flex; flex-direction: column; }
+.cv-panel.cvp-wide .cvp-top, .cv-panel.cvp-wide .cvp-bar { flex: none; }
 .cv-panel.cvp-wide .cmp-list { flex: 1; min-height: 0; max-height: none; }
 .cmp-no { width: 18px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cmp-th { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; background: var(--thumb); display: grid; place-items: center; color: var(--faint); flex-shrink: 0; }
