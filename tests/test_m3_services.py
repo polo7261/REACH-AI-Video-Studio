@@ -126,6 +126,21 @@ class M3ServicesTest(unittest.TestCase):
         self.assertEqual(bad["response_type"], "text")
         self.assertTrue(bad.get("parse_warning"))
 
+    def test_parse_envelope_bare_shots_degrades_not_promoted(self):
+        # R-ENVELOPE：D.3c 裁示「不採」——裸 {"shots":[…]}（缺 response_type）維持降級 text，
+        # 不得被合成為 proposal（資料契約不變；UI 端以 parse_warning 提示＋原文收合）。
+        bare = director.parse_envelope('{"shots": [{"title": "裸鏡"}]}')
+        self.assertEqual(bare["response_type"], "text")
+        self.assertIn("shots", bare["text"])
+        self.assertTrue(bare.get("parse_warning"))
+
+    def test_system_prompt_declares_envelope_discipline(self):
+        # R-ENVELOPE（D.3d＋Phase F）：格式要求仍須包信封；未指定目標模型不得附模型專屬參數。
+        for mode in ("original", "adapt", "direct"):
+            sp = director._system_prompt(mode)
+            self.assertIn("不得省略信封或以裸 JSON 取代", sp)
+            self.assertIn("不得附加任何模型專屬參數", sp)
+
     def test_apply_proposal_creates_entities_and_script(self):
         dp = self._dp()
         conv = director.create_conversation(self.principal, dp["id"])

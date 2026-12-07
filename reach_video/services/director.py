@@ -420,7 +420,12 @@ _ENVELOPE_PROTOCOL = (
     '"proposal":{"script":{...},"shots":[...],"characters":[...],"scenes":[...],"visual_bible":{...}},'
     '"error":{"code":"...","message":"..."}}\n'
     "純回覆用 text；需要使用者決策用 question；要寫入專案（劇本/分鏡/角色/場景/視覺聖經）"
-    "一律用 proposal，且 id 欄位省略或沿用既有 id（更新既有鏡頭需帶其 revision）。"
+    "一律用 proposal，且 id 欄位省略或沿用既有 id（更新既有鏡頭需帶其 revision）。\n"
+    # R-ENVELOPE（D.3d＋Phase F）：格式要求不取代信封；未指定目標模型不得附模型專屬參數。
+    "使用者要求特定輸出格式（表格、JSON、程式碼等）時，把該格式內容放進信封的 text 欄位，"
+    "不得省略信封或以裸 JSON 取代。\n"
+    "未指定目標圖像模型時，不得附加任何模型專屬參數（--ar、--v、--style 等）；"
+    "僅在使用者明確指定目標模型時，才允許附上該模型適用的參數。"
 )
 
 
