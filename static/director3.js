@@ -60,9 +60,12 @@
   };
   const DP_ID_RE = /^\/director\/(dp_[0-9a-f]{12})/;
   const fmt = (iso) => (iso ? String(iso).replace("T", " ").slice(0, 16) : "—");
+  // UI-IMMERSIVE：工作區沉浸模式——只在 /director/<id> 工作區開啟，列表頁與其他頁面不受影響
+  function setImmersive(on) { document.body.classList.toggle("dv3-immersive", !!on); }
 
   // ---------------------------------------------------------------- 列表
   async function renderList() {
+    setImmersive(false);
     $("dv3-list").classList.remove("hidden"); $("dv3-ws").classList.add("hidden");
     let projects = [];
     try { projects = (await api("/api/director/projects")).projects || []; } catch (e) { toast(e.message, true); }
@@ -110,6 +113,7 @@
 
   // ---------------------------------------------------------------- 工作區
   async function openProject(dpId) {
+    setImmersive(true);
     $("dv3-list").classList.add("hidden"); $("dv3-ws").classList.remove("hidden");
     try { S.dp = (await api(`/api/director/projects/${dpId}`)).project; } catch (e) { toast(e.message, true); return; }
     S.rev = S.dp.rev;
