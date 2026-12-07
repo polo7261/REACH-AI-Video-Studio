@@ -132,11 +132,16 @@
 
 /* F5：模型列廠商 logo（Registry model_vendor；無資料用通用圖示）——40px 圓角底框、符號版約 24px 置中 */
 .ccp-mtile { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-hover);
   display: inline-grid; place-items: center; }
-.ccp-mtile .ccp-msvg, .ccp-mtile img { width: 24px; height: 24px; object-fit: contain; }
+.ccp-mtile .ccp-msvg, .ccp-mtile img { width: 22px; height: 22px; object-fit: contain; }
 .ccp-mtile .ccp-msvg { color: var(--fg); }
+/* F5-4：彩色原圖以 CSS 單色化跟隨主題（原檔不動）：灰階去彩度；Dark 反轉成淺色 */
+.ccp-mtile img { filter: grayscale(1); }
+[data-theme="dark"] .ccp-mtile img { filter: grayscale(1) invert(1); }
 /* L4 模型按鈕：所選模型 vendor logo（約 18px 單色，無底框） */
 .ccp-mbrand-l4 { display: inline-grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; }
 .ccp-mbrand-l4 .ccp-msvg, .ccp-mbrand-l4 img { width: 18px; height: 18px; object-fit: contain; }
 .ccp-mbrand-l4 .ccp-msvg { color: var(--fg); }
+.ccp-mbrand-l4 img { filter: grayscale(1); }
+[data-theme="dark"] .ccp-mbrand-l4 img { filter: grayscale(1) invert(1); }

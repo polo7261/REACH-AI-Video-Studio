@@ -472,3 +472,15 @@ Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scr
 | zhipu／openformosa | — | — | 未取得→通用圖示 |
 
 驗證：Dark/Light×圖片/影片 Tab＋L4 按鈕特寫共 6 張截圖自審（單色跟隨主題、彩色清楚、tile 40×40、名稱字級加大、無跑版）；搜尋過濾回歸（wan→1 列）；Console 0
+
+---
+
+# P0 輪 8：logo 統一（社長 5 點；疊在 dd0d024 上）
+
+1. **viewBox 裁邊**：三個 inline SVG（minimax/deepseek/bytedance）以瀏覽器 `getBBox()` 實測圖形邊界重設 viewBox（minimax y 1.92–22.08、deepseek y 3.17–20.83、bytedance y 1.47–22.53）；路徑與形狀未動
+2. **固定尺寸**：tile 40×40、radius 10（不變）；logo 統一 22×22 contain 置中，不得超出
+3. **視覺校正**：`static/brand/manifest.json`（vendors[vendor].scale，0.8–1.0）：minimax/deepseek/bytedance 0.85、liblib 0.9、lightricks 0.95、tongyi 1.0；composer 載入後顯示尺寸＝22×scale，載入完成重繪
+4. **單色統一**：彩色 PNG（tongyi/lightricks/liblib）CSS 單色化跟隨主題——`filter: grayscale(1)`（Light）、`grayscale(1) invert(1)`（Dark）；原檔未動；L4 按鈕同規則
+5. **底框**：每列都有（`.ccp-mtile`，`--panel-2` 底）；Dark 邊框升為 `--line-hover` 增加可見度
+
+驗證：Dark/Light×圖片/影片 Tab 截圖＋與 ref 11 並排比對（f7-vs-ref.png）——底框風格、單色置中、整排視覺大小、文字層級一致；Console 0
