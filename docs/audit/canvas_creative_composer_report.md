@@ -535,3 +535,29 @@ Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scr
 | 火山方舟 Ark | doubao-seed-2-1-pro-260915 | text | bytedance |
 | 火山方舟 Ark | deepseek-v4-pro-ga-260813 | text | deepseek |
 | 火山方舟 Ark | glm-5-3-flash-260828 | text | zhipu |
+
+---
+
+# P0 輪 10：④ 畫布（社長核准後施行；疊在 e05f68e 上）
+
+## 變更
+
+| 檔案 | 內容 |
+|---|---|
+| `static/canvas.js` | `renderPanel()` 改嵌共用 composer（選節點才掛載、切換先 `destroy()`）：F4 四節點類型各自配置——**文字**：單 Tab「提示詞」、無參數鈕、L4＝文字模型；**圖片**：Tab 文生圖／參考圖生圖＋圖片模型＋比例（capabilities.sizes）；**影片**：Tab 文生影片／首幀生成影片／首尾幀生成影片（停用「即將支援」）＋影片模型＋畫布自身參數（時長/解析度/聲音，經 `onParams`）；**配音**：單 Tab「配音」＋TTS 模型＋聲音選單（`onParams`）。prompt→`onInput` 存 `n.prompt`；模式→`onModeChange` 存 `n.mode`；模型→`onModelChange` 存 `n.model`；送出→`runNode`（running 時 validate=false 鎖送出）。`zoomStep()`＋−/＋/％ 視圖控制接線 |
+| `templates/canvas.html` | 載入 composer.css/js（canvas.js 之前）；F2-06 視圖控制膠囊（置中/−/％/＋，沿用既有縮放數學，錨點＝視窗中心；快捷鍵面板與小地圖留 P1） |
+| `static/composer.js` | `destroy()`（移除 document 監聽，畫布反覆掛載不堆疊）；Tab `disabled` 支援；`opts.mode`（初始模式）、`opts.onModeChange`；`opts.params===false`（隱藏參數鈕）、`opts.onParams`（參數鈕交給頁面選單）、`opts.paramsLabel`（參數鈕文字） |
+| `static/app.css` | `.cv-zoom-pill` 膠囊；`.ccp-tab:disabled` |
+
+## 契約
+
+- composer 只改前端呈現：`n.model/n.mode/n.prompt/n.params` 與 `PUT /api/projects/<pid>/canvas` 既有契約不變；執行走既有 `POST /canvas/run`
+
+## 驗證（Playwright @35394＋影像自審）
+
+- 四節點類型面板：Tab／模型鈕／參數鈕配置全部正確（video: flf 停用；text: 無參數鈕；audio: 聲音清單經畫布自身選單）✓
+- 模型挑選 → PUT canvas（body 帶 `minimax\|image-01`）→ 重載後仍是 image-01 ✓
+- 文字節點送出 → `POST /canvas/run` → 節點「完成」（REACH_MOCK_CHAT，零 Provider 成本）✓
+- 縮放：120% →（＋＋−）→ 150%（×1.25²/1.25，數學正確）✓
+- Dark/Light 整頁＋模型選單（40px 底框＋vendor logo）自審通過；Console 0
+- 未驗證：圖片/影片/配音節點的真實 Provider 生成（測試隔離；Mock 僅覆蓋 chat）

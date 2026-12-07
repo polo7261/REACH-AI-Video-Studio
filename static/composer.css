@@ -145,3 +145,7 @@
 .ccp-mbrand-l4 .ccp-msvg { color: var(--fg); }
 .ccp-mbrand-l4 img { filter: grayscale(1); }
 [data-theme="dark"] .ccp-mbrand-l4 img { filter: grayscale(1) invert(1); }
+
+/* ④ 畫布：面板內 composer 間距；停用的 Tab */
+.cvp-ccomp { margin-top: 6px; }
+.ccp-tab:disabled { opacity: .45; cursor: default; }

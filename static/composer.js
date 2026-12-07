@@ -143,7 +143,7 @@
     const modes = o.tabs.map((t) => t.id);
     const modeState = {};   // 每模式獨立狀態（B：切換不遺失）
     modes.forEach((id) => { modeState[id] = { text: "", model: null, modelsByKind: {}, params: null, modelKind: (o.modelKinds && o.modelKinds[0]) || null }; });
-    let mode = modes[0];
+    let mode = (o.mode && modes.includes(o.mode)) ? o.mode : modes[0];
     const modelKind = () => modeState[mode].modelKind;
     const defParams = () => ({ ratio: "16:9", resolution: "2K", count: 1, newNode: true });
     modes.forEach((id) => { modeState[id].params = defParams(); });
@@ -212,6 +212,7 @@
       mode = next;
       ta.value = modeState[mode].text;
       grow(); drawTabs(); drawTools(); drawL4(); closePop(); refreshSend();
+      o.onModeChange?.(mode);
     }
     function drawTabs() {
       buildTabs();

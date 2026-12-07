@@ -22,9 +22,15 @@
   <div class="cv-pop" id="cv-pop" hidden></div>
 
   <div class="cv-foot-left">
-    <button class="icon-btn sm" id="cv-fit" type="button" title="置中全部節點">
-      <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
-    <span class="mono muted" id="cv-zoom">100%</span>
+    <div class="cv-zoom-pill">
+      <button class="icon-btn sm" id="cv-fit" type="button" title="置中全部節點">
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+      <button class="icon-btn sm" id="cv-zoom-out" type="button" title="縮小">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+      <span class="mono muted" id="cv-zoom">100%</span>
+      <button class="icon-btn sm" id="cv-zoom-in" type="button" title="放大">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
   </div>
   <div class="cv-dock">
     <button class="cv-dock-add" id="cv-add" type="button" title="新增節點">
@@ -33,4 +39,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('canvas_projects.js') }}"></script><script src="{{ asset('canvas_context.js') }}"></script><script src="{{ asset('canvas_loader.js') }}"></script><script src="{{ asset('canvas_save.js') }}"></script><script src="{{ asset('canvas.js') }}"></script>{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="/static/composer.css"><script src="/static/composer.js"></script><script src="{{ asset('canvas_projects.js') }}"></script><script src="{{ asset('canvas_context.js') }}"></script><script src="{{ asset('canvas_loader.js') }}"></script><script src="{{ asset('canvas_save.js') }}"></script><script src="{{ asset('canvas.js') }}"></script>{% endblock %}

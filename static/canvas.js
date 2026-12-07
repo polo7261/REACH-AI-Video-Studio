@@ -111,6 +111,14 @@
   });
 
   // ---------------------------------------------------------------- 視圖
+  // F2-06：視圖控制（P0 外觀）——−/＋沿用既有縮放數學，錨點＝視窗中心
+  function zoomStep(f) {
+    const v = vp(), r = cv.getBoundingClientRect();
+    const cx = r.width / 2, cy = r.height / 2;
+    const k = Math.max(0.2, Math.min(2.5, v.k * f));
+    v.x = cx - (cx - v.x) * (k / v.k); v.y = cy - (cy - v.y) * (k / v.k); v.k = k;
+    applyView();
+  }
   function applyView() {
     const v = vp();
     world.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
@@ -472,48 +480,53 @@
       openPop(e.currentTarget, html, (v) => { if (v[0] === "d") p.tdur = +v.slice(1); else p.transition = v; closePop(); save(); renderPanel(); });
     });
   }
+  // ---- Creative Composer（CANVAS-COMPOSER-01 ④；F4：依節點類型配置 L1 Tab／L4 工具列）
+  let CCP = null;
+  function composerTabs(n) {
+    const modes = MODES[n.kind];
+    if (n.kind === "image") return modes.map(([v, l]) => ({ id: v, label: l }));
+    if (n.kind === "video") return modes.map(([v, l, off]) => ({ id: v, label: l, disabled: !!off }));
+    return [{ id: "prompt", label: n.kind === "audio" ? "配音" : "提示詞" }];
+  }
   function renderPanel() {
     const n = state.sel && node(state.sel);
+    if (CCP) { CCP.destroy(); CCP = null; }
     if (!n || !state.cfg) { panel.hidden = true; return; }
     panel.hidden = false;
     if (n.kind === "compose") { renderComposePanel(n); return; }
-    const mv = currentModel(n), mi = modelsFor(n.kind).find((x) => x.v === mv);
-    const modes = MODES[n.kind];
+    const mv = currentModel(n);
+    const mk = KIND[n.kind].modelKind;
     const ups = upstream(n);
+    const [mvp, mvm] = String(mv).split("|");
+    const byKind = mvp && mvm ? { [mk]: { providerId: mvp, modelId: mvm } } : {};
+    const tabs = composerTabs(n);
     panel.innerHTML = `
       <div class="cvp-top">
         <span class="muted">${svg(IC[n.kind], 14)} ${esc(n.title)}</span>
         ${ups.length ? `<span class="cvp-ups">上游：${ups.map((u) => `<span class="chip">${esc(u.title)}${u.output ? " ✓" : ""}</span>`).join(" ")}</span>` : '<span class="muted" style="font-size:11.5px">未連接上游</span>'}
       </div>
-      <textarea id="cvp-prompt" rows="3" placeholder="${n.kind === "text" ? "描述要產生的劇本、分鏡或提示詞…" : "描述你想要生成的畫面；上游文字節點的內容會自動帶入"}">${esc(n.prompt)}</textarea>
-      <div class="cvp-bar">
-        <button type="button" class="cvp-btn" id="cvp-model">${svg(IC[n.kind], 14)}<span>${esc(mi ? mi.id : mv.split("|")[1])}</span>${svg(IC.chev, 12)}</button>
-        ${modes ? `<button type="button" class="cvp-btn" id="cvp-mode">${esc((modes.find((m) => m[0] === n.mode) || modes[0])[1])}${svg(IC.chev, 12)}</button>` : ""}
-        ${n.kind !== "text" ? `<button type="button" class="cvp-btn" id="cvp-params">${svg(n.kind === "audio" ? IC.audio : IC.ratio, 14)}<span>${esc(paramSummary(n))}</span>${svg(IC.chev, 12)}</button>` : ""}
-        <span style="flex:1"></span>
-        <button type="button" class="cvp-go" id="cvp-run" ${n.status === "running" ? "disabled" : ""}>${svg(IC.play, 13, "currentColor")} ${n.status === "running" ? "生成中…" : "生成"}</button>
-      </div>`;
-    $("#cvp-prompt").addEventListener("input", (e) => { n.prompt = e.target.value; save(); });
-    $("#cvp-run").addEventListener("click", () => runNode(n.id).catch(() => {}));
-    $("#cvp-model").addEventListener("click", (e) => {
-      e.stopPropagation();
-      const list = modelsFor(n.kind);
-      const html = `<div class="pop-title">${KIND[n.kind].name}模型</div>` + ["cloud", "local"].map((scope) => {
-        const items = list.filter((x) => x.p.scope === scope); if (!items.length) return "";
-        return `<div class="pop-group">${scope === "cloud" ? "雲端" : "地端"}</div>` + items.map((x) => `
-          <button type="button" data-v="${esc(x.v)}" class="${x.v === mv ? "on" : ""}">${svg(IC[n.kind], 15)}
-            <span class="pm-name">${esc(x.id)}<small>${esc(x.p.name)}</small></span>
-            <em class="chip ${x.m.status === "ok" ? "ok" : x.m.status === "quota" ? "warn" : x.m.status === "builtin" ? "use" : ""}">${x.m.status === "ok" ? "已實測" : x.m.status === "quota" ? "需付費開通" : x.m.status === "builtin" ? "內建" : "未實測"}</em></button>`).join("");
-      }).join("");
-      openPop(e.currentTarget, html, (v) => { n.model = v; closePop(); renderPanel(); save(); });
+      <div class="cvp-ccomp" id="cvp-ccomp"></div>`;
+    CCP = window.ReachComposer && window.ReachComposer.mount($("#cvp-ccomp"), {
+      cfg: state.cfg,
+      tabs,
+      mode: n.mode && tabs.some((t) => t.id === n.mode) ? n.mode : undefined,
+      kinds: Object.fromEntries(tabs.map((t) => [t.id, mk])),
+      modelKinds: [mk],
+      l2: { manage: false },
+      // F4：參數依節點類型——文字節點無參數；其餘沿用畫布自身參數選單（時長／聲音等，比例已依 capabilities）
+      params: n.kind === "text" ? false : undefined,
+      paramsLabel: n.kind === "text" ? null : () => paramSummary(n),
+      onParams: (anchor) => { openParams(anchor, n); },
+      onInput: (v) => { n.prompt = v; save(); },
+      onModeChange: (m) => { n.mode = m; save(); },
+      onModelChange: (m, byk) => {
+        const sel = byk && byk[mk];
+        if (sel && sel.providerId) { n.model = sel.providerId + "|" + sel.modelId; save(); }
+      },
+      validate: (m, s) => n.status !== "running" && !!((s.text || "").trim()),
+      onSubmit: () => runNode(n.id).catch(() => {}),
     });
-    $("#cvp-mode")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const html = `<div class="pop-title">${n.kind === "video" ? "影片生成模式" : "圖片生成模式"}</div>` + modes.map(([v, label, off]) =>
-        `<button type="button" data-v="${v}" class="${v === n.mode ? "on" : ""}" ${off ? "disabled" : ""}>${label}${off ? '<em class="muted">即將支援</em>' : ""}</button>`).join("");
-      openPop(e.currentTarget, html, (v) => { n.mode = v; closePop(); renderPanel(); save(); });
-    });
-    $("#cvp-params")?.addEventListener("click", (e) => { e.stopPropagation(); openParams(e.currentTarget, n); });
+    if (CCP) { CCP.setText(n.prompt || ""); CCP.setModels(byKind); }
   }
   function openParams(anchor, n) {
     const p = n.params || (n.params = {});
@@ -708,6 +721,8 @@
   });
   document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !e.target.closest(".cv-pop, .cvp-btn, [data-port]")) closePop(); });
   $("#cv-fit").addEventListener("click", fit);
+  $("#cv-zoom-out").addEventListener("click", () => zoomStep(1 / 1.25));
+  $("#cv-zoom-in").addEventListener("click", () => zoomStep(1.25));
   $("#cv-run-all").addEventListener("click", runAll);
   // 一鍵：把所有影片節點接到一個合成節點（優先「分鏡 N」）
   $("#cv-compose").addEventListener("click", () => {
