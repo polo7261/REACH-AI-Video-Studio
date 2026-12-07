@@ -58,7 +58,7 @@
 .ccp-pop .ccp-q { width: 100%; background: var(--input, var(--panel-2)); border: 1px solid var(--line);
   border-radius: 9px; padding: 7px 10px; color: var(--fg); font: inherit; outline: 0; }
 .ccp-pop .ccp-q:focus { border-color: var(--line-hover); }
-.ccp-pop .ccp-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.ccp-pop .ccp-list { position: relative; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .ccp-pop .ccp-empty { color: var(--muted); padding: 12px 8px; text-align: center; }
 .ccp-pop .ccp-foot { color: var(--faint); font-size: 11.5px; padding: 4px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
 

@@ -381,3 +381,16 @@ P0 新增檔案：`static/composer.js`（共用元件）、`static/composer.css`
 
 - 預覽 server 已帶 `APP_ENV=development`＋`REACH_MOCK_CHAT`（Mock 回覆；workbench 路徑不解析 envelope 文字，訊息顯示原始 JSON 字串——測試環境副作用，非產品行為）
 - 對話模型 chip 為頁面既有控制項（文字模型＋跟隨全域路由），整節點搬入 L2 右槽，事件與向上彈出行為不變
+
+---
+
+# P0 輪 4：①小修複查（社長截圖 04:07；疊在 a47986d 上）
+
+| # | 裁示 | 處置 |
+|---|---|---|
+| 1 | 模型按鈕顯示名稱：確認 Registry 是否有顯示名欄位 | **已確認：Registry 缺 display name**——`PROVIDERS[*].models[*]` 僅 `id/kind/status/note/capabilities`（`reach_video/config.py`），無顯示名欄位。處置：按鈕維持顯示 id；前端不寫死名稱（程式已優先讀 `model.label`，Registry 未來加欄位即自動生效）。**列為資料缺口：Registry 缺 per-model display name 欄位**（擴充屬後端變更，NEEDS_APPROVAL） |
+| 2 | 選單開啟時自動捲動到目前選中的模型並顯示 ✓ | 修正：`drawModelPop` 開啟／切 kind 後 `scrollToSelected()`——選中列捲動至清單中央（`.ccp-list{position:relative}` 使 offsetTop 以清單為基準）。實測：選第 9 列模型重開→scrollTop 0→344、✓ 在可見範圍 ✓ |
+| 3 | gen_mode 只在 Agent 模式 | 前輪已修（社長確認 OK） |
+| 4 | Dark 模式截圖（模型／Skill／參數選單各一張） | 補齊：fix-dark-model/skill/params.png（已影像自審，隨回報附上） |
+
+Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scroll）被截圖 clip 裁到，非跑版。

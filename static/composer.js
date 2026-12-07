@@ -322,6 +322,11 @@
         ? `<div class="ccp-kindrow">${kinds.map((k) => `<button type="button" class="ccp-kind ${k === modelKind() ? "on" : ""}" data-kind="${esc(k)}">${esc(L.kindNames[k] || (k + "模型"))}</button>`).join("")}</div>` : "";
       openPop(anchor, `${kindTabs}<input class="ccp-q" placeholder="${esc(L.searchModel)}"><div class="ccp-list"></div><div class="ccp-foot">${esc(L.modelFoot)}</div>`, (w) => {
         const listEl = w.querySelector(".ccp-list"), q = w.querySelector(".ccp-q");
+        // #2：開啟／切 kind 後，捲動至目前選中的模型並置中（✓ 標示須在可見範圍）
+        const scrollToSelected = () => {
+          const onRow = listEl.querySelector(".ccp-mrow.on");
+          if (onRow) listEl.scrollTop = Math.max(0, onRow.offsetTop - listEl.clientHeight / 2 + onRow.clientHeight / 2);
+        };
         const render = () => {
           const kw = (q.value || "").trim().toLowerCase();
           const items = modelList(cfg, modelKind()).filter((x) =>
@@ -357,6 +362,7 @@
         w.querySelectorAll(".ccp-kind").forEach((b) => { b.onclick = () => { modeState[mode].modelKind = b.dataset.kind; drawModelPop(anchor); }; });
         q.oninput = render;
         render();
+        scrollToSelected();
       });
     }
 
