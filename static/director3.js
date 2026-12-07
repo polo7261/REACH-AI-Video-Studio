@@ -128,6 +128,8 @@
     switchTab("chat");
   }
   function renderInfo() {
+    // UI-IMMERSIVE R4：專案名同步到 topbar crumb（單一 Header）
+    const cp = $("dv3-crumb-proj"); if (cp) cp.textContent = S.dp.title || "—";
     const t = S.dp.target || {};
     $("dv3-proj-info").innerHTML = `<h2>${esc(S.dp.title || "")}</h2>
       <p class="muted">rev ${S.dp.rev} · ${esc(S.dp.status || "")}</p>
@@ -193,13 +195,23 @@
   function restoreTurnExtras() {
     // M3-r1 M3-05：最新一輪 done 的 question／proposal 還原操作區；狀態依 server 端紀錄
     //（applied_receipts）——已套用者顯示已套用，未套的區塊仍可（部分）套用。
+    // R4 修③：降級回覆（response_type=text＋parse_warning）也納入還原（⑰⑱）。
     const turns = (S.conv && S.conv.turns) || {};
     const done = Object.values(turns)
       .filter((t) => t.status === "done"
-        && (t.response_type === "question" || t.response_type === "proposal"))
+        && (t.response_type === "question" || t.response_type === "proposal" || t.parse_warning))
       .sort((a, b) => String(a.finished_at || "").localeCompare(String(b.finished_at || "")));
     const last = done[done.length - 1];
     if (!last) return;
+    if (last.parse_warning) {
+      // D.3b：降級提示（原始回覆已由訊息氣泡的 dv3-degraded-raw 呈現，此處只補警告行）
+      const box = $("dv3-msgs");
+      const warn = document.createElement("p"); warn.className = "muted dv3-warn";
+      warn.textContent = `${T("dv3.parseWarn")}: ${last.parse_warning}`;
+      box.appendChild(warn);
+      box.scrollTop = box.scrollHeight;
+      if (last.response_type !== "proposal") return;
+    }
     if (last.response_type === "question") { renderTurnExtras(last.id, last); return; }
     const receipts = last.applied_receipts || [];
     const doneTypes = new Set(receipts.flatMap((r) => r.types || []));
@@ -219,6 +231,8 @@
       p.textContent = `${T("dv3.discarded")}: ${[...discardedTypes].join(", ")}`;
       box.appendChild(p);
     }
+    // DIR-RENDER-01 R4 修③：還原路徑也要顯示分鏡卡（此前只渲染按鈕＝與即時路徑不一致）
+    if (last.response_type === "proposal" && last.proposal) appendProposalCards(box, last.proposal);
     if (!rest.length) { box.scrollTop = box.scrollHeight; return; }
     const row = document.createElement("div"); row.className = "dv3-actions";
     const all = document.createElement("button"); all.type = "button"; all.className = "primary small";
@@ -310,9 +324,32 @@
       if (pendingEl) pendingEl.remove();
       if (turn.status === "failed") { toast(`${T("dv3.turnFailed")}: ${turn.error || ""}`, true); }
       await openProject(S.dp.id);  // 重讀（rev／訊息與 envelope；turn 會推進 rev）
-      if (turn.status === "done") renderTurnExtras(turnId, turn);
+      // R4 修③：卡片與操作區由 openProject→restoreTurnExtras 統一渲染（此前的第二次
+      // renderTurnExtras 會讓分鏡卡重複出現）。
     };
     S.turnPoll = setTimeout(tick, 600);
+  }
+  // DIR-RENDER-01 R4 修③：分鏡卡渲染抽共用——即時（renderTurnExtras）與還原
+  //（restoreTurnExtras）兩條路徑都必須顯示；欄位僅取 production-package $defs/shot。
+  function appendProposalCards(box, proposal) {
+    const shots = Array.isArray(proposal.shots) ? proposal.shots : [];
+    if (!shots.length) return;
+    const wrap = document.createElement("div"); wrap.className = "dv3-proposal-shots";
+    for (const s of shots) {
+      if (!s || typeof s !== "object") continue;
+      const card = document.createElement("div"); card.className = "card dv3-shot-card";
+      const meta = [];
+      if (s.duration_estimate) meta.push(esc(String(s.duration_estimate)));
+      if (s.scene_id) meta.push(`scene_id: ${esc(String(s.scene_id))}`);
+      card.innerHTML = `<div class="dv3-shot-card-head"><strong>${esc(s.title || "(未命名鏡頭)")}</strong>`
+        + `<span class="muted">${meta.join(" · ")}</span></div>`
+        + (s.description ? `<p class="dv3-shot-card-desc">${esc(String(s.description))}</p>` : "")
+        + (s.prompt ? `<p class="muted mono dv3-shot-card-prompt">${esc(String(s.prompt))}</p>` : "")
+        + `<details class="dv3-shot-card-raw"><summary>${esc(T("dv3.rawJson"))}</summary>`
+        + `<pre>${esc(JSON.stringify(s, null, 2))}</pre></details>`;
+      wrap.appendChild(card);
+    }
+    box.appendChild(wrap);
   }
   function renderTurnExtras(turnId, turn) {
     // 最新一輪的 question／proposal 在訊息流後呈現操作區
@@ -328,27 +365,8 @@
       box.appendChild(row);
     }
     if (turn.response_type === "proposal" && turn.proposal) {
-      // DIR-RENDER-01 R2 Phase C/D：分鏡卡片——欄位僅取既有 production-package schema（$defs/shot），
-      // 不自創欄位；原始 JSON 以 <details> 預設收合。個別採用缺口見報告（無既有寫入路徑）。
-      const shots = Array.isArray(turn.proposal.shots) ? turn.proposal.shots : [];
-      if (shots.length) {
-        const wrap = document.createElement("div"); wrap.className = "dv3-proposal-shots";
-        for (const s of shots) {
-          if (!s || typeof s !== "object") continue;
-          const card = document.createElement("div"); card.className = "card dv3-shot-card";
-          const meta = [];
-          if (s.duration_estimate) meta.push(esc(String(s.duration_estimate)));
-          if (s.scene_id) meta.push(`scene_id: ${esc(String(s.scene_id))}`);
-          card.innerHTML = `<div class="dv3-shot-card-head"><strong>${esc(s.title || "(未命名鏡頭)")}</strong>`
-            + `<span class="muted">${meta.join(" · ")}</span></div>`
-            + (s.description ? `<p class="dv3-shot-card-desc">${esc(String(s.description))}</p>` : "")
-            + (s.prompt ? `<p class="muted mono dv3-shot-card-prompt">${esc(String(s.prompt))}</p>` : "")
-            + `<details class="dv3-shot-card-raw"><summary>${esc(T("dv3.rawJson"))}</summary>`
-            + `<pre>${esc(JSON.stringify(s, null, 2))}</pre></details>`;
-          wrap.appendChild(card);
-        }
-        box.appendChild(wrap);
-      }
+      // DIR-RENDER-01 R2 Phase C/D：分鏡卡片；原始 JSON 以 <details> 預設收合。
+      appendProposalCards(box, turn.proposal);
       const row = document.createElement("div"); row.className = "dv3-actions";
       const summary = Object.entries(turn.proposal)
         .filter(([, v]) => v && (Array.isArray(v) ? v.length : Object.keys(v).length))
@@ -781,7 +799,7 @@
     $("dv3-import-sb").onclick = () => importStoryboardDialog("new");
     $("dv3-import-sb-ws").onclick = () => importStoryboardDialog(S.dp ? S.dp.id : "new");
     $("dv3-back").onclick = () => { location.href = "/director"; };
-    // UI-IMMERSIVE R2 §三：工作台內建導覽（鍵盤可操作：原生 button）
+    // UI-IMMERSIVE R4：導覽按鈕已移 topbar crumb（id 不變，e2e ⑫ 鍵盤導航沿用）
     $("dv3-go-home").onclick = () => { location.href = "/"; };
     $("dv3-go-list").onclick = () => { location.href = "/director"; };
     $("dv3-conv-new").onclick = newConvDialog;

@@ -59,7 +59,8 @@ async function assertLayout(page, vp) {
     const props = document.querySelector(".dv3-props");
     const aside = document.querySelector(".layout > aside");
     const topbar = document.querySelector(".topbar");
-    const toolbar = document.querySelector(".dv3-toolbar");
+    const toolbar = document.querySelector(".dv3-toolbar");  // R4：應為 null（不得有第二層 Header）
+    const crumbHome = document.getElementById("dv3-go-home");
     const composer = document.querySelector(".dv3-composer");
     const msgs = document.querySelector(".dv3-msgs");
     const box = (el) => el ? el.getBoundingClientRect() : null;
@@ -73,7 +74,8 @@ async function assertLayout(page, vp) {
       sideBorderRight: cs(side).borderRightWidth + " " + cs(side).borderRightStyle,
       propsBorderLeft: cs(props).borderLeftWidth + " " + cs(props).borderLeftStyle,
       sidePad: parseFloat(cs(side).paddingTop), panePad: parseFloat(cs(document.getElementById("dv3-pane-script")).paddingTop),
-      toolbarH: box(toolbar) ? Math.round(box(toolbar).height) : null,
+      toolbarH: box(toolbar) ? Math.round(box(toolbar).height) : null,  // R4：期望 null
+      crumbHomeInTopbar: !!(crumbHome && topbar.contains(crumbHome)),
       wsBottom: Math.round(box(document.querySelector("#dv3-ws")).bottom),
       topbarH: Math.round(box(topbar).height),
       viewportH: window.innerHeight,
@@ -104,7 +106,10 @@ async function assertLayout(page, vp) {
     expect(m.composerBottom, "⑧ composer 貼工作區底部").toBe(m.wsBottom);
     expect(m.msgsTop, "⑨ msgs 在 composer 上方").toBeLessThan(m.composerBottom);
   }
-  expect(m.toolbarH, "⑩ toolbar 有高度").toBeGreaterThan(0);
+  // UI-IMMERSIVE R4：單一 Header——導覽併入 topbar crumb，不得有第二層 .dv3-toolbar
+  expect(m.toolbarH, "⑩ 不得有第二層 toolbar").toBeNull();
+  expect(m.crumbHomeInTopbar, "⑩ 導覽按鈕在 topbar 內").toBe(true);
+  expect(m.topbarH, "⑩ topbar 有高度").toBeGreaterThan(0);
   expect(m.wsBottom, "⑪ 工作區底 ≈ 視窗底（100dvh 基準）").toBeLessThanOrEqual(m.viewportH);
   expect(m.wsBottom, "⑪ 工作區底 ≈ 視窗底").toBeGreaterThanOrEqual(m.viewportH - 4);
   return m;

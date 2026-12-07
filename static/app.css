@@ -997,9 +997,10 @@ body.wb-immersive aside { display: none; }
 /* 對話 */
 .dv3-pane#dv3-pane-chat{padding:0}
 .dv3-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:280px}
-.dv3-msg{max-width:78%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+/* DIR-RENDER-01 R4：AI 氣泡不得塌縮——min 寬度合理化（短句至少 240px，不超過 max）、max 約 80% */
+.dv3-msg{max-width:80%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
 .dv3-msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent,#0b1220)}
-.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line)}
+.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line);min-width:min(240px,80%)}
 .dv3-msg.pending{opacity:.75}
 .dv3-turn-hint{font-size:11px;margin-top:4px}
 .dv3-actions{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
@@ -1088,23 +1089,21 @@ body.wb-immersive aside { display: none; }
    director3.js 在 openProject/renderList 以 body.dv3-immersive 切換；伺服器端 /director/<dp_id>
    於 body_class 直接帶上本 class（防閃爍）。Flat 設計：無外層 padding、欄去卡片圓角／陰影／外框，
    欄間僅 1px 分隔線，欄內保留 8–12px padding；高度基準 100dvh，chrome／toolbar 高度用變數。 ===== */
-body.dv3-immersive{--dv3-chrome-h:62px;--dv3-toolbar-h:36px}
+body.dv3-immersive{--dv3-chrome-h:62px}
 body.dv3-immersive .layout{grid-template-columns:1fr}
 body.dv3-immersive .layout > aside{display:none}
 body.dv3-immersive .dv3{max-width:none;height:calc(100dvh - var(--dv3-chrome-h));display:flex;flex-direction:column;padding:0}
-body.dv3-immersive .dv3-toolbar{display:flex;align-items:center;gap:2px;height:var(--dv3-toolbar-h);
-  padding:0 10px;border-bottom:1px solid var(--line);flex:none;grid-column:1/-1}
-.dv3-tool-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
-  background:none;border:none;border-radius:6px;color:var(--muted);cursor:pointer;padding:0}
-.dv3-tool-btn:hover{background:var(--panel);color:var(--fg)}
+/* UI-IMMERSIVE R4：工作台導覽併入 .topbar crumb（單一 Header）；按鈕 30px、圖示 18px（≥18 需求） */
+.crumbs .icon-btn { width: 30px; height: 30px; }
+.crumbs strong { font-size: 12.5px; line-height: 30px; white-space: nowrap; }
 body.dv3-immersive .dv3-ws{flex:1;min-height:0;align-items:stretch;gap:0;
-  grid-template-columns:260px minmax(0,1fr) 280px;grid-template-rows:auto minmax(0,1fr)}
+  grid-template-columns:260px minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr)}
 body.dv3-immersive .dv3-side,body.dv3-immersive .dv3-props{
   max-height:100%;overflow:auto;background:none;border:none;border-radius:0;box-shadow:none;padding:10px}
 body.dv3-immersive .dv3-side{border-right:1px solid var(--line)}
 body.dv3-immersive .dv3-props{border-left:1px solid var(--line)}
 body.dv3-immersive .dv3-center{display:flex;flex-direction:column;overflow:hidden;max-height:100%;
-  background:none;border:none;border-radius:0;box-shadow:none}
+  background:none;border:none;border-radius:0;box-shadow:none;min-height:0}
 body.dv3-immersive .dv3-tabs{padding:4px 10px 0}
 body.dv3-immersive .dv3-pane{flex:1;min-height:0;overflow:auto;padding:10px}
 body.dv3-immersive #dv3-pane-chat{overflow:hidden;padding:0}
