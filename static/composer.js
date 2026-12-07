@@ -475,6 +475,15 @@
       setText(v) { ta.value = v; modeState[mode].text = v; grow(); drawL4(); refreshSend(); },
       getText() { return ta.value; },
       setPickChip(html) { $(".ccp-l2-chips").innerHTML = html; },
+      /** ④ 畫布：上游節點縮圖列（唯讀晶片；{img?, video?, text?, label}） */
+      setAssets(items) {
+        $(".ccp-l2-chips").innerHTML = (items || []).map((a) => {
+          const thumb = a.video
+            ? `<video src="${esc(a.video)}#t=0.5" muted preload="metadata"></video>`
+            : a.img ? `<img src="${esc(a.img)}" alt="">` : "";
+          return `<span class="ccp-asset" title="${esc(a.text || a.label)}">${thumb || (a.text ? I.text : I.assets)}<span>${esc(a.label)}</span></span>`;
+        }).join("");
+      },
       focus() { ta.focus(); },
       /** 頁面側狀態（如已選 Skill）變更後重算送出鈕；validate 需把它納入計算 */
       refreshSend,

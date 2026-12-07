@@ -514,6 +514,9 @@
       modelKinds: [mk],
       l2: { manage: false },
       // F4：參數依節點類型——文字節點無參數；其餘沿用畫布自身參數選單（時長／聲音等，比例已依 capabilities）
+      placeholder: {
+        prompt: n.kind === "text" ? "描述要產生的劇本、分鏡或提示詞…" : "描述你想要生成的畫面；上游文字節點的內容會自動帶入",
+      },
       params: n.kind === "text" ? false : undefined,
       paramsLabel: n.kind === "text" ? null : () => paramSummary(n),
       onParams: (anchor) => { openParams(anchor, n); },
@@ -526,7 +529,18 @@
       validate: (m, s) => n.status !== "running" && !!((s.text || "").trim()),
       onSubmit: () => runNode(n.id).catch(() => {}),
     });
-    if (CCP) { CCP.setText(n.prompt || ""); CCP.setModels(byKind); }
+    if (CCP) {
+      CCP.setText(n.prompt || "");
+      CCP.setModels(byKind);
+      // F2-04：素材列＝上游節點縮圖（文字上游保留「內容自動帶入」語意）
+      CCP.setAssets(ups.map((u) => {
+        const out = u.output || {};
+        if (u.kind === "video" && out.url) return { video: out.url, label: u.title };
+        if (u.kind === "image" && out.url) return { img: out.url, label: u.title };
+        if (u.kind === "text" && out.text) return { text: out.text.slice(0, 60), label: u.title };
+        return { label: u.title };
+      }));
+    }
   }
   function openParams(anchor, n) {
     const p = n.params || (n.params = {});

@@ -32,6 +32,12 @@
 .ccp-add:hover:not(:disabled) { color: var(--fg); border-color: var(--muted); }
 .ccp-add:disabled { opacity: .55; }
 .ccp-l2-chips { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+/* ④ 畫布：上游節點縮圖晶片（唯讀） */
+.ccp-asset { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel-2); font-size: 12px; color: var(--fg); max-width: 190px; min-width: 0; }
+.ccp-asset img, .ccp-asset video { width: 24px; height: 24px; object-fit: cover; border-radius: 7px; flex: none; }
+.ccp-asset svg { flex: none; color: var(--muted); }
+.ccp-asset span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ccp-l2-right { margin-left: auto; }
 .ccp-l2-right .ccp-tool { padding: 4px 8px; }
 
