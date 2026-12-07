@@ -484,3 +484,54 @@ Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scr
 5. **底框**：每列都有（`.ccp-mtile`，`--panel-2` 底）；Dark 邊框升為 `--line-hover` 增加可見度
 
 驗證：Dark/Light×圖片/影片 Tab 截圖＋與 ref 11 並排比對（f7-vs-ref.png）——底框風格、單色置中、整排視覺大小、文字層級一致；Console 0
+
+---
+
+# P0 輪 9：vendor 釐清（社長三點補充；疊在 eb1f93e 上）
+
+1. **liblib 非開發商**：star-video2.5 的 `model_vendor` liblib → **bytedance**（依 LibTV catalog_note「Seedance 2.5 生片」判定；供社長確認）。`VENDOR_IMG.liblib`／manifest 條目／`static/brand/liblib.png` 已移除
+2. **vendor==provider 全數重新確認**：38 模型中僅 minimax 供應商同時為開發商（MiniMax 中國站＝官方自營 API，合理保留）；其餘（aliyun→tongyi/zhipu、volcano(-plan)→bytedance/deepseek/zhipu、libtv→bytedance、地端→tongyi/lightricks/openformosa）皆為「服務商 ≠ 開發商」，無供應商充當開發商的殘留
+3. **來源清單**：見 `static/brand/SOURCES.md`（已更新：位置 inline/檔案、格式 SVG/PNG、官方來源網址；「有官方 SVG 的不用 PNG」已遵守——minimax/deepseek/bytedance 用官方 SVG path，tongyi/lightricks 官網無 SVG 才收 PNG）
+
+## 模型 id → model_vendor → 供應商 對照（38 模型全表）
+
+| 供應商 | 模型 id | kind | model_vendor（開發商） |
+|---|---|---|---|
+| 阿里雲 MaaS | qwen3.7-plus | text | tongyi |
+| 阿里雲 MaaS | glm-5.2 | text | zhipu |
+| 阿里雲 MaaS | qwen3.6-flash | text | tongyi |
+| 阿里雲 MaaS | qwen3.8-max | text | tongyi |
+| 阿里雲 MaaS | wan2.7-image | image | tongyi |
+| 阿里雲 MaaS | wan3.0-video | video | tongyi |
+| 阿里雲 MaaS | qwen-audio-3.0-tts-plus | tts | tongyi |
+| 阿里雲 MaaS | qwen-image-3.0-pro | image | tongyi |
+| MiniMax（中國站） | MiniMax-M2.5 | text | minimax |
+| MiniMax（中國站） | image-01 | image | minimax |
+| MiniMax（中國站） | image-01-live | image | minimax |
+| MiniMax（中國站） | speech-2.5-hd-preview | tts | minimax |
+| MiniMax（中國站） | MiniMax-H3 | video | minimax |
+| MiniMax（中國站） | MiniMax-H3-Highspeed | video | minimax |
+| MiniMax（中國站） | MiniMax-Hailuo-02 | video | minimax |
+| MiniMax（中國站） | music-1.5 | music | minimax |
+| 地端 Wan2.2 | wan2.2-ti2v-5b | video | tongyi |
+| 地端 LTXV 2B | ltxv-2b-0.9.x | video | lightricks |
+| 地端 BlueMagpie | bluemagpie-48k | tts | openformosa |
+| LibTV | seedream-5.0-pro | image | bytedance |
+| LibTV | star-video2.5 | video | bytedance（依 catalog_note 判定，請確認） |
+| 火山方舟 Agent Plan | doubao-seedream-5.5 | image | bytedance |
+| 火山方舟 Agent Plan | doubao-seedream-5-0-pro | image | bytedance |
+| 火山方舟 Agent Plan | doubao-seedream-5.0-flash | image | bytedance |
+| 火山方舟 Agent Plan | doubao-seedance-2.5 | video | bytedance |
+| 火山方舟 Agent Plan | doubao-seedance-2.5-flash | video | bytedance |
+| 火山方舟 Agent Plan | doubao-seedance-2.0 | video | bytedance |
+| 火山方舟 Agent Plan | doubao-seed-2.1-pro | text | bytedance |
+| 火山方舟 Ark | doubao-seedream-5-5-261028 | image | bytedance |
+| 火山方舟 Ark | doubao-seedream-5-0-flash-260915 | image | bytedance |
+| 火山方舟 Ark | doubao-seedream-5-0-pro-260628 | image | bytedance |
+| 火山方舟 Ark | doubao-seedream-4-5-251128 | image | bytedance |
+| 火山方舟 Ark | doubao-seedance-2-5-flash-261115 | video | bytedance |
+| 火山方舟 Ark | doubao-seedance-2-5-260628 | video | bytedance |
+| 火山方舟 Ark | doubao-seedance-2-0-mini-260615 | video | bytedance |
+| 火山方舟 Ark | doubao-seed-2-1-pro-260915 | text | bytedance |
+| 火山方舟 Ark | deepseek-v4-pro-ga-260813 | text | deepseek |
+| 火山方舟 Ark | glm-5-3-flash-260828 | text | zhipu |

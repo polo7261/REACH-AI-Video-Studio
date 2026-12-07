@@ -162,7 +162,7 @@ PROVIDERS: dict[str, dict] = {
         "catalog_note": "走 MCP streamable HTTP（OAuth 取 token）；Seedream 5.0 Pro 生圖、Seedance 2.5 生片（會員模型）。後端串接：架構中。",
         "models": [
             {"id": "seedream-5.0-pro", "kind": "image", "status": "untested", "note": "經 MCP generate_image；工具名稱以 live schema 為準", "model_vendor": "bytedance"},
-            {"id": "star-video2.5", "kind": "video", "status": "quota", "note": "實測 COMMERCIAL_BLOCKED: member_only_model（需會員）", "model_vendor": "liblib"},
+            {"id": "star-video2.5", "kind": "video", "status": "quota", "note": "實測 COMMERCIAL_BLOCKED: member_only_model（需會員）", "model_vendor": "bytedance"},
         ],
     },
     "volcano-plan": {

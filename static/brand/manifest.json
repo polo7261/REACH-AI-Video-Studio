@@ -1,11 +1,20 @@
 {
   "_comment": "F5-3 視覺校正：圓形/方形 logo 視覺大小不同，scale 0.8–1.0 讓整排看起來一致。logo 顯示尺寸 = 22px × scale（tile 40×40 固定、contain 置中）。",
   "vendors": {
-    "minimax": { "scale": 0.85 },
-    "deepseek": { "scale": 0.85 },
-    "bytedance": { "scale": 0.85 },
-    "tongyi": { "scale": 1.0 },
-    "lightricks": { "scale": 0.95 },
-    "liblib": { "scale": 0.9 }
+    "minimax": {
+      "scale": 0.85
+    },
+    "deepseek": {
+      "scale": 0.85
+    },
+    "bytedance": {
+      "scale": 0.85
+    },
+    "tongyi": {
+      "scale": 1.0
+    },
+    "lightricks": {
+      "scale": 0.95
+    }
   }
 }

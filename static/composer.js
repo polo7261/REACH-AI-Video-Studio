@@ -48,7 +48,6 @@
   const VENDOR_IMG = {
     tongyi: "/static/brand/tongyi.png",
     lightricks: "/static/brand/lightricks.png",
-    liblib: "/static/brand/liblib.png",
   };
   // F5-3：視覺校正 scale（static/brand/manifest.json；載入後重繪開啟中的選單）
   let VENDOR_SCALE = {};
@@ -173,9 +172,9 @@
     /* ── 第一層 ── */
     const tabsEl = $(".ccp-tabs");
     function buildTabs() {
-      tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab${t.id === mode ? " on" : ""}" data-mode="${esc(t.id)}">${esc((L.tabNames && L.tabNames[t.id]) || t.label)}</button>`).join("");
+      tabsEl.innerHTML = o.tabs.map((t) => `<button type="button" class="ccp-tab${t.id === mode ? " on" : ""}" data-mode="${esc(t.id)}" ${t.disabled ? 'disabled title="即將支援"' : ""}>${esc((L.tabNames && L.tabNames[t.id]) || t.label)}</button>`).join("");
       tabsEl.querySelectorAll(".ccp-tab").forEach((b) => {
-        b.onclick = () => { switchMode(b.dataset.mode); };
+        b.onclick = () => { if (b.disabled) return; switchMode(b.dataset.mode); };
       });
     }
     buildTabs();
@@ -276,19 +275,19 @@
         const ra = ratioAvail(kind === "script" ? "text" : kind, selModel?.model);
         const hasRatioOpt = ra.enabled;
         const pl = paramsLabel(ra);
-        const pText = pl || L.paramsBtn[0];
+        const pText = (o.paramsLabel && o.paramsLabel()) || pl || L.paramsBtn[0];
         l4.innerHTML = `
           <button type="button" class="ccp-tool" data-l4="model" title="${esc(modelBtnTitle())}">${selIcon}<span class="ccp-mbtn">${esc(modelLabel())}</span></button>
           <button type="button" class="ccp-tool" data-l4="style" title="${esc(L.styleBtn[1])}" disabled>${I.style}<span>${esc(L.styleBtn[0])}</span></button>
           <button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>
-          <button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>
+          ${o.params === false ? "" : `<button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>`}
           <span class="ccp-est">${esc(L.est)}</span>
           ${sendBtn()}`;
         l4.querySelectorAll("[data-l4]").forEach((b) => {
           b.onclick = () => {
             const id = b.dataset.l4;
             if (id === "model") togglePop("model", b);
-            else if (id === "params") togglePop("params", b);
+            else if (id === "params") { if (o.onParams) { closePop(); o.onParams(b); } else togglePop("params", b); }
           };
         });
       }
@@ -338,8 +337,10 @@
       else if (name === "params") drawParamsPop(anchor);
       else if (name === "genmode") drawGenModePop(anchor);
     }
-    document.addEventListener("mousedown", (e) => { if (!pop.hidden && !e.target.closest(".ccp-pop") && !e.target.closest("[data-l4],.ccp-keep")) closePop(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) closePop(); });
+    const onDocDown = (e) => { if (!pop.hidden && !e.target.closest(".ccp-pop") && !e.target.closest("[data-l4],.ccp-keep")) closePop(); };
+    const onDocKey = (e) => { if (e.key === "Escape" && !pop.hidden) closePop(); };
+    document.addEventListener("mousedown", onDocDown);
+    document.addEventListener("keydown", onDocKey);
 
     /* ── C-01 模型選擇器 ── */
     function drawModelPop(anchor) {
@@ -482,6 +483,12 @@
         drawL4(); refreshSend();
       },
       refresh(cfg2) { Object.assign(cfg, cfg2 || {}); drawL4(); refreshSend(); },
+      /** ④ 畫布：卸載（移除 document 層監聽；root 清空由頁面自理） */
+      destroy() {
+        document.removeEventListener("mousedown", onDocDown);
+        document.removeEventListener("keydown", onDocKey);
+        root.innerHTML = "";
+      },
       /** ② 工作台：L2 右槽交給頁面（如對話模型 chip）；頁面自行綁事件 */
       setL2Right(html) {
         const el = $(".ccp-l2-right");

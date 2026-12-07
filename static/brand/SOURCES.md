@@ -1,14 +1,15 @@
-# 廠商 logo 來源（F5：官方原圖、符號版 icon，不改色、不變形）
+# 廠商 logo 來源（F5：官方原圖、符號版 icon，不改色、不變形；有官方 SVG 者不用 PNG）
 
-下載日期：2026-12-08。顯示規則：Registry `model_vendor` 欄位指定（模型層逐一標記，provider 層備用）；前端不依名稱猜測。
+下載日期：2026-12-08。顯示規則：Registry `model_vendor`（模型層逐一標記，provider 層備用）；前端不依名稱猜測。
 
-| 檔案 | vendor（開發商） | 形式 | 來源網址 | 備註 |
+| vendor（開發商） | 位置 | 格式 | 官方來源 | 備註 |
 |---|---|---|---|---|
-| `minimax.png` | MiniMax | 官方 favicon 符號版（32×32 ICO→PNG） | https://www.minimax.io/favicon.ico | 官網無 SVG 符號版；wordmark SVG 棄用（小尺寸不清） |
-| `deepseek.png` | DeepSeek | 官方 favicon 符號版（225×225 ICO→PNG） | https://www.deepseek.com/favicon.ico | 鯨魚符號；wordmark SVG 棄用 |
-| `bytedance.png` | 字節跳動（豆包） | 官方 favicon 符號版（300×300 PNG） | https://www.bytedance.com（head 內 icon 連結，lf3-static.bytednsdoc.com CDN） | 官網無 SVG |
-| `tongyi.png` | 阿里通義萬相 | 官方 favicon 符號版（64×64 ICO→PNG） | https://tongyi.aliyun.com（g.alicdn.com CDN favicon） | 官網無 SVG |
-| `lightricks.png` | Lightricks（LTX） | 官方 favicon 符號版（32×32 PNG） | https://www.lightricks.com（cdn.prod.website-files.com） | 官網無 SVG |
-| `liblib.png` | LibLib 哩布哩布 | 官方 favicon 符號版（48×48 ICO→PNG） | https://www.liblib.art/favicon.ico | 官網無 SVG |
+| MiniMax | inline（`composer.js` `VENDOR_SVG.minimax`，viewBox 已裁至圖形 bbox） | SVG（官方 path，`currentColor` 單色） | https://www.minimax.io（官方圖形收錄於 simple-icons） | 聲波符號版；wordmark 棄用 |
+| DeepSeek | inline（`VENDOR_SVG.deepseek`） | SVG（官方 path，`currentColor` 單色） | https://www.deepseek.com（收錄於 simple-icons） | 鯨魚符號版；wordmark 棄用 |
+| 字節跳動（豆包） | inline（`VENDOR_SVG.bytedance`） | SVG（官方 path，`currentColor` 單色） | https://www.bytedance.com（收錄於 simple-icons） | 四豎條符號版 |
+| 阿里通義萬相 | `static/brand/tongyi.png`（64×64，官方 favicon 原圖） | PNG（彩色）→ 前端 CSS 單色化（grayscale；Dark 反轉） | https://tongyi.aliyun.com（g.alicdn.com CDN favicon） | 官網未提供 SVG；找到官方 SVG 即替換 |
+| Lightricks（LTX） | `static/brand/lightricks.png`（32×32，官方 favicon 原圖） | PNG（彩色）→ 前端 CSS 單色化 | https://www.lightricks.com（cdn.prod.website-files.com） | 官網未提供 SVG |
+| 智譜 zhipu | — | — | — | 官方 SVG 未取得 → 通用圖示（glm 系列） |
+| OpenFormosa | — | — | — | 官方 SVG 未取得 → 通用圖示（bluemagpie TTS） |
 
-未取得（顯示通用圖示）：zhipu（智譜，glm 系列）、openformosa（BlueMagpie TTS）。
+已移除：`liblib.png`（liblib 為供應商 LibTV，非開發商；其模型依 catalog_note 歸 bytedance）。
