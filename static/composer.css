@@ -18,12 +18,12 @@
 .ccp-tab:hover { color: var(--fg); }
 .ccp-tab.on { color: var(--fg); font-weight: 700; background: transparent; border-bottom-color: var(--accent); }
 .ccp-l1-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
-.ccp-tool { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 8px;
-  color: var(--muted); white-space: nowrap; }
-.ccp-tool:hover:not(:disabled) { color: var(--fg); background: var(--active-bg); }
-.ccp-tool:disabled { color: var(--faint); }
+.ccp-tool { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.ccp-tool:hover:not(:disabled) { color: var(--fg); background: var(--active-bg); border-color: var(--line-hover); }
+.ccp-tool:disabled { color: var(--faint); border-color: transparent; }
 .ccp-tool svg { flex-shrink: 0; }
-.ccp-tool.on { color: var(--fg); background: var(--active-bg); }
+.ccp-tool.on { color: var(--fg); background: var(--tint-accent); border-color: var(--tint-accent-line); }
 
 /* ── 第二層：素材列 ── */
 .ccp-l2 { display: flex; align-items: center; gap: 8px; min-height: 34px; }
@@ -65,10 +65,10 @@
 /* 模型選擇器列 */
 .ccp-kindrow { display: flex; gap: 4px; padding: 0 2px 2px; }
 .ccp-kind { padding: 3px 10px; border-radius: 999px; color: var(--muted); font-size: 12.5px; }
-.ccp-kind.on { color: var(--fg); background: transparent; font-weight: 700; border-bottom: 2px solid var(--accent); border-radius: 0; }
+.ccp-kind.on { color: var(--fg); background: var(--tint-accent); font-weight: 700; }
 .ccp-mrow { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; text-align: left; width: 100%; }
 .ccp-mrow:hover { background: var(--panel-2); }
-.ccp-mrow.on { background: transparent; }
+.ccp-mrow.on { background: var(--tint-accent); }
 .ccp-mrow .ccp-mck { visibility: hidden; }
 .ccp-mrow.on .ccp-mck { visibility: visible; color: var(--accent); }
 .ccp-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -110,7 +110,7 @@
 /* gen_mode（二次確認設定）列 */
 .ccp-gm { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border-radius: 10px; text-align: left; width: 100%; }
 .ccp-gm:hover { background: var(--active-bg); }
-.ccp-gm.on { background: transparent; }
+.ccp-gm.on { background: var(--tint-accent); }
 .ccp-gm .ck { visibility: hidden; }
 .ccp-gm.on .ck { visibility: visible; }
 .ccp-gm svg { flex-shrink: 0; color: var(--muted); margin-top: 1px; }
@@ -129,3 +129,6 @@
 /* ② Skill 工作台：composer 取代 .wb-input 時去除容器框（卡片樣式由 .ccp 提供） */
 .wb-input-ccp { border: 0; background: none; padding: 0; }
 .wb-input-ccp:focus-within { border: 0; }
+
+/* F5：模型列廠商 logo（Registry provider_icon；無資料用通用圖示） */
+.ccp-mbrand { flex-shrink: 0; border-radius: 3px; object-fit: contain; }

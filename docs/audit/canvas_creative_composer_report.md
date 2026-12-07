@@ -394,3 +394,17 @@ P0 新增檔案：`static/composer.js`（共用元件）、`static/composer.css`
 | 4 | Dark 模式截圖（模型／Skill／參數選單各一張） | 補齊：fix-dark-model/skill/params.png（已影像自審，隨回報附上） |
 
 Skill 選單截圖的「底部裁切」為既有捲動式清單（max-height+scroll）被截圖 clip 裁到，非跑版。
+
+---
+
+# P0 輪 5：SUPPLEMENT_F 視覺語言套用（F1）＋F5 預留（疊在 4e5af3a 上）
+
+- 新增規格檔：`docs/specs/ccomp/SUPPLEMENT_F_canvas.md`（F5 已精簡版）＋參考圖 06–10（第三方截圖，僅借視覺語言與排列）
+- **F1 套用範圍：從 ② 起的 Composer**（共用元件，① 連帶更新——F1 規格即「全站 Composer 與畫布工具一致」）：
+  - 線性 SVG 統一筆畫：`stroke-width` 2/2.2/2.4 → **1.7**（全元件一致）
+  - 膠囊工具列：`.ccp-tool` 圓角 8px → **999px**＋1px 邊框（對照 ref 07 dock 語言；hover/選中邊框加深）；主要動作維持實心圓形（`[data-l4="submit"]`）
+  - 淡色選中底：kind Tab、模型列（`.ccp-mrow.on`）、genmode 選項由底線/透明 → **`var(--tint-accent)` 底塊**（參數選項原本已是 tint-accent）
+- **F5 預留（P0）**：模型列圖示優先讀 Registry `provider_icon`（provider 或 model 層），無資料 → 通用 kind 圖示。**Registry 該欄位屬後端資料變更，列 NEEDS_APPROVAL**；欄位未加前畫面無變化。官方 SVG 存 `static/brand/`＋`SOURCES.md` 待欄位定案後逐家處理
+- **F3 遵守**：未新增點數制度、未新增行銷宣稱；資源預估維持「待 M4 預授權」
+- F2 畫布元件（06–08）留待 ④
+- 驗證：模型選單 Dark/Light（選中列淡色底＋✓＋Tab 淡色膠囊）、L4 工具列 Dark/Light 特寫（膠囊邊框清晰）皆影像自審通過；Console 0
