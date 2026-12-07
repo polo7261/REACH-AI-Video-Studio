@@ -125,3 +125,7 @@
   .ccp-l4 { flex-wrap: wrap; }
   .ccp-est { display: none; }
 }
+
+/* ② Skill 工作台：composer 取代 .wb-input 時去除容器框（卡片樣式由 .ccp 提供） */
+.wb-input-ccp { border: 0; background: none; padding: 0; }
+.wb-input-ccp:focus-within { border: 0; }

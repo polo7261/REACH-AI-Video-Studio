@@ -83,6 +83,7 @@
     if ("title" in patch) st.ss.title = r.session.title;
     if ("gen_mode" in patch) st.ss.gen_mode = r.session.gen_mode;
     if ("models" in patch) st.ss.models = r.session.models;
+    syncSessionToComposer();
     return r;
   }
   // ---- 未儲存變更追蹤：save()/putShots() 記下最新 patch，導航前 flush 同步送出（防 5a 遺失）
@@ -188,20 +189,16 @@
 
   // ---------------------------------------------------------------- 左：設定列
   function renderSets() {
-    const s = st.ss, el = $("#wb-sets");
-    if (!s) { el.innerHTML = ""; return; }
+    const s = st.ss;
+    if (!CCP) return;
+    if (!s) { CCP.setPickChip(""); return; }
     const chips = [];
     chips.push(`<span class="wb-set skill"><i>Skill</i>${esc(s.skill_name || "自由創作")}</span>`);
     if (s.models && s.models.image) chips.push(`<span class="wb-set"><i>圖片</i>${esc(modelName(s.models.image))}</span>`);
     if (s.models && s.models.video) chips.push(`<span class="wb-set"><i>影片</i>${esc(modelName(s.models.video))}</span>`);
-    chips.push(`<span class="wb-set btn" id="wb-mode" title="切換生成模式"><i>模式</i>${s.gen_mode === "auto" ? "自動（少提問）" : "手動（先提問）"} ⇄</span>`);
-    el.innerHTML = chips.join("");
-    $("#wb-mode").onclick = async () => {
-      try { await putSession({ gen_mode: s.gen_mode === "auto" ? "manual" : "auto" }); renderSets(); }
-      catch (e) { if (e.status === 409) handleConflict(); else toast(e.message, true); }
-    };
+    CCP.setPickChip(chips.join(""));
+    CCP.setGenMode(s.gen_mode || "manual");
   }
-
   // ---------------------------------------------------------------- 左：訊息
   function renderMsgs() {
     const box = $("#wb-msgs"), s = st.ss;
@@ -258,16 +255,14 @@
     }
   }
 
-  // ---------------------------------------------------------------- 送出
-  $("#wb-send").onclick = () => send();
-  $("#wb-text").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } });
+  // ---------------------------------------------------------------- 送出（Creative Composer ②：送出走既有 chat API）
   async function send(text) {
-    text = (text ?? $("#wb-text").value).trim();
+    text = (text ?? (CCP ? CCP.getText() : "")).trim();
     if (!text || st.busy || !st.sid) return;
-    st.busy = true; $("#wb-send").disabled = true;
+    st.busy = true; CCP && CCP.setSendDisabled(true);
     await flushPendingSave();  // 先把最後一筆編輯送出，之後的比對才有意義
     st.ss.messages = [...(st.ss.messages || []), { role: "user", content: text }];
-    if (text === $("#wb-text").value.trim()) $("#wb-text").value = "";
+    CCP && CCP.setText("");
     renderMsgs();
     // 記下送出時的內容；生成期間若使用者又編輯，回應後只合併 messages/rev，不覆蓋本地 script/shots
     const before = { script: st.ss.script, shots: JSON.stringify(st.ss.shots || []) };
@@ -294,8 +289,8 @@
       refreshSessions();
     } catch (e) {
       if (e.status === 409 && e.body && e.body.conflict) { handleConflict(e); }
-      else { st.ss.messages.pop(); $("#wb-text").value = text; toast(e.message, true); }
-    } finally { st.busy = false; $("#wb-send").disabled = false; renderMsgs(); updateHeader(); }
+      else { st.ss.messages.pop(); CCP && CCP.setText(text); toast(e.message, true); }
+    } finally { st.busy = false; CCP && CCP.setSendDisabled(false); renderMsgs(); updateHeader(); }
   }
   // AI 更新了某個 tab，但使用者正在編輯：在 tab 上掛紅點提示，使用者點過即清除
   function flagTabUpdate(keys) {
@@ -731,7 +726,8 @@
     renderSets(); renderMsgs(); updateHeader();
     maybeShowDraftBackup();
     setTab(session.script ? "script" : (session.shots || []).length ? "shots" : "script");
-    $("#wb-text").focus();
+    syncSessionToComposer();
+    CCP && CCP.focus();
   }
   async function createSession(opts = {}) {
     const { session } = await api(`/api/projects/${st.pid}/workbench`, { method: "POST", body: JSON.stringify(opts) });
@@ -913,7 +909,7 @@
     $("#wb-doc-meta").hidden = true; $("#wb-skill-name").textContent = "";
     $("#wb-msgs").innerHTML = `<div class="wb-empty"><b>還沒有專案</b>先建立一個專案，或直接從 Skill 庫開始新的工作階段。</div>`;
     $("#wb-doc").innerHTML = `<div class="wb-blank"><b>尚未有專案</b>建立專案後，這裡會顯示劇本與分鏡表。</div>`;
-    $("#wb-sets").innerHTML = "";
+    CCP && CCP.setPickChip("");
   }
   function renderEmptySession() {
     $("#wb-work-name").textContent = "—"; $("#wb-status").hidden = true;
@@ -972,10 +968,82 @@
   }
   async function renderEmpty() { await refreshProjects(); if (!st.projects.length) renderEmptyProject(); else { st.pid = pickProjectWithSessions(); $("#wb-project").innerHTML = projectOptions(st.pid); const sessions = await refreshSessions(); sessions.length ? await openSession(sessions[0].id) : renderEmptySession(); } }
 
+  // ---------------------------------------------------------------- Creative Composer（CANVAS-COMPOSER-01 ②）
+  let CCP = null;
+  const WB_CCP_LABELS = {
+    "zh-Hant": { tabNames: { prompt: "提示詞", agent: "Agent 對話" }, toolNames: { skill: "Skill", quote: "智慧引用", tpl: "範本", aiw: "AI 幫寫", i18n: "翻譯", exp: "展開" },
+      addAsset: "新增參考素材（P1 提供）", manageAsset: ["素材管理", "素材管理（P1 提供）"], toolP1: "P1 提供",
+      genModeTitle: "二次確認設定（手動／自動）", gmManual: ["手動", "AI 先提出假設並在結尾詢問，確認後再執行"], gmAuto: ["自動", "AI 不反問，直接產出完整可執行的結果"],
+      chooseModel: "選擇模型", modelBtnTip: "選擇模型", styleBtn: ["風格", "風格庫 P1 提供"], cameraBtn: ["鏡頭", "鏡頭工具 P1 提供"], paramsBtn: ["參數", "生成參數"],
+      est: "資源預估：待 M4 預授權", agentBar: {}, searchModel: "搜尋模型", modelFoot: "模型清單來自 Provider Registry；狀態為 Registry 實測標記", noModel: "沒有符合的模型",
+      kindNames: { text: "文字模型", image: "圖片模型", video: "影片模型" },
+      paramRatio: "比例", paramRes: "解析度", paramCount: "生成數量", paramNewNode: "生成時新增節點",
+      whyRes: "解析度能力鍵尚未進 Registry（NEEDS_APPROVAL）", whyCount: "生成數量能力鍵尚未進 Registry（NEEDS_APPROVAL）",
+      status: { ok: "可用", untested: "未實測", license: "未授權", quota: "額度受限" },
+      placeholder: { prompt: "描述想法，或回覆 AI 的問題…（⌘+Enter 送出）", agent: "描述想法，或回覆 AI 的問題…（⌘+Enter 送出）" } },
+    "zh-Hans": { tabNames: { prompt: "提示词", agent: "Agent 对话" }, toolNames: { skill: "Skill", quote: "智慧引用", tpl: "範本", aiw: "AI 帮寫", i18n: "翻译", exp: "展开" },
+      addAsset: "新增参考素材（P1 提供）", manageAsset: ["素材管理", "素材管理（P1 提供）"], toolP1: "P1 提供",
+      genModeTitle: "二次确认设定（手动／自动）", gmManual: ["手动", "AI 先提出假设并在结尾询问，确认后再执行"], gmAuto: ["自动", "AI 不反问，直接产出完整可执行的结果"],
+      chooseModel: "选择模型", modelBtnTip: "选择模型", styleBtn: ["风格", "风格库 P1 提供"], cameraBtn: ["镜头", "镜头工具 P1 提供"], paramsBtn: ["参数", "生成参数"],
+      est: "资源预估：待 M4 预授权", agentBar: {}, searchModel: "搜索模型", modelFoot: "模型清单来自 Provider Registry；状态为 Registry 实测标记", noModel: "没有符合的模型",
+      kindNames: { text: "文字模型", image: "图片模型", video: "视频模型" },
+      paramRatio: "比例", paramRes: "解析度", paramCount: "生成数量", paramNewNode: "生成时新增节点",
+      whyRes: "解析度能力键尚未进 Registry（NEEDS_APPROVAL）", whyCount: "生成数量能力键尚未进 Registry（NEEDS_APPROVAL）",
+      status: { ok: "可用", untested: "未实测", license: "未授权", quota: "额度受限" },
+      placeholder: { prompt: "描述想法，或回复 AI 的问题…（⌘+Enter 发送）", agent: "描述想法，或回复 AI 的问题…（⌘+Enter 发送）" } },
+    "en": { tabNames: { prompt: "Prompt", agent: "Agent Chat" }, toolNames: { skill: "Skill", quote: "Smart Quote", tpl: "Template", aiw: "AI Write", i18n: "Translate", exp: "Expand" },
+      addAsset: "Add reference asset (P1)", manageAsset: ["Manage assets", "Manage assets (P1)"], toolP1: "Coming in P1",
+      genModeTitle: "Confirmation mode (manual / auto)", gmManual: ["Manual", "AI proposes assumptions and asks before executing"], gmAuto: ["Auto", "AI proceeds directly without asking"],
+      chooseModel: "Choose model", modelBtnTip: "Choose model", styleBtn: ["Style", "Style library (P1)"], cameraBtn: ["Camera", "Camera tools (P1)"], paramsBtn: ["Params", "Generation params"],
+      est: "Est. usage: pending M4 pre-auth", agentBar: {}, searchModel: "Search models", modelFoot: "Model list from Provider Registry; status reflects registry testing", noModel: "No matching models",
+      kindNames: { text: "Text models", image: "Image models", video: "Video models" },
+      paramRatio: "Aspect", paramRes: "Resolution", paramCount: "Count", paramNewNode: "Create node on generate",
+      whyRes: "Resolution capability key not in Registry yet (NEEDS_APPROVAL)", whyCount: "Count capability key not in Registry yet (NEEDS_APPROVAL)",
+      status: { ok: "Ready", untested: "Untested", license: "Unlicensed", quota: "Quota-limited" },
+      placeholder: { prompt: "Describe your idea, or reply to the AI… (⌘+Enter to send)", agent: "Describe your idea, or reply to the AI… (⌘+Enter to send)" } },
+  };
+  function mountComposer() {
+    if (!window.ReachComposer || !$("#wb-ccomp")) return;
+    const lang = (window.REACH && REACH.lang) || "zh-Hant";
+    CCP = window.ReachComposer.mount($("#wb-ccomp"), {
+      cfg: {},
+      tabs: [{ id: "prompt", label: "提示詞" }, { id: "agent", label: "Agent 對話" }],
+      kinds: { prompt: "image", agent: "image" },   // ② 兩模式的模型選擇器皆編輯 session 生成模型（圖片/影片）
+      modelKinds: ["image", "video"],
+      l2: { manage: false },
+      genMode: {
+        value: (st.ss && st.ss.gen_mode) || "manual",
+        onChange: (v) => { if (st.sid) putSession({ gen_mode: v }).then(renderSets).catch((e) => toast(e.message, true)); else { st.ss = st.ss || {}; st.ss.gen_mode = v; } },
+      },
+      onModelChange: (mode, byKind) => {
+        if (!st.sid) return;
+        const wire = {};
+        Object.entries(byKind || {}).forEach(([k, v]) => { if (v && v.providerId) wire[k] = v.providerId + "|" + v.modelId; });
+        putSession({ models: wire }).then(renderSets).catch((e) => toast(e.message, true));
+      },
+      validate: (mode, s) => !!((s.text || "").trim()),
+      onSubmit: (mode, s) => send(s.text),
+      labels: WB_CCP_LABELS[lang] || WB_CCP_LABELS["zh-Hant"],
+    });
+    // 對話模型 chip（既有 menu-wrap DOM 節點搬入 L2 右槽；事件綁定在腳本載入時已完成）
+    const holder = $("#wb-model-chip-holder");
+    if (holder && holder.firstElementChild) CCP.setL2Right(holder.firstElementChild);
+    window.REACH && REACH.onLang && REACH.onLang((l) => CCP.setLabels(WB_CCP_LABELS[l] || WB_CCP_LABELS["zh-Hant"]));
+  }
+  function syncSessionToComposer() {
+    if (!CCP || !st.ss) return;
+    const byKind = {};
+    Object.entries(st.ss.models || {}).forEach(([k, v]) => { if (v) { const [pid, mid] = String(v).split("|"); byKind[k] = { providerId: pid, modelId: mid }; } });
+    CCP.setModels(byKind);
+    CCP.setGenMode(st.ss.gen_mode || "manual");
+  }
+
   // ---------------------------------------------------------------- 啟動
   async function boot() {
+    mountComposer();
     const [cfg, list] = await Promise.all([api("/api/config"), api("/api/projects")]);
     st.cfg = cfg; st.projects = list.projects || [];
+    CCP && CCP.refresh(cfg);
     st.suggestIgnore = new Set(store.get("reach.wb.suggestIgnore", []));
     st.chatModel = store.get("reach.wb.chatModel", "");
     st.view = store.get("reach.wb.view", "card");

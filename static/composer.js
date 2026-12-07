@@ -112,7 +112,7 @@
    *   onSubmit     (modeId, state)；state={text, model:{providerId,modelId,kind}, modelsByKind, params}
    */
   function mount(root, opts) {
-    const o = Object.assign({ tabs: [], tools: [], kinds: {}, modelKinds: null, agentBar: null, params: {}, labels: {} }, opts);
+    const o = Object.assign({ tabs: [], tools: [], kinds: {}, modelKinds: null, agentBar: null, params: {}, labels: {}, l2: {} }, opts);
     const L = deepMerge({ ...DEFAULT_LABELS, agentBar: { ...DEFAULT_LABELS.agentBar }, kindNames: { ...DEFAULT_LABELS.kindNames }, status: { ...DEFAULT_LABELS.status } }, o.labels || {});
     const cfg = o.cfg || { providers: [] };
     const modes = o.tabs.map((t) => t.id);
@@ -158,6 +158,7 @@
     function drawL2() {
       $('[data-l2="add"]').title = L.addAsset;
       const m = $('[data-l2="manage"]');
+      m.hidden = o.l2 && o.l2.manage === false;
       m.textContent = L.manageAsset[0];
       m.title = L.manageAsset[1];
     }
@@ -349,6 +350,7 @@
               st.model = { providerId: pid, modelId: mid, kind: modelKind() };
               st.modelsByKind[modelKind()] = st.model;
               drawL4(); closePop();
+              o.onModelChange?.(mode, JSON.parse(JSON.stringify(st.modelsByKind)));
             };
           });
         };
@@ -406,11 +408,11 @@
     }
 
     /* ── 送出 ── */
-    let sendOk = false;
+    let sendOk = false, sendBusy = false;
     function refreshSend() {
       sendOk = o.validate ? !!o.validate(mode, modeState[mode]) : !!ta.value.trim();
       const b = l4.querySelector('[data-l4="submit"]');
-      if (b) b.disabled = !sendOk;
+      if (b) b.disabled = sendBusy || !sendOk;
     }
     function submit() {
       const st = modeState[mode];
@@ -440,6 +442,17 @@
         drawL4(); refreshSend();
       },
       refresh(cfg2) { Object.assign(cfg, cfg2 || {}); drawL4(); refreshSend(); },
+      /** ② 工作台：L2 右槽交給頁面（如對話模型 chip）；頁面自行綁事件 */
+      setL2Right(html) {
+        const el = $(".ccp-l2-right");
+        if (html == null) { el.innerHTML = ""; return; }
+        if (typeof html === "string") el.innerHTML = html;
+        else { el.innerHTML = ""; el.appendChild(html); }   // 支援搬移既有 DOM 節點（保留事件綁定）
+      },
+      /** ② 工作台：session gen_mode 變更後同步 L1 顯示 */
+      setGenMode(v) { if (o.genMode) { o.genMode.value = v; drawTools(); } },
+      /** ② 工作台：送出進行中鎖定送出鈕（busy） */
+      setSendDisabled(b) { sendBusy = !!b; refreshSend(); },
       /** 多語系：頁面注入文案（深層合併）；開啟中的 Popover 一併關閉 */
       setLabels(patch) {
         deepMerge(L, patch || {});

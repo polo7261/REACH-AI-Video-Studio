@@ -348,3 +348,36 @@ P0 新增檔案：`static/composer.js`（共用元件）、`static/composer.css`
 | 4 | Dark 截圖補齊：模型選單／Skill 選單／參數選單（已存檔並影像自審） | d1-dark-model/skill/params.png；agent 模式未選模型時參數全停用＋原因、無誤導選中 ✓ |
 
 實作調整：`modelKind` 改為 per-mode 狀態（`modeState[mode].modelKind`），模型選擇器與 L4 顯示跟隨各模式；`switchMode` 補 `drawTools()`。
+
+---
+
+# P0 輪 3：② Skill 工作台（疊在 c9acfa0 上）
+
+## 變更範圍
+
+| 檔案 | 內容 |
+|---|---|
+| `templates/workbench.html` | `.wb-input`（textarea＋送出列）改為 `#wb-ccomp` 掛載點；`#wb-sets` 隱藏（資訊改入 composer L2）；對話模型 chip（menu-wrap）放 `#wb-model-chip-holder`（腳本載入時綁定事件，boot 時整節點搬入 composer L2 右槽）；載入 composer.css/js |
+| `static/workbench.js` | `mountComposer()`：兩 Tab（提示詞／Agent 對話，皆送既有 chat API）＋模型選擇器（image/video，編輯 session 生成模型）＋genMode（兩模式顯示——此頁兩模式都是對話，onChange→`putSession({gen_mode})`）＋onModelChange→`putSession({models})`；`syncSessionToComposer()` 於 openSession/putSession 後同步；`send()` 改讀 composer 文字、busy 鎖 `setSendDisabled`、失敗回填、成功清空；三語 labels＋onLang 重注入 |
+| `static/composer.js` | 新 API：`setL2Right(html|node)`（② 對話模型 chip）、`setGenMode(v)`（session 同步）、`setSendDisabled(b)`（busy，與 refreshSend 的 sendOk 並存）；`opts.l2.manage=false` 隱藏素材管理 |
+| `static/composer.css` | `.wb-input-ccp` 去容器框（卡片樣式由 .ccp 提供） |
+
+## 契約
+
+- 送出：`POST /api/projects/<pid>/workbench/<sid>/chat`（既有端點，body `text/rev`；`model`（對話模型）沿用頁面既有 chip）
+- gen_mode：`PUT .../workbench/<sid>` `{gen_mode, rev}`（session settings 契約，APPROVED→DRAFT 語義照舊）
+- models：`PUT .../workbench/<sid>` `{models, rev}`（wire 格式 `kind:"provider|model"`）
+- L2 chips：Skill／圖片／影片 session 資訊（沿用 `wb-set` 樣式）
+
+## 驗證（Playwright＋影像自審 @35394）
+
+- ①→② 流程：skills 送出 → `/workbench` → 確認對話框（建立新專案）→ session 建立 → composer 顯示 session 模型 ✓
+- 模型挑選 → PUT models（`rev` 正確遞增）→ chips 即時更新 ✓；genmode 切換 → PUT gen_mode → L1 顯示「自動」✓
+- ⌘+Enter 送出 → chat POST（text/rev）→ composer 清空 ✓；busy 鎖送出鈕 ✓
+- Dark/Light 整頁＋模型選單＋對話模型選單截圖自審通過（wb-dark-page/wb-light-page/wb-dark-model/wb-light-model/wb-dark-chatmodel.png）
+- Console/PageError：0
+
+## 備註
+
+- 預覽 server 已帶 `APP_ENV=development`＋`REACH_MOCK_CHAT`（Mock 回覆；workbench 路徑不解析 envelope 文字，訊息顯示原始 JSON 字串——測試環境副作用，非產品行為）
+- 對話模型 chip 為頁面既有控制項（文字模型＋跟隨全域路由），整節點搬入 L2 右槽，事件與向上彈出行為不變
