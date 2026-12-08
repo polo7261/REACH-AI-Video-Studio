@@ -63,6 +63,9 @@ SELECT error_code, count(*) FROM generation_requests GROUP BY error_code;
 ```
 
 - 觀察列屬稽核資料，保留不清理；量大時可按 `created_at` 歸檔。
+- **Q2-r 完成前（`generate:text` scope 未新增），shadow 期間 Bearer／PAT 的文字生成 would-deny 屬預期雜訊**——
+  text 生成路由無 token scope 宣告 → Bearer 一律 403（拿不到票），not-deny 不代表「使用者會被擋」；
+  判讀時需分開統計（cookie vs Bearer）。
 
 ## 5. 額度發放（P1b，管理員介面）
 
