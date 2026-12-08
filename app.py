@@ -927,9 +927,10 @@ def api_config_test():
 
 
 @app.post("/api/models/<pid>/<mid>/quota-clear")
-@ws.requires("self")
+@ws.requires("system:admin")
 def api_model_quota_clear(pid: str, mid: str):
-    """M4：手動解除額度狀態（Model Center「清除」）。儲值後由使用者按鈕觸發；不做自動定時試探。"""
+    """M4：手動解除額度狀態（Model Center「清除」；2026-12-09 社長裁示：影響全站
+    所有使用者看到的模型狀態 → 比照 POST /api/providers 收 system:admin）。"""
     if pid not in PROVIDERS:
         return jsonify(error="unknown provider", code="not_found"), 404
     if not any(m.get("id") == mid for m in PROVIDERS[pid]["models"]):

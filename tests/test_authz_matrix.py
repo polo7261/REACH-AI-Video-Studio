@@ -268,6 +268,26 @@ class AuthzMatrixTest(unittest.TestCase):
         cancel_by_d = self.clients["D"].post(f"/api/projects/{pid}/jobs/{job['id']}/cancel", headers=H)
         self.assertEqual(cancel_by_d.status_code, 404, "非成員 → 404")
 
+    def test_model_quota_clear_requires_admin(self):
+        """M4（2026-12-09 社長裁示）：quota-clear 影響全站使用者看到的模型狀態
+        → 由 ws.requires("self") 收緊為 system:admin（比照 POST /api/providers）。"""
+        from reach_video.config import PROVIDERS
+        pid = self._fx_quota_provider()  # fixture 先種 quota 紀錄（否則 clear 回 404）
+        mid = PROVIDERS[pid]["models"][0]["id"]
+        url = f"/api/models/{pid}/{mid}/quota-clear"
+        # 一般使用者（B＝editor、C＝viewer、D＝非成員）→ 403
+        for name in ("B", "C", "D"):
+            r = self.clients[name].post(url, headers=H)
+            self.assertEqual(r.status_code, 403, f"{name} 呼叫 quota-clear → 403")
+        # 管理員（A＝bootstrap owner）→ 200（fixture 種的 quota 紀錄仍在——B/C/D 被 gate 擋，未觸及資源）
+        ok = self.clients["A"].post(url, headers=H)
+        self.assertEqual(ok.status_code, 200, "管理員呼叫 quota-clear → 200")
+        self.assertTrue(ok.get_json().get("ok"))
+        self.assertIsNotNone(ok.get_json().get("quota_at"))  # 回遮蔽後的清除時間欄位
+        # 清除後再種一次（矩陣表驅動測試共用 fixture 的模型需有紀錄才回 200）
+        from reach_video.config import mark_model
+        mark_model(pid, mid, "quota", note="matrix fixture reseed")
+
     def test_shot_update_accepts_registry_comfy_endpoints(self):
         """comfy-multi＋S2a 交集：video_provider 接受註冊表 kind=comfyui 端點（local-comfy-240）
         與 local-comfy；亂值拒絕 400。授權仍走 project:write 鎖內重驗。"""
@@ -674,7 +694,7 @@ class AuthzMatrixTest(unittest.TestCase):
             return "0"
         if arg == "mid":
             # M4 quota（fb45c44）：/api/models/<pid>/<mid>/quota-clear——mid 取 quota provider 首個模型
-            #（fixture 先種 quota 紀錄 → clear 回 200；self 政策四角色皆 2xx）
+            #（fixture 先種 quota 紀錄 → clear 回 200；2026-12-09 裁示改 system:admin → 僅 A ok、D/C/B 403）
             pid_real = self._fx_quota_provider()
             from reach_video.config import PROVIDERS
             return PROVIDERS[pid_real]["models"][0]["id"]
