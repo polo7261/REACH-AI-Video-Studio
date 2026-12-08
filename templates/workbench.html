@@ -46,23 +46,17 @@
       <button class="icon-btn sm" id="wb-chat-toggle" type="button" title="收合對話區" aria-label="收合對話區">
         <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     </header>
-    <div class="wb-sets" id="wb-sets"></div>
+    <div class="wb-sets" id="wb-sets" hidden></div>
+    <div id="wb-model-chip-holder" hidden><div class="menu-wrap">
+      <button type="button" class="cvp-btn" id="wb-model-btn" title="切換對話模型" aria-haspopup="true" aria-expanded="false">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
+        <span id="wb-model">模型</span>
+      </button>
+      <div class="menu" id="wb-model-menu" role="menu" hidden></div>
+    </div></div>
     <div class="wb-msgs" id="wb-msgs"></div>
     <div class="wb-ask" id="wb-ask" hidden></div>
-    <div class="wb-input">
-      <textarea id="wb-text" rows="3" placeholder="描述想法，或回覆 AI 的問題…（⌘+Enter 送出）"></textarea>
-      <div class="wb-input-bar">
-        <div class="menu-wrap">
-          <button type="button" class="cvp-btn" id="wb-model-btn" title="切換對話模型" aria-haspopup="true" aria-expanded="false">
-            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
-            <span id="wb-model">模型</span>
-          </button>
-          <div class="menu" id="wb-model-menu" role="menu" hidden></div>
-        </div>
-        <button class="wb-send" id="wb-send" type="button" title="送出">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
-      </div>
-    </div>
+    <div class="wb-input wb-input-ccp" id="wb-ccomp"></div>
   </section>
   <div class="wb-split" id="wb-split" role="separator" aria-orientation="vertical" tabindex="0" aria-label="調整左右欄寬（左右方向鍵）"></div>
   <section class="wb-doc" id="wb-doc-col">
@@ -111,4 +105,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('workbench.js') }}"></script>{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="/static/composer.css"><script src="/static/composer.js"></script><script src="{{ asset('workbench.js') }}"></script>{% endblock %}

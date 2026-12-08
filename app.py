@@ -312,7 +312,9 @@ def page_assets():
 
 @app.get("/canvas")
 def page_canvas():
-    return render_template("canvas.html")
+    # CANVAS-SHELL-01 R2：伺服器端先標記沉浸模式（body class 於解析時即帶，避免閃爍；
+    # 比照 DIRRENDER dv3-immersive——merge 後統一成同一套機制）
+    return render_template("canvas.html", immersive=True)
 
 
 @app.get("/workbench")
@@ -347,7 +349,8 @@ def page_director_workspace(dp_id: str):
     """M3：V3 導演專案工作區（三欄）。id 格式不對 → 導回列表。"""
     if not re.fullmatch(r"dp_[0-9a-f]{12}", dp_id or ""):
         return redirect("/director")
-    return render_template("director3.html")
+    # UI-IMMERSIVE R2：伺服器端先標記工作區——body_class 於解析時即帶 dv3-immersive，避免閃爍
+    return render_template("director3.html", dv3_ws=True)
 
 
 @app.get("/plugins")

@@ -1,0 +1,157 @@
+/* CANVAS-COMPOSER-01 P0：Creative Composer 共用樣式（四層版面＋Popover）。
+   沿用 Design System 變數（Light/Dark 自動切換）；不寫死第三方配色。 */
+
+.ccp-host { position: relative; width: 100%; }
+.ccp { position: relative; width: 100%; box-sizing: border-box; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 20px; padding: 10px 12px 12px;
+  display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.ccp *, .ccp *::before, .ccp *::after { box-sizing: border-box; }
+/* :where() 歸零 specificity——reset 不得蓋過元件類別（.ccp-send 底色、.ccp-tab 底線） */
+.ccp-host :where(button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.ccp-host :where(button:disabled) { cursor: default; }
+.ccp-host :where(input) { font: inherit; }
+
+/* ── 第一層：模式 Tab＋輔助工具 ── */
+.ccp-l1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ccp-tabs { display: flex; gap: 4px; flex-shrink: 0; }
+.ccp-tab { padding: 5px 2px; margin-right: 14px; border-radius: 0; color: var(--muted); border: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+.ccp-tab:hover { color: var(--fg); }
+.ccp-tab.on { color: var(--fg); font-weight: 700; background: transparent; border-bottom-color: var(--accent); }
+.ccp-l1-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
+.ccp-tool { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.ccp-tool:hover:not(:disabled) { color: var(--fg); background: var(--active-bg); border-color: var(--line-hover); }
+.ccp-tool:disabled { color: var(--faint); border-color: transparent; }
+.ccp-tool svg { flex-shrink: 0; }
+.ccp-tool.on { color: var(--fg); background: var(--tint-accent); border-color: var(--tint-accent-line); }
+
+/* ── 第二層：素材列 ── */
+.ccp-l2 { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.ccp-add { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
+  border-radius: 8px; border: 1px dashed var(--line-hover); color: var(--muted); flex-shrink: 0; }
+.ccp-add:hover:not(:disabled) { color: var(--fg); border-color: var(--muted); }
+.ccp-add:disabled { opacity: .55; }
+.ccp-l2-chips { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+/* ④ 畫布：上游節點縮圖晶片（唯讀） */
+.ccp-asset { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel-2); font-size: 12px; color: var(--fg); max-width: 190px; min-width: 0; }
+.ccp-asset img, .ccp-asset video { width: 24px; height: 24px; object-fit: cover; border-radius: 7px; flex: none; }
+.ccp-asset svg { flex: none; color: var(--muted); }
+.ccp-asset span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccp-l2-right { margin-left: auto; }
+.ccp-l2-right .ccp-tool { padding: 4px 8px; }
+
+/* ── 第三層：Prompt 輸入區 ── */
+.ccp-l3 textarea { width: 100%; min-height: 44px; max-height: 240px; resize: none; border: 0; outline: 0;
+  background: var(--input, var(--panel-2)); border-radius: 12px; padding: 10px 12px; color: var(--fg);
+  font: inherit; line-height: 1.55; display: block; }
+.ccp-l3 textarea::placeholder { color: var(--faint); }
+
+/* ── 第四層：工具列 ── */
+.ccp-l4 { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ccp-l4 .ccp-tool.on { background: var(--tint-accent); }
+.ccp-est { margin-left: auto; color: var(--faint); font-size: 12px; white-space: nowrap; padding: 0 6px; }
+.ccp-send { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
+  display: grid; place-items: center; flex-shrink: 0; margin-left: 8px; }
+.ccp-send:hover:not(:disabled) { filter: brightness(1.08); }
+.ccp-send:disabled { background: var(--accent); color: var(--on-accent); opacity: .38; }
+
+/* ── Popover 共用 ── */
+.ccp-pop { position: absolute; z-index: 90; min-width: 240px; max-width: min(430px, calc(100vw - 24px));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.35); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ccp-pop[hidden] { display: none; }
+.ccp-pop .ccp-q { width: 100%; background: var(--input, var(--panel-2)); border: 1px solid var(--line);
+  border-radius: 9px; padding: 7px 10px; color: var(--fg); font: inherit; outline: 0; }
+.ccp-pop .ccp-q:focus { border-color: var(--line-hover); }
+.ccp-pop .ccp-list { position: relative; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.ccp-pop .ccp-empty { color: var(--muted); padding: 12px 8px; text-align: center; }
+.ccp-pop .ccp-foot { color: var(--faint); font-size: 11.5px; padding: 4px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+
+/* 模型選擇器列 */
+.ccp-kindrow { display: flex; gap: 4px; padding: 0 2px 2px; }
+.ccp-kind { padding: 3px 10px; border-radius: 999px; color: var(--muted); font-size: 12.5px; }
+.ccp-kind.on { color: var(--fg); background: var(--tint-accent); font-weight: 700; }
+.ccp-mrow { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; text-align: left; width: 100%; }
+.ccp-mrow:hover { background: var(--panel-2); }
+.ccp-mrow.on { background: var(--tint-accent); }
+.ccp-mrow .ccp-mck { visibility: hidden; }
+.ccp-mrow.on .ccp-mck { visibility: visible; color: var(--accent); }
+.ccp-mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccp-msub-p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.ccp-mbtn { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.ccp-mrow svg { flex-shrink: 0; color: var(--muted); }
+.ccp-mmeta { min-width: 0; flex: 1; }
+.ccp-mname { color: var(--fg); font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccp-msub { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; overflow: hidden; }
+.ccp-msub .cap { color: var(--muted); }
+.ccp-mck { flex-shrink: 0; color: var(--accent); }
+.ccp-chip { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.ccp-chip.local { color: var(--warn); border-color: var(--warn-line); }
+.ccp-chip.ok { color: var(--ok); border-color: var(--ok-line); }
+.ccp-chip.untested { color: var(--muted); }
+.ccp-chip.license { color: var(--err); border-color: var(--err-line); }
+
+/* 生成參數 */
+.ccp-sec { padding: 4px 6px 2px; }
+.ccp-sec b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.ccp-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.ccp-opt { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 10px;
+  border-radius: 10px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; min-width: 46px; }
+.ccp-opt:hover:not(:disabled) { border-color: var(--line-hover); color: var(--fg); }
+.ccp-opt.on { color: var(--fg); border-color: var(--accent); background: var(--tint-accent); }
+.ccp-opt:disabled { opacity: .45; }
+.ccp-opt svg { display: block; }
+.ccp-shape { stroke: currentColor; fill: none; stroke-width: 1.6; }
+.ccp-why { font-size: 11.5px; color: var(--faint); padding: 2px 6px 0; }
+.ccp-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 6px 2px; }
+.ccp-toggle .lbl { color: var(--fg); font-size: 13px; }
+.ccp-sw { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--track); transition: background .15s; flex-shrink: 0; }
+.ccp-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--fg); transition: transform .15s; }
+.ccp-sw.on { background: var(--ok); }
+.ccp-sw.on::after { transform: translateX(14px); }
+.ccp-sw:disabled { opacity: .45; }
+
+/* gen_mode（二次確認設定）列 */
+.ccp-gm { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border-radius: 10px; text-align: left; width: 100%; }
+.ccp-gm:hover { background: var(--active-bg); }
+.ccp-gm.on { background: var(--tint-accent); }
+.ccp-gm .ck { visibility: hidden; }
+.ccp-gm.on .ck { visibility: visible; }
+.ccp-gm svg { flex-shrink: 0; color: var(--muted); margin-top: 1px; }
+.ccp-gm .t { color: var(--fg); font-weight: 600; font-size: 13px; }
+.ccp-gm .d { color: var(--muted); font-size: 12px; }
+.ccp-gm .ck { margin-left: auto; color: var(--accent); visibility: hidden; }
+.ccp-gm.on .ck { visibility: visible; }
+
+/* 窄螢幕：第一層右側次要工具收納 */
+@media (max-width: 640px) {
+  .ccp-l1-tools .ccp-tool:not(.ccp-keep) { display: none; }
+  .ccp-l4 { flex-wrap: wrap; }
+  .ccp-est { display: none; }
+}
+
+/* ② Skill 工作台：composer 取代 .wb-input 時去除容器框（卡片樣式由 .ccp 提供） */
+.wb-input-ccp { border: 0; background: none; padding: 0; }
+.wb-input-ccp:focus-within { border: 0; }
+
+/* F5：模型列廠商 logo（Registry model_vendor；無資料用通用圖示）——40px 圓角底框、符號版約 24px 置中 */
+.ccp-mtile { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2);
+  border: 1px solid var(--line-hover);
+  display: inline-grid; place-items: center; }
+.ccp-mtile .ccp-msvg, .ccp-mtile img { width: 22px; height: 22px; object-fit: contain; }
+.ccp-mtile .ccp-msvg { color: var(--fg); }
+/* F5-4：彩色原圖以 CSS 單色化跟隨主題（原檔不動）：灰階去彩度；Dark 反轉成淺色 */
+.ccp-mtile img { filter: grayscale(1); }
+[data-theme="dark"] .ccp-mtile img { filter: grayscale(1) invert(1); }
+/* L4 模型按鈕：所選模型 vendor logo（約 18px 單色，無底框） */
+.ccp-mbrand-l4 { display: inline-grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; }
+.ccp-mbrand-l4 .ccp-msvg, .ccp-mbrand-l4 img { width: 18px; height: 18px; object-fit: contain; }
+.ccp-mbrand-l4 .ccp-msvg { color: var(--fg); }
+.ccp-mbrand-l4 img { filter: grayscale(1); }
+[data-theme="dark"] .ccp-mbrand-l4 img { filter: grayscale(1) invert(1); }
+
+/* ④ 畫布：面板內 composer 間距；停用的 Tab */
+.cvp-ccomp { margin-top: 6px; }
+.ccp-tab:disabled { opacity: .45; cursor: default; }

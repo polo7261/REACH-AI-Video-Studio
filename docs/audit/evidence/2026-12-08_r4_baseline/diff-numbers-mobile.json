@@ -1,0 +1,26 @@
+[
+ {
+  "name": "mobile-ws-dark",
+  "pass": false,
+  "diffPx": 177383,
+  "ratioPct": 54
+ },
+ {
+  "name": "mobile-side-dark",
+  "pass": false,
+  "diffPx": 33722,
+  "ratioPct": 11
+ },
+ {
+  "name": "mobile-ws-light",
+  "pass": false,
+  "diffPx": 173824,
+  "ratioPct": 53
+ },
+ {
+  "name": "mobile-side-light",
+  "pass": false,
+  "diffPx": 31021,
+  "ratioPct": 10
+ }
+]

@@ -351,18 +351,86 @@ main.full { padding: 0; }
 .cv-port.in { left: -40px; } .cv-port.out { right: -40px; }
 .cv-node:hover .cv-port, .cv-node.sel .cv-port { opacity: 1; }
 .cv-port:hover { border-color: var(--accent); color: var(--accent); transform: scale(1.12); }
-.cv-bar { position: absolute; left: 16px; top: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; }
-.cv-bar select { width: auto; max-width: 220px; padding: 6px 10px; font-size: 12.5px; background: var(--panel); }
-.cv-bar button { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); }
-.cv-save { font-size: 11.5px; }
-.cv-foot-left { position: absolute; left: 16px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+.cv-save { font-size: 11.5px; white-space: nowrap; }
+.cv-view { position: absolute; right: 16px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; }
+/* F2-06：視圖控制膠囊（P0 外觀；沿用既有縮放功能） */
+.cv-zoom-pill { display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 3px 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.cv-zoom-pill .icon-btn.sm { border: 0; background: none; }
+/* R7 底部一排統一：膠囊/Dock/視圖列外框 36px、按鈕 28px、圖示 16px、文字 13px、bottom 16 對齊 */
+.cv-view .icon-btn.sm, .cv-dock .icon-btn.sm { width: 28px; height: 28px; }
+.cv-view svg.ico, .cv-dock svg.ico, .cvp-pill svg { width: 16px; height: 16px; }
+.cv-dock .cv-hint { font-size: 13px; }
+/* §4.6 L4：送出固定同行最右；放不下時資源預估收進 More（.l4-tight），送出不得換行 */
+.cv-panel .ccp-l4 { flex-wrap: nowrap; }
+.cv-panel .ccp-l4 [data-l4] { flex: none; }
+.cv-panel .ccp-est { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-panel .ccp-l4 [data-l4="submit"] { margin-left: auto; }
+.cv-panel.l4-tight .ccp-est { display: none; }
+.cv-panel .l4-slim [data-l4="params"] span { display: none; }
+.cv-panel .l4-icons [data-l4="style"] span, .cv-panel .l4-icons [data-l4="camera"] span { display: none; }
+.cv-panel .ccp-mbtn { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-btn.sm { width: 30px; height: 30px; }
-.cv-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 14px 6px 6px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
-.cv-dock-add { width: 36px; height: 36px; padding: 0; border-radius: 10px; display: grid; place-items: center; }
+.cv-dock { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 3px 12px 3px 3px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.cv-dock-add { width: 28px; height: 28px; padding: 0; border-radius: 8px; display: grid; place-items: center; }
 .cv-hint { font-size: 11.5px; white-space: nowrap; }
-.cv-panel { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 6; width: min(760px, calc(100% - 40px));
+.cv-panel { position: absolute; left: 16px; bottom: 16px; z-index: 6; width: min(560px, calc(100% - 340px));
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+/* CANVAS-SHELL-01 R2 §6/§7A：收合態與未選節點 pill */
+.cvp-fold { margin-left: auto; }
+.cv-panel.cvp-folded #cvp-ccomp { display: none; }
+.cv-panel.cvp-idle, .cv-panel.cvp-folded { padding: 0; box-shadow: none; background: transparent; border: 0; width: auto; }
+.cvp-pill { display: inline-flex; align-items: center; gap: 8px; width: fit-content; height: 36px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel); font-size: 13px; color: var(--fg); box-shadow: 0 4px 14px rgba(0,0,0,.14);
+  cursor: pointer; max-width: 300px; }
+.cvp-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvp-pill svg { flex: none; color: var(--muted); }
+.cvp-pill:hover { border-color: var(--line-hover); }
+/* §4.3 展開／收合動畫：只動 transform＋opacity；origin 對準膠囊（bottom left） */
+.cv-panel { transform-origin: 0 100%; }
+.cv-panel { transition: transform .38s cubic-bezier(0.32, 0.72, 0, 1), opacity .38s cubic-bezier(0.32, 0.72, 0, 1); }
+.cv-panel .cvp-ccomp { transition: opacity .32s ease .06s; }
+.cv-panel.cvp-enter { transform: scale(.62) translateY(14px); opacity: 0; }
+.cv-panel.cvp-enter .cvp-ccomp { opacity: 0; }
+.cv-panel.cvp-exit { transform: scale(.62) translateY(14px); opacity: 0;
+  transition: transform .26s cubic-bezier(0.4, 0, 1, 1), opacity .26s cubic-bezier(0.4, 0, 1, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .cv-panel, .cv-panel .cvp-ccomp, .cv-panel.cvp-exit { transition: opacity .18s ease; transform: none; }
+}
+.cv-size-chip { opacity: .75; }
+.cv-zoom-reset { cursor: pointer; background: none; border: 0; padding: 0 2px; font-size: 11.5px; }
+.cv-zoom-reset:hover { color: var(--fg); }
+#cv-edges.off { opacity: .4; }
+/* §7.2 畫布設定對話框（左分類、右選項、底部操作） */
+.cvx-dlg { position: fixed; inset: 0; margin: auto; width: min(640px, calc(100vw - 48px)); height: min(440px, calc(100vh - 96px));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  display: grid; grid-template-columns: 148px 1fr; grid-template-rows: 1fr auto; overflow: hidden; z-index: 40; }
+.vx-mask { position: fixed; inset: 0; z-index: 39; background: rgba(0,0,0,.4); }
+.cvx-side { border-right: 1px solid var(--line); padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+.cvx-cat { text-align: left; padding: 8px 12px; border-radius: 8px; border: 0; background: none; color: var(--muted);
+  font-size: 13px; cursor: pointer; }
+.cvx-cat.on { background: var(--tint-accent, rgba(99,102,241,.12)); color: var(--fg); font-weight: 600; }
+.cvx-body { padding: 14px 18px; overflow: auto; }
+.cvx-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0;
+  border-bottom: 1px solid var(--line); font-size: 13px; }
+.cvx-row:last-child { border-bottom: 0; }
+.cvx-row select { width: auto; }
+.cvx-keys { display: grid; gap: 8px; padding: 6px 0; }
+.cvx-krow { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.cvx-krow kbd { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2);
+  font-size: 12px; font-family: ui-monospace, monospace; min-width: 130px; text-align: center; }
+.cvx-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.cv-help-body { display: grid; gap: 6px; padding: 4px 6px 8px; font-size: 12.5px; color: var(--fg); }
+.cv-help-body p { margin: 0; }
+/* §7.1 小地圖（右下控制列上方，200×120） */
+.cv-mini { position: absolute; right: 16px; bottom: 64px; z-index: 5; width: 200px; height: 120px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.16);
+  cursor: pointer; touch-action: none; }
+.cv-mini svg { display: block; width: 100%; height: 100%; }
+.cv-mini-node { fill: var(--panel-2); stroke: var(--line-hover); }
+.cv-mini-node.on { fill: var(--tint-accent, rgba(99,102,241,.16)); stroke: var(--accent); }
+.cv-mini-win { fill: none; stroke: var(--accent); stroke-dasharray: 4 3; }
 .cvp-top { display: flex; align-items: center; gap: 10px; font-size: 12.5px; margin-bottom: 8px; flex-wrap: wrap; }
 .cvp-top .chip { font-size: 10.5px; }
 .cvp-ups { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; color: var(--muted); }
@@ -560,14 +628,30 @@ main.full { padding: 0; }
 
 /* 畫布：影片合成 */
 .cmp-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; }
-.cmp-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 9px; background: var(--panel-2); font-size: 12px; }
-.cmp-row.off { opacity: .45; }
+/* R8：影片合成＝單行精簡列（把手/序號/縮圖40×24/名稱/秒數/聲音/勾選/⋯），1px 分隔線，hover/選中淡底 */
+.cmp-row { border-bottom: 1px solid var(--line); font-size: 12px; position: relative; }
+.cmp-row:last-child { border-bottom: 0; }
+.cmp-row:hover, .cmp-row.sel { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.cmp-row.off .cmp-li { opacity: .45; }
+.cmp-li { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; min-width: 0; }
+.cmp-handle { flex: none; width: 18px; height: 28px; display: grid; place-items: center; color: var(--faint); cursor: grab; border: 0; background: none; padding: 0; border-radius: 5px; touch-action: none; }
+.cmp-handle:hover { color: var(--fg); background: var(--line); }
+.cmp-row.dragging { opacity: .55; }
+.cmp-row.cmp-drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.cmp-row.cmp-drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+.cmp-dur { flex: none; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11.5px; }
+.cmp-more-btn { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 6px; padding: 0; }
+.cmp-more-btn:hover, .cmp-more-btn.on { color: var(--fg); background: var(--line); }
+.cmp-more { padding: 8px 10px 10px 36px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px dashed var(--line); }
+/* 合成面板加寬＋總高 ≤ viewport 60%（清單內部捲動、頂/底工具列固定）；清單內部捲動 */
+.cv-panel.cvp-wide { width: min(520px, calc(100vw - 48px)); max-height: min(calc(100vh - 48px), 35vh); display: flex; flex-direction: column; }
+.cv-panel.cvp-wide .cvp-top, .cv-panel.cvp-wide .cvp-bar { flex: none; }
+.cv-panel.cvp-wide .cmp-list { flex: 1; min-height: 0; max-height: none; }
 .cmp-no { width: 18px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cmp-th { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; background: var(--thumb); display: grid; place-items: center; color: var(--faint); flex-shrink: 0; }
+.cmp-th { width: 40px; height: 24px; border-radius: 4px; overflow: hidden; background: var(--thumb); display: grid; place-items: center; color: var(--faint); flex-shrink: 0; }
+.cmp-th svg { width: 14px; height: 14px; }
 .cmp-th video { width: 100%; height: 100%; object-fit: cover; }
-.cmp-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.cmp-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmp-t small { color: var(--muted); font-size: 11px; }
+.cmp-t { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-trim { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
 .cmp-trim input { width: 52px; padding: 3px 5px; font-size: 11.5px; border-radius: 6px; }
 .cmp-on input { width: 15px; height: 15px; accent-color: var(--accent); }
@@ -579,6 +663,22 @@ main.full { padding: 0; }
 /* 沉浸式工作台：隱藏全域側欄，滿版單欄，保留頂部工具列 */
 body.wb-immersive .layout { grid-template-columns: 1fr; }
 body.wb-immersive aside { display: none; }
+/* CANVAS-SHELL-01 R2：畫布沉浸模式（伺服器端 body class；DIRRENDER merge 後統一機制） */
+body.cv-immersive .layout { grid-template-columns: 1fr; }
+body.cv-immersive aside { display: none; }
+body.cv-immersive .topbar { position: absolute; right: 16px; top: 12px; left: auto; width: auto; background: transparent;
+  border: 0; padding: 0; z-index: 30; }
+body.cv-immersive .topbar .crumb { display: none; }
+body.cv-immersive main { height: 100dvh; padding: 0; }
+body.cv-immersive .cv { height: 100%; }
+.cv-top-left { position: absolute; left: 16px; top: 12px; z-index: 25; display: flex; align-items: center; gap: 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.cv-top-left select { max-width: 220px; border: 0; background: transparent; font-weight: 500; }
+.cv-home { display: inline-flex; }
+.cv-top-right { position: absolute; top: 60px; right: 16px; z-index: 25; display: flex; align-items: center; gap: 8px; }
+.cv-top-right .ghost { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); height: 34px; display: inline-flex; align-items: center; }
+.cv-save { font-size: 11.5px; white-space: nowrap; }
 
 /* 沉浸式工作台左上角的「首頁」品牌入口（側欄隱藏後仍需一條回主系統的錨點） */
 .crumbs .wb-home { display: inline-flex; align-items: center; gap: 7px; color: var(--fg); font-weight: 500; }
@@ -814,10 +914,10 @@ body.wb-immersive aside { display: none; }
 }
 
 /* 合成：台詞／原聲 */
-.cmp-orig { font-size: 11.5px; padding: 3px 4px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
+.cmp-orig { font-size: 11.5px; padding: 3px 4px; max-width: 76px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; flex: none; }
 .cmp-lbtn { display: inline-flex; align-items: center; gap: 3px; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font-size: 11px; }
 .cmp-lbtn.on { color: var(--accent); border-color: var(--accent); }
-.cmp-lines { display: grid; gap: 6px; margin: 2px 0 8px 34px; padding: 8px; border-left: 2px solid var(--line); }
+.cmp-lines { display: grid; gap: 6px; flex: 1 1 100%; padding: 8px; border-left: 2px solid var(--line); }
 .cmp-line { display: grid; grid-template-columns: 110px 1fr 26px; gap: 6px; align-items: center; }
 .cmp-line select, .cmp-line input { font-size: 12px; padding: 5px 6px; }
 .cmp-lines > .ghost { justify-self: start; }
@@ -997,21 +1097,27 @@ body.wb-immersive aside { display: none; }
 /* 對話 */
 .dv3-pane#dv3-pane-chat{padding:0}
 .dv3-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:280px}
-.dv3-msg{max-width:78%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+/* DIR-RENDER-01 R4：AI 氣泡不得塌縮——min 寬度合理化（短句至少 240px，不超過 max）、max 約 80% */
+.dv3-msg{max-width:80%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
 .dv3-msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent,#0b1220)}
-.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line)}
+.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line);min-width:min(240px,80%)}
 .dv3-msg.pending{opacity:.75}
 .dv3-turn-hint{font-size:11px;margin-top:4px}
 .dv3-actions{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
 .dv3-warn{font-size:12px;color:var(--warn,#d7a13d);margin:0}
-.dv3-composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
-.dv3-composer textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
-  color:var(--fg);font:inherit;font-size:13px;padding:8px;resize:vertical}
-.dv3-composer-bar{display:flex;align-items:center;gap:10px}
-.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.dv3-mode select{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
-  font:inherit;font-size:12px;padding:3px 6px}
-.dv3-composer-bar #dv3-send{margin-left:auto}
+.dv3-composer{border-top:1px solid var(--line);padding:10px}
+/* ③ Creative Composer：面板自身版面由 composer.css 控制；送出中提示在 composer 下方
+   （空內容時不佔位——R2 §八⑧ 要求 composer 貼工作區底部） */
+#dv3-pane-chat > .dv3-save-state{padding:0 12px 8px}
+#dv3-pane-chat > .dv3-save-state:empty{display:none}
+/* R10 導演頁精簡（僅此頁）：目標無附件時總高 ≤ 140px */
+#dv3-ccomp.dv3-composer{padding:4px}
+#dv3-ccomp .ccp{padding:3px 10px;gap:6px;border-radius:16px}
+#dv3-ccomp .ccp-l3 textarea{line-height:1.35;padding:6px 8px}
+#dv3-ccomp .ccp-tab{padding:2px}
+#dv3-ccomp .ccp-send{width:30px;height:30px}
+#dv3-ccomp .ccp-l4{gap:4px}
+
 
 /* 表單元件 */
 .dv3-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:2px 0}
@@ -1083,3 +1189,50 @@ body.wb-immersive aside { display: none; }
 .dv3-upgrade.banner{display:flex;align-items:center;gap:10px;justify-content:space-between;
   background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--accent);
   border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px}
+
+/* ===== UI-IMMERSIVE（R2 flat）：Director 工作台沉浸模式（僅 /director/<id> 工作區）
+   director3.js 在 openProject/renderList 以 body.dv3-immersive 切換；伺服器端 /director/<dp_id>
+   於 body_class 直接帶上本 class（防閃爍）。Flat 設計：無外層 padding、欄去卡片圓角／陰影／外框，
+   欄間僅 1px 分隔線，欄內保留 8–12px padding；高度基準 100dvh，chrome／toolbar 高度用變數。 ===== */
+body.dv3-immersive{--dv3-chrome-h:62px}
+body.dv3-immersive .layout{grid-template-columns:1fr}
+body.dv3-immersive .layout > aside{display:none}
+body.dv3-immersive .dv3{max-width:none;height:calc(100dvh - var(--dv3-chrome-h));display:flex;flex-direction:column;padding:0}
+/* UI-IMMERSIVE R4：工作台導覽併入 .topbar crumb（單一 Header）；按鈕 30px、圖示 18px（≥18 需求） */
+.crumbs .icon-btn { width: 30px; height: 30px; }
+.crumbs strong { font-size: 12.5px; line-height: 30px; white-space: nowrap; }
+body.dv3-immersive .dv3-ws{flex:1;min-height:0;align-items:stretch;gap:0;
+  grid-template-columns:260px minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr)}
+body.dv3-immersive .dv3-side,body.dv3-immersive .dv3-props{
+  max-height:100%;overflow:auto;background:none;border:none;border-radius:0;box-shadow:none;padding:10px}
+body.dv3-immersive .dv3-side{border-right:1px solid var(--line)}
+body.dv3-immersive .dv3-props{border-left:1px solid var(--line)}
+body.dv3-immersive .dv3-center{display:flex;flex-direction:column;overflow:hidden;max-height:100%;
+  background:none;border:none;border-radius:0;box-shadow:none;min-height:0}
+body.dv3-immersive .dv3-tabs{padding:4px 10px 0}
+body.dv3-immersive .dv3-pane{flex:1;min-height:0;overflow:auto;padding:10px}
+body.dv3-immersive #dv3-pane-chat{overflow:hidden;padding:0}
+body.dv3-immersive .dv3-msgs{flex:1;min-height:0}
+body.dv3-immersive .dv3-composer{flex:none}
+@media (max-width:760px){
+  body.dv3-immersive .dv3-ws{display:block;overflow:auto}
+  body.dv3-immersive .dv3-side,body.dv3-immersive .dv3-props{max-height:none}
+  body.dv3-immersive .dv3-center{overflow:visible}
+}
+
+/* ===== DIR-RENDER-01 R2 Phase C/D：提案分鏡卡片（欄位取自 production-package $defs/shot） ===== */
+.dv3-proposal-shots{display:flex;flex-direction:column;gap:8px;margin:8px 0;max-width:78%}
+.dv3-shot-card{padding:10px 12px;font-size:13px}
+.dv3-shot-card-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.dv3-shot-card-desc{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.dv3-shot-card-prompt{margin:6px 0 0;font-size:11.5px;word-break:break-all}
+.dv3-shot-card-raw{margin-top:8px;font-size:12px}
+.dv3-shot-card-raw summary{color:var(--muted);cursor:pointer}
+.dv3-shot-card-raw pre{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;overflow:auto;font-size:11px;max-height:260px}
+
+/* ===== DIR-RENDER-01 R3：降級回覆提示＋原始回覆收合（D.3b） ===== */
+.dv3-degraded-raw{margin:6px 0 0;font-size:12px}
+.dv3-degraded-raw summary{color:var(--muted);cursor:pointer}
+.dv3-degraded-raw pre{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;overflow:auto;font-size:11px;max-height:260px;white-space:pre-wrap;word-break:break-all}
