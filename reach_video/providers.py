@@ -18,6 +18,16 @@ import requests
 from . import comfyui
 from . import quota as _quota
 from .config import PROVIDERS, key_for, mark_model
+from .services import preauth as _preauth
+
+
+def _gate(kind: str, provider: str, model: str, *, node_kind: str | None = None) -> None:
+    """出口閘門包裝（M4_PREAUTH_SPEC §3.2）：PreauthDenied → ProviderError（code 帶語義）。"""
+    try:
+        _preauth.preauth_gate(kind, provider, model, node_kind=node_kind)
+    except _preauth.PreauthDenied as exc:
+        raise ProviderError(provider, str(exc), code=exc.code) from exc
+
 
 TIMEOUT = 120
 
@@ -31,9 +41,13 @@ def _quota_like(msg: str) -> bool:
 
 
 def _mark_gen(fn):
-    """生成函式（簽名 (provider, model, ...)）成功回寫 ok；額度類錯誤回寫 quota。"""
+    """生成函式（簽名 (provider, model, ...)）成功回寫 ok；額度類錯誤回寫 quota。
+
+    M4 P1a：同時回填 generation_requests 終態（succeeded／failed；grant 在 contextvar 時）。
+    """
     @functools.wraps(fn)
     def wrapper(provider, model, *a, **kw):
+        grant = _preauth.current_grant.get()
         try:
             out = fn(provider, model, *a, **kw)
         except ProviderError as exc:
@@ -41,8 +55,10 @@ def _mark_gen(fn):
             if kind in (_quota.QUOTA_EXHAUSTED, _quota.NOT_PROVISIONED):
                 mark_model(provider, model, "quota", note=_quota.user_message(kind, provider, model)[:100],
                            kind=kind, raw=str(exc)[:120])
+            _preauth.finish_grant(grant, status="failed", message=str(exc)[:200])
             raise
         mark_model(provider, model, "ok", note="實際生成成功")
+        _preauth.finish_grant(grant, status="succeeded")
         return out
     return wrapper
 
@@ -111,10 +127,13 @@ class ProviderError(RuntimeError):
 
 
 def _comfy(provider: str, fn, *args, **kw):
+    comfyui._PREAUTH_REQUIRED = True  # 第二道閘門（規格 §3.2：防直接從 comfyui 呼叫）
     try:
         return fn(*args, **kw)
     except comfyui.ComfyError as exc:
         raise ProviderError(provider, str(exc)) from exc
+    finally:
+        comfyui._PREAUTH_REQUIRED = False
 
 
 def _is_comfy(provider: str) -> bool:
@@ -279,6 +298,7 @@ def _mock_chat_allowed() -> bool:
 
 @_mark_gen
 def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800, timeout: int = TIMEOUT) -> str:
+    _gate("text", provider, model)
     # 除錯／e2e 用：REACH_MOCK_CHAT 設了固定回覆時直接回傳（不打任何付費模型）。
     if _mock_chat_allowed():
         return _mock_chat_reply(os.environ["REACH_MOCK_CHAT"], messages)
@@ -302,6 +322,7 @@ def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800,
 def image(provider: str, model: str, prompt: str, size: str = "1024x1024",
           references: list[str] | None = None) -> dict:
     """回傳 {url|b64, raw}。MiniMax 回 url；阿里/火山走 OpenAI images 路由。"""
+    _gate("image", provider, model)
     if _is_comfy(provider):
         return _comfy(provider, comfyui.run_image, model, prompt, size, references, provider_id=provider)
     if provider == "minimax":
@@ -344,6 +365,7 @@ def image(provider: str, model: str, prompt: str, size: str = "1024x1024",
 
 
 def download(url: str, timeout: int = 120) -> bytes:
+    _gate("free", "download", url)
     r = requests.get(url, timeout=timeout)
     if r.status_code >= 400:
         raise ProviderError("download", f"HTTP {r.status_code}")
@@ -378,6 +400,7 @@ def _tts_bluemagpie(text: str, speaker: str = "hung_yi_lee", speed: float = 1.0)
 @_mark_gen
 def tts(provider: str, model: str, text: str, voice: str = "male-qn-qingse", speed: float = 1.0,
         pitch: int = 0, vol: float = 1.0, emotion: str = "") -> bytes:
+    _gate("audio", provider, model, node_kind="tts")
     if provider == "local-bluemagpie":
         # voice 參數對應 BlueMagpie 語者 id（hung_yi_lee／female_voice）
         return _tts_bluemagpie(text, speaker=voice, speed=speed)
@@ -421,6 +444,7 @@ RES_ALIAS = {"2K": "1440P", "4K": "2160P"}
 def video_create(provider: str, model: str, prompt: str, duration: int = 6,
                  resolution: str = "768P", ratio: str = "16:9",
                  first_frame_data_uri: str | None = None, generate_audio: bool = True) -> dict:
+    _gate("video", provider, model)
     resolution = RES_ALIAS.get(str(resolution).upper(), resolution)
     if provider == "minimax" and resolution.upper() in ("1440P", "2160P"):
         resolution = "1080P"  # MiniMax 最高 1080P
@@ -507,6 +531,7 @@ def _record_poll_failure(provider: str, model: str, msg: str) -> None:
 
 def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
     """回傳 {state: queued|running|succeeded|failed, url?, message?}。"""
+    _gate("free", provider, model or "", node_kind="video_poll")  # poll 不耗額度（規格 §3.3 #7）
     if provider == "libtv":
         res = _libtv_call("read_node", {"nodeId": task_id}, timeout=120)
         status = str(res.get("status") or res.get("state") or "").lower()
@@ -593,6 +618,7 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
 
 def probe(provider: str) -> dict:
     """輕量連線測試：文字模型實打一次；Agent Plan 用圖片生成實測。"""
+    _gate("free", provider, "", node_kind="probe")  # probe 本身不計價；內部 chat/image 出口再各自驗票
     started = time.time()
     if _is_comfy(provider):
         try:
@@ -669,6 +695,7 @@ def local_wan_generate(
     timeout: int = 1800,
 ) -> dict:
     """呼叫地端同步端點（Wan 35331 / LTX 35332）；回 {url, meta}。"""
+    _gate("video", provider, provider, node_kind="local_video")  # Q1：jobs=1＋gpu_seconds 估算（duration×1.0）
     base = _base(provider)
     payload = {
         "prompt": prompt,
@@ -689,11 +716,35 @@ def local_wan_generate(
 
 
 def local_wan_health(provider: str = "local-wan") -> dict:
+    _gate("free", provider, "", node_kind="local_health")
     try:
         body = _get(provider, "/health", timeout=8)
         return {"ok": True, "state": body}
     except ProviderError as exc:
         return {"ok": False, "error": str(exc)[:200]}
+
+
+# ---------------------------------------------------------------- 啟動檢查（規格 §3.3）
+GATED_EXITS = {
+    "chat": ("text",), "image": ("image",), "tts": ("audio",), "video_create": ("video",),
+    "video_poll": ("free",), "probe": ("free",), "download": ("free",),
+    "local_wan_generate": ("video",), "local_wan_health": ("free",),
+}
+
+
+def verify_provider_gates() -> None:
+    """反射驗證每個公開出口都呼叫了 _gate（新出口忘加＝啟動即敗；規格 §3.3，比照 verify_route_declarations）。"""
+    import inspect
+
+    for name, kinds in GATED_EXITS.items():
+        fn = globals().get(name)
+        if fn is None:
+            raise RuntimeError(f"providers.{name} 在 GATED_EXITS 但不存在")
+        src = inspect.getsource(fn)
+        if "_gate(" not in src:
+            raise RuntimeError(f"providers.{name} 出口未呼叫 _gate（M4_PREAUTH_SPEC §3.3）")
+    if "_PREAUTH_REQUIRED" not in inspect.getsource(comfyui._req):
+        raise RuntimeError("comfyui._req 缺第二道 preauth 閘門（M4_PREAUTH_SPEC §3.2）")
 
 
 # ---------------------------------------------------------------- 自訂 Provider

@@ -4722,6 +4722,13 @@ def _ws_authz_error(exc: ws.AuthzError):
 
 ws.verify_route_declarations(app)
 
+# M4 P1a：出口閘門反射檢查＋prod 旗標檢查（M4_PREAUTH_SPEC §3.3/§2.5）
+from reach_video.providers import verify_provider_gates as _verify_provider_gates
+from reach_video.services import preauth as _preauth_mod
+
+_verify_provider_gates()
+_preauth_mod.verify_startup()
+
 # PUB-01：把專案可見性檢查注入 iam gate（/studio?pid 匿名唯讀頁用；避免循環匯入）
 iam_http.PUBLIC_PROJECT_CHECK = _pid_is_public
 

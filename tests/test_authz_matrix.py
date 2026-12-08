@@ -361,7 +361,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 144, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條）")
+        self.assertEqual(len(rules), 146, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條＋M4 quota 2 條（quota-clear、settings/quota-codes））")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -605,11 +605,26 @@ class AuthzMatrixTest(unittest.TestCase):
         row = _wt.save(p, self.team, "character", "Fx Tpl", {"name": "Fx Character"})
         return int(row["id"])
 
+    def _fx_quota_provider(self):
+        """M4 quota（fb45c44）：取第一個有模型的 provider id，並為其首個模型種一筆 quota 紀錄
+        （quota-clear 對無紀錄模型回 404——資源語義；清除動作本身冪等可重複）。"""
+        from reach_video.config import mark_model, PROVIDERS
+        pid = next((p for p, c in PROVIDERS.items() if c.get("models")), None)
+        assert pid, "測試環境需至少一個有模型的 provider"
+        mid = PROVIDERS[pid]["models"][0]["id"]
+        mark_model(pid, mid, "quota", note="matrix fixture")
+        return pid
+
     def _fixture(self, arg, rule, method, who, fx=None):
         fx = fx or {}
         pid = fx.get("pid") or self._fx_pid()  # 同 rule 的參數共用同一份專案 fixture
         if arg == "pid":
-            return "prov000001" if rule.rule == "/api/providers/<pid>" else pid
+            if rule.rule == "/api/providers/<pid>":
+                return "prov000001"
+            if "quota-clear" in rule.rule:
+                # M4 quota（fb45c44）：<pid> 是 provider id，非專案 id；回真 provider 供 mid fixture 使用
+                return self._fx_quota_provider()
+            return pid
         if arg == "dp_id":
             return self._fx_dp()
         if arg == "entity_type":
@@ -657,6 +672,12 @@ class AuthzMatrixTest(unittest.TestCase):
             return str(self._fx_victim_uid())
         if arg == "index":
             return "0"
+        if arg == "mid":
+            # M4 quota（fb45c44）：/api/models/<pid>/<mid>/quota-clear——mid 取 quota provider 首個模型
+            #（fixture 先種 quota 紀錄 → clear 回 200；self 政策四角色皆 2xx）
+            pid_real = self._fx_quota_provider()
+            from reach_video.config import PROVIDERS
+            return PROVIDERS[pid_real]["models"][0]["id"]
         if arg == "name":
             # media 檔案 fixture：在該 rule 的 media 目錄放真檔（send_from_directory 要 is_file）
             if "director" in rule.rule:

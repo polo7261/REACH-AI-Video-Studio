@@ -150,6 +150,12 @@ def is_clone(voice_id: str) -> bool:
 
 def clone(data: bytes, filename: str, voice_id: str, preview_text: str = "", model: str = "speech-2.5-hd-preview", created_by: int | None = None) -> dict:
     """上傳音檔 → 建立克隆音色。MiniMax：音檔 10 秒～5 分鐘、mp3/m4a/wav；首次使用該音色時計費。"""
+    # M4 預授權（裁決 Q6）：voice_clone 計 audio 額度（M4_PREAUTH_SPEC §1.4）
+    from .services import preauth as _preauth
+    try:
+        _preauth.preauth_gate("audio", "minimax", model, node_kind="voice_clone")
+    except _preauth.PreauthDenied as exc:
+        raise VoiceError(str(exc), code="preauth_required") from exc
     if not VOICE_ID.fullmatch(voice_id or ""):
         raise VoiceError("音色 ID 需英文字母開頭、至少 8 碼，只能含英數、- 或 _")
     try:
