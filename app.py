@@ -4723,6 +4723,19 @@ def _ws_authz_error(exc: ws.AuthzError):
 
 ws.verify_route_declarations(app)
 
+# M4 P1a：啟動時套用 IAM migration（2026-12-09 社長裁示補線；三種載入皆執行：
+# python app.py／waitress／test_client——CREATE TABLE IF NOT EXISTS 冪等）。
+# 單機 JSON 模式（未設 DATABASE_URL）→ DbNotConfigured 跳過；連線失敗只警告
+# 不擋啟動（shadow 觀察列寫入失敗由 gate 自行 catch，生成不受影響）。
+try:
+    from reach_video.iam import db as _iam_db_mod
+
+    _iam_migrated = _iam_db_mod.migrate()
+    if _iam_migrated:
+        print(f"app: IAM migrations applied: {', '.join(_iam_migrated)}", file=sys.stderr)
+except Exception as _migrate_exc:  # noqa: BLE001 — migration 失敗不擋啟動
+    print(f"app: IAM migration 跳過/失敗：{_migrate_exc}", file=sys.stderr)
+
 # M4 P1a：出口閘門反射檢查＋prod 旗標檢查（M4_PREAUTH_SPEC §3.3/§2.5）
 from reach_video.providers import verify_provider_gates as _verify_provider_gates
 from reach_video.services import preauth as _preauth_mod
