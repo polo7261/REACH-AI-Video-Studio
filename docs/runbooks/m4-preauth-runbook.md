@@ -75,20 +75,24 @@ SELECT error_code, count(*) FROM generation_requests GROUP BY error_code;
 ## 5. 額度發放（P1b，管理員介面）
 
 - **UI**：Studio 專案頁「額度與核准」分頁（admin 顯示 token 額度管理：頒發／撤銷；所有人顯示剩餘）。
-- **API**（Cookie 登入；發放需 `system:admin` 或目標 workspace 的 owner）：
+- **API**（Cookie 登入；**發放／撤銷僅 `system:admin`**——2026-12-09 PR 審閱裁示，workspace owner 條件移除）：
   - `GET /api/settings/allowances`——本人全部；`?all=1`／`?user_id=<id>` 需 admin。
-  - `POST /api/settings/allowances`——body：`{"token_id", "workspace_id", "kind": "image|video|audio|text", "limit_jobs", "limit_gpu_seconds"?, "expires_at"?}` → 201。
-  - `DELETE /api/settings/allowances/<aid>`——頒發者本人或 admin（撤銷）。
+  - `POST /api/settings/allowances`——body：`{"token_id", "workspace_id", "kind": "image|video|audio|text", "limit_jobs", "limit_gpu_seconds"?, "expires_at"?}` → 201；非 admin → 403。
+  - `DELETE /api/settings/allowances/<aid>`——僅 admin（撤銷）。
   - `GET /api/settings/preauth`——模式＋該使用者每 kind 剩餘合計（composer「剩餘 N 次／需核准」的資料源，**後端計算**）。
 
 ## 6. 單次核准（P1b，Q3）
 
 - **流程**：enforce 下 cookie 使用者無額度 → `428 approval_required`（body 帶 `request_id`）→
-  擁有者（`project:write`、**僅 Cookie**——Bearer 不得自行核准）在專案頁「額度與核准」分頁按「核准」→
-  建立 `approval_grants`（**一次性、15 分鐘**）→ **重送同一請求**（同 method+path+body → 同 payload 指紋）
-  → consume → 生成執行。拒絕 → `rejected`（保留紀錄）。
-- **API**：`GET /api/projects/<pid>/generation-requests`（project:read）、
-  `POST .../generation-requests/<gr_id>/approve`、`POST .../reject`（均 project:write＋Cookie only）。
+  對專案有 `project:write` 者（**僅 Cookie**——Bearer 不得自行核准；**含請求者本人**）在專案頁
+  「額度與核准」分頁按「核准」→ 建立 `approval_grants`（**一次性、15 分鐘**）→
+  **重送同一請求**（同 method+path+body → 同 payload 指紋）→ consume → 生成執行。
+  拒絕 → `rejected`（保留紀錄）。
+- **定位（2026-12-09 裁示）**：核准是**二次確認**（確認這次生成是本人意圖），**不是花費把關**——
+  花費把關由額度（allowance）與 admin 發放承擔；故 write 權限者（含請求者）皆可核准。
+- **API**：`GET /api/projects/<pid>/generation-requests`（project:read，僅列該 `pid`）、
+  `POST .../generation-requests/<gr_id>/approve`、`POST .../reject`（均 project:write＋Cookie only；
+  service 層驗 `gr_id.project_id = pid`，不符回 **404**——IDOR 防護，不透露存在與否）。
 - **注意**：payload 指紋＝method+path+raw body 的 SHA-256；multipart（voice_clone）用「檔案內容」指紋。
   approval 過期（15 分）或已用 → 重送再回 428（需重新核准）。
 

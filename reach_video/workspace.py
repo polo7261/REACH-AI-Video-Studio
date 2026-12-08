@@ -100,6 +100,8 @@ def personal_workspace(user_id: int) -> dict | None:
 
 
 def owns_workspace(workspace_id: str | None, user_id: int | None = None) -> bool:
+    """P1b 後僅歷史用途（2026-12-09 裁示：額度發放限 system:admin，owner 條件移除）；
+    保留供日後 workspace 級檢查使用。"""
     user_id = user_id if user_id is not None else _current_user_id()
     if user_id is None or workspace_id is None:
         return False

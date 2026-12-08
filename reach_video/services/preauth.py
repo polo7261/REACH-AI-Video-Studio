@@ -281,17 +281,20 @@ def _consume_approval(cur, payload_sha256: str | None) -> tuple[str, int] | None
 
 
 def approve_request(request_id: str, *, approver_user_id: int,
-                    payload_sha256: str | None = None) -> dict:
+                    payload_sha256: str | None = None, project_id: str | None = None) -> dict:
     """單次核准（規格 §5.2 Q3）：建立 approval_grants（一次性、15 分鐘）。
 
     request_id 對應 generation_requests（pending_approval）；payload_sha256 缺省時
-    取該請求列的值（重送同 body → 同 sha → consume）。Bearer 不得自行核准由 app 層檢查。"""
+    取該請求列的值（重送同 body → 同 sha → consume）。Bearer 不得自行核准由 app 層檢查。
+    project_id 必須相符（IDOR 防護：路由層已驗專案權限，service 層再驗請求歸屬）；
+    不符視同不存在（LookupError → 404，不透露存在與否）。"""
     if not _db_ready():
         raise RuntimeError("preauth: approval 需要 IAM DB")
     token = "ag_" + secrets.token_hex(8)
     with _iam_db.tx() as cur:
         cur.execute("""SELECT id, payload_sha256, status FROM generation_requests
-                       WHERE request_id = %s ORDER BY id DESC LIMIT 1""", (request_id,))
+                       WHERE request_id = %s AND (%s::text IS NULL OR project_id = %s)
+                       ORDER BY id DESC LIMIT 1""", (request_id, project_id, project_id))
         row = cur.fetchone()
         if row is None:
             raise LookupError("找不到該生成請求")
@@ -312,13 +315,16 @@ def approve_request(request_id: str, *, approver_user_id: int,
             "expires_at": created["expires_at"].isoformat()}
 
 
-def reject_request(request_id: str, *, by_user_id: int) -> None:
-    """拒絕：pending_approval → rejected（保留紀錄；既有 approval_grants 一併作廢）。"""
+def reject_request(request_id: str, *, by_user_id: int, project_id: str | None = None) -> None:
+    """拒絕：pending_approval → rejected（保留紀錄；既有 approval_grants 一併作廢）。
+
+    project_id 必須相符（IDOR 防護，同 approve_request）。"""
     if not _db_ready():
         raise RuntimeError("preauth: reject 需要 IAM DB")
     with _iam_db.tx() as cur:
         cur.execute("""SELECT id FROM generation_requests WHERE request_id = %s
-                       ORDER BY id DESC LIMIT 1""", (request_id,))
+                       AND (%s::text IS NULL OR project_id = %s)
+                       ORDER BY id DESC LIMIT 1""", (request_id, project_id, project_id))
         row = cur.fetchone()
         if row is None:
             raise LookupError("找不到該生成請求")

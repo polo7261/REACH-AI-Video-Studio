@@ -59,8 +59,8 @@ ALLOW_400 = {
     ("/api/projects/<pid>/visibility", "PUT"):
         "json body 無 visibility——參數語義 400；project:write 授權已通過（PUB-01 開關語義另測於 test_pub01）",
     ("/api/settings/allowances", "POST"):
-        "M4 P1b：json body 無 token_id/workspace_id——參數語義 400；self 授權已通過"
-        "（admin／owner 細部檢查在 handler；發放語義另測於 test_m4_p1b_wiring）",
+        "M4 P1b：json body 無 token_id/workspace_id——參數語義 400；system:admin 授權已通過"
+        "（2026-12-09 裁示：發放限 admin，owner 條件移除；發放語義另測於 test_m4_p1b_wiring）",
 }
 
 
@@ -437,8 +437,8 @@ class AuthzMatrixTest(unittest.TestCase):
         # A 重套同一 turn 為 revision_conflict 409（重複套用歸 M3-09 追蹤）
         ("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>/apply", "POST"):
             {"D": "404", "C": "403", "B": "ok", "A": "409"},
-        # M4 P1b：allowance 頒發＝system:admin 或 workspace owner——B（editor）／C（viewer）非 owner → 403；
-        # D 是本人（self 政策）通過授權層、handler 內非 admin 非 owner → 403
+        # M4 P1b：allowance 頒發／撤銷＝system:admin（2026-12-09 裁示）——B（editor）／C（viewer）／
+        # D（本人，非 admin）→ 403 在授權層；A（admin）→ 400（body 缺參數）
         ("/api/settings/allowances", "POST"):
             {"D": "403", "C": "403", "B": "403", "A": "ok"},
     }
@@ -529,11 +529,14 @@ class AuthzMatrixTest(unittest.TestCase):
         return self._fx_allowance_cache[who]
 
     def _fx_gr(self, who, pid):
-        """M4 P1b：generation-requests approve/reject fixture——每角色一筆 pending 請求。"""
+        """M4 P1b：generation-requests approve/reject fixture——每「角色×專案」一筆 pending 請求。
+        （每個 rule 的 fx 專案不同——team_project() 每呼叫建新專案——cache 需含 pid，
+        否則 reject rule 拿到別的專案 pid → service 層 project 範圍驗證 404。）"""
         if not hasattr(self, "_fx_gr_cache"):
             self._fx_gr_cache = {}
-        if who not in self._fx_gr_cache:
-            rid = f"gr_matrixfx{who.lower()}"
+        key = (who, pid)
+        if key not in self._fx_gr_cache:
+            rid = f"gr_matrixfx{who.lower()}{abs(hash(key)) % 100000}"
             with self.db.tx() as cur:
                 cur.execute(
                     """INSERT INTO generation_requests
@@ -543,8 +546,8 @@ class AuthzMatrixTest(unittest.TestCase):
                        RETURNING id""",
                     (rid, f"user:{self.uid[who]}", self.uid[who], self.team, pid,
                      f"sha-matrix-{who}"))
-                self._fx_gr_cache[who] = rid
-        return self._fx_gr_cache[who]
+                self._fx_gr_cache[key] = rid
+        return self._fx_gr_cache[key]
 
     def _fx_conv(self, pid):
         r = self.clients["A"].post(f"/api/projects/{pid}/director", json={"text": "fx"}, headers=H)

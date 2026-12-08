@@ -477,15 +477,17 @@
 | 方法 | 路由 | 政策 | 說明 |
 |---|---|---|---|
 | `GET` | `/api/settings/allowances` | `self`＋admin | 列出自己的 token allowance |
-| `POST` | `/api/settings/allowances` | `system:admin` 或 workspace owner | 頒發 allowance（`token_id`、`workspace_id`、`kind`、上限、`expires_at`） |
-| `DELETE` | `/api/settings/allowances/<id>` | 頒發者或 admin | 撤銷 |
-| `GET` | `/api/projects/<pid>/generation-requests` | `project:read` | 列出本專案生成請求（含狀態） |
-| `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/approve` | `project:write`（**僅 Cookie**；Bearer → 403） | **單次核准**（裁決 Q3）：建立一筆 `approval_grants`；僅能使用一次 |
-| `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/reject` | `project:write` | 拒絕 |
+| `POST` | `/api/settings/allowances` | `system:admin`（**僅 admin**；workspace owner 條件已移除——2026-12-09 PR 審閱裁示） | 頒發 allowance（`token_id`、`workspace_id`、`kind`、上限、`expires_at`） |
+| `DELETE` | `/api/settings/allowances/<id>` | `system:admin`（**僅 admin**，同上裁示） | 撤銷 |
+| `GET` | `/api/projects/<pid>/generation-requests` | `project:read` | 列出本專案生成請求（含狀態；僅該 `pid`） |
+| `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/approve` | `project:write`（**僅 Cookie**；Bearer → 403） | **單次核准**（裁決 Q3）：建立一筆 `approval_grants`；僅能使用一次。service 層驗 `gr_id.project_id = pid`，不符回 404（IDOR 防護，不透露存在與否） |
+| `POST` | `/api/projects/<pid>/generation-requests/<gr_id>/reject` | `project:write` | 拒絕（同上 project 範圍驗證） |
 | `GET` | `/api/settings/preauth` | `self`＋admin | 讀目前模式（`shadow`／`enforce`／`off`、剩餘觀察天數）供 UI 提示 |
 
 **單次核准（Q3）**：本 Phase **不做** `plan_budgets` 的核准介面（表與欄位保留在 schema，`014_plan_budgets.sql`
 建表但不開放 API）。`approval_grants` 由 UI 建立、一次性、15 分鐘有效、`payload_sha256` 必須吻合。
+**核准權定位（2026-12-09 裁示）**：對專案有 `project:write` 者皆可核准（含請求者本人）——核准是
+**二次確認（intended-action confirm）而非花費把關**；花費把關由額度（allowance）與 admin 發放承擔。
 `plan_budgets` 的 API／流程延到 **Director 整合**（M5／M6 之間）。
 
 ### 5.3 Remote MCP

@@ -4639,12 +4639,13 @@ def api_allowances_list():
 
 
 @app.post("/api/settings/allowances")
-@ws.requires("self")
+@ws.requires("system:admin")
 def api_allowances_grant():
-    """頒發 token allowance（system:admin 或目標 workspace 的 owner；規格 §5.2）。"""
+    """頒發 token allowance——僅 system:admin（2026-12-09 PR 審閱裁示；規格 §5.2）。
+    權限先行：body 驗證不得搶在 403 前。"""
     u = g.get("user") or {}
     body = request.get_json(silent=True) or {}
-    # 權限先行（未登入/非 admin/非 owner → 403，不得被 body 驗證 400 搶先）
+    # 權限先行（未登入/非 admin → 403，不得被 body 驗證 400 搶先）
     try:
         token_id = int(body.get("token_id") or 0)
         kind = str(body.get("kind") or "")
@@ -4654,8 +4655,6 @@ def api_allowances_grant():
         expires_at = body.get("expires_at") or None
     except (TypeError, ValueError):
         return jsonify(error="參數格式錯誤"), 400
-    if not (_is_admin_user() or ws.owns_workspace(workspace_id, u.get("id"))):
-        raise ws.forbidden()
     if kind not in ("image", "video", "audio", "text") or limit_jobs < 0 or not workspace_id:
         return jsonify(error="kind 須為 image/video/audio/text；limit_jobs ≥ 0；workspace_id 必填"), 400
     if not svc_preauth._db_ready():
@@ -4680,9 +4679,9 @@ def api_allowances_grant():
 
 
 @app.delete("/api/settings/allowances/<int:aid>")
-@ws.requires("self")
+@ws.requires("system:admin")
 def api_allowances_revoke(aid: int):
-    """撤銷（頒發者本人或 admin；規格 §5.2）。"""
+    """撤銷——僅 system:admin（2026-12-09 PR 審閱裁示；規格 §5.2）。"""
     u = g.get("user") or {}
     if not svc_preauth._db_ready():
         return jsonify(error="IAM DB 未設定"), 503
@@ -4693,8 +4692,6 @@ def api_allowances_revoke(aid: int):
         row = cur.fetchone()
         if row is None:
             raise ws.not_found()
-        if not (_is_admin_user() or row["created_by"] == u.get("id")):
-            raise ws.forbidden()
         cur.execute("UPDATE generation_allowances SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL", (aid,))
     return jsonify(ok=True)
 
@@ -4734,7 +4731,7 @@ def api_generation_requests_approve(pid: str, gr_id: str):
     """單次核准（Q3）：僅 Cookie（Bearer → 403）；建立一次性 approval_grants（15 分鐘）。"""
     _require_cookie()
     try:
-        out = svc_preauth.approve_request(gr_id, approver_user_id=g.user["id"])
+        out = svc_preauth.approve_request(gr_id, approver_user_id=g.user["id"], project_id=pid)
     except LookupError:
         raise ws.not_found()
     except ValueError as exc:
@@ -4748,7 +4745,7 @@ def api_generation_requests_reject(pid: str, gr_id: str):
     """拒絕（僅 Cookie）：pending_approval → rejected；未用 approval 一併作廢。"""
     _require_cookie()
     try:
-        svc_preauth.reject_request(gr_id, by_user_id=g.user["id"])
+        svc_preauth.reject_request(gr_id, by_user_id=g.user["id"], project_id=pid)
     except LookupError:
         raise ws.not_found()
     return jsonify(ok=True)
@@ -4943,8 +4940,9 @@ ws.POLICIES.update({
     "iam.admin_audit": "account:admin",
     "oauth.admin_create_client": "account:admin",
     "oauth.grants_list": "self", "oauth.grants_revoke": "self",
-    # M4 P1b：額度發放／單次核准／模式狀態（細部 admin／owner／Cookie-only 檢查在 handler）
-    "api_allowances_list": "self", "api_allowances_grant": "self", "api_allowances_revoke": "self",
+    # M4 P1b：額度發放／單次核准／模式狀態（發放／撤銷＝system:admin；approve/reject Cookie-only 在 handler）
+    "api_allowances_list": "self", "api_allowances_grant": "system:admin",
+    "api_allowances_revoke": "system:admin",
     "api_preauth_status": "self",
     "api_generation_requests_list": "project:read",
     "api_generation_requests_approve": "project:write",

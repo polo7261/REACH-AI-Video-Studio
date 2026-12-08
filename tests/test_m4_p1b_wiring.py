@@ -426,18 +426,30 @@ class P1bWiringTest(unittest.TestCase):
             mp.assert_not_called()
             self.assertEqual(r.get_json()["job"]["state"], "queued", "viewer 只讀本地狀態")
 
-    # ---- 裁示範圍 3：額度發放 API ----
-    def test_30_allowance_grant_requires_admin_or_owner(self):
+    # ---- 裁示範圍 3：額度發放 API（2026-12-09 PR 審閱裁示：僅 system:admin）----
+    def test_30_allowance_grant_admin_only(self):
         # 非 admin（viewer 帳號）→ 403
         c2 = self._mkmember_client(role="viewer")
         r = c2.post("/api/settings/allowances", json={"token_id": 1, "workspace_id": self.ws_id,
                                                       "kind": "image", "limit_jobs": 3}, headers=H)
         self.assertEqual(r.status_code, 403)
+        # 工作區擁有者（非 admin）發「自己的個人工作區」→ 403（owner 條件移除）
+        c3 = self._mkmember_client(role="editor", email="w@example.com", pw="Wx-1234567890")
+        with self.db.tx() as cur:
+            cur.execute("SELECT id FROM workspaces WHERE created_by=%s AND type='personal' "
+                        "ORDER BY id DESC LIMIT 1", (self.service.list_users()[-1]["id"],))
+            own_ws = cur.fetchone()["id"]
+        r = c3.post("/api/settings/allowances", json={"token_id": self._token(), "workspace_id": own_ws,
+                                                      "kind": "image", "limit_jobs": 3}, headers=H)
+        self.assertEqual(r.status_code, 403, "擁有者非 admin 不得發額度（裁示）")
         # admin（bootstrap owner）→ 201
         r = self.client.post("/api/settings/allowances", json={"token_id": self._token(), "workspace_id": self.ws_id,
                                                                "kind": "image", "limit_jobs": 3}, headers=H)
         self.assertEqual(r.status_code, 201, r.get_data(as_text=True))
         aid = r.get_json()["allowance_id"]
+        # 撤銷同樣僅 admin：非 admin 撤 → 403（授權層擋下，row 存在也一樣）
+        r = c3.delete(f"/api/settings/allowances/{aid}", headers=H)
+        self.assertEqual(r.status_code, 403, "撤銷限 admin（裁示）")
         # 列表
         r = self.client.get("/api/settings/allowances", headers=H)
         self.assertEqual(r.status_code, 200)
@@ -493,6 +505,35 @@ class P1bWiringTest(unittest.TestCase):
             with self.db.tx() as cur:
                 cur.execute("SELECT status FROM generation_requests WHERE request_id = %s", (gr,))
                 self.assertEqual(cur.fetchone()["status"], "rejected")
+
+    def test_33_approve_reject_scoped_to_project(self):
+        """IDOR 防護（PR 審閱）：pid 與 gr_id 不符 → 404，不透露存在；approval_grants 無新增。"""
+        # 專案 B（同一使用者對兩專案皆有 write）
+        rb = self.client.post("/api/projects", json={"idea": "B 專案", "ratio": "16:9"}, headers=H)
+        pid_b = rb.get_json()["plan"]["id"]
+        with mock.patch.dict(os.environ, {"GEN_PREAUTH_MODE": "enforce"}):
+            r = self.client.post(f"/api/projects/{pid_b}/shots/S01/image", json={}, headers=H)
+            self.assertEqual(r.status_code, 428)
+            gr_b = r.get_json()["request_id"]
+        # 用專案 A 的 pid 核准／拒絕專案 B 的 gr → 404
+        with self.db.tx() as cur:
+            before = cur.execute("SELECT count(*) AS n FROM approval_grants").fetchone()["n"]
+        r = self.client.post(f"/api/projects/{self.pid}/generation-requests/{gr_b}/approve", headers=H)
+        self.assertEqual(r.status_code, 404, "跨專案 gr_id 不得核准")
+        r = self.client.post(f"/api/projects/{self.pid}/generation-requests/{gr_b}/reject", headers=H)
+        self.assertEqual(r.status_code, 404, "跨專案 gr_id 不得拒絕")
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM approval_grants")
+            self.assertEqual(cur.fetchone()["n"], before, "404 路徑不得產生 approval_grants")
+            cur.execute("SELECT status FROM generation_requests WHERE request_id = %s", (gr_b,))
+            self.assertEqual(cur.fetchone()["status"], "pending_approval", "跨專案打點不變更狀態")
+        # GET 清單只列該專案：A 的清單不含 B 的請求
+        r = self.client.get(f"/api/projects/{self.pid}/generation-requests", headers=H)
+        ids = [x["request_id"] for x in r.get_json()["requests"]]
+        self.assertNotIn(gr_b, ids, "清單不得混入他專案請求")
+        # 正確 pid → 核准成功
+        r = self.client.post(f"/api/projects/{pid_b}/generation-requests/{gr_b}/approve", headers=H)
+        self.assertEqual(r.status_code, 200)
 
 
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
