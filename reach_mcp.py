@@ -127,7 +127,7 @@ TOOLS = [
     },
     {
         "name": "generate_image",
-        "description": "生圖（未指定 provider/model 時用全域 routing 預設）",
+        "description": "[deprecated] 生圖（未指定 provider/model 時用全域 routing 預設）。stdio 直連無身分：M4 預授權 enforce 模式下將被閘門拒絕（preauth_required）；請改用 Remote MCP（serve_asgi /mcp）。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -139,7 +139,7 @@ TOOLS = [
     },
     {
         "name": "generate_video",
-        "description": "生片：建立影片生成任務，回傳 task_id",
+        "description": "[deprecated] 生片：建立影片生成任務，回傳 task_id。stdio 直連無身分：M4 預授權 enforce 模式下將被閘門拒絕（preauth_required）；請改用 Remote MCP（serve_asgi /mcp）。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -152,7 +152,7 @@ TOOLS = [
     },
     {
         "name": "get_task",
-        "description": "查任務狀態（video_poll：queued/running/succeeded/failed + url）",
+        "description": "[deprecated] 查任務狀態（video_poll：queued/running/succeeded/failed + url）。不耗生成額度；請改用 Remote MCP（serve_asgi /mcp）。",
         "inputSchema": {
             "type": "object",
             "properties": {"provider": {"type": "string"}, "task_id": {"type": "string"}, "model": {"type": "string"}},
@@ -160,6 +160,10 @@ TOOLS = [
         },
     },
 ]
+
+# M4 P1a（Q5 更正，2026-12-09）：legacy 生成工具加閘門（經 providers 出口，fail-closed）＋
+# 標記 deprecated；「移除」為另案（原裁決 Q5「移除」已由社長更正）。
+DEPRECATED_TOOLS = frozenset({"generate_image", "generate_video", "get_task"})
 
 HANDLERS = {
     "create_project": tool_create_project,
@@ -188,6 +192,11 @@ def _handle(msg: dict) -> dict | None:
     if method == "tools/call":
         params = msg.get("params") or {}
         name = str(params.get("name", ""))
+        if name in DEPRECATED_TOOLS:
+            # M4 P1a（Q5 更正）：legacy 生成工具標記 deprecated——生成走 providers 出口閘門
+            #（stdio 無身分 → enforce 一定被擋）；移除為另案。
+            print(f"reach_mcp: 工具 {name} 已 deprecated（改用 Remote MCP /mcp；enforce 模式下生成被閘門拒絕）",
+                  file=sys.stderr)
         handler = HANDLERS.get(name)
         if handler is None:
             return {"jsonrpc": "2.0", "id": mid,

@@ -251,6 +251,51 @@ class PreauthP1aTest(unittest.TestCase):
             self.assertEqual(ctx.exception.code, "preauth_required")
             counter.assert_zero(self)
 
+    # ---- Q5 更正（2026-12-09）：reach_mcp.py legacy 生成工具——閘門涵蓋＋deprecated 標記 ----
+    def test_70_legacy_mcp_tools_gated_and_deprecated(self):
+        # 根目錄 reach_mcp.py（legacy stdio server）與 reach_mcp/ 套件同名——以檔案路徑載入
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "reach_mcp_legacy", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "reach_mcp.py"))
+        reach_mcp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reach_mcp)
+        descs = {t["name"]: t.get("description", "") for t in reach_mcp.TOOLS}
+        self.assertEqual(len(reach_mcp.TOOLS), 6, "legacy stdio 維持 6 支工具（移除另案）")
+        for name in reach_mcp.DEPRECATED_TOOLS:
+            self.assertIn("deprecated", descs[name], name)
+        from reach_video import providers
+        from reach_video.config import PROVIDERS
+
+        def _pick(kind):
+            pid = next(p for p, c in PROVIDERS.items() if any(m.get("kind") == kind for m in c.get("models") or []))
+            mid = next(m["id"] for m in PROVIDERS[pid]["models"] if m.get("kind") == kind)
+            return pid, mid
+
+        img_pid, img_mid = _pick("image")
+        vid_pid, vid_mid = _pick("video")
+        with mock.patch.dict(os.environ, {"GEN_PREAUTH_MODE": "enforce"}):
+            with HttpCounter() as counter:
+                for name, args in (("generate_image", {"prompt": "fx", "provider": img_pid, "model": img_mid}),
+                                   ("generate_video", {"prompt": "fx", "provider": vid_pid, "model": vid_mid})):
+                    r = reach_mcp._handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                           "params": {"name": name, "arguments": args}})
+                    body = r["result"]["content"][0]["text"]
+                    self.assertIn("preauth_required", body, f"{name}: {body[:120]}")
+            counter.assert_zero(self)  # stdio 無身分 → enforce 一定被擋且 0 Provider 呼叫
+
+    def test_71_shadow_free_exits_not_recorded(self):
+        """free 出口（poll）在 shadow 不記錄——輪詢不洗版（上線資料量控制）。"""
+        from reach_video import providers
+
+        with mock.patch.dict(os.environ, {"GEN_PREAUTH_MODE": "shadow"}):
+            with mock.patch.object(providers, "_get_url", side_effect=providers.ProviderError("minimax", "fx-stop")):
+                with self.assertRaises(providers.ProviderError):
+                    providers.video_poll("minimax", "task-fx", model=None)
+        with self.db.tx() as cur:
+            cur.execute("SELECT count(*) AS n FROM generation_requests")
+            self.assertEqual(cur.fetchone()["n"], 0)  # poll 經過閘門但不留觀察列
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -246,6 +246,10 @@ def preauth_gate(kind: str, provider: str, model: str, *, node_kind: str | None 
             print(f"preauth: BYPASS 放行 {kind}/{provider}/{model}", file=sys.stderr)
             return
         if mode == "shadow":
+            if kind == "free":
+                # 不耗額度的出口（poll/probe/download/health）不記錄——輪詢會洗版（觀察量控制）；
+                # 耗額度 kind 由出口各自記錄，probe 內部 chat/image 出口再記
+                return
             _record(kind=kind, provider=provider, model=model, status="succeeded",
                     error_code="preauth_shadow", grant_like={"node_kind": node_kind})
             return
