@@ -145,6 +145,7 @@ SCOPE_LABELS = {
     "asset:read": "讀取素材列表",
     "asset:write": "上傳素材",
     "generate:image": "送出圖片生成 Job（另受額度與核准政策限制）",
+    "generate:text": "送出文字生成 Job（另受額度與核准政策限制）",
     "generate:video": "送出影片生成 Job（另受額度與核准政策限制）",
     "generate:audio": "送出音訊生成 Job（另受額度與核准政策限制）",
     "canvas:read": "讀取 Canvas Graph",

@@ -820,7 +820,7 @@ AUDIO_PLAN_PROMPT = """你是影片的聲音導演。依劇本與每段畫面，
 
 
 @app.post("/api/projects/<pid>/canvas/<nid>/audio-plan")
-@ws.requires("project:write")
+@ws.requires("project:write", token_scopes=("generate:text",))
 def api_audio_plan(pid: str, nid: str):
     """AI 依劇本＋場景：配角色音色、寫每段台詞／口白，寫回專案聲音表與合成節點。"""
     try:
@@ -1451,7 +1451,7 @@ def api_character_regenerate(pid: str, cid: str):
 
 
 @app.post("/api/projects/<pid>/script/expand")
-@ws.requires("project:write")
+@ws.requires("project:write", token_scopes=("generate:text",))
 def api_script_expand(pid: str):
     """劇本階段：依已確認角色產生劇本節拍與分鏡（LLM），並重置既有影像。"""
     body = request.get_json(silent=True) or {}
@@ -1519,7 +1519,7 @@ def api_script_expand(pid: str):
 
 
 @app.post("/api/projects/<pid>/script")
-@ws.requires("project:write")
+@ws.requires("project:write", token_scopes=("generate:text",))
 def api_project_script(pid: str):
     """用 LLM 重寫分鏡（六鏡），失敗時原樣保留。"""
     body = request.get_json(silent=True) or {}
@@ -3292,7 +3292,7 @@ def api_director_conv_delete(pid: str, conv_id: str):
 
 
 @app.post("/api/projects/<pid>/director/<conv_id>/chat")
-@ws.requires("project:write")
+@ws.requires("project:write", token_scopes=("generate:text",))
 def api_director_chat(pid: str, conv_id: str):
     denied = _legacy_write_gate()
     if denied:
@@ -4257,7 +4257,7 @@ def api_wb_delete(pid: str, sid: str):
 
 
 @app.post("/api/projects/<pid>/workbench/<sid>/chat")
-@ws.requires("project:write")
+@ws.requires("project:write", token_scopes=("generate:text",))
 def api_wb_chat(pid: str, sid: str):
     body = request.get_json(silent=True) or {}
     text = str(body.get("text", "")).strip()[:8000]

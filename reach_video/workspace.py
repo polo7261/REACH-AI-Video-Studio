@@ -136,7 +136,8 @@ POLICY_ACTIONS: dict[str, str] = {
 KNOWN_SCOPES: frozenset[str] = frozenset({
     "project:read",  # 社長裁定 r1-1：一般專案列表（/api/projects）；director:read 只管 DirectorProject
     "director:read", "director:write", "skill:read", "model:read",
-    "asset:read", "asset:write", "generate:image", "generate:video", "generate:audio",
+    "asset:read", "asset:write", "generate:image", "generate:text",
+    "generate:video", "generate:audio",
     "canvas:read", "canvas:write", "canvas:execute", "timeline:write", "export:write",
     "job:read", "job:cancel",
 })
