@@ -646,10 +646,10 @@
     if (CCP) { CCP.destroy(); CCP = null; }
     if (!state.cfg) { panel.hidden = true; return; }
     if (!n) {
-      panel.hidden = false;
-      panel.classList.add("cvp-idle"); panel.classList.remove("cvp-folded", "cvp-enter");
-      panel.innerHTML = `<button type="button" class="cvp-pill" title="畫布尚未提供專案級 Agent API（GAP）" aria-label="選取節點以編輯">${svg(IC.spark, 14)}<span>選取節點以編輯</span></button>`;
-      $("#cv-panel .cvp-pill").addEventListener("click", () => toast("畫布尚未提供專案級 Agent（GAP）"));
+      // 設計變更（2026-12-09 裁示）：未選節點時左下閒置膠囊「隱藏」（不再顯示「選取節點以編輯」）；
+      // 只在選取節點後出現收合膠囊／展開面板。brief §4.2 已同步。
+      panel.hidden = true; panel.classList.remove("cvp-idle", "cvp-folded", "cvp-enter");
+      layoutDock();
       return;
     }
     panel.hidden = false;
@@ -906,7 +906,12 @@
       if (!sameContext(ctx)) return; // 已切換／回跳：舊錯誤不得畫進新畫布
       Object.assign(n, err.body && err.body.node ? err.body.node : { status: "error", message: err.message });
       renderNode(n); renderEdges(); if (state.sel === id) renderPanel();
-      toast(err.message, true); throw err;
+      // M4 預授權相容（PR 審閱裁示）：被擋時給可行動提示，而非裸錯誤
+      const code = err.body && err.body.code;
+      if (code === "approval_required") toast("此節點需要核准：請到專案頁「額度與核准」核准後重試", true);
+      else if (code === "quota_exceeded") toast("額度用盡：請管理員於 Studio「額度與核准」發放 token 額度", true);
+      else toast(err.message, true);
+      throw err;
     }
   }
   async function pollJob(jid, nid) {
@@ -941,6 +946,25 @@
       canvas.edges.filter((e) => e.from === id).forEach((e) => { if (--indeg[e.to] === 0) queue.push(e.to); });
     }
     if (order.length !== ns.length) { toast("流程有循環連線，無法依序執行", true); return; }
+    // 確認步驟：付費生成前二次確認（PR 審閱裁示：與 M4 預授權相容）
+    const targets = order.map((id) => node(id)).filter((n) => n && (n.prompt.trim() || upstream(n).length));
+    if (!targets.length) { toast("畫布上沒有可執行的節點（先新增節點並填提示詞）"); return; }
+    const byKind = {};
+    targets.forEach((n) => { byKind[n.kind] = (byKind[n.kind] || 0) + 1; });
+    let quotaLine = "";
+    try {
+      const pre = await api("/api/settings/preauth");
+      const remain = pre.remaining || {};
+      const fmt = (v) => v == null ? "需核准" : `${v} 次`;
+      const parts = [];
+      if (byKind.image) parts.push(`圖片 ${fmt(remain.image)}`);
+      if (byKind.video) parts.push(`影片 ${fmt(remain.video)}`);
+      if (byKind.audio) parts.push(`配音 ${fmt(remain.audio)}`);
+      if (byKind.text) parts.push(`文字 ${fmt(remain.text)}`);
+      if (parts.length) quotaLine = `目前額度：${parts.join("、")}。`;
+    } catch { /* 額度查詢失敗不阻擋（enforce 端仍會把關） */ }
+    const kindLine = Object.entries(byKind).map(([k, c]) => `${k === "audio" ? "配音" : k === "image" ? "圖片" : k === "video" ? "影片" : "文字"}×${c}`).join("、");
+    if (!confirm(`執行整條流程會對 ${targets.length} 個節點送出生成（${kindLine}），可能耗用付費額度。\n${quotaLine}\n若額度不足，生成時會先送核准；未核准的節點會標示失敗。要繼續嗎？`)) return;
     const btn = $("#cv-run-all"); btn.disabled = true;
     try {
       for (const id of order) {
@@ -1078,7 +1102,7 @@
   });
   $("#cv-run-all").addEventListener("click", runAll);
   // 一鍵：把所有影片節點接到一個合成節點（優先「分鏡 N」）
-  $("#cv-compose").addEventListener("click", () => {
+  const composeShots = () => {
     const vids = state.canvas.nodes.filter((n) => n.kind === "video");
     const shots = vids.filter((n) => natNo(n.title) < 9999);
     const pick = (shots.length ? shots : vids).sort((a, b) => natNo(a.title) - natNo(b.title) || a.y - b.y);
@@ -1094,7 +1118,11 @@
     select(c.id); save();
     const done = pick.filter((v) => v.output && v.output.type === "video").length;
     toast(`已連接 ${pick.length} 段影片（${done} 段已生成），在下方排序後按「合成」`);
-  });
+  };
+  $("#cv-compose").addEventListener("click", composeShots);
+  // 窄視窗：右上動作收進 ⋯ More 選單（CSS 斷點切換顯示；同一處理器）
+  $("#cv-run-all-menu").addEventListener("click", () => { moreMenu.hidden = true; runAll(); });
+  $("#cv-compose-menu").addEventListener("click", () => { moreMenu.hidden = true; composeShots(); });
   $("#cv-add").addEventListener("click", (e) => {
     e.stopPropagation();
     openPop(e.currentTarget, kindMenu("新增節點"), (k) => {
