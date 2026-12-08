@@ -3,6 +3,7 @@
 {% set active = "home" %}
 {% block title %}首頁{% endblock %}
 {% block content %}
+<div class="home">
 <section class="hero">
   <h1 class="hero-title" data-i18n="home.heroTitle">一句話，開始一部片</h1>
   <div class="hero-box">
@@ -11,21 +12,22 @@
   </div>
 </section>
 
-<h2 class="sec" data-i18n="home.tools">創作工具</h2>
+<div class="sec-row"><h2 class="sec" data-i18n="home.tools">創作工具</h2><a class="sec-link" href="/api-page" data-i18n="home.modelSettings">模型設定</a></div>
 <div class="tiles">
   {% for key, ic in [("script","script"),("character","character"),("keyframe","keyframe"),("video","video"),("tts","tts"),("edit","edit")] %}
   <a class="tile {{ 'soon' if key == 'edit' }}" href="{{ '#' if key == 'edit' else '/studio' }}" data-tool="{{ key }}">
     <span class="tile-ico">{{ icon(ic, 24) }}</span>
-    <span data-i18n="tool.{{ key }}"></span>
+    <span class="tile-name" data-i18n="tool.{{ key }}"></span>
+    <span class="tile-model"{% if key != "edit" %} data-model-for="{{ key }}"{% endif %}></span>
     {% if key == "edit" %}<span class="tag" data-i18n="tag.soon">即將推出</span>{% endif %}
   </a>
   {% endfor %}
 </div>
 
-<div class="sec-row"><h2 class="sec" data-i18n="home.models">目前使用模型</h2></div>
-<div class="model-strip" id="model-strip"><div class="muted">…</div></div>
+<!-- 原「目前使用模型」#model-strip 已併入上方 .tile（.tile-model 由 home.js renderModels 寫入） -->
 
 <!-- F1-a：兩區（專案／自由創作）標題由 home.js renderRecent 依 i18n 產生 -->
 <div id="recent"><div class="muted">…</div></div>
+</div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('home.js') }}"></script>{% endblock %}

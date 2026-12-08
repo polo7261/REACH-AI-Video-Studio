@@ -2,7 +2,6 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const t = (k) => window.REACH.t(k);
-  const STEP_KEY = { script: "tool.script", character: "tool.character", keyframe: "tool.keyframe", video: "tool.video", tts: "tool.tts" };
   let cfg = null, projects = [];
 
   function toast(msg, isErr = false) {
@@ -42,16 +41,22 @@
     } catch (err) { toast(err.message, true); btn.disabled = false; }
   }
 
+  // 首頁 UI polish：模型併入各 .tile[data-tool]（原 #model-strip 獨立區塊移除）。
+  // 顯示友善簡稱（去掉尾端日期型版本號），完整 model ID 放 title；不截斷（CSS 允許換行）。
+  const shortModel = (id) => String(id || "").replace(/[-_.]\d{6,}[\w.-]*$/, "") || String(id || "");
   function renderModels() {
-    if (!cfg) return;
-    $("#model-strip").innerHTML = cfg.steps.map((s) => {
-      const r = cfg.routing[s.id];
-      const p = cfg.providers.find((x) => x.id === r.provider) || {};
-      return `<a class="model-chip" href="/api-page">
-        <span class="muted">${esc(t(STEP_KEY[s.id] || s.label))}</span>
-        <b class="mono">${esc(r.model)}</b>
-        <span class="chip ${p.scope === "local" ? "warn" : "use"}">${p.scope === "local" ? "LOCAL" : "CLOUD"}</span></a>`;
-    }).join("");
+    if (!cfg || !Array.isArray(cfg.steps)) return;
+    cfg.steps.forEach((s) => {
+      const r = (cfg.routing || {})[s.id];
+      const slot = document.querySelector(`.tile-model[data-model-for="${s.id}"]`);
+      if (!slot || !r) return;
+      const p = (cfg.providers || []).find((x) => x.id === r.provider) || {};
+      const local = p.scope === "local";
+      slot.title = `${r.model}（${p.name || r.provider || ""}）`;
+      slot.innerHTML = `<i class="scope-dot ${local ? "local" : "cloud"}" aria-hidden="true"></i>`
+        + `<span class="tm-id">${esc(shortModel(r.model))}</span>`
+        + `<span class="tm-scope">${esc(t(local ? "home.scopeLocal" : "home.scopeCloud"))}</span>`;
+    });
   }
 
   // F1-a：首頁「最近專案」分兩區——「專案」（creation_source=studio）與
@@ -70,9 +75,9 @@
     const ro = p.visibility === "public" && !p.role ? `<span class="chip rzone-tag">${esc(t("home.tagReadonly"))}</span>` : "";
     return `
       <a class="rcard" href="${href}"${unknown}>
-        <span class="rthumb">${p.cover ? `<img src="/media/${esc(p.id)}/${esc(p.cover)}" alt="" loading="lazy">`
+        <span class="rthumb${p.cover || p.cover_video ? "" : " empty"}">${p.cover ? `<img src="/media/${esc(p.id)}/${esc(p.cover)}" alt="" loading="lazy">`
           : p.cover_video ? `<video src="/media/${esc(p.id)}/${esc(p.cover_video)}" preload="metadata" muted playsinline></video>`
-          : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>'}</span>
+          : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>'}</span>
         <span class="rmeta"><b>${esc(p.title)}</b>
           <span class="muted">${esc((p.created_at || "").slice(0, 10))} · ${p.shots} 鏡 · ${p.images} 圖 / ${p.videos} 片</span>
           ${tag}${ro}</span>
@@ -81,7 +86,7 @@
 
   function zoneSection(title, items) {
     return `
-      <div class="sec-row"><h2 class="sec">${esc(title)}</h2></div>
+      <div class="sec-row rzone-head"><h2 class="sec">${esc(title)}</h2></div>
       <div class="recent">${items.length
         ? items.map(zoneHtml).join("")
         : `<div class="muted">${esc(t("home.zoneEmpty"))}</div>`}</div>`;
@@ -100,6 +105,6 @@
   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
   window.REACH.onLang(() => { renderModels(); renderRecent(); });
 
-  fetch("/api/config").then((r) => r.json()).then((d) => { cfg = d; renderModels(); }).catch(() => { $("#model-strip").innerHTML = ""; });
+  fetch("/api/config").then((r) => r.json()).then((d) => { cfg = d; renderModels(); }).catch(() => {});
   fetch("/api/projects").then((r) => r.json()).then((d) => { projects = d.projects || []; renderRecent(); }).catch(() => { $("#recent").innerHTML = ""; });
 })();
