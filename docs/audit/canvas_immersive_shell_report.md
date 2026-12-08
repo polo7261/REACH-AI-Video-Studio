@@ -293,3 +293,44 @@ M3-05 `turn restore`（serial，非截圖）用舊選擇器 `page.fill("#dv3-inp
 
 ### MERGE_GATE
 READY_FOR_REVIEW（基線 2 張＋M3-05 選擇器更新待核准）
+
+---
+
+## 十八、R10b 輪（2026-12-08 核准後：基線＋測試選擇器更新＋全套實測）
+
+### 1. 截圖基線重生成（已核准執行）
+- 先於 pristine 狀態（fresh DB＋seedProject 後、M3-05 未跑）重生成 `-g "mobile"` → **mobile-ws-{dark,light} 位元組與原基線完全相同**（mobile 視角 center 於 fold 下，截圖本來就不含 composer）→ **基線無實質變更、未入 commit**。mobile-side 亦位元組相同。
+- 教訓：基線重生成須與測試同序（screenshots 先於 M3-05 寫入）；污染狀態下重生成會產生假差異（第一次誤 regen 已還原）。
+
+### 2. 測試選擇器更新（已核准執行）
+`git grep tests/` 對 `#dv3-input`／`#dv3-send`／`dv3-mode-sel` = **0 殘留**：
+- `e2e_director_r2.spec.js`：180-181、200-201、223-224、232-233、246-247 → `#dv3-ccomp textarea`＋`[data-l4='submit']`；E.1/E.2（270-271）改用 `.ccp-tab.on`（斷言語義不變：模式在輸入框上方／送出右下／nowrap／單行高）
+- `e2e_director_render.spec.js`：43-44、50-51（XSS 測試恢復有效，實測通過）
+- `e2e_director_v3.spec.js`：119-120、139-140（M3-05）
+
+### 3. 附帶修正（發現於全套實測）
+- **boot 競態（測試）**：`openProject()` 結尾 `switchTab("chat")`（director3.js:128）會蓋掉 boot 中點選的分頁 → v3 截圖測試改 `waitUntil: "networkidle"` 再操作（fresh DB 必現，非本輪引入）。
+- **drawL2 崩潰（產品，composer.js）**：wb 的 `setL2Right` 搬入模型 chip 時清掉 manage 鈕 → R10 起 `setPickChip`/`setL2Right` 重繪 L2 時對已移除的 `data-l2="manage"` 設 hidden → TypeError → wb boot 中斷（7 個 workbench 測試失敗）。修：add/manage 鈕容錯（不存在即跳過）。**此為 R10 引入的回歸，已修**。
+- **turn-state 佔位（app.css）**：空內容時 `display:none`——否則 composer 不貼工作區底（違反 R2 §八⑧，1280×800 版面驗收 778≠800）。修後 §八 18 項全過。
+
+### 4. 全套實測（隔離 server：35396/35397/35398，獨立 data 目錄＋獨立 PostgreSQL reach_iam_e2e_ccomp_a/b/c＋REACH_MOCK_CHAT 分派表；每組乾淨 DB）
+
+| project | 結果 | 備註 |
+|---|---|---|
+| setup | ✅ passed | 登入＋storageState |
+| directorv3 | ✅ **6/6** | 截圖 8 張全比對通過（基線未變）＋M3-05 |
+| directorv3vis | ✅ passed | |
+| director-r2 | ✅ passed | §八 18 項版面＋Phase C/D/E（E.1/E.2 改用 CCP 選擇器） |
+| directorrender | ✅ passed | XSS 三向量被攔（恢復有效） |
+| workbench | ✅ **23/23** | 含送入 Canvas 15-18（drawL2 修復後） |
+| loginwall-auth | ✅ passed | |
+| fixture-probe | ✅ passed | |
+| loginwall | ❌ 1 failed | **既有失敗**（684d72f 稽核：待乾淨重現；非本輪引入） |
+| route-fix | ❌ 5 failed | **既有失敗**（684d72f 稽核 ROOT_CAUSE_FOUND：spec 寫死 workspace_id `w_52a5c55416`） |
+| skills／canvas e2e 套件 | —（不存在） | repo 無 skills/canvas playwright project；改跑 pytest＋四頁 smoke |
+
+- pytest（canvas＋skill）：`test_canvas.py test_canvas_projects.py test_canvas_run.py test_skill.py test_skill_detail.py test_skl01_skill_entry.py test_skl02_skill_access.py` = **55 passed**。
+- 四頁 smoke（35394）：skills ccp ✓（L2/add 照舊）、workbench ccp ✓ 0 toast、canvas N24 → 12 列/520px ✓、director 138.2px/L2 隱/工具隱 ✓；**0 pageerror**。
+
+### MERGE_GATE
+READY_FOR_REVIEW（基線確認無需變更；測試選擇器已清零；既有失敗照列）

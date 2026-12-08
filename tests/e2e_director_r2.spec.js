@@ -177,8 +177,8 @@ test.describe.serial("DIR-RENDER R2：Phase C/D/E", () => {
   test("⑮ Phase D：proposal shots → 分鏡卡片（schema 欄位）＋原始 JSON 預設收合", async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openWs(page, request);
-    await page.fill("#dv3-input", "秀我分鏡卡");
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", "秀我分鏡卡");
+    await page.click("#dv3-ccomp [data-l4='submit']");
     const cards = page.locator(".dv3-shot-card");
     await expect(cards.first()).toBeVisible({ timeout: 30000 });
     await expect(cards).toHaveCount(2);
@@ -197,8 +197,8 @@ test.describe.serial("DIR-RENDER R2：Phase C/D/E", () => {
   test("⑯ Phase E：套用 → 重新整理 → shots tab 與對話內容一致（同一來源）", async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const dp = await openWs(page, request);
-    await page.fill("#dv3-input", "秀我分鏡卡");
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", "秀我分鏡卡");
+    await page.click("#dv3-ccomp [data-l4='submit']");
     const applyAll = page.locator(".dv3-actions .primary", { hasText: "套用" }).first();
     await expect(applyAll).toBeVisible({ timeout: 30000 });
     await applyAll.click();
@@ -220,8 +220,8 @@ test.describe.serial("DIR-RENDER R2：Phase C/D/E", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openWs(page, request);
     // 壞回覆：非 envelope 純文字 → 降級 text＋parse_warning，原文完整保留
-    await page.fill("#dv3-input", "壞回覆");
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", "壞回覆");
+    await page.click("#dv3-ccomp [data-l4='submit']");
     await expect(page.locator(".dv3-warn", { hasText: "回覆格式警告" }).first())
       .toBeVisible({ timeout: 30000 });
     await expect(page.locator(".dv3-msg.ai .dv3-msg-body").last()).toContainText("這不是信封");
@@ -229,8 +229,8 @@ test.describe.serial("DIR-RENDER R2：Phase C/D/E", () => {
       .toBeVisible(); // D.3b（R3）：降級不得靜默
     await expect(page.locator(".dv3-shot-card")).toHaveCount(0);
     // 程式碼：```json 區塊無 response_type → 不得誤判為 proposal（不出現套用區／卡片）
-    await page.fill("#dv3-input", "有一段程式碼");
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", "有一段程式碼");
+    await page.click("#dv3-ccomp [data-l4='submit']");
     await expect(page.locator(".dv3-warn", { hasText: "回覆格式警告" }).first())
       .toBeVisible({ timeout: 30000 });
     await page.waitForTimeout(800);
@@ -243,8 +243,8 @@ test.describe.serial("R3：D 降級提示＋E composer 版面", () => {
   test("D.3b：裸 shots（缺 response_type）→ 提示＋原始 JSON 收合可展開、不寫入", async ({ page, request }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openWs(page, request);
-    await page.fill("#dv3-input", "裸分鏡");
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", "裸分鏡");
+    await page.click("#dv3-ccomp [data-l4='submit']");
     const warn = page.locator(".dv3-msg.ai .dv3-warn", { hasText: "模型未依協定回覆，分鏡未寫入" }).first();
     await expect(warn).toBeVisible({ timeout: 30000 });
     const det = page.locator("details.dv3-degraded-raw").first();
@@ -266,17 +266,17 @@ test.describe.serial("R3：D 降級提示＋E composer 版面", () => {
     await openWs(page, request);
     const m = await page.evaluate(() => {
       const box = (el) => el.getBoundingClientRect();
-      const mode = box(document.querySelector(".dv3-mode"));
-      const input = box(document.querySelector("#dv3-input"));
-      const send = box(document.querySelector("#dv3-send"));
+      const tab = box(document.querySelector(".dv3-composer .ccp-tab.on"));   // R10：模式＝Creative Composer tab
+      const input = box(document.querySelector("#dv3-ccomp textarea"));
+      const send = box(document.querySelector("#dv3-ccomp [data-l4='submit']"));
       const composer = box(document.querySelector(".dv3-composer"));
-      const label = document.querySelector(".dv3-mode");
+      const label = document.querySelector(".dv3-composer .ccp-tab.on");
       return {
-        modeAboveInput: mode.bottom <= input.top + 1,
+        modeAboveInput: tab.bottom <= input.top + 1,
         sendBottomRight: send.right <= composer.right + 1 && send.bottom <= composer.bottom + 1
           && send.bottom >= composer.bottom - 24,
         modeLabelWs: getComputedStyle(label).whiteSpace,
-        labelH: Math.round(mode.height),
+        labelH: Math.round(tab.height),
       };
     });
     expect(m.modeAboveInput, "模式在輸入框上方").toBe(true);

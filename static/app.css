@@ -1106,8 +1106,10 @@ body.cv-immersive .cv { height: 100%; }
 .dv3-actions{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
 .dv3-warn{font-size:12px;color:var(--warn,#d7a13d);margin:0}
 .dv3-composer{border-top:1px solid var(--line);padding:10px}
-/* ③ Creative Composer：面板自身版面由 composer.css 控制；送出中提示在 composer 下方 */
+/* ③ Creative Composer：面板自身版面由 composer.css 控制；送出中提示在 composer 下方
+   （空內容時不佔位——R2 §八⑧ 要求 composer 貼工作區底部） */
 #dv3-pane-chat > .dv3-save-state{padding:0 12px 8px}
+#dv3-pane-chat > .dv3-save-state:empty{display:none}
 /* R10 導演頁精簡（僅此頁）：目標無附件時總高 ≤ 140px */
 #dv3-ccomp.dv3-composer{padding:4px}
 #dv3-ccomp .ccp{padding:3px 10px;gap:6px;border-radius:16px}

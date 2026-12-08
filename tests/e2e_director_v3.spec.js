@@ -59,7 +59,9 @@ test.describe.serial("director v3 screenshots", () => {
       await expect(page).toHaveScreenshot(`desktop-list-${theme}.png`,
         { ...SHOT_OPTS, mask: [page.locator(".dv3-cards"), page.locator(".dv3-empty")] });
 
-      await page.goto(`/director/${dp.id}`);
+      // openProject 結尾會 switchTab("chat")（director3.js:128）——等網路靜默（openProject
+      // 的三個 API＋模板載入完成）再操作，否則 boot 競態會把已點選的分頁蓋回對話（fresh DB 必現）。
+      await page.goto(`/director/${dp.id}`, { waitUntil: "networkidle" });
       await expect(page.locator("#dv3-msgs")).toBeVisible();
       await expect(page.locator(".dv3-proj-info h2")).toContainText("V3 E2E 導演專案");
       await page.click('[data-tab="shots"]');
@@ -79,7 +81,7 @@ test.describe.serial("director v3 screenshots", () => {
       await page.setViewportSize(MOBILE);
       await page.goto(`/director/${dp.id}`);
       await setTheme(page, theme);
-      await page.reload({ waitUntil: "load" });
+      await page.reload({ waitUntil: "networkidle" });   // 等 openProject 收尾（switchTab("chat")）
       await expect(page.locator("#dv3-mobile-nav")).toBeVisible();
       await expect(page.locator("#dv3-center")).toBeVisible();
       await expect(page).toHaveScreenshot(`mobile-ws-${theme}.png`,
@@ -116,8 +118,8 @@ test.describe.serial("director v3 turn restore（M3-05）", () => {
     await expect(page.locator(".dv3-conv.on", { hasText: "restore-提案" })).toBeVisible();
 
     // 1) proposal turn：完成後操作區出現（全部套用＋shots）
-    await page.fill("#dv3-input", PROPOSAL_TXT);
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", PROPOSAL_TXT);
+    await page.click("#dv3-ccomp [data-l4='submit']");
     const applyAll = page.locator(".dv3-actions .primary", { hasText: "套用" }).first();
     await expect(applyAll).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".dv3-actions button", { hasText: "shots" }).first())
@@ -136,8 +138,8 @@ test.describe.serial("director v3 turn restore（M3-05）", () => {
 
     // 4) question turn 在另一個對話：選項按鈕出現；切換對話再切回 → 選項仍在
     await page.locator(".dv3-conv", { hasText: "restore-問答" }).click();
-    await page.fill("#dv3-input", QUESTION_TXT);
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", QUESTION_TXT);
+    await page.click("#dv3-ccomp [data-l4='submit']");
     await expect(page.locator(".dv3-actions button").filter({ hasNotText: "套用" }).first())
       .toBeVisible({ timeout: 30000 });
     // 切回第一個對話再切回 question 對話 → 選項仍在

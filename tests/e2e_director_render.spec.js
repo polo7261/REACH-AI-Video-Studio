@@ -40,15 +40,15 @@ test.describe.serial("director v3 訊息渲染（DIR-RENDER-01）", () => {
     await page.waitForSelector(".dv3-conv.on", { state: "attached" });
 
     // 1) 使用者訊息：HTML 一律以純文字呈現（不建元素、不執行）
-    await page.fill("#dv3-input", '<img src=x onerror="window.__xssUser=1">');
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", '<img src=x onerror="window.__xssUser=1">');
+    await page.click("#dv3-ccomp [data-l4='submit']");
     await expect(page.locator(".dv3-msg.me .dv3-msg-body").last())
       .toContainText('<img src=x onerror="window.__xssUser=1">');
     await expect(page.locator(".dv3-msg.me img")).toHaveCount(0);
 
     // 2) AI 訊息：Mock 回惡意 Markdown——h1 應渲染；三向量不得生效
-    await page.fill("#dv3-input", "秀我 XSS");
-    await page.click("#dv3-send");
+    await page.fill("#dv3-ccomp textarea", "秀我 XSS");
+    await page.click("#dv3-ccomp [data-l4='submit']");
     // 註：mock 分派表對未命中 key 的訊息會 fallback 到第一個 envelope，故可能有多則 AI 回覆——以 first() 斷言
     await expect(page.locator(".dv3-msg.ai .dv3-msg-body h1", { hasText: "標題" }).first())
       .toBeVisible({ timeout: 30000 });

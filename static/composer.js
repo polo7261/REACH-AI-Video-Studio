@@ -191,11 +191,14 @@
           l2row.hidden = !chips.children.length && !rightHas;
         }
       }
-      $('[data-l2="add"]').title = L.addAsset;
+      const add = $('[data-l2="add"]');
+      if (add) add.title = L.addAsset;
       const m = $('[data-l2="manage"]');
-      m.hidden = o.l2 && o.l2.manage === false;
-      m.textContent = L.manageAsset[0];
-      m.title = L.manageAsset[1];
+      if (m) {   // setL2Right 搬入節點時會清掉 manage 鈕（如 wb 對話模型 chip）——重繪需容錯
+        m.hidden = o.l2 && o.l2.manage === false;
+        m.textContent = L.manageAsset[0];
+        m.title = L.manageAsset[1];
+      }
     }
     function drawTools() {
       const syncToolsVis = () => { toolsEl.hidden = !toolsEl.children.length; };
