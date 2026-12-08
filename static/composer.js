@@ -182,6 +182,15 @@
 
     const toolsEl = $(".ccp-l1-tools");
     function drawL2() {
+      const l2row = $(".ccp-l2");
+      if (o.l2 && o.l2.hideWhenEmpty) {
+        // 空列判定：chips 無內容，且右槽除（可隱藏的）管理鈕外無其他內容
+        const chips = l2row.querySelector(".ccp-l2-chips"), right = l2row.querySelector(".ccp-l2-right");
+        if (chips && right) {
+          const rightHas = [...right.children].some((c) => !(c.dataset && c.dataset.l2 === "manage") && !c.hidden);
+          l2row.hidden = !chips.children.length && !rightHas;
+        }
+      }
       $('[data-l2="add"]').title = L.addAsset;
       const m = $('[data-l2="manage"]');
       m.hidden = o.l2 && o.l2.manage === false;
@@ -189,6 +198,7 @@
       m.title = L.manageAsset[1];
     }
     function drawTools() {
+      const syncToolsVis = () => { toolsEl.hidden = !toolsEl.children.length; };
       const gmVisible = o.genMode && (!o.genMode.modes || o.genMode.modes.includes(mode));
       const gm = gmVisible ? `<button type="button" class="ccp-tool ccp-keep" data-tool="genmode" title="${esc(L.genModeTitle)}">${o.genMode.value === "auto" ? I.auto : I.hand}<span>${esc(o.genMode.value === "auto" ? L.gmAuto[0] : L.gmManual[0])}</span></button>` : "";
       toolsEl.innerHTML = gm + o.tools.map((t) =>
@@ -198,10 +208,18 @@
         if (b.dataset.tool === "genmode") b.onclick = () => togglePop("genmode", b);
         else if (t && t.onclick) b.onclick = t.onclick;
       });
+      syncToolsVis();
     }
 
     /* ── 第三層：自動長高＋每模式狀態 ── */
-    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(240, Math.max(44, ta.scrollHeight)) + "px"; };
+    const grow = () => {
+      ta.style.height = "auto";
+      const cs = getComputedStyle(ta);
+      const lh = parseFloat(cs.lineHeight) || 19.5, padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const min = o.minRows ? lh * o.minRows + padV : 44;
+      const max = o.maxRows ? Math.max(min, lh * o.maxRows + padV) : 240;
+      ta.style.height = Math.min(max, Math.max(min, ta.scrollHeight)) + "px";
+    };
     ta.addEventListener("input", () => { modeState[mode].text = ta.value; grow(); drawL4(); refreshSend(); o.onInput?.(ta.value, ta); });
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); }
@@ -478,7 +496,7 @@
     return {
       setText(v) { ta.value = v; modeState[mode].text = v; grow(); drawL4(); refreshSend(); },
       getText() { return ta.value; },
-      setPickChip(html) { $(".ccp-l2-chips").innerHTML = html; },
+      setPickChip(html) { $(".ccp-l2-chips").innerHTML = html; drawL2(); },
       /** ④ 畫布：上游節點縮圖列（唯讀晶片；{img?, video?, text?, label}） */
       setAssets(items) {
         $(".ccp-l2-chips").innerHTML = (items || []).map((a) => {
@@ -506,9 +524,9 @@
       /** ② 工作台：L2 右槽交給頁面（如對話模型 chip）；頁面自行綁事件 */
       setL2Right(html) {
         const el = $(".ccp-l2-right");
-        if (html == null) { el.innerHTML = ""; return; }
-        if (typeof html === "string") el.innerHTML = html;
+        if (html == null) { el.innerHTML = ""; } else if (typeof html === "string") el.innerHTML = html;
         else { el.innerHTML = ""; el.appendChild(html); }   // 支援搬移既有 DOM 節點（保留事件綁定）
+        drawL2();
       },
       /** ② 工作台：session gen_mode 變更後同步 L1 顯示 */
       setGenMode(v) { if (o.genMode) { o.genMode.value = v; drawTools(); } },

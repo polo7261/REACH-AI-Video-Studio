@@ -265,3 +265,31 @@ DIRRENDER 的 `tests/e2e_director_render.spec.js` 8 張 baseline（`d9dc4b5` 生
 
 ### MERGE_GATE
 READY_FOR_REVIEW（未 merge、未 push；等社長驗收＋baseline 裁示）
+
+---
+
+## 十七、R10 輪（2026-12-08 ③驗收通過後：導演頁 Composer 精簡）
+
+社長裁示：精簡導演頁 Composer（原 217px），目標無附件時總高 ≤ 140px。
+
+| # | 項目 | 實作 | 實測 |
+|---|---|---|---|
+| 1 | 第二層素材列 | composer.js `o.l2.hideWhenEmpty`：chips 無內容且右槽除管理鈕外無內容 → 整列 `hidden`；`setPickChip`/`setL2Right` 後重評（有附件即重現）。導演頁啟用 | l2 hidden=true ✓；skills/workbench（未啟用）l2 照舊 ✓ |
+| 2 | 第一層右側工具 | `drawTools` 末尾 `toolsEl.hidden = !toolsEl.children.length`（無可見工具整槽隱藏；導演頁無 tools→不顯示） | tools hidden=true ✓；workbench genmode 1 照舊 ✓ |
+| 3 | 輸入區行數 | composer.js `o.minRows`/`o.maxRows`（以 computed line-height+padding 換算 px）；導演頁 2–6 行 | 預設 ta=50px（2 行）；8 行輸入 → 125px 封頂（6 行）；清空回 2 行 ✓ |
+| 4 | 總高 ≤ 140 | `#dv3-ccomp` scoped 精簡（host pad 4、ccp pad 3/10 gap 6、tab pad 2、send 30×30、ta line-height 1.35 pad 6/8）——**僅導演頁生效，他頁不受影響** | **138.2px**（dark/light/mobile 一致）✓ |
+
+送出煙霧：202 ✓；i18n 往返 ✓；0 pageerror。四頁回歸：skills ✓、workbench（genmode/素材列照舊）✓、canvas（N24 真實點擊 → 12 列/520px，0 error；合成事件 pointerdown 偶發 flake 為既有已知問題）✓、director ✓。
+截圖：`r10-director-dark.png`、`r10-director-light.png`、`r10-director-dark-mobile.png`（mobile：composer 完整、ws 內部捲動可達＝DIRRENDER 行動版堆疊既有行為）。
+
+### 截圖基線變動清單（待核准，未更新）
+`tests/e2e_director_v3.spec.js` 10 張 baseline 中，**僅 2 張受影響**（其餘 8 張視圖不含對話窗格）：
+- `mobile-ws-dark-directorv3-darwin.png`
+- `mobile-ws-light-directorv3-darwin.png`
+（mobile-ws 顯示 #dv3-center 預設對話分頁 → 底部新增 138px composer、對話區縮短；desktop-ws-shots/script 截圖時對話分頁為 hidden，不受影響；desktop-list/mobile-side 亦不含。）
+
+### ⚠️ 功能測試破損（NEEDS_APPROVAL，未改）
+M3-05 `turn restore`（serial，非截圖）用舊選擇器 `page.fill("#dv3-input")`＋`page.click("#dv3-send")` → 元素已移除，**此測試會失敗**。建議改為 composer 對應操作（`#dv3-ccomp textarea` 填字＋點 `[data-l4='submit']`），待社長核准後一併更新。
+
+### MERGE_GATE
+READY_FOR_REVIEW（基線 2 張＋M3-05 選擇器更新待核准）

@@ -1108,6 +1108,13 @@ body.cv-immersive .cv { height: 100%; }
 .dv3-composer{border-top:1px solid var(--line);padding:10px}
 /* ③ Creative Composer：面板自身版面由 composer.css 控制；送出中提示在 composer 下方 */
 #dv3-pane-chat > .dv3-save-state{padding:0 12px 8px}
+/* R10 導演頁精簡（僅此頁）：目標無附件時總高 ≤ 140px */
+#dv3-ccomp.dv3-composer{padding:4px}
+#dv3-ccomp .ccp{padding:3px 10px;gap:6px;border-radius:16px}
+#dv3-ccomp .ccp-l3 textarea{line-height:1.35;padding:6px 8px}
+#dv3-ccomp .ccp-tab{padding:2px}
+#dv3-ccomp .ccp-send{width:30px;height:30px}
+#dv3-ccomp .ccp-l4{gap:4px}
 
 
 /* 表單元件 */

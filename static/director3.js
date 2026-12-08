@@ -811,9 +811,10 @@
       tabs: MODE_IDS.map((id) => ({ id })),
       kinds: { original: "text", adapt: "text", direct: "text" },
       modelKinds: ["text"],
-      l2: { manage: false },
+      l2: { manage: false, hideWhenEmpty: true },   // 沒有附件不顯示素材列；有附件才出現
       l4: { style: false, camera: false },
       params: false,
+      minRows: 2, maxRows: 6,   // 輸入區預設 2 行、自動長高上限 6 行
       validate: (m, s) => !!((s.text || "").trim()),
       onSubmit: (mode, s) => sendMessage(mode, s),
       labels: ccpLabels(),
