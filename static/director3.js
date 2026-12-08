@@ -247,14 +247,12 @@
     }
     box.scrollTop = box.scrollHeight;
   }
-  async function sendMessage(mode, s) {
-    const text = (s && s.text ? s.text : "").trim();
+  async function sendMessage(ev) {
+    ev.preventDefault();
+    const input = $("dv3-input");
+    const text = input.value.trim();
     if (!text) return;
-    const model = (s && s.model) || null;
-    if (model && model.providerId && model.modelId) {
-      try { localStorage.setItem("reach.dv3.model", model.providerId + "|" + model.modelId); } catch {}
-    }
-    CCP && CCP.setText("");
+    input.value = "";
     const box = $("dv3-msgs");
     const pending = document.createElement("div");
     pending.className = "dv3-msg me pending";
@@ -263,7 +261,7 @@
     box.appendChild(pending); box.scrollTop = box.scrollHeight;
     try {
       const r = await api(`/api/director/projects/${S.dp.id}/conversations/${S.activeConv}/turns`,
-        { method: "POST", body: JSON.stringify({ text, mode, provider: (model && model.providerId) || undefined, model: (model && model.modelId) || undefined }) });
+        { method: "POST", body: JSON.stringify({ text, mode: $("dv3-mode-sel").value }) });
       pollTurn(S.activeConv, r.turn_id, pending);
     } catch (e) {
       pending.remove(); toast(e.message, true);
@@ -293,7 +291,7 @@
       for (const opt of turn.question.options) {
         const b = document.createElement("button"); b.type = "button"; b.className = "ghost small";
         b.textContent = opt;
-        b.onclick = () => { if (!CCP) return; CCP.setText(opt); $("#dv3-ccomp [data-l4='submit']")?.click(); };
+        b.onclick = () => { $("dv3-input").value = opt; $("dv3-composer").requestSubmit(); };
         row.appendChild(b);
       }
       box.appendChild(row);
@@ -723,39 +721,6 @@
     ws.dataset.mview = view;
   }
 
-  // ---- ③ Creative Composer（第一層＝導演自有模式；gen_mode 隱藏＝D7；V3 不補讀 gen_mode）
-  let CCP = null;
-  const MODE_IDS = ["original", "adapt", "direct"];
-  function ccpLabels() {
-    return {
-      tabNames: { original: T("dv3.modeOriginal"), adapt: T("dv3.modeAdapt"), direct: T("dv3.modeDirect") },
-      placeholder: { original: T("dv3.inputPh"), adapt: T("dv3.inputPh"), direct: T("dv3.inputPh") },
-      est: "",
-      skillBtn: ["Skill", "Skill 選用（P1）"],
-    };
-  }
-  function mountComposer() {
-    if (!window.ReachComposer || !$("dv3-ccomp") || CCP) return;
-    CCP = window.ReachComposer.mount($("dv3-ccomp"), {
-      cfg: {},
-      tabs: MODE_IDS.map((id) => ({ id })),
-      kinds: { original: "text", adapt: "text", direct: "text" },
-      modelKinds: ["text"],
-      l2: { manage: false },
-      l4: { style: false, camera: false },
-      params: false,
-      validate: (m, s) => !!((s.text || "").trim()),
-      onSubmit: (mode, s) => sendMessage(mode, s),
-      labels: ccpLabels(),
-    });
-    try {
-      const saved = localStorage.getItem("reach.dv3.model");
-      if (saved) { const [providerId, modelId] = saved.split("|"); if (providerId && modelId) CCP.setModels({ text: { providerId, modelId } }); }
-    } catch {}
-    window.REACH && REACH.onLang && REACH.onLang(() => CCP && CCP.setLabels(ccpLabels()));
-    api("/api/config").then((cfg) => CCP && CCP.refresh(cfg)).catch(() => {});
-  }
-
   // ---- 入口
   document.addEventListener("DOMContentLoaded", () => {
     const m = location.pathname.match(DP_ID_RE);
@@ -765,7 +730,7 @@
     $("dv3-import-sb-ws").onclick = () => importStoryboardDialog(S.dp ? S.dp.id : "new");
     $("dv3-back").onclick = () => { location.href = "/director"; };
     $("dv3-conv-new").onclick = newConvDialog;
-    mountComposer();
+    $("dv3-composer").addEventListener("submit", sendMessage);
     document.querySelectorAll("#dv3-tabs [data-tab]").forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
     document.querySelectorAll("#dv3-mobile-nav [data-mview]").forEach((b) => { b.onclick = () => setMview(b.dataset.mview); });
     $("dv3-script-body").addEventListener("input", onScriptInput);

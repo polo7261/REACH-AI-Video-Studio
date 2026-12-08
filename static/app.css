@@ -1083,7 +1083,7 @@ body.cv-immersive .cv { height: 100%; }
 
 .dv3-mobile-nav{display:none;grid-column:1/-1}
 .dv3-center{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius,10px);
-  display:flex;flex-direction:column;height:calc(100vh - 140px)}
+  display:flex;flex-direction:column;min-height:calc(100vh - 140px)}
 .dv3-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .dv3-tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);
   font:inherit;font-size:13px;padding:7px 10px;cursor:pointer}
@@ -1104,9 +1104,14 @@ body.cv-immersive .cv { height: 100%; }
 .dv3-turn-hint{font-size:11px;margin-top:4px}
 .dv3-actions{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
 .dv3-warn{font-size:12px;color:var(--warn,#d7a13d);margin:0}
-.dv3-composer{border-top:1px solid var(--line);padding:10px}
-/* ③ Creative Composer：面板自身版面由 composer.css 控制；送出中提示在 composer 下方 */
-#dv3-pane-chat .dv3-save-state{display:block;padding:0 12px 8px;font-size:12px;color:var(--muted);min-height:1em}
+.dv3-composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
+.dv3-composer textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  color:var(--fg);font:inherit;font-size:13px;padding:8px;resize:vertical}
+.dv3-composer-bar{display:flex;align-items:center;gap:10px}
+.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dv3-mode select{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
+  font:inherit;font-size:12px;padding:3px 6px}
+.dv3-composer-bar #dv3-send{margin-left:auto}
 
 /* 表單元件 */
 .dv3-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:2px 0}
