@@ -1,5 +1,15 @@
 # M4 收尾 Phase 1 — 生成預授權閘門規格
 
+> **P1a 已實作（2026-12-09，社長指示「繼續 M4 預授權 P1a」恢復本線；基準 main `55ac671`）**：
+> migrations 013/014/015、`services/preauth.py`（contextvar＋authorize_generation＋preauth_gate＋shadow 預設）、
+> providers.py 9 出口閘門＋comfyui 第二道、voices.clone 納入額度（Q6）、verify_provider_gates 啟動反射檢查、
+> tests/test_m4_preauth.py（13 案，HTTP 層計數器證明「未授權生成 0 Provider 呼叫」）。
+> **實作偏差**：`generation_requests.workspace_id` 由 NOT NULL 放寬為 nullable（shadow 觀察列由出口閘門
+> 記錄、無請求上下文）；spec 另要求 `(principal, endpoint, idempotency_key)` 唯一——以實際欄位
+> `principal`／`endpoint` 落表（§2.1 未列此二欄，為唯一索引補的欄位）。
+> **P1b 待做**：enforce 切換流程、approval API／UI（Q3）、生成路由接線 authorize_generation＋X-Preauth-Would、
+> MCP/CLI 介面（§5.3–§5.5）、reach_mcp.py 生成工具移除（Q5）、OPEN_QUESTIONS（Q2-r/Q4-r/Q5-r/Q7）。
+
 > **⚠️ 延後至多使用者階段（社長 2026-12-07 裁決），不實作。**
 > REACH 目前是單機版，使用者自行購買雲端 API 額度；預授權／token allowance／plan budget／approval／
 > scope 綁定／shadow／bypass 全部延後。本文件僅作歷史紀錄，不作為實作依據。
