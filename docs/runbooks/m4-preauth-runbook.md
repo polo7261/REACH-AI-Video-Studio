@@ -63,9 +63,14 @@ SELECT error_code, count(*) FROM generation_requests GROUP BY error_code;
 ```
 
 - 觀察列屬稽核資料，保留不清理；量大時可按 `created_at` 歸檔。
-- **Q2-r 完成前（`generate:text` scope 未新增），shadow 期間 Bearer／PAT 的文字生成 would-deny 屬預期雜訊**——
-  text 生成路由無 token scope 宣告 → Bearer 一律 403（拿不到票），not-deny 不代表「使用者會被擋」；
-  判讀時需分開統計（cookie vs Bearer）。
+- **Bearer／PAT 不會產生 would-deny 雜訊（2026-12-09 已驗證）**：Bearer 呼叫生成路由時，
+  `_ws_enforce`（before_request）在 `_preauth` 之前就以 403 擋下（路由未宣告對應 generate:* scope →
+  Bearer 一律 403）——驗證：Bearer 打 `/script`／shot image 後 `generation_requests` 0 筆新增。
+  would-deny 列只來自 cookie 使用者（enforce 下走 428 核准流程）與有 scope 宣告路由的
+  Bearer（429 額度不足）。
+- **既有案（PAT 生成 scope 綁定，2026-12-09 裁示列案）**：`generate:image／video／audio` 與
+  `canvas:execute` 目前只有宣告、未綁路由——PAT 本來就不能透過 REST 生成（既有行為，fail-closed，
+  維持）。日後開放時四類＋`generate:text` 一次綁定（director_turn 需說明與 `director:write` 的關係）。
 
 ## 5. 額度發放（P1b，管理員介面）
 
