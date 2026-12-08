@@ -226,6 +226,22 @@ class PreauthP1aTest(unittest.TestCase):
                                           "PREAUTH_BYPASS": ""}):
             preauth.verify_startup()  # 不 raise
 
+    def test_40b_prod_shadow_startup_ok_emergency_off_procedure(self):
+        """社長裁示（2026-12-09）：prod 本來就允許 shadow；緊急停止阻擋＝
+        GEN_PREAUTH_MODE 改回 shadow 重啟（立即停止 enforce，仍保留 shadow 記錄）。
+        啟動檢查必須放行：prod＋shadow（明設與未設＝預設態皆可）。"""
+        from reach_video.services import flags
+        from reach_video.services import preauth
+
+        with mock.patch.dict(os.environ, {"REACH_ENV": "prod", "GEN_PREAUTH_MODE": "shadow",
+                                          "PREAUTH_BYPASS": ""}):
+            preauth.verify_startup()  # 緊急程序：enforce → shadow，prod 啟動 OK
+            self.assertEqual(flags.gen_preauth_mode(), "shadow")
+        with mock.patch.dict(os.environ, {"REACH_ENV": "prod", "GEN_PREAUTH_MODE": "",
+                                          "PREAUTH_BYPASS": ""}):
+            preauth.verify_startup()  # 未設＝預設 shadow，prod 啟動 OK
+            self.assertEqual(flags.gen_preauth_mode(), "shadow")
+
     def test_41_reach_env_production_alias(self):
         from reach_video.services import flags
 
