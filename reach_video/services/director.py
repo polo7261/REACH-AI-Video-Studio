@@ -525,11 +525,12 @@ def recover_stale_turns() -> int:
 def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: str,
                mode: str = "original", provider: Optional[str] = None,
                model: Optional[str] = None, attachment: str = "",
-               attachment_name: str = "") -> dict:
+               attachment_name: str = "", preauth_grant=None) -> dict:
     """M3-2a：建立 turn（status=running）並立即回 turn_id；模型呼叫在 daemon thread。
 
     失敗（含模型錯誤）→ turn.status=failed＋error；成功 → status=done＋envelope 欄位，
-    並把 user／assistant 訊息寫回對話（重新整理不遺失）。"""
+    並把 user／assistant 訊息寫回對話（重新整理不遺失）。
+    P1b：preauth_grant 由路由層授權後傳入（thread 不繼承 contextvar）。"""
     text = str(text or "").strip()
     if not text and not attachment:
         raise DirectorError(422, "invalid_turn", "訊息不得為空")
@@ -562,7 +563,7 @@ def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: st
         dp["updated_at"] = now
         store.save_document(NS, dp_id, dp)
     thread = threading.Thread(target=_run_turn,
-                              args=(principal, dp_id, conv_id, turn_id), daemon=True)
+                              args=(principal, dp_id, conv_id, turn_id, preauth_grant), daemon=True)
     try:
         thread.start()
     except Exception as exc:  # M3-10：thread 起不來（如資源耗盡）→ turn 立刻標 failed，不留 running
@@ -577,9 +578,14 @@ def start_turn(principal: authz.Principal, dp_id: str, conv_id: str, *, text: st
     return {"turn_id": turn_id}
 
 
-def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str) -> None:
+def _run_turn(principal: authz.Principal, dp_id: str, conv_id: str, turn_id: str,
+              preauth_grant=None) -> None:
     import reach_video.providers as providers
     from reach_video.config import resolve
+
+    if preauth_grant is not None:
+        from . import preauth as _preauth_svc
+        _preauth_svc.adopt_grant(preauth_grant)  # P1b：worker 帶入授權票（供 providers.chat 出口）
 
     try:
         with store.document_lock(NS, dp_id):

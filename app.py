@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
@@ -26,6 +27,7 @@ from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒
 from reach_video.config import DATA, PROJECTS, PROVIDERS, image_size_allowed, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
 from reach_video import quota as svc_quota  # M4：額度不足偵測（不新增 PG 表）
+from reach_video.services import preauth as svc_preauth  # M4 P1b：入口預授權
 from reach_video.store import (
     CREATION_SOURCES,
     VISIBILITIES,
@@ -719,6 +721,9 @@ def api_voice_clone():
     data = f.read()
     if len(data) > 20 * 1024 * 1024:
         return jsonify(error="音檔超過 20MB"), 400
+    _preauth("audio", "minimax", str(request.form.get("model") or "speech-2.5-hd-preview"),
+             node_kind="voice_clone",  # P1b/Q6：克隆耗額度
+             payload_sha=hashlib.sha256(b"voice-clone\x00" + data).hexdigest())  # multipart 穩定指紋
     try:
         res = voices.clone(data, f.filename or "voice.mp3", str(request.form.get("voice_id") or "").strip(),
                            str(request.form.get("preview_text") or ""),
@@ -794,6 +799,7 @@ def api_project_voice_preview(pid: str):
     _voice_guard({"voices": {"roles": [role]}})  # D29：他人克隆 → 404（編號50/51：含遠端克隆判定）
     text = str(body.get("text") or "").strip()[:200] or f"你好，我是{role['name']}。這是我在這部片裡的聲音。"
     prov, model = resolve("tts", plan)
+    _preauth("audio", prov, model, pid=pid, node_kind="voice_preview")
     try:
         name = _tts_cached(pid, prov, model, text, role)
     except ProviderError as exc:
@@ -847,6 +853,7 @@ def api_audio_plan(pid: str, nid: str):
             f"【鎖定角色】{json.dumps([{k: r[k] for k in ('id', 'name', 'voice_id')} for r in locked], ensure_ascii=False)}\n\n"
             f"【音色清單】\n{vlist}\n\n【段落】\n{json.dumps(seg, ensure_ascii=False)}")
     prov, model = resolve("script", plan)
+    _preauth("text", prov, model, pid=pid, node_kind="audio_plan")
     try:
         raw = providers.chat(prov, model, [{"role": "system", "content": AUDIO_PLAN_PROMPT}, {"role": "user", "content": user}],
                              max_tokens=3000, timeout=180)
@@ -1272,6 +1279,49 @@ def _quota_error(exc: ProviderError, provider: str, model: str):
     return jsonify(payload), svc_quota.HTTP_STATUS.get(payload["code"], 502)
 
 
+def _preauth(kind: str, provider: str, model: str, *, pid: str | None = None,
+             node_kind: str | None = None, wid: str | None = None, dp_id: str | None = None,
+             payload_sha: str | None = None):
+    """M4 P1b 入口預授權（M4_PREAUTH_SPEC §5.1）：請求上下文 → authorize_generation。
+
+    - would 寫 g.preauth_would；after_request 統一加 X-Preauth-Would 標頭（shadow 觀察）。
+    - enforce deny：Bearer（token_id）→ 429 quota_exceeded；Cookie → 428 approval_required
+      （errorhandler 統一轉換；Bearer 不得自行核准——社長裁示）。
+    - 回傳 Grant 供背景 worker 帶入（thread 不繼承 contextvar，worker 須 adopt_grant）。
+    - payload_sha：multipart 路由（voice_clone）傳入穩定指紋（boundary 每次不同，
+      raw body sha 無法配對核准）。
+    """
+    user = g.get("user") or {}
+    principal = g.get("principal")
+    token_id = None
+    if principal is not None and principal.token_id:
+        try:
+            token_id = int(principal.token_id)
+        except (TypeError, ValueError):
+            token_id = None
+    if wid is None and pid:
+        try:
+            wid = _project_ws(pid)
+        except ws.AuthzError:
+            wid = None  # 專案未遷移／不存在於 DATA（測試 patch store 而非 app.DATA）：授權查無 allowance → deny（fail-closed 由 enforce 端把關）
+    uid = user.get("id")
+    if payload_sha is None and request.method in ("POST", "PUT", "PATCH"):
+        raw = request.get_data(cache=True) or b""
+        payload_sha = hashlib.sha256(
+            f"{request.method} {request.path}\n".encode() + raw).hexdigest()
+    grant = svc_preauth.authorize_generation(
+        kind, provider, model,
+        principal=f"user:{uid}" if uid else (f"token:{token_id}" if token_id else "anonymous"),
+        endpoint=request.path, user_id=uid, token_id=token_id, workspace_id=wid,
+        project_id=pid, director_project_id=dp_id, node_kind=node_kind,
+        payload_sha256=payload_sha)
+    if grant is None:  # mode=off：不標示
+        g.preauth_would = "off"
+    else:
+        g.preauth_would = "allow" if grant.authorized_by else "deny"
+    return grant
+
+
 def _model_status_rec(provider: str, model_id: str) -> dict | None:
     """M4：讀單一模型的額度紀錄（model_status.json）。"""
     from reach_video.config import _load_status
@@ -1317,6 +1367,7 @@ def api_character_add(pid: str):
         f"consistent proportions, {desc}, {plan.get('style', '')}, clean lighting, no text"
     )
     provider, model = resolve("character", plan, body)
+    _preauth("image", provider, model, pid=pid, node_kind="character_sheet")
     cap_err = image_size_allowed(provider, model, "1024x1024")  # M4-1：預設 size 一併預檢
     if cap_err:
         return jsonify(error=cap_err, code="unsupported_capability"), 422
@@ -1372,6 +1423,8 @@ def api_character_regenerate(pid: str, cid: str):
         "character design sheet, full body, front / three-quarter / side / back views on a neutral grey background, "
         f"consistent proportions, {target['description']}, {plan.get('style', '')}, clean lighting, no text"
     )
+    _preauth("image", target.get("provider", "volcano-plan"),
+             target.get("model", "doubao-seedream-5.5"), pid=pid, node_kind="character_sheet")
     cap_err = image_size_allowed(target.get("provider", "volcano-plan"),
                                  target.get("model", "doubao-seedream-5.5"), "1024x1024")
     if cap_err:
@@ -1421,6 +1474,7 @@ def api_script_expand(pid: str):
         f"鏡頭數 {n}，每鏡 4-8 秒，故事要完整（起承轉合）。positive_prompt 用英文，描述具體可拍。"
     )
     provider, model = resolve("script", plan, body)
+    _preauth("text", provider, model, pid=pid, node_kind="script_expand")
     try:
         text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=2000)
         clean = re.sub(r"```(?:json)?|```", "", text).strip()
@@ -1474,6 +1528,7 @@ def api_project_script(pid: str):
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
     provider, model = resolve("script", plan, body)
+    _preauth("text", provider, model, pid=pid, node_kind="script")
     idea = plan["idea"]
     style = plan["style"]
     prompt = (
@@ -1548,6 +1603,7 @@ def api_shot_image(pid: str, sid: str):
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot:
         raise ws.not_found()  # 編號32：統一 404 body（D34）
+    _preauth("image", provider, model, pid=pid, node_kind="keyframe")
 
     prompt = pipeline.compile_prompt(shot, plan)
     size = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1024x1024", "4:3": "1024x768"}.get(
@@ -1672,8 +1728,13 @@ def _job_still_active(jid: str) -> bool:
         return False
 
 
-def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: int, ratio: str, provider: str, steps: int | None = None) -> None:
-    """地端服務是同步端點（數分鐘），用背景執行緒跑並更新 job/shot。"""
+def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: int, ratio: str,
+                      provider: str, steps: int | None = None, preauth_grant=None) -> None:
+    """地端服務是同步端點（數分鐘），用背景執行緒跑並更新 job/shot。
+
+    P1b：preauth_grant 由路由帶入（thread 不繼承 contextvar）——worker 內 chat（劇本轉譯）、
+    local_wan_generate、download 都憑這張票過出口閘門（video 票相容 chat）。"""
+    svc_preauth.adopt_grant(preauth_grant)
     try:
         if provider == "local-ltx":
             # LTX 對英文短 prompt 明顯較好；用 LLM 轉譯/濃縮，失敗就用原文
@@ -1755,6 +1816,7 @@ def api_shot_video(pid: str, sid: str):
             "local-wan": "wan2.2-ti2v-5b",
             "local-ltx": "ltxv-2b-0.9.x",
         }.get(provider, "doubao-seedance-2-5-flash-261115"))
+    _video_grant = _preauth("video", provider, model, pid=pid, node_kind="shot_video")
     prompt = pipeline.compile_prompt(shot, plan)
     duration = int(body.get("duration") or min(30, max(3, round(shot["duration_seconds"]))))
     duration = max(1, min(30, duration))
@@ -1790,7 +1852,8 @@ def api_shot_video(pid: str, sid: str):
             save_project(plan)
         threading.Thread(
             target=_local_wan_worker,
-            args=(job, pid, sid, prompt, duration, plan.get("ratio", "16:9"), provider, steps),
+            args=(job, pid, sid, prompt, duration, plan.get("ratio", "16:9"), provider, steps,
+                  _video_grant),  # P1b：worker 帶入授權票（thread 不繼承 contextvar）
             daemon=True,
         ).start()
         return jsonify(job=job)
@@ -1884,6 +1947,10 @@ def api_job_status(jid: str):
     if job.get("provider") in ("local-wan", "local-ltx"):
         # 背景執行緒直接更新 job 檔；不需要向 Provider 輪詢
         return jsonify(job=job)
+    # P1b：輪詢不耗額度但需「有票」（裁示 7：輪詢限 write——上方已擋 viewer）；
+    # free 票不寫列，enforce 下讓 video_poll/download 過出口閘門
+    _preauth("free", job.get("provider") or "", job.get("model") or "",
+             pid=job.get("project_id"), node_kind="job_poll")
     try:
         state = providers.video_poll(job["provider"], job["task_id"], job.get("model"))
     except ProviderError as exc:
@@ -1971,6 +2038,7 @@ def api_project_tts(pid: str):
     if isinstance(voice, str) and voices.is_clone(voice) and not (g.get("user") and voices.clone_owned_by(voice, g.user["id"])):
         return jsonify(error="找不到專案"), 404  # D29：他人克隆 → 404（is_clone 已含目錄 cloned）
     provider, model = resolve("tts", plan, body)
+    _preauth("audio", provider, model, pid=pid, node_kind="tts")
     text = str(body.get("text") or plan.get("narration") or "").strip()
     narration_fallback = False
     if not text:
@@ -2238,6 +2306,7 @@ def _compose_run(pid: str, canvas: dict, node: dict) -> dict:
     if any(it["lines"] for it in items):
         cast = voices.role_map(load_project(pid))
         tprov, tmodel = resolve("tts", load_project(pid))
+        _preauth("audio", tprov, tmodel, pid=pid, node_kind="compose_tts")  # P1b：compose 內 TTS 耗 audio 額度
         start = 0.0
         for i, it in enumerate(items):
             t = start + 0.3
@@ -2620,6 +2689,8 @@ def api_canvas_run(pid: str):
         try:
             out = _compose_run(pid, canvas, node)
         except (RuntimeError, OSError, ValueError) as exc:
+            if isinstance(exc, svc_preauth.PreauthDenied):
+                raise  # P1b：428/429 走 errorhandler（不得壓成 400）
             _p, n = commit(lambda n: n.update(status="error", message=str(exc)[:300]))
             return jsonify(error=str(exc)[:300], node=n), 400
         _p, n = commit(lambda n: n.update(output=out, status="done", message=None, job_id=None,
@@ -2656,6 +2727,7 @@ def api_canvas_run(pid: str):
                 if ctx:
                     user_prompt = (f"以下是本專案的脈絡資料：\n\n{ctx}\n\n---\n"
                                    f"請依據上述脈絡執行使用者指示：{node.get('prompt', '')}")
+            _preauth("text", provider, model, pid=pid, node_kind="canvas_text")
             text = providers.chat(provider, model, [{"role": "system", "content": system},
                                                     {"role": "user", "content": user_prompt}], max_tokens=1500)
             return done({"type": "text", "text": text.strip()}, params={"max_tokens": 1500})
@@ -2666,6 +2738,7 @@ def api_canvas_run(pid: str):
             cap_err = image_size_allowed(provider, model, CANVAS_RATIOS[ratio])  # M4-1
             if cap_err:
                 return jsonify(error=cap_err, code="unsupported_capability"), 422
+            _preauth("image", provider, model, pid=pid, node_kind="canvas_image")
             result = providers.image(provider, model, prompt, size=CANVAS_RATIOS[ratio], references=refs)
             url = result.get("url") or ""
             if result.get("b64"):
@@ -2683,6 +2756,7 @@ def api_canvas_run(pid: str):
 
         if node["kind"] == "audio":
             voice = params.get("voice") or "male-qn-qingse"
+            _preauth("audio", provider, model, pid=pid, node_kind="canvas_audio")
             audio = providers.tts(provider, model, prompt[:2000], voice)
             name = f"canvas-{nid}-{uuid.uuid4().hex[:6]}.mp3"
             (media_dir(pid) / name).write_bytes(audio)
@@ -2707,6 +2781,7 @@ def api_canvas_run(pid: str):
             first_frame = _data_uri(media_dir(pid) / images[0])
         if provider == "minimax":
             duration = max(4, min(15, duration)) if model.startswith("MiniMax-H3") else (10 if duration > 6 else 6)
+        _preauth("video", provider, model, pid=pid, node_kind="canvas_video")
         created = providers.video_create(provider, model, prompt, duration=max(1, min(30, duration)),
                                          resolution=resolution, ratio=ratio, first_frame_data_uri=first_frame,
                                          generate_audio=params.get("audio", True) is not False)
@@ -3244,6 +3319,7 @@ def api_director_chat(pid: str, conv_id: str):
         if valid_choice("script", prov, mid):
             provider, model = prov, mid
 
+    _preauth("text", provider, model, pid=pid, node_kind="director_chat")
     settings = _director_settings(body, d)
     system = DIRECTOR_MODES[mode]
     if settings["skill"]:
@@ -3679,6 +3755,7 @@ def api_wb_shot_image(pid: str, sid: str, index: int):
     cap_err = image_size_allowed(provider, model, size)  # M4-1：不支援的 size 不呼叫 Provider
     if cap_err:
         return jsonify(error=cap_err, code="unsupported_capability"), 422
+    _preauth("image", provider, model, pid=pid, node_kind="workbench_image")
     try:
         result = providers.image(provider, model, prompt, size=size)
         if result.get("b64"):
@@ -4203,6 +4280,7 @@ def api_wb_chat(pid: str, sid: str):
         if valid_choice("script", prov, mid):
             provider, model = prov, mid
 
+    _preauth("text", provider, model, pid=pid, node_kind="workbench_chat")
     system = WB_PROTOCOL
     if ss.get("skill"):
         system += "\n\n" + _skill_prompt(ss["skill"])
@@ -4510,16 +4588,171 @@ def api_director_conv_get_v3(dp_id: str, conv_id: str):
 @app.post("/api/director/projects/<dp_id>/conversations/<conv_id>/turns")
 @ws.requires("director:write", token_scopes=("director:write",))
 def api_director_turn_start(dp_id: str, conv_id: str):
-    """非同步 turn：立即回 202 {turn_id}；輪詢 GET .../turns/<turn_id> 取狀態（M3-2a）。"""
+    """非同步 turn：立即回 202 {turn_id}；輪詢 GET .../turns/<turn_id> 取狀態（M3-2a）。
+
+    P1b：turn 的模型呼叫在背景執行緒（不繼承 contextvar）——入口先授權（text），
+    grant 由 start_turn 傳入 _run_turn（adopt_grant）。"""
     body = request.get_json(silent=True) or {}
+    dp = svc_director.get_project(_director_principal(), dp_id)
+    req_provider, req_model = body.get("provider"), body.get("model")
+    if not req_provider or not req_model:
+        r_provider, r_model = resolve("script", None)
+        req_provider, req_model = req_provider or r_provider, req_model or r_model
+    grant = _preauth("text", req_provider, req_model, dp_id=dp_id,
+                     wid=dp.get("workspace_id"), node_kind="director_turn")
     out = svc_director.start_turn(
         _director_principal(), dp_id, conv_id,
         text=str(body.get("text") or ""),
         mode=str(body.get("mode") or "original"),
         provider=body.get("provider"), model=body.get("model"),
         attachment=str(body.get("attachment") or ""),
-        attachment_name=str(body.get("attachment_name") or ""))
+        attachment_name=str(body.get("attachment_name") or ""),
+        preauth_grant=grant)
     return jsonify(out), 202
+
+
+# ------------------------------------------------------------------ M4 P1b：額度發放／單次核准／模式狀態
+def _require_cookie() -> None:
+    """核准類操作僅限 Cookie 登入（規格 §5.2：Bearer token 不得自行核准——社長裁示）。"""
+    if g.get("principal") is not None:
+        raise ws.forbidden()
+
+
+def _is_admin_user() -> bool:
+    u = g.get("user")
+    return bool(iam_http._is_admin(u))
+
+
+@app.get("/api/settings/allowances")
+@ws.requires("self")
+def api_allowances_list():
+    """列出 token allowance。self＝本人全部；?user_id=<id> 或 ?all=1 需 admin。"""
+    u = g.get("user") or {}
+    qs_uid, all_flag = request.args.get("user_id"), request.args.get("all")
+    if all_flag or (qs_uid and int(qs_uid) != u.get("id")):
+        if not _is_admin_user():
+            raise ws.forbidden()
+        user_id = int(qs_uid) if qs_uid and qs_uid != "all" else None
+    else:
+        user_id = u.get("id")
+    return jsonify(allowances=svc_preauth.allowance_summary(user_id=user_id))
+
+
+@app.post("/api/settings/allowances")
+@ws.requires("self")
+def api_allowances_grant():
+    """頒發 token allowance（system:admin 或目標 workspace 的 owner；規格 §5.2）。"""
+    u = g.get("user") or {}
+    body = request.get_json(silent=True) or {}
+    # 權限先行（未登入/非 admin/非 owner → 403，不得被 body 驗證 400 搶先）
+    try:
+        token_id = int(body.get("token_id") or 0)
+        kind = str(body.get("kind") or "")
+        limit_jobs = int(body.get("limit_jobs") or 0)
+        limit_gpu = int(body.get("limit_gpu_seconds") or 0)
+        workspace_id = str(body.get("workspace_id") or "")
+        expires_at = body.get("expires_at") or None
+    except (TypeError, ValueError):
+        return jsonify(error="參數格式錯誤"), 400
+    if not (_is_admin_user() or ws.owns_workspace(workspace_id, u.get("id"))):
+        raise ws.forbidden()
+    if kind not in ("image", "video", "audio", "text") or limit_jobs < 0 or not workspace_id:
+        return jsonify(error="kind 須為 image/video/audio/text；limit_jobs ≥ 0；workspace_id 必填"), 400
+    if not svc_preauth._db_ready():
+        return jsonify(error="IAM DB 未設定"), 503
+    from reach_video.iam import db as _idb
+
+    with _idb.tx() as cur:
+        cur.execute("SELECT id FROM access_tokens WHERE id = %s", (token_id,))
+        if cur.fetchone() is None:
+            raise ws.not_found()
+        cur.execute(
+            """INSERT INTO generation_allowances
+               (token_id, workspace_id, kind, limit_jobs, limit_gpu_seconds, expires_at, created_by)
+               VALUES (%s, %s, %s, %s, %s,
+                       CASE WHEN %s::text IS NULL OR %s::text = '' THEN NULL
+                            ELSE %s::text::timestamptz END,
+                       %s) RETURNING id""",
+            (token_id, workspace_id, kind, limit_jobs, limit_gpu,
+             expires_at, expires_at, expires_at, u.get("id")))
+        aid = cur.fetchone()["id"]
+    return jsonify(ok=True, allowance_id=aid), 201
+
+
+@app.delete("/api/settings/allowances/<int:aid>")
+@ws.requires("self")
+def api_allowances_revoke(aid: int):
+    """撤銷（頒發者本人或 admin；規格 §5.2）。"""
+    u = g.get("user") or {}
+    if not svc_preauth._db_ready():
+        return jsonify(error="IAM DB 未設定"), 503
+    from reach_video.iam import db as _idb
+
+    with _idb.tx() as cur:
+        cur.execute("SELECT created_by FROM generation_allowances WHERE id = %s", (aid,))
+        row = cur.fetchone()
+        if row is None:
+            raise ws.not_found()
+        if not (_is_admin_user() or row["created_by"] == u.get("id")):
+            raise ws.forbidden()
+        cur.execute("UPDATE generation_allowances SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL", (aid,))
+    return jsonify(ok=True)
+
+
+@app.get("/api/settings/preauth")
+@ws.requires("self")
+def api_preauth_status():
+    """模式狀態＋剩餘額度（composer「剩餘 N 次／需核准」的後端資料源——不得前端計算）。"""
+    u = g.get("user") or {}
+    from reach_video.services import flags as svc_flags
+
+    remaining = svc_preauth.remaining_by_kind(user_id=u.get("id")) if u.get("id") else {}
+    return jsonify(mode=svc_flags.gen_preauth_mode(), env=svc_flags.reach_env(),
+                   remaining=remaining)
+
+
+@app.get("/api/projects/<pid>/generation-requests")
+@ws.requires("project:read")
+def api_generation_requests_list(pid: str):
+    """本專案的生成請求（含 pending_approval——核准 UI 的清單）。"""
+    if not svc_preauth._db_ready():
+        return jsonify(requests=[])
+    from reach_video.iam import db as _idb
+
+    with _idb.tx() as cur:
+        cur.execute(
+            """SELECT request_id, principal, user_id, token_id, kind, node_kind, provider, model,
+                      status, error_code, authorized_by, payload_sha256, estimate, created_at
+               FROM generation_requests WHERE project_id = %s
+               ORDER BY id DESC LIMIT 50""", (pid,))
+        return jsonify(requests=[dict(r) for r in cur.fetchall()])
+
+
+@app.post("/api/projects/<pid>/generation-requests/<gr_id>/approve")
+@ws.requires("project:write")
+def api_generation_requests_approve(pid: str, gr_id: str):
+    """單次核准（Q3）：僅 Cookie（Bearer → 403）；建立一次性 approval_grants（15 分鐘）。"""
+    _require_cookie()
+    try:
+        out = svc_preauth.approve_request(gr_id, approver_user_id=g.user["id"])
+    except LookupError:
+        raise ws.not_found()
+    except ValueError as exc:
+        return jsonify(error=str(exc), code="conflict"), 409
+    return jsonify(ok=True, **out)
+
+
+@app.post("/api/projects/<pid>/generation-requests/<gr_id>/reject")
+@ws.requires("project:write")
+def api_generation_requests_reject(pid: str, gr_id: str):
+    """拒絕（僅 Cookie）：pending_approval → rejected；未用 approval 一併作廢。"""
+    _require_cookie()
+    try:
+        svc_preauth.reject_request(gr_id, by_user_id=g.user["id"])
+    except LookupError:
+        raise ws.not_found()
+    return jsonify(ok=True)
+
 
 
 @app.get("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>")
@@ -4710,6 +4943,12 @@ ws.POLICIES.update({
     "iam.admin_audit": "account:admin",
     "oauth.admin_create_client": "account:admin",
     "oauth.grants_list": "self", "oauth.grants_revoke": "self",
+    # M4 P1b：額度發放／單次核准／模式狀態（細部 admin／owner／Cookie-only 檢查在 handler）
+    "api_allowances_list": "self", "api_allowances_grant": "self", "api_allowances_revoke": "self",
+    "api_preauth_status": "self",
+    "api_generation_requests_list": "project:read",
+    "api_generation_requests_approve": "project:write",
+    "api_generation_requests_reject": "project:write",
 })
 
 
@@ -4719,6 +4958,31 @@ def _ws_authz_error(exc: ws.AuthzError):
     if exc.status == 404:
         return jsonify(error="找不到專案"), 404
     return jsonify(error="權限不足"), 403
+
+
+@app.errorhandler(svc_preauth.PreauthDenied)
+def _preauth_denied(exc: svc_preauth.PreauthDenied):
+    """M4 P1b（規格 §4 錯誤表）：enforce deny → 428 approval_required／429 quota_exceeded。
+
+    絕不假裝已生成：不寫 job／shot／canvas；body 帶 request_id／approve_url 供 UI 走核准流程。
+    """
+    payload = {"error": str(exc), "code": exc.code}
+    if isinstance(exc, svc_preauth.ApprovalRequired):
+        payload["request_id"] = exc.request_id
+        if exc.ui_url:
+            payload["approve_url"] = exc.ui_url
+    if isinstance(exc, svc_preauth.QuotaExceeded):
+        payload["provider"] = exc.provider
+    return jsonify(payload), exc.http_status
+
+
+@app.after_request
+def _preauth_would_header(resp):
+    """M4 P1b：shadow 期間標 X-Preauth-Would: allow|deny（社長裁示；觀察與前端提示用）。"""
+    would = g.get("preauth_would")
+    if would and would != "off":
+        resp.headers["X-Preauth-Would"] = would
+    return resp
 
 
 ws.verify_route_declarations(app)

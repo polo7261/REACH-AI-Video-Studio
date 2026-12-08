@@ -127,13 +127,14 @@ class ProviderError(RuntimeError):
 
 
 def _comfy(provider: str, fn, *args, **kw):
-    comfyui._PREAUTH_REQUIRED = True  # 第二道閘門（規格 §3.2：防直接從 comfyui 呼叫）
+    # R2（P1b）：contextvar 取代模組旗標——並發 worker 各自隔離，不再互相覆寫
+    _tok = comfyui._PREAUTH_REQUIRED.set(True)
     try:
         return fn(*args, **kw)
     except comfyui.ComfyError as exc:
         raise ProviderError(provider, str(exc)) from exc
     finally:
-        comfyui._PREAUTH_REQUIRED = False
+        comfyui._PREAUTH_REQUIRED.reset(_tok)
 
 
 def _is_comfy(provider: str) -> bool:

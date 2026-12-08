@@ -54,11 +54,15 @@ def _headers(provider_id: str = DEFAULT_PROVIDER) -> dict:
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
-_PREAUTH_REQUIRED = False  # providers._comfy 進出時設定：True 時 _req 需經 preauth 閘門（第二道，規格 §3.2）
+# R2（P1b）：模組層旗標跨執行緒競態——改 contextvar（per-thread／per-task，天然隔離）。
+# providers._comfy 進出時 set/reset；_req 需經 preauth 閘門（第二道，規格 §3.2）。
+import contextvars as _cvars
+
+_PREAUTH_REQUIRED: _cvars.ContextVar[bool] = _cvars.ContextVar("reach_comfy_preauth", default=False)
 
 
 def _req(method: str, path: str, provider_id: str = DEFAULT_PROVIDER, **kw) -> requests.Response:
-    if _PREAUTH_REQUIRED:
+    if _PREAUTH_REQUIRED.get():
         from .services import preauth as _preauth  # 延遲載入避免循環
         try:
             _preauth.preauth_gate("free", provider_id, "", node_kind="comfyui")

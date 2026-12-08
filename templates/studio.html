@@ -76,6 +76,7 @@
         <button class="tab active" type="button" data-pane="tts">旁白配音</button>
         <button class="tab" type="button" data-pane="jobs">工作任務 <span class="muted" id="jobs-count"></span></button>
         <button class="tab" type="button" data-pane="uploads">上傳素材 <span class="muted" id="uploads-count"></span></button>
+        <button class="tab" type="button" data-pane="preauth">額度與核准 <span class="muted" id="preauth-count"></span></button>
       </div>
       <div class="st-pane" data-pane="tts">
         <textarea id="narration-text" rows="3" placeholder="輸入旁白或留空（預設用故事描述）"></textarea>
@@ -92,6 +93,9 @@
       </div>
       <div class="st-pane" data-pane="jobs" hidden>
         <div id="jobs" class="muted scroll-box">—</div>
+      </div>
+      <div class="st-pane" data-pane="preauth" hidden>
+        <div id="preauth-panel" class="muted">—</div>
       </div>
       <div class="st-pane" data-pane="uploads" hidden>
         <div class="actions" style="margin-top:0">

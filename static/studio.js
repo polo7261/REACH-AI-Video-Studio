@@ -223,12 +223,110 @@
       renderDetail(data.plan, data.timeline, !!data.can_write);
       renderFlow(data.plan);
       renderModelBar(data.plan);
+      renderPreauthPanel(data.plan, !!data.can_write);
       $("#narration-text").value = data.plan.narration || "";
       renderUploads();
       showWorkspace();
       if (push) history.pushState({ pid }, "", `/studio?pid=${encodeURIComponent(pid)}`);
       window.scrollTo(0, 0);
     } catch (err) { toast(err.message, true); }
+  }
+
+  // ------------------------------------------------------------- M4 P1b：額度與核准面板
+  async function renderPreauthPanel(plan, canWrite) {
+    const box = $("#preauth-panel");
+    if (!box) return;
+    const cnt = $("#preauth-count");
+    const parts = [];
+    let mode = null;
+    try {
+      const st = await api("/api/settings/preauth");
+      mode = st.mode;
+      const rem = st.remaining || {};
+      const fmt = (v) => (v === null || v === undefined ? "需核准" : `剩餘 ${v} 次`);
+      parts.push(`<p><strong>預授權模式：${esc(mode)}</strong>（shadow＝照常生成、只記錄）　·　
+        圖片 ${esc(fmt(rem.image))}｜影片 ${esc(fmt(rem.video))}｜配音 ${esc(fmt(rem.audio))}｜文字 ${esc(fmt(rem.text))}</p>`);
+    } catch (err) { /* 未登入等：面板只顯示基本訊息 */ }
+    // 待核准清單（project:read）
+    let pending = 0;
+    try {
+      const data = await api(`/api/projects/${plan.id}/generation-requests`);
+      const rows = (data.requests || []).filter((r) => r.status === "pending_approval");
+      pending = rows.length;
+      if (cnt) cnt.textContent = pending ? String(pending) : "";
+      if (rows.length) {
+        parts.push(`<h4 style="margin:10px 0 6px">待核准（${rows.length}）</h4>`);
+        parts.push(rows.map((r) => `
+          <div class="card" style="padding:8px 10px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <span><code>${esc(r.request_id)}</code>　${esc(r.kind)}／${esc(r.provider)} ${esc(r.model)}　${esc(r.node_kind || "")}</span>
+            ${canWrite ? `<span style="margin-left:auto">
+              <button type="button" data-approve="${esc(r.request_id)}">核准</button>
+              <button type="button" data-reject="${esc(r.request_id)}">拒絕</button></span>` : ""}
+          </div>`).join(""));
+      }
+    } catch (err) { /* 無權限／無 DB：略 */ }
+    if (canWrite && pending === 0) parts.push("<p class=\"muted\">目前沒有待核准的生成請求。</p>");
+    // admin：token allowance 管理（頒發／撤銷）
+    try {
+      const me = await api("/api/auth/me");
+      if (me.user && ["admin", "owner"].includes(me.user.system_role)) {
+        const all = await api("/api/settings/allowances?all=1");
+        const rows = all.allowances || [];
+        parts.push(`<h4 style="margin:12px 0 6px">Token 額度（管理員）</h4>
+          <form id="allowance-form" class="actions" style="flex-wrap:wrap;gap:8px">
+            <input name="token_id" placeholder="token_id" required style="width:110px">
+            <input name="workspace_id" placeholder="workspace_id" required style="width:150px">
+            <select name="kind">
+              <option value="image">image</option><option value="video">video</option>
+              <option value="audio">audio</option><option value="text">text</option>
+            </select>
+            <input name="limit_jobs" type="number" min="0" value="5" style="width:90px" title="次數上限">
+            <button type="submit">頒發</button>
+          </form>
+          <div class="scroll-box" style="max-height:200px;margin-top:8px">
+          ${rows.length ? rows.map((a) => `
+            <div style="display:flex;gap:10px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center">
+              <span>#${a.id} token ${a.token_id} · ${esc(a.workspace_id)} · ${esc(a.kind)} ·
+                ${a.used_jobs}/${a.limit_jobs} 次${a.revoked_at ? " · 已撤銷" : ""}</span>
+              ${a.revoked_at ? "" : `<button type="button" data-revoke="${a.id}" style="margin-left:auto">撤銷</button>`}
+            </div>`).join("") : '<p class="muted">尚無任何 token 額度。</p>'}
+          </div>`);
+      }
+    } catch (err) { /* 未登入：略 */ }
+    box.innerHTML = parts.join("") || "—";
+    box.querySelectorAll("[data-approve]").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await api(`/api/projects/${plan.id}/generation-requests/${b.dataset.approve}/approve`, { method: "POST" });
+        toast("已核准（15 分鐘內重送原生成請求即會執行）");
+        renderPreauthPanel(plan, canWrite);
+      } catch (err) { toast(err.message, true); }
+    }));
+    box.querySelectorAll("[data-reject]").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await api(`/api/projects/${plan.id}/generation-requests/${b.dataset.reject}/reject`, { method: "POST" });
+        toast("已拒絕");
+        renderPreauthPanel(plan, canWrite);
+      } catch (err) { toast(err.message, true); }
+    }));
+    box.querySelectorAll("[data-revoke]").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await api(`/api/settings/allowances/${b.dataset.revoke}`, { method: "DELETE" });
+        toast("已撤銷");
+        renderPreauthPanel(plan, canWrite);
+      } catch (err) { toast(err.message, true); }
+    }));
+    const form = box.querySelector("#allowance-form");
+    if (form) form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      try {
+        await api("/api/settings/allowances", { method: "POST", body: JSON.stringify({
+          token_id: Number(fd.get("token_id")), workspace_id: fd.get("workspace_id"),
+          kind: fd.get("kind"), limit_jobs: Number(fd.get("limit_jobs")) }) });
+        toast("已頒發");
+        renderPreauthPanel(plan, canWrite);
+      } catch (err) { toast(err.message, true); }
+    });
   }
 
   // ------------------------------------------------------------- 專案模型選擇

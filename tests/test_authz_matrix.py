@@ -58,6 +58,9 @@ ALLOW_400 = {
         "fixture pid=prov000001 為內建 provider，不可刪——資源語義 400；system:admin 授權已通過",
     ("/api/projects/<pid>/visibility", "PUT"):
         "json body 無 visibility——參數語義 400；project:write 授權已通過（PUB-01 開關語義另測於 test_pub01）",
+    ("/api/settings/allowances", "POST"):
+        "M4 P1b：json body 無 token_id/workspace_id——參數語義 400；self 授權已通過"
+        "（admin／owner 細部檢查在 handler；發放語義另測於 test_m4_p1b_wiring）",
 }
 
 
@@ -381,7 +384,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 146, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條＋M4 quota 2 條（quota-clear、settings/quota-codes））")
+        self.assertEqual(len(rules), 153, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條＋M4 quota 2 條（quota-clear、settings/quota-codes）＋M4 P1b 7 條（allowances GET/POST/DELETE、preauth status、generation-requests list/approve/reject））")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -434,6 +437,10 @@ class AuthzMatrixTest(unittest.TestCase):
         # A 重套同一 turn 為 revision_conflict 409（重複套用歸 M3-09 追蹤）
         ("/api/director/projects/<dp_id>/conversations/<conv_id>/turns/<turn_id>/apply", "POST"):
             {"D": "404", "C": "403", "B": "ok", "A": "409"},
+        # M4 P1b：allowance 頒發＝system:admin 或 workspace owner——B（editor）／C（viewer）非 owner → 403；
+        # D 是本人（self 政策）通過授權層、handler 內非 admin 非 owner → 403
+        ("/api/settings/allowances", "POST"):
+            {"D": "403", "C": "403", "B": "403", "A": "ok"},
     }
 
     def _fx_pid(self):
@@ -505,6 +512,39 @@ class AuthzMatrixTest(unittest.TestCase):
             self._matrix_pat_cache[uid] = iam_tokens.create_pat(
                 uid, name="matrix-fx", scopes=["director:read"], ttl_days=1)
         return self._matrix_pat_cache[uid]
+
+    def _fx_allowance(self, who):
+        """M4 P1b：DELETE /api/settings/allowances/<int:aid> fixture——每角色一筆
+        「本人頒發」的 allowance（頒發者本人可撤銷）。"""
+        if not hasattr(self, "_fx_allowance_cache"):
+            self._fx_allowance_cache = {}
+        if who not in self._fx_allowance_cache:
+            _, trow = self._tokens_create_for_matrix(who)
+            with self.db.tx() as cur:
+                cur.execute(
+                    "INSERT INTO generation_allowances (token_id, workspace_id, kind, limit_jobs, created_by) "
+                    "VALUES (%s, %s, 'image', 5, %s) RETURNING id",
+                    (trow["id"], self.team, self.uid[who]))
+                self._fx_allowance_cache[who] = cur.fetchone()["id"]
+        return self._fx_allowance_cache[who]
+
+    def _fx_gr(self, who, pid):
+        """M4 P1b：generation-requests approve/reject fixture——每角色一筆 pending 請求。"""
+        if not hasattr(self, "_fx_gr_cache"):
+            self._fx_gr_cache = {}
+        if who not in self._fx_gr_cache:
+            rid = f"gr_matrixfx{who.lower()}"
+            with self.db.tx() as cur:
+                cur.execute(
+                    """INSERT INTO generation_requests
+                       (request_id, principal, user_id, workspace_id, project_id, kind,
+                        provider, model, status, payload_sha256)
+                       VALUES (%s, %s, %s, %s, %s, 'image', 'volcano', 'm-fx', 'pending_approval', %s)
+                       RETURNING id""",
+                    (rid, f"user:{self.uid[who]}", self.uid[who], self.team, pid,
+                     f"sha-matrix-{who}"))
+                self._fx_gr_cache[who] = rid
+        return self._fx_gr_cache[who]
 
     def _fx_conv(self, pid):
         r = self.clients["A"].post(f"/api/projects/{pid}/director", json={"text": "fx"}, headers=H)
@@ -690,6 +730,12 @@ class AuthzMatrixTest(unittest.TestCase):
             # 犧牲 user：D28 的 reset 會撤銷「目標全部 session」——uid 不可指向矩陣角色，
             # 否則 A reset 自己 → A 被登出、後續路由全 401
             return str(self._fx_victim_uid())
+        if arg == "aid":
+            # M4 P1b：allowance fixture（每角色一筆本人頒發的，頒發者可撤銷）
+            return str(self._fx_allowance(who))
+        if arg == "gr_id":
+            # M4 P1b：pending 生成請求 fixture（每角色一筆）
+            return self._fx_gr(who, pid)
         if arg == "index":
             return "0"
         if arg == "mid":
