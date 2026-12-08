@@ -27,7 +27,12 @@ VOICE_ID = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{7,255}$")
 
 
 class VoiceError(RuntimeError):
-    pass
+    """MiniMax 聲音 API 錯誤；code／meta 供 M4 額度分類（quota.classify）使用。"""
+
+    def __init__(self, message: str, code=None, meta: dict | None = None):
+        super().__init__(message)
+        self.code = code
+        self.meta = meta or {}
 
 
 def _base() -> str:
@@ -43,9 +48,22 @@ def _auth() -> dict:
 
 def _ok(body: dict) -> dict:
     base = body.get("base_resp") or {}
-    if base.get("status_code") not in (0, None):
-        raise VoiceError(f"{base.get('status_msg') or '失敗'}（{base.get('status_code')}）")
+    code = base.get("status_code")
+    if code not in (0, None):
+        raise VoiceError(f"{base.get('status_msg') or '失敗'}（{code}）", code,
+                         {"status_code": code, "status_msg": base.get("status_msg") or ""})
     return body
+
+
+def _record_quota(exc: Exception, model: str) -> None:
+    """M4：克隆失敗若屬額度／未開通 → 回寫 model_status（voices 無 provider 參數，固定記 MiniMax）。"""
+    from . import quota
+    from .config import mark_model
+
+    kind = quota.classify(exc)
+    if kind in (quota.QUOTA_EXHAUSTED, quota.NOT_PROVISIONED):
+        mark_model("minimax", model, "quota", note=quota.user_message(kind, "minimax", model)[:100],
+                   kind=kind, raw=str(exc)[:120])
 
 
 def catalog(refresh: bool = False) -> dict:
@@ -132,6 +150,12 @@ def is_clone(voice_id: str) -> bool:
 
 def clone(data: bytes, filename: str, voice_id: str, preview_text: str = "", model: str = "speech-2.5-hd-preview", created_by: int | None = None) -> dict:
     """上傳音檔 → 建立克隆音色。MiniMax：音檔 10 秒～5 分鐘、mp3/m4a/wav；首次使用該音色時計費。"""
+    # M4 預授權（裁決 Q6）：voice_clone 計 audio 額度（M4_PREAUTH_SPEC §1.4）
+    from .services import preauth as _preauth
+    try:
+        _preauth.preauth_gate("audio", "minimax", model, node_kind="voice_clone")
+    except _preauth.PreauthDenied as exc:
+        raise VoiceError(str(exc), code="preauth_required") from exc
     if not VOICE_ID.fullmatch(voice_id or ""):
         raise VoiceError("音色 ID 需英文字母開頭、至少 8 碼，只能含英數、- 或 _")
     try:
@@ -151,6 +175,9 @@ def clone(data: bytes, filename: str, voice_id: str, preview_text: str = "", mod
         raise VoiceError(f"連線失敗：{exc.__class__.__name__}") from exc
     except ValueError as exc:
         raise VoiceError("回應不是 JSON") from exc
+    except VoiceError as exc:
+        _record_quota(exc, model)  # M4：額度不足 → 記 model_status，讓 Model Center 顯示
+        raise
     _CACHE["at"] = 0  # 讓目錄重新整理
     _clone_index_add(voice_id, created_by)  # D29：只記 created_by
     return {"voice_id": voice_id, "demo_audio": res.get("demo_audio") or "", "input_sensitive": res.get("input_sensitive")}

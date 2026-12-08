@@ -2,7 +2,7 @@
 
 > 建立日期：2026-12-08（R4 基線驗證期間發現，社長裁示列案）
 > 性質：**測試環境問題（spec 硬編碼過時 workspace id）**；非 DIRRENDER R1–R4 回歸；對正式站 35350 風險低。
-> 狀態：**ROOT_CAUSE_FOUND（route-fix）**／loginwall 待乾淨重現。
+> 狀態：**CLOSED（2026-12-09）**——M4P 驗證三組全過（route-fix 5/5、loginwall 1/1），詳 §6。
 
 ## 1. 症狀
 
@@ -39,3 +39,15 @@
 1. spec 改為動態取得 e2e 使用者的個人工作區 id（登入後 `GET /api/auth/me` 或 DB lookup），移除硬編碼。
 2. 或 seed 時呼叫 API 建立專案（走正常 workspace 指派）。
 3. loginwall 於乾淨環境複驗；若復現，另開子案。
+
+## 6. 結案（2026-12-09，社長裁示「從既有問題清單移除」）
+
+- **驗證**：`feat/m4-preauth`（HEAD `e8b787a`，基於 main `55ac671`）M4 P1a 驗收，隔離環境
+  （port 35400＋fresh DB `reach_iam_e2e_m4p_b`＋fresh data 目錄＋`e2e-isolation.json` marker＋Mock Provider）：
+  route-fix **5/5 passed**、loginwall **1/1 passed**（B 組總計 21/21，含 directorv3vis／director-r2／directorrender／loginwall-auth／fixture-probe）。
+- **無單一「修好」commit**：route-fix spec 最後實質變更＝`eef01d1`（12-01）、loginwall spec＝`1e0456a`（12-01），
+  12-08 仍失敗、12-09 全過，期間 main 的變化＝CCOMP merge `55ac671`（shell/home/workbench 大幅重構）。
+  判定：**CCOMP merge 後行為改變使硬編碼 workspace 不再觸發 fail-closed 過濾**（或 seed 路徑改變）；
+  根因鏈（§2 隨機 workspace id）仍真實存在於 spec 層。
+- **殘留風險**：§5-1/5-2 的 spec 健壯性修正**未做**——workspace id 隨機生成，未來 CI 環境若再觸發
+  fail-closed 過濾，route-fix 會再掛。建議另開小案把 `basePlan()` 改為動態取 id（非本 case 範疇）。

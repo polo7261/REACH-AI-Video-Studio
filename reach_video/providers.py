@@ -16,27 +16,49 @@ from typing import Any
 import requests
 
 from . import comfyui
+from . import quota as _quota
 from .config import PROVIDERS, key_for, mark_model
+from .services import preauth as _preauth
+
+
+def _gate(kind: str, provider: str, model: str, *, node_kind: str | None = None) -> None:
+    """出口閘門包裝（M4_PREAUTH_SPEC §3.2）：PreauthDenied → ProviderError（code 帶語義）。"""
+    try:
+        _preauth.preauth_gate(kind, provider, model, node_kind=node_kind)
+    except _preauth.PreauthDenied as exc:
+        raise ProviderError(provider, str(exc), code=exc.code) from exc
+
 
 TIMEOUT = 120
 
 
 def _quota_like(msg: str) -> bool:
-    low = str(msg).lower()
-    return any(t in low for t in ("429", "quota", "額度", "balance", "餘額", "insufficient"))
+    """額度類文字（M4：改由 quota.classify_message 判定，含「額度／餘額／balance／quota／insufficient」）。
+
+    保留原簽名與 bool 回傳：既有呼叫點（_mark_gen、video_poll）不需改。
+    """
+    return _quota.classify_message(str(msg)) == _quota.QUOTA_EXHAUSTED
 
 
 def _mark_gen(fn):
-    """生成函式（簽名 (provider, model, ...)）成功回寫 ok；額度類錯誤回寫 quota。"""
+    """生成函式（簽名 (provider, model, ...)）成功回寫 ok；額度類錯誤回寫 quota。
+
+    M4 P1a：同時回填 generation_requests 終態（succeeded／failed；grant 在 contextvar 時）。
+    """
     @functools.wraps(fn)
     def wrapper(provider, model, *a, **kw):
+        grant = _preauth.current_grant.get()
         try:
             out = fn(provider, model, *a, **kw)
         except ProviderError as exc:
-            if _quota_like(str(exc)):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{str(exc)[:100]}")
+            kind = _quota.classify(exc)
+            if kind in (_quota.QUOTA_EXHAUSTED, _quota.NOT_PROVISIONED):
+                mark_model(provider, model, "quota", note=_quota.user_message(kind, provider, model)[:100],
+                           kind=kind, raw=str(exc)[:120])
+            _preauth.finish_grant(grant, status="failed", message=str(exc)[:200])
             raise
         mark_model(provider, model, "ok", note="實際生成成功")
+        _preauth.finish_grant(grant, status="succeeded")
         return out
     return wrapper
 
@@ -50,7 +72,7 @@ def _libtv_rpc(session: "requests.Session", payload: dict, timeout: int) -> dict
     except requests.RequestException as exc:
         raise ProviderError("libtv", f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError("libtv", _err_text(r), r.status_code)
+        raise ProviderError("libtv", _err_text(r), r.status_code, _err_meta(r))
     if "text/event-stream" in r.headers.get("Content-Type", ""):
         for line in r.text.splitlines():
             if line.startswith("data:"):
@@ -96,17 +118,22 @@ def _libtv_call(tool: str, arguments: dict, timeout: int = 600) -> dict:
 
 
 class ProviderError(RuntimeError):
-    def __init__(self, provider: str, message: str, code: Any = None):
+    def __init__(self, provider: str, message: str, code: Any = None, meta: dict | None = None):
         super().__init__(f"[{provider}] {message}")
         self.provider = provider
         self.code = code
+        # M4：結構化錯誤欄位（error.type／error.code／base_resp.status_code）供 quota.classify 判斷
+        self.meta = meta or {}
 
 
 def _comfy(provider: str, fn, *args, **kw):
+    comfyui._PREAUTH_REQUIRED = True  # 第二道閘門（規格 §3.2：防直接從 comfyui 呼叫）
     try:
         return fn(*args, **kw)
     except comfyui.ComfyError as exc:
         raise ProviderError(provider, str(exc)) from exc
+    finally:
+        comfyui._PREAUTH_REQUIRED = False
 
 
 def _is_comfy(provider: str) -> bool:
@@ -131,7 +158,7 @@ def _post(provider: str, path: str, payload: dict, timeout: int = TIMEOUT) -> di
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     try:
         return r.json()
     except ValueError as exc:
@@ -144,7 +171,7 @@ def _post_url(url: str, payload: dict, provider: str = "minimax", timeout: int =
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     try:
         return r.json()
     except ValueError as exc:
@@ -157,7 +184,7 @@ def _get_url(url: str, params: dict, provider: str = "minimax", timeout: int = 6
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     return r.json()
 
 
@@ -172,8 +199,37 @@ def _get(provider: str, path: str, params: dict | None = None, timeout: int = 60
     except requests.RequestException as exc:
         raise ProviderError(provider, f"連線失敗：{exc.__class__.__name__}") from exc
     if r.status_code >= 400:
-        raise ProviderError(provider, _err_text(r), r.status_code)
+        raise ProviderError(provider, _err_text(r), r.status_code, _err_meta(r))
     return r.json()
+
+
+def _err_meta(r: requests.Response) -> dict:
+    """M4：結構化錯誤欄位（OpenAI error.type/code、MiniMax base_resp.status_code）。
+
+    不含金鑰；只取分類所需欄位。非 JSON 或格式未知 → 空 dict（落到關鍵字判斷）。
+    """
+    meta: dict = {"http_status": r.status_code}
+    try:
+        body = r.json()
+    except ValueError:
+        return meta
+    if not isinstance(body, dict):
+        return meta
+    err = body.get("error")
+    if isinstance(err, dict):
+        for k in ("type", "code"):
+            if err.get(k) is not None:
+                meta[k] = err[k]
+    base = body.get("base_resp") or {}
+    if isinstance(base, dict):
+        if base.get("status_code") not in (None, 0):
+            meta["status_code"] = base.get("status_code")
+        if base.get("status_msg"):
+            meta["status_msg"] = base.get("status_msg")
+    for k in ("status", "status_msg", "code"):
+        if k not in meta and isinstance(body.get(k), (str, int)):
+            meta[k] = body[k]
+    return meta
 
 
 def _err_text(r: requests.Response) -> str:
@@ -197,7 +253,8 @@ def _minimax_ok(provider: str, body: dict) -> dict:
     base = body.get("base_resp") or {}
     code = base.get("status_code")
     if code not in (0, None):
-        raise ProviderError(provider, base.get("status_msg") or f"status_code {code}", code)
+        raise ProviderError(provider, base.get("status_msg") or f"status_code {code}", code,
+                            {"status_code": code, "status_msg": base.get("status_msg") or ""})
     return body
 
 
@@ -241,6 +298,7 @@ def _mock_chat_allowed() -> bool:
 
 @_mark_gen
 def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800, timeout: int = TIMEOUT) -> str:
+    _gate("text", provider, model)
     # 除錯／e2e 用：REACH_MOCK_CHAT 設了固定回覆時直接回傳（不打任何付費模型）。
     if _mock_chat_allowed():
         return _mock_chat_reply(os.environ["REACH_MOCK_CHAT"], messages)
@@ -264,6 +322,7 @@ def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800,
 def image(provider: str, model: str, prompt: str, size: str = "1024x1024",
           references: list[str] | None = None) -> dict:
     """回傳 {url|b64, raw}。MiniMax 回 url；阿里/火山走 OpenAI images 路由。"""
+    _gate("image", provider, model)
     if _is_comfy(provider):
         return _comfy(provider, comfyui.run_image, model, prompt, size, references, provider_id=provider)
     if provider == "minimax":
@@ -306,6 +365,7 @@ def image(provider: str, model: str, prompt: str, size: str = "1024x1024",
 
 
 def download(url: str, timeout: int = 120) -> bytes:
+    _gate("free", "download", url)
     r = requests.get(url, timeout=timeout)
     if r.status_code >= 400:
         raise ProviderError("download", f"HTTP {r.status_code}")
@@ -340,6 +400,7 @@ def _tts_bluemagpie(text: str, speaker: str = "hung_yi_lee", speed: float = 1.0)
 @_mark_gen
 def tts(provider: str, model: str, text: str, voice: str = "male-qn-qingse", speed: float = 1.0,
         pitch: int = 0, vol: float = 1.0, emotion: str = "") -> bytes:
+    _gate("audio", provider, model, node_kind="tts")
     if provider == "local-bluemagpie":
         # voice 參數對應 BlueMagpie 語者 id（hung_yi_lee／female_voice）
         return _tts_bluemagpie(text, speaker=voice, speed=speed)
@@ -383,6 +444,7 @@ RES_ALIAS = {"2K": "1440P", "4K": "2160P"}
 def video_create(provider: str, model: str, prompt: str, duration: int = 6,
                  resolution: str = "768P", ratio: str = "16:9",
                  first_frame_data_uri: str | None = None, generate_audio: bool = True) -> dict:
+    _gate("video", provider, model)
     resolution = RES_ALIAS.get(str(resolution).upper(), resolution)
     if provider == "minimax" and resolution.upper() in ("1440P", "2160P"):
         resolution = "1080P"  # MiniMax 最高 1080P
@@ -422,7 +484,8 @@ def video_create(provider: str, model: str, prompt: str, duration: int = 6,
         task = body.get("task_id")
         base = body.get("base_resp") or {}
         if base.get("status_code") not in (0, None):
-            raise ProviderError(provider, base.get("status_msg") or "建立任務失敗", base.get("status_code"))
+            raise ProviderError(provider, base.get("status_msg") or "建立任務失敗", base.get("status_code"),
+                                {"status_code": base.get("status_code"), "status_msg": base.get("status_msg") or ""})
         if not task:
             raise ProviderError(provider, f"無 task_id：{str(body)[:160]}")
         return {"task_id": task, "raw": body}
@@ -458,8 +521,17 @@ def video_create(provider: str, model: str, prompt: str, duration: int = 6,
     raise last or ProviderError(provider, "無法建立影片任務")
 
 
+def _record_poll_failure(provider: str, model: str, msg: str) -> None:
+    """M4：任務失敗訊息若屬額度／未開通 → 回寫 model_status（與同步生成同一套分類）。"""
+    kind = _quota.classify_message(msg)
+    if kind in (_quota.QUOTA_EXHAUSTED, _quota.NOT_PROVISIONED):
+        mark_model(provider, model, "quota", note=_quota.user_message(kind, provider, model)[:100],
+                   kind=kind, raw=msg[:120])
+
+
 def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
     """回傳 {state: queued|running|succeeded|failed, url?, message?}。"""
+    _gate("free", provider, model or "", node_kind="video_poll")  # poll 不耗額度（規格 §3.3 #7）
     if provider == "libtv":
         res = _libtv_call("read_node", {"nodeId": task_id}, timeout=120)
         status = str(res.get("status") or res.get("state") or "").lower()
@@ -472,8 +544,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "succeeded", "url": url, "raw": res}
         if status in ("failed", "cancelled", "canceled"):
             msg = str(res.get("error") or res)[:200]
-            if model and _quota_like(msg):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{msg[:100]}")
+            if model:
+                _record_poll_failure(provider, model, msg)
             return {"state": "failed", "message": msg}
         return {"state": "running" if status else "queued", "raw": res}
 
@@ -493,8 +565,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "succeeded", "url": url, "raw": task}
         if status in ("failed", "cancelled"):
             msg = str((task.get("error") or task))[:200]
-            if model and _quota_like(msg):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{msg[:100]}")
+            if model:
+                _record_poll_failure(provider, model, msg)
             return {"state": "failed", "message": msg}
         return {"state": "running", "raw": task}
     if provider == "minimax":
@@ -526,8 +598,8 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
             return {"state": "succeeded", "url": url, "raw": body}
         if status in ("failed", "cancelled"):
             msg = str(body.get("error") or status)
-            if model and _quota_like(msg):
-                mark_model(provider, model, "quota", note=f"實測額度上限：{msg[:100]}")
+            if model:
+                _record_poll_failure(provider, model, msg)
             return {"state": "failed", "message": msg}
         return {"state": "running", "raw": body}
 
@@ -546,6 +618,7 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
 
 def probe(provider: str) -> dict:
     """輕量連線測試：文字模型實打一次；Agent Plan 用圖片生成實測。"""
+    _gate("free", provider, "", node_kind="probe")  # probe 本身不計價；內部 chat/image 出口再各自驗票
     started = time.time()
     if _is_comfy(provider):
         try:
@@ -622,6 +695,7 @@ def local_wan_generate(
     timeout: int = 1800,
 ) -> dict:
     """呼叫地端同步端點（Wan 35331 / LTX 35332）；回 {url, meta}。"""
+    _gate("video", provider, provider, node_kind="local_video")  # Q1：jobs=1＋gpu_seconds 估算（duration×1.0）
     base = _base(provider)
     payload = {
         "prompt": prompt,
@@ -642,11 +716,35 @@ def local_wan_generate(
 
 
 def local_wan_health(provider: str = "local-wan") -> dict:
+    _gate("free", provider, "", node_kind="local_health")
     try:
         body = _get(provider, "/health", timeout=8)
         return {"ok": True, "state": body}
     except ProviderError as exc:
         return {"ok": False, "error": str(exc)[:200]}
+
+
+# ---------------------------------------------------------------- 啟動檢查（規格 §3.3）
+GATED_EXITS = {
+    "chat": ("text",), "image": ("image",), "tts": ("audio",), "video_create": ("video",),
+    "video_poll": ("free",), "probe": ("free",), "download": ("free",),
+    "local_wan_generate": ("video",), "local_wan_health": ("free",),
+}
+
+
+def verify_provider_gates() -> None:
+    """反射驗證每個公開出口都呼叫了 _gate（新出口忘加＝啟動即敗；規格 §3.3，比照 verify_route_declarations）。"""
+    import inspect
+
+    for name, kinds in GATED_EXITS.items():
+        fn = globals().get(name)
+        if fn is None:
+            raise RuntimeError(f"providers.{name} 在 GATED_EXITS 但不存在")
+        src = inspect.getsource(fn)
+        if "_gate(" not in src:
+            raise RuntimeError(f"providers.{name} 出口未呼叫 _gate（M4_PREAUTH_SPEC §3.3）")
+    if "_PREAUTH_REQUIRED" not in inspect.getsource(comfyui._req):
+        raise RuntimeError("comfyui._req 缺第二道 preauth 閘門（M4_PREAUTH_SPEC §3.2）")
 
 
 # ---------------------------------------------------------------- 自訂 Provider

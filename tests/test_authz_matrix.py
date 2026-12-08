@@ -268,6 +268,26 @@ class AuthzMatrixTest(unittest.TestCase):
         cancel_by_d = self.clients["D"].post(f"/api/projects/{pid}/jobs/{job['id']}/cancel", headers=H)
         self.assertEqual(cancel_by_d.status_code, 404, "非成員 → 404")
 
+    def test_model_quota_clear_requires_admin(self):
+        """M4（2026-12-09 社長裁示）：quota-clear 影響全站使用者看到的模型狀態
+        → 由 ws.requires("self") 收緊為 system:admin（比照 POST /api/providers）。"""
+        from reach_video.config import PROVIDERS
+        pid = self._fx_quota_provider()  # fixture 先種 quota 紀錄（否則 clear 回 404）
+        mid = PROVIDERS[pid]["models"][0]["id"]
+        url = f"/api/models/{pid}/{mid}/quota-clear"
+        # 一般使用者（B＝editor、C＝viewer、D＝非成員）→ 403
+        for name in ("B", "C", "D"):
+            r = self.clients[name].post(url, headers=H)
+            self.assertEqual(r.status_code, 403, f"{name} 呼叫 quota-clear → 403")
+        # 管理員（A＝bootstrap owner）→ 200（fixture 種的 quota 紀錄仍在——B/C/D 被 gate 擋，未觸及資源）
+        ok = self.clients["A"].post(url, headers=H)
+        self.assertEqual(ok.status_code, 200, "管理員呼叫 quota-clear → 200")
+        self.assertTrue(ok.get_json().get("ok"))
+        self.assertIsNotNone(ok.get_json().get("quota_at"))  # 回遮蔽後的清除時間欄位
+        # 清除後再種一次（矩陣表驅動測試共用 fixture 的模型需有紀錄才回 200）
+        from reach_video.config import mark_model
+        mark_model(pid, mid, "quota", note="matrix fixture reseed")
+
     def test_shot_update_accepts_registry_comfy_endpoints(self):
         """comfy-multi＋S2a 交集：video_provider 接受註冊表 kind=comfyui 端點（local-comfy-240）
         與 local-comfy；亂值拒絕 400。授權仍走 project:write 鎖內重驗。"""
@@ -361,7 +381,7 @@ class AuthzMatrixTest(unittest.TestCase):
         """矩陣健全性：REQUIREMENTS 非空、白名單路由數符合 §13（95 條含 static）。"""
         app = self.appmod.app
         rules = list(app.url_map.iter_rules())
-        self.assertEqual(len(rules), 144, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條）")
+        self.assertEqual(len(rules), 146, "路由總數（98＋M1 director 9 條＋schema 1 條＋M2 tokens 3 條＋M2c oauth 11 條＋M3 18 條（含分鏡匯入）＋PUB-01 visibility 1 條＋兌換頁 2 條（/redeem、preview）＋M3-05 discard 1 條＋M4 quota 2 條（quota-clear、settings/quota-codes））")
         policies = set(self.declared.values())
         for need in ("project:read", "project:write", "project:delete", "system:admin", "self"):
             self.assertIn(need, policies)
@@ -605,11 +625,26 @@ class AuthzMatrixTest(unittest.TestCase):
         row = _wt.save(p, self.team, "character", "Fx Tpl", {"name": "Fx Character"})
         return int(row["id"])
 
+    def _fx_quota_provider(self):
+        """M4 quota（fb45c44）：取第一個有模型的 provider id，並為其首個模型種一筆 quota 紀錄
+        （quota-clear 對無紀錄模型回 404——資源語義；清除動作本身冪等可重複）。"""
+        from reach_video.config import mark_model, PROVIDERS
+        pid = next((p for p, c in PROVIDERS.items() if c.get("models")), None)
+        assert pid, "測試環境需至少一個有模型的 provider"
+        mid = PROVIDERS[pid]["models"][0]["id"]
+        mark_model(pid, mid, "quota", note="matrix fixture")
+        return pid
+
     def _fixture(self, arg, rule, method, who, fx=None):
         fx = fx or {}
         pid = fx.get("pid") or self._fx_pid()  # 同 rule 的參數共用同一份專案 fixture
         if arg == "pid":
-            return "prov000001" if rule.rule == "/api/providers/<pid>" else pid
+            if rule.rule == "/api/providers/<pid>":
+                return "prov000001"
+            if "quota-clear" in rule.rule:
+                # M4 quota（fb45c44）：<pid> 是 provider id，非專案 id；回真 provider 供 mid fixture 使用
+                return self._fx_quota_provider()
+            return pid
         if arg == "dp_id":
             return self._fx_dp()
         if arg == "entity_type":
@@ -657,6 +692,12 @@ class AuthzMatrixTest(unittest.TestCase):
             return str(self._fx_victim_uid())
         if arg == "index":
             return "0"
+        if arg == "mid":
+            # M4 quota（fb45c44）：/api/models/<pid>/<mid>/quota-clear——mid 取 quota provider 首個模型
+            #（fixture 先種 quota 紀錄 → clear 回 200；2026-12-09 裁示改 system:admin → 僅 A ok、D/C/B 403）
+            pid_real = self._fx_quota_provider()
+            from reach_video.config import PROVIDERS
+            return PROVIDERS[pid_real]["models"][0]["id"]
         if arg == "name":
             # media 檔案 fixture：在該 rule 的 media 目錄放真檔（send_from_directory 要 is_file）
             if "director" in rule.rule:

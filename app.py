@@ -25,6 +25,7 @@ from reach_video import pipeline, providers, voices
 from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
 from reach_video.config import DATA, PROJECTS, PROVIDERS, image_size_allowed, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
+from reach_video import quota as svc_quota  # M4：額度不足偵測（不新增 PG 表）
 from reach_video.store import (
     CREATION_SOURCES,
     VISIBILITIES,
@@ -723,6 +724,10 @@ def api_voice_clone():
                            str(request.form.get("preview_text") or ""),
                            created_by=g.user["id"] if g.get("user") else None)  # D29
     except voices.VoiceError as exc:
+        # M4：額度不足 → 402 + 明確訊息（不再混進一般 400 錯誤）
+        payload = svc_quota.error_payload(exc, "minimax", str(request.form.get("model") or "speech-2.5-hd-preview"))
+        if payload is not None:
+            return jsonify(payload), svc_quota.HTTP_STATUS[payload["code"]]
         return jsonify(error=str(exc)), 400
     return jsonify(ok=True, **res)
 
@@ -898,7 +903,53 @@ def api_config_test():
     provider = body.get("provider")
     if provider not in PROVIDERS:  # 單一來源：provider 註冊表（含自訂），不再維護寫死清單
         return jsonify(error="unknown provider"), 400
-    return jsonify(providers.probe(provider))
+    out = providers.probe(provider)
+    # M4：試探結果屬額度不足／未開通 → 回寫 model_status（帶發生時間），供 Model Center 顯示；
+    # 試探成功（儲值後）→ 只解除「該 provider 這支模型」的 quota 紀錄，不做背景定時試探（裁決 Q3）。
+    from reach_video.config import clear_quota, mark_model
+
+    known = {m.get("id") for m in PROVIDERS[provider]["models"]}
+    model_id = str(out.get("model") or "") if not out.get("ok") else ""
+    model_id = model_id if model_id in known else ""
+    kind = None
+    cleared = False
+    if out.get("ok"):
+        rec = _model_status_rec(provider, model_id) if model_id else None
+        if model_id and rec and rec.get("status") == "quota":
+            cleared = bool(clear_quota(provider, model_id, by="probe"))
+    elif out.get("error"):
+        kind = svc_quota.classify_message(str(out["error"]))
+        if kind in (svc_quota.QUOTA_EXHAUSTED, svc_quota.NOT_PROVISIONED) and model_id:
+            mark_model(provider, model_id, "quota",
+                       note=svc_quota.user_message(kind, provider, model_id)[:100],
+                       kind=kind, raw=str(out["error"])[:120])
+    return jsonify({**out, "quota_kind": kind, "cleared": cleared})
+
+
+@app.post("/api/models/<pid>/<mid>/quota-clear")
+@ws.requires("system:admin")
+def api_model_quota_clear(pid: str, mid: str):
+    """M4：手動解除額度狀態（Model Center「清除」；2026-12-09 社長裁示：影響全站
+    所有使用者看到的模型狀態 → 比照 POST /api/providers 收 system:admin）。"""
+    if pid not in PROVIDERS:
+        return jsonify(error="unknown provider", code="not_found"), 404
+    if not any(m.get("id") == mid for m in PROVIDERS[pid]["models"]):
+        return jsonify(error="unknown model", code="not_found"), 404
+    from reach_video.config import clear_quota
+
+    rec = clear_quota(pid, mid, by="manual")
+    if rec is None:
+        return jsonify(error="此模型沒有額度紀錄", code="not_found"), 404
+    return jsonify(ok=True, provider=pid, model=mid, quota_at=rec.get("cleared_at"))
+
+
+@app.get("/api/settings/quota-codes")
+@ws.requires("page", token_scopes=("model:read",))
+def api_quota_codes():
+    """M4：額度錯誤碼對照表（Q2：無官方文件 → 可設定；data/quota_codes.json 覆寫預設）。"""
+    from reach_video.config import quota_codes
+
+    return jsonify(quota_codes())
 
 
 def _visible_wids() -> set[str] | None:
@@ -1208,6 +1259,25 @@ def api_shot_update(pid: str, sid: str):
                 pass
         save_project(plan)
         return jsonify(shot=shot)
+
+
+def _quota_error(exc: ProviderError, provider: str, model: str):
+    """M4：額度不足／未開通／限流 → 統一回應（使用者只看到「額度不足，請儲值」）。
+
+    一般錯誤回 None，呼叫端維持原 502。不建立 job、不寫 shot：呼叫端須在 job 建立前使用。
+    """
+    payload = svc_quota.error_payload(exc, provider, model)
+    if payload is None:
+        return None
+    return jsonify(payload), svc_quota.HTTP_STATUS.get(payload["code"], 502)
+
+
+def _model_status_rec(provider: str, model_id: str) -> dict | None:
+    """M4：讀單一模型的額度紀錄（model_status.json）。"""
+    from reach_video.config import _load_status
+
+    rec = _load_status().get(f"{provider}/{model_id}")
+    return rec if isinstance(rec, dict) else None
 
 
 def _save_generated_image(pid: str, data: bytes, url: str, prefix: str) -> str:
@@ -1545,7 +1615,8 @@ def api_shot_image(pid: str, sid: str):
                 raise ProviderError(provider, "回應沒有圖片 URL")
             data = providers.download(url)
     except ProviderError as exc:
-        return jsonify(error=str(exc)), 502
+        q = _quota_error(exc, provider, model)
+        return q if q is not None else (jsonify(error=str(exc)), 502)
 
     name = f"{sid}-{uuid.uuid4().hex[:6]}{_ext_from_bytes(data, url)}"
     (media_dir(pid) / name).write_bytes(data)
@@ -1755,7 +1826,9 @@ def api_shot_video(pid: str, sid: str):
             first_frame_data_uri=first_frame_uri,
         )
     except ProviderError as exc:
-        return jsonify(error=str(exc)), 502
+        # M4：額度不足在 job 建立（下方）之前短路 → 不留下殘缺 job
+        q = _quota_error(exc, provider, model)
+        return q if q is not None else (jsonify(error=str(exc)), 502)
 
     job = {
         "id": uuid.uuid4().hex[:12],
@@ -2638,6 +2711,10 @@ def api_canvas_run(pid: str):
                                          resolution=resolution, ratio=ratio, first_frame_data_uri=first_frame,
                                          generate_audio=params.get("audio", True) is not False)
     except ProviderError as exc:
+        # M4：額度不足不寫節點 status=error、不建 job（job 在下方）；回專屬 code 供 UI 顯示
+        q = _quota_error(exc, provider, model)
+        if q is not None:
+            return q
         _p, n = commit(lambda n: n.update(status="error", message=str(exc)[:300]))
         return jsonify(error=str(exc)[:300], node=n), 502
     except (KeyError, ValueError, OSError) as exc:
@@ -4645,6 +4722,13 @@ def _ws_authz_error(exc: ws.AuthzError):
 
 
 ws.verify_route_declarations(app)
+
+# M4 P1a：出口閘門反射檢查＋prod 旗標檢查（M4_PREAUTH_SPEC §3.3/§2.5）
+from reach_video.providers import verify_provider_gates as _verify_provider_gates
+from reach_video.services import preauth as _preauth_mod
+
+_verify_provider_gates()
+_preauth_mod.verify_startup()
 
 # PUB-01：把專案可見性檢查注入 iam gate（/studio?pid 匿名唯讀頁用；避免循環匯入）
 iam_http.PUBLIC_PROJECT_CHECK = _pid_is_public

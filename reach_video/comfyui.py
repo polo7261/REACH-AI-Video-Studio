@@ -54,7 +54,16 @@ def _headers(provider_id: str = DEFAULT_PROVIDER) -> dict:
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
+_PREAUTH_REQUIRED = False  # providers._comfy 進出時設定：True 時 _req 需經 preauth 閘門（第二道，規格 §3.2）
+
+
 def _req(method: str, path: str, provider_id: str = DEFAULT_PROVIDER, **kw) -> requests.Response:
+    if _PREAUTH_REQUIRED:
+        from .services import preauth as _preauth  # 延遲載入避免循環
+        try:
+            _preauth.preauth_gate("free", provider_id, "", node_kind="comfyui")
+        except _preauth.PreauthDenied as exc:
+            raise ComfyError(str(exc)) from exc
     kw.setdefault("timeout", 30)
     url = base(provider_id) + path
     try:

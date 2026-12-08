@@ -397,6 +397,12 @@
             const caps = capKeys.map((k) => CAP_LABEL[k.split(".")[1] || k] || k).join("・");
             const scope = x.provider.scope === "local" ? '<span class="ccp-chip local">LOCAL</span>' : '<span class="ccp-chip">CLOUD</span>';
             const stl = L.status[x.model.status] || STATUS_LABEL[x.model.status] || x.model.status;
+            // M4 額度偵測（fb45c44）：quota_kind 區分「未開通」與「額度不足」（移植自 canvas.js 舊模型選單）
+            const quotaChip = x.model.status === "quota"
+              ? (x.model.quota_kind === "not_provisioned"
+                ? '<span class="ccp-chip err">未開通</span>'
+                : '<span class="ccp-chip warn">額度不足</span>')
+              : `<span class="ccp-chip ${esc(x.model.status)}">${esc(stl)}</span>`;
             const mname = x.model.label || x.model.id;   // Registry 顯示名（label）優先；原始 id 於 title tooltip
             // F5：開發商 logo 依 Registry model_vendor（provider 備用）；單色 inline 跟隨主題、彩色為官方原圖；無資料 → 通用 kind 圖示
             const vendor = x.model.model_vendor || x.provider.model_vendor;
@@ -405,8 +411,8 @@
             return `<button type="button" class="ccp-mrow ${on ? "on" : ""}" data-key="${esc(x.key)}" title="${esc(x.provider.name + " · " + x.model.id)}">
               ${micon}
               <span class="ccp-mmeta"><span class="ccp-mname">${esc(mname)}</span>
-                <span class="ccp-msub"><span class="ccp-msub-p">${esc(x.provider.name)}</span>${scope}
-                  <span class="ccp-chip ${esc(x.model.status)}">${esc(stl)}</span>${caps ? `<span class="cap">${esc(caps)}</span>` : ""}</span>
+                  <span class="ccp-msub"><span class="ccp-msub-p">${esc(x.provider.name)}</span>${scope}
+                  ${quotaChip}${caps ? `<span class="cap">${esc(caps)}</span>` : ""}</span>
               </span><span class="ccp-mck">${I.ck}</span></button>`;
           }).join("") : `<div class="ccp-empty">${esc(L.noModel)}</div>`;
           listEl.querySelectorAll(".ccp-mrow").forEach((b) => {
