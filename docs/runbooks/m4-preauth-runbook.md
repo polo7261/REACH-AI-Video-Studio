@@ -43,27 +43,41 @@ REACH_DATA_DIR=<正式 data 目錄> .venv/bin/python -c "from reach_video.iam im
 ## 4. Shadow 觀察（上線後 3 天）
 
 - 寫入量：**每次耗額度生成 1 筆**；不耗額度出口（poll/probe/download/health，`kind=free`）不寫列。每列 ~1KB。
-- 查詢觀察列（誰會被擋）：
+- **紀錄兩種來源，意義不同（2026-12-09 修正）**：
+  | 寫入者 | error_code | 意義 |
+  |---|---|---|
+  | 出口 gate（`preauth_gate`，路由未接線時的唯一來源） | `preauth_shadow` | 「生成未經入口預授權就出門」的**計數**。P1a 期間**全部**耗額度生成都會是這種列——**不代表 would-deny**（出口層無 principal，無法查 allowance） |
+  | 入口授權（`authorize_generation`，P1b 才接進生成路由） | `quota_exceeded`（`status='rejected'`） | **would-deny**：帶 token_id＋workspace_id 查無有效 allowance——「若開 enforce 會被擋」 |
+  | 入口授權（同上） | `NULL`＋`authorized_by='token_allowance:<id>'`（`status='succeeded'`） | would-allow：enforce 下會放行 |
+- 查詢（**分兩段看**）：
 
 ```sql
--- would-deny（shadow 期間若 enforce 會被擋的請求）
+-- ① would-deny（若 enforce 會被擋）——P1b 接線後才會累積；P1a 期間恆為 0 是正常
 SELECT created_at, principal, kind, provider, model, error_code, authorized_by
 FROM generation_requests
 WHERE status = 'rejected' AND error_code = 'quota_exceeded'
 ORDER BY created_at DESC LIMIT 100;
 
--- 模式分佈（確認還在 shadow、沒有意外 bypass）
+-- ② 出口觀察量（P1a 期間的主要紀錄；確認生成有經過閘門）
 SELECT error_code, count(*) FROM generation_requests GROUP BY error_code;
 ```
 
-- 觀察期結束判讀：`would-deny` 為 0（或僅剩預期對象）→ 具備 enforce 前提之一（仍需 P1b approval API/UI）。
+- 觀察期結束判讀（誠實版）：P1a 期間**無法**從 shadow 判讀 would-deny（出口層無身分上下文）；
+  would-deny 判讀能力隨 P1b（生成路由接 `authorize_generation`＋viewer 輪詢）一起到位。
 - 觀察列屬稽核資料，保留不清理；量大時可按 `created_at` 歸檔。
 
-## 5. 相關檔案
+## 5. 正式站操作紀律（2026-12-09 事故後增訂）
+
+- **正式站（35350／正式 `data/`／正式 PostgreSQL）一律唯讀＋migration，不得觸發真實生成**
+  （不呼叫任何生成端點、不在正式站跑任何會呼叫 Provider 的腳本／測試）。
+- 跑測試前確認進程環境的 `DATABASE_URL` 未指向正式 DB——`tests/conftest.py` 已設防線
+  （DATABASE_URL 指向名稱不含 "test" 的資料庫 → pytest 直接拒絕執行）。
+
+## 6. 相關檔案
 
 | 檔案 | 責任 |
 |---|---|
 | `reach_video/services/preauth.py` | 閘門、授權、終態扣抵、`verify_startup` |
 | `reach_video/services/flags.py` | `reach_env`／`gen_preauth_mode`／`preauth_bypass` |
 | `reach_video/providers.py` | 9 個出口 `_gate`＋`_mark_gen`＋`verify_provider_gates()` |
-| `tests/test_m4_preauth.py` | 16 案（含 prod 啟動檢查） |
+| `tests/test_m4_preauth.py` | 17 案（含 prod 啟動檢查、would-deny 查詢命中） |

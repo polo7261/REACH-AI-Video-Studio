@@ -97,6 +97,11 @@ class StatusRecordTest(unittest.TestCase):
         self.p = mock.patch.object(config, "STATUS_PATH", self.status)
         self.p.start()
         self.addCleanup(self.p.stop)
+        # 2026-12-09 事故修正：本類不碰 DB，但 providers.image 經 preauth gate（shadow）
+        # 會寫 generation_requests——DATABASE_URL 清空 → gate no-op，不得污染環境指向的 DB
+        self.dbp = mock.patch.dict(os.environ, {"DATABASE_URL": ""})
+        self.dbp.start()
+        self.addCleanup(self.dbp.stop)
 
     def _rec(self):
         if not self.status.is_file():
@@ -195,6 +200,10 @@ class VoiceCloneQuotaTest(unittest.TestCase):
         self.posts = mock.patch.object(voices.requests, "post")
         self.mpost = self.posts.start()
         self.addCleanup(self.posts.stop)
+        # 同 StatusRecordTest：clone 經 preauth gate（shadow）——清空 DATABASE_URL 防 DB 污染
+        self.dbp = mock.patch.dict(os.environ, {"DATABASE_URL": ""})
+        self.dbp.start()
+        self.addCleanup(self.dbp.stop)
         # clone() 先要 _auth()（缺金鑰會在打 API 前就拋錯）→ 給測試用假金鑰（只存 process 記憶體）
         self.pk = mock.patch.dict(os.environ, {"MINIMAX_API_KEY": "test-key"})
         self.pk.start()

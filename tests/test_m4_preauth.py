@@ -310,7 +310,32 @@ class PreauthP1aTest(unittest.TestCase):
                     providers.video_poll("minimax", "task-fx", model=None)
         with self.db.tx() as cur:
             cur.execute("SELECT count(*) AS n FROM generation_requests")
-            self.assertEqual(cur.fetchone()["n"], 0)  # poll 經過閘門但不留觀察列
+            self.assertEqual(cur.fetchone()["n"], 0)  # poll 經過閘門但不留列
+
+    def test_72_shadow_no_allowance_visible_to_would_deny_query(self):
+        """2026-12-09 裁示：沒有額度時的 shadow 紀錄必須能被 runbook 的 would-deny
+        查詢（status='rejected' AND error_code='quota_exceeded'）查到。
+        路徑：authorize_generation（shadow）＋token/workspace 查無 allowance → would-deny 列。
+        （出口 gate 的 preauth_shadow 列＝「路由未接線」計數，不代表 would-deny——runbook 已註明）"""
+        from reach_video.services import preauth
+
+        with mock.patch.dict(os.environ, {"GEN_PREAUTH_MODE": "shadow"}):
+            with self.db.tx() as cur:
+                cur.execute(
+                    "INSERT INTO access_tokens (user_id, name, token_hash) "
+                    "VALUES (%s, %s, %s) RETURNING id",
+                    (self.a["id"], "wd", "sha:woulddeny"))
+                token_id = cur.fetchone()["id"]
+            grant = preauth.authorize_generation(
+                "image", "volcano", "doubao-seedream-5-5-261028",
+                principal="u_test", token_id=token_id, workspace_id="w_woulddeny",
+                endpoint="test", node_kind="test")
+            self.assertIsNone(grant.authorized_by, "無 allowance → would-deny")
+        # 與 runbook §4 相同的查詢條件
+        with self.db.tx() as cur:
+            cur.execute("""SELECT count(*) AS n FROM generation_requests
+                           WHERE status = 'rejected' AND error_code = 'quota_exceeded'""")
+            self.assertEqual(cur.fetchone()["n"], 1, "would-deny 查詢必須命中該列")
 
 
 if __name__ == "__main__":
