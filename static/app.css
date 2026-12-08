@@ -997,9 +997,10 @@ body.wb-immersive aside { display: none; }
 /* 對話 */
 .dv3-pane#dv3-pane-chat{padding:0}
 .dv3-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:280px}
-.dv3-msg{max-width:78%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
+/* DIR-RENDER-01 R4：AI 氣泡不得塌縮——min 寬度合理化（短句至少 240px，不超過 max）、max 約 80% */
+.dv3-msg{max-width:80%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;word-break:break-word}
 .dv3-msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent,#0b1220)}
-.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line)}
+.dv3-msg.ai{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line);min-width:min(240px,80%)}
 .dv3-msg.pending{opacity:.75}
 .dv3-turn-hint{font-size:11px;margin-top:4px}
 .dv3-actions{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start}
@@ -1007,11 +1008,11 @@ body.wb-immersive aside { display: none; }
 .dv3-composer{border-top:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
 .dv3-composer textarea{width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
   color:var(--fg);font:inherit;font-size:13px;padding:8px;resize:vertical}
-.dv3-composer-bar{display:flex;align-items:center;gap:10px}
-.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dv3-composer-bar{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.dv3-mode{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
 .dv3-mode select{background:var(--panel-2);color:var(--fg);border:1px solid var(--line);border-radius:6px;
   font:inherit;font-size:12px;padding:3px 6px}
-.dv3-composer-bar #dv3-send{margin-left:auto}
+
 
 /* 表單元件 */
 .dv3-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin:2px 0}
@@ -1083,3 +1084,50 @@ body.wb-immersive aside { display: none; }
 .dv3-upgrade.banner{display:flex;align-items:center;gap:10px;justify-content:space-between;
   background:color-mix(in srgb,var(--accent) 10%,var(--panel));border:1px solid var(--accent);
   border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px}
+
+/* ===== UI-IMMERSIVE（R2 flat）：Director 工作台沉浸模式（僅 /director/<id> 工作區）
+   director3.js 在 openProject/renderList 以 body.dv3-immersive 切換；伺服器端 /director/<dp_id>
+   於 body_class 直接帶上本 class（防閃爍）。Flat 設計：無外層 padding、欄去卡片圓角／陰影／外框，
+   欄間僅 1px 分隔線，欄內保留 8–12px padding；高度基準 100dvh，chrome／toolbar 高度用變數。 ===== */
+body.dv3-immersive{--dv3-chrome-h:62px}
+body.dv3-immersive .layout{grid-template-columns:1fr}
+body.dv3-immersive .layout > aside{display:none}
+body.dv3-immersive .dv3{max-width:none;height:calc(100dvh - var(--dv3-chrome-h));display:flex;flex-direction:column;padding:0}
+/* UI-IMMERSIVE R4：工作台導覽併入 .topbar crumb（單一 Header）；按鈕 30px、圖示 18px（≥18 需求） */
+.crumbs .icon-btn { width: 30px; height: 30px; }
+.crumbs strong { font-size: 12.5px; line-height: 30px; white-space: nowrap; }
+body.dv3-immersive .dv3-ws{flex:1;min-height:0;align-items:stretch;gap:0;
+  grid-template-columns:260px minmax(0,1fr) 280px;grid-template-rows:minmax(0,1fr)}
+body.dv3-immersive .dv3-side,body.dv3-immersive .dv3-props{
+  max-height:100%;overflow:auto;background:none;border:none;border-radius:0;box-shadow:none;padding:10px}
+body.dv3-immersive .dv3-side{border-right:1px solid var(--line)}
+body.dv3-immersive .dv3-props{border-left:1px solid var(--line)}
+body.dv3-immersive .dv3-center{display:flex;flex-direction:column;overflow:hidden;max-height:100%;
+  background:none;border:none;border-radius:0;box-shadow:none;min-height:0}
+body.dv3-immersive .dv3-tabs{padding:4px 10px 0}
+body.dv3-immersive .dv3-pane{flex:1;min-height:0;overflow:auto;padding:10px}
+body.dv3-immersive #dv3-pane-chat{overflow:hidden;padding:0}
+body.dv3-immersive .dv3-msgs{flex:1;min-height:0}
+body.dv3-immersive .dv3-composer{flex:none}
+@media (max-width:760px){
+  body.dv3-immersive .dv3-ws{display:block;overflow:auto}
+  body.dv3-immersive .dv3-side,body.dv3-immersive .dv3-props{max-height:none}
+  body.dv3-immersive .dv3-center{overflow:visible}
+}
+
+/* ===== DIR-RENDER-01 R2 Phase C/D：提案分鏡卡片（欄位取自 production-package $defs/shot） ===== */
+.dv3-proposal-shots{display:flex;flex-direction:column;gap:8px;margin:8px 0;max-width:78%}
+.dv3-shot-card{padding:10px 12px;font-size:13px}
+.dv3-shot-card-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.dv3-shot-card-desc{margin:6px 0 0;white-space:pre-wrap;word-break:break-word}
+.dv3-shot-card-prompt{margin:6px 0 0;font-size:11.5px;word-break:break-all}
+.dv3-shot-card-raw{margin-top:8px;font-size:12px}
+.dv3-shot-card-raw summary{color:var(--muted);cursor:pointer}
+.dv3-shot-card-raw pre{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;overflow:auto;font-size:11px;max-height:260px}
+
+/* ===== DIR-RENDER-01 R3：降級回覆提示＋原始回覆收合（D.3b） ===== */
+.dv3-degraded-raw{margin:6px 0 0;font-size:12px}
+.dv3-degraded-raw summary{color:var(--muted);cursor:pointer}
+.dv3-degraded-raw pre{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;overflow:auto;font-size:11px;max-height:260px;white-space:pre-wrap;word-break:break-all}

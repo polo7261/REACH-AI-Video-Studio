@@ -2,6 +2,18 @@
 {% set active = "director" %}
 {% set main_class = "full" %}
 {% block title %}AI 導演 V3{% endblock %}
+{% block body_class %}{{ 'dv3-immersive' if dv3_ws }}{% endblock %}
+{% block crumb %}
+<nav class="crumbs" aria-label="工作台導覽">
+  <!-- UI-IMMERSIVE R4：導覽併入單一 topbar（不得新增第二層 Header）；id 保留供 e2e 鍵盤導航 -->
+  <button type="button" class="icon-btn" id="dv3-go-home" aria-label="回首頁" title="回首頁">{{ icon("home") }}</button>
+  <button type="button" class="icon-btn" id="dv3-go-list" aria-label="專案列表" title="專案列表">{{ icon("project") }}</button>
+  <span class="crumbs-sep" aria-hidden="true">|</span>
+  <strong>AI 導演</strong>
+  <span class="crumbs-sep" aria-hidden="true">/</span>
+  <span class="crumbs-here" id="dv3-crumb-proj">—</span>
+</nav>
+{% endblock %}
 {% block content %}
 <div class="dv3" id="dv3">
   <!-- 列表檢視 -->
@@ -20,6 +32,7 @@
 
   <!-- 工作區檢視（三欄） -->
   <section class="dv3-ws hidden" id="dv3-ws" data-mview="center">
+    <!-- UI-IMMERSIVE R4：原內建 .dv3-toolbar 已併入 base.html 的 .topbar crumb（單一 Header） -->
     <div class="dv3-mobile-nav" id="dv3-mobile-nav">
       <button type="button" data-mview="side" data-i18n="dv3.mSide">專案</button>
       <button type="button" data-mview="center" class="on" data-i18n="dv3.mCenter">工作區</button>
@@ -56,8 +69,7 @@
       <div class="dv3-pane" id="dv3-pane-chat">
         <div class="dv3-msgs" id="dv3-msgs" aria-live="polite"></div>
         <form class="dv3-composer" id="dv3-composer">
-          <textarea id="dv3-input" rows="2" placeholder="輸入指示…" data-i18n-ph="dv3.inputPh"></textarea>
-          <div class="dv3-composer-bar">
+          <div class="dv3-composer-top">
             <label class="dv3-mode"><span data-i18n="dv3.mode">模式</span>
               <select id="dv3-mode-sel" aria-label="模式">
                 <option value="original" data-i18n="dv3.modeOriginal">原創</option>
@@ -65,6 +77,9 @@
                 <option value="direct" data-i18n="dv3.modeDirect">直導</option>
               </select>
             </label>
+          </div>
+          <textarea id="dv3-input" rows="2" placeholder="輸入指示…" data-i18n-ph="dv3.inputPh"></textarea>
+          <div class="dv3-composer-bar">
             <span class="dv3-save-state" id="dv3-turn-state" aria-live="polite"></span>
             <button type="submit" class="primary small" id="dv3-send" data-i18n="dv3.send">送出</button>
           </div>
@@ -156,4 +171,8 @@
   </dialog>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('director3.js') }}"></script>{% endblock %}
+{% block scripts %}
+<script src="{{ asset('vendor/marked-12.0.2.min.js') }}"></script>
+<script src="{{ asset('vendor/purify-3.2.4.min.js') }}"></script>
+<script src="{{ asset('director3.js') }}"></script>
+{% endblock %}
