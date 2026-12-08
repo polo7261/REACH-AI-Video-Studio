@@ -68,22 +68,9 @@
 
       <div class="dv3-pane" id="dv3-pane-chat">
         <div class="dv3-msgs" id="dv3-msgs" aria-live="polite"></div>
-        <form class="dv3-composer" id="dv3-composer">
-          <div class="dv3-composer-top">
-            <label class="dv3-mode"><span data-i18n="dv3.mode">模式</span>
-              <select id="dv3-mode-sel" aria-label="模式">
-                <option value="original" data-i18n="dv3.modeOriginal">原創</option>
-                <option value="adapt" data-i18n="dv3.modeAdapt">改編</option>
-                <option value="direct" data-i18n="dv3.modeDirect">直導</option>
-              </select>
-            </label>
-          </div>
-          <textarea id="dv3-input" rows="2" placeholder="輸入指示…" data-i18n-ph="dv3.inputPh"></textarea>
-          <div class="dv3-composer-bar">
-            <span class="dv3-save-state" id="dv3-turn-state" aria-live="polite"></span>
-            <button type="submit" class="primary small" id="dv3-send" data-i18n="dv3.send">送出</button>
-          </div>
-        </form>
+        <!-- ③ Creative Composer 接入：第一層＝導演自有模式（原創／改編／直導）；gen_mode 隱藏（D7） -->
+        <div class="dv3-composer" id="dv3-ccomp" aria-label="Creative Composer"></div>
+        <span class="dv3-save-state" id="dv3-turn-state" aria-live="polite"></span>
       </div>
 
       <div class="dv3-pane hidden" id="dv3-pane-script">
@@ -172,6 +159,8 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<link rel="stylesheet" href="/static/composer.css">
+<script src="/static/composer.js"></script>
 <script src="{{ asset('vendor/marked-12.0.2.min.js') }}"></script>
 <script src="{{ asset('vendor/purify-3.2.4.min.js') }}"></script>
 <script src="{{ asset('director3.js') }}"></script>

@@ -242,3 +242,26 @@ Light 主題面板解析 `rgb(251,249,244)` ✓（先前一張誤判已用裁切
 
 ### MERGE_GATE
 READY_FOR_REVIEW（本地驗證通過；未 merge、未 push；等社長驗收）
+
+---
+
+## 十六、R9b 輪（2026-12-08 社長裁示後重做 ③）
+
+1. **revert**：`543326d` → revert `dd4107f`（保留歷史參考，未 reset）。
+2. **merge main**：DIRRENDER＋UI-IMMERSIVE 已進 main（`8890f7a`）→ `git merge main` → **`7839b6b`，零衝突**（CCOMP 動 canvas 區、DIRRENDER 動 director 區，無重疊）。
+3. **以 merge 後導演頁重做 ③**（邏輯沿 543326d；**未加 .dv3-center 修正**——沉浸式版面 `body.dv3-immersive .dv3-center{overflow:hidden;max-height:100%}` 已約束）：
+   - director3.html：form → `#dv3-ccomp` host＋composer.css/js（marked/purify vendor 保留在前）
+   - director3.js：mountComposer（tabs 原創/改編/直導、gen_mode 隱藏＝D7、l4=[model,submit]、kinds text、模型記憶 `reach.dv3.model`）、sendMessage(mode, s) → POST turns {text, mode, provider, model}、建議按鈕 CCP.setText＋submit、onLang→setLabels
+   - app.css：移除舊 `.dv3-composer textarea/bar/.dv3-mode` 規則（避免 descendant 污染 CCP）；turn-state 樣式保留
+4. **驗證**（port 35394）：
+   - director：tabs=原創/改編/直導、genmode=0、l4=[model,submit]、L4 bottom 855 ≤ 900（沉浸式版面內）、docScroll=0
+   - 送出：202＋body 帶 provider/model（aliyun|qwen3.7-plus）→ Mock 回覆渲染；saved=`aliyun|qwen3.7-plus`；reload 還原 label ✓
+   - i18n：EN「Original/Adapt/Direct」往返 ✓
+   - **四頁回歸 0 error**：/skills（ccp ✓）、/workbench（ccp ✓）、/canvas（16 nodes、合成 12 列、520px、把手 12 ✓＝R8 完好）、/director ✓
+5. 截圖：`r9b-director-dark.png`（沉浸式＋composer 四層）、`r9b-canvas-regression.png`（merge 後 R8 回歸）。
+
+### ⚠️ 截圖基線變動（先回報，未更新）
+DIRRENDER 的 `tests/e2e_director_render.spec.js` 8 張 baseline（`d9dc4b5` 生成）不含 Creative Composer——director 頁對話窗格底部多出 composer 四層（高約 217px），對話區縮短。**待社長核准後重生成 baselines。**
+
+### MERGE_GATE
+READY_FOR_REVIEW（未 merge、未 push；等社長驗收＋baseline 裁示）
