@@ -80,7 +80,17 @@
   const vp = () => state.canvas.viewport;
 
   // ---------------------------------------------------------------- 儲存
-  function setSave(t) { $("#cv-save").textContent = t; }
+  // (5) 儲存狀態精簡：文字改單一字形（title/aria-label 保留完整語意）；錯誤同時有 toast
+  const SAVE_GLYPH = { "已儲存": "✓", "已載入": "✓", "未儲存…": "●", "儲存失敗": "!",
+                       "載入失敗": "!", "載入中…": "…", "—": "—" };
+  function setSave(t) {
+    const el = $("#cv-save");
+    el.textContent = SAVE_GLYPH[t] ?? t;
+    el.title = t; el.setAttribute("aria-label", `儲存狀態：${t}`);
+    el.classList.toggle("cv-save-ok", t === "已儲存" || t === "已載入");
+    el.classList.toggle("cv-save-dirty", t === "未儲存…");
+    el.classList.toggle("cv-save-err", t === "儲存失敗" || t === "載入失敗");
+  }
   function save(now = false) {
     if (!state.pid || !state.canvas) return null;
     clearTimeout(state.saveTimer); state.saveTimer = null;
@@ -1094,10 +1104,10 @@
       toast("專案已刪除"); location.href = "/";
     } catch (err) { toast(err.message || "刪除失敗", true); }
   });
-  // §9 長提示改「?」說明 popover
-  $("#cv-help").addEventListener("click", (e) => {
-    e.stopPropagation();
-    openPop(e.currentTarget, `<div class="pop-title">快捷鍵與操作</div><div class="cv-help-body">
+  // §9 長提示改「?」說明 popover；#cv-help 已從底部 Dock 移進 ⋯ More 選單（(3) Dock 精簡）
+  $("#cv-help-menu").addEventListener("click", (e) => {
+    moreMenu.hidden = true;
+    openPop($("#cv-more"), `<div class="pop-title">快捷鍵與操作</div><div class="cv-help-body">
       <p>拖曳空白處平移</p><p>觸控板捏合／⌘+滾輪縮放</p><p>從節點右側 + 拖到另一張卡片即可連線</p><p>Delete 刪除選取節點</p><p>點選節點，在左下編輯提示詞</p></div>`);
   });
   $("#cv-run-all").addEventListener("click", runAll);
