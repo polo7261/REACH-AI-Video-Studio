@@ -1,0 +1,66 @@
+[
+ {
+  "name": "desktop-list-dark",
+  "pass": true
+ },
+ {
+  "name": "desktop-ws-shots-dark",
+  "pass": false,
+  "diffPx": 52544,
+  "ratioPct": 0.06,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   52544 pixels (ratio 0.06 of all image pixels) are different. | \u001b[2m  - 52544 pixels (ratio 0.06 of all image pixels) are different.\u001b[22m | \u001b[2m  - 52544 pixels (ratio 0.06 of all image pixels) "
+ },
+ {
+  "name": "desktop-ws-script-dark",
+  "pass": false,
+  "diffPx": 37601,
+  "ratioPct": 0.04,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   37601 pixels (ratio 0.04 of all image pixels) are different. | \u001b[2m  - 37601 pixels (ratio 0.04 of all image pixels) are different.\u001b[22m | \u001b[2m  - 37601 pixels (ratio 0.04 of all image pixels) "
+ },
+ {
+  "name": "desktop-list-light",
+  "pass": true
+ },
+ {
+  "name": "desktop-ws-shots-light",
+  "pass": false,
+  "diffPx": 37047,
+  "ratioPct": 0.04,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   37047 pixels (ratio 0.04 of all image pixels) are different. | \u001b[2m  - 37047 pixels (ratio 0.04 of all image pixels) are different.\u001b[22m | \u001b[2m  - 37047 pixels (ratio 0.04 of all image pixels) "
+ },
+ {
+  "name": "desktop-ws-script-light",
+  "pass": false,
+  "diffPx": 28148,
+  "ratioPct": 0.03,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   28148 pixels (ratio 0.03 of all image pixels) are different. | \u001b[2m  - 28148 pixels (ratio 0.03 of all image pixels) are different.\u001b[22m | \u001b[2m  - 28148 pixels (ratio 0.03 of all image pixels) "
+ },
+ {
+  "name": "mobile-ws-dark",
+  "pass": false,
+  "diffPx": 177383,
+  "ratioPct": 0.54,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   177383 pixels (ratio 0.54 of all image pixels) are different. | \u001b[2m  - 190643 pixels (ratio 0.58 of all image pixels) are different.\u001b[22m | \u001b[2m  - 22795 pixels (ratio 0.07 of all image pixels"
+ },
+ {
+  "name": "mobile-side-dark",
+  "pass": false,
+  "diffPx": 33722,
+  "ratioPct": 0.11,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   33722 pixels (ratio 0.11 of all image pixels) are different. | \u001b[2m  - 33722 pixels (ratio 0.11 of all image pixels) are different.\u001b[22m | \u001b[2m  - 33722 pixels (ratio 0.11 of all image pixels) "
+ },
+ {
+  "name": "mobile-ws-light",
+  "pass": false,
+  "diffPx": 173824,
+  "ratioPct": 0.53,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   173824 pixels (ratio 0.53 of all image pixels) are different. | \u001b[2m  - 187084 pixels (ratio 0.57 of all image pixels) are different.\u001b[22m | \u001b[2m  - 21162 pixels (ratio 0.07 of all image pixels"
+ },
+ {
+  "name": "mobile-side-light",
+  "pass": false,
+  "diffPx": 31021,
+  "ratioPct": 0.1,
+  "msg": "\u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveScreenshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed |   31021 pixels (ratio 0.10 of all image pixels) are different. | \u001b[2m  - 31021 pixels (ratio 0.10 of all image pixels) are different.\u001b[22m | \u001b[2m  - 31021 pixels (ratio 0.10 of all image pixels) "
+ }
+]
