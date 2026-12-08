@@ -7,8 +7,14 @@
 > **實作偏差**：`generation_requests.workspace_id` 由 NOT NULL 放寬為 nullable（shadow 觀察列由出口閘門
 > 記錄、無請求上下文）；spec 另要求 `(principal, endpoint, idempotency_key)` 唯一——以實際欄位
 > `principal`／`endpoint` 落表（§2.1 未列此二欄，為唯一索引補的欄位）。
-> **P1b 待做**：enforce 切換流程、approval API／UI（Q3）、生成路由接線 authorize_generation＋X-Preauth-Would、
-> MCP/CLI 介面（§5.3–§5.5）、reach_mcp.py 生成工具移除（Q5）、OPEN_QUESTIONS（Q2-r/Q4-r/Q5-r/Q7）。
+> **P1b 已實作（2026-12-09，分支 `feat/m4-preauth-p1b`，enforce 未開啟）**：生成路由接線
+> `authorize_generation`＋`X-Preauth-Would` 標頭、單次核准 approval API/UI（Q3——`428`＋payload 指紋＋
+> 一次性 15 分 approval_grants，Bearer 不得自行核准）、allowance 發放/撤銷 API＋Studio「額度與核准」分頁、
+> composer 剩餘顯示（後端計算）、票種相容（`KIND_COMPAT`：video/audio 票涵蓋 worker 附屬 text 出口）、
+> ComfyUI 第二道旗標改 contextvar（R2 並發）、viewer 輪詢只讀（Q7）。
+> **P1b 剩餘（待裁示/後續）**：MCP/CLI 介面（§5.3–§5.5）、reach_mcp.py 生成工具移除（Q5——deprecated+閘門）、
+> OPEN_QUESTIONS（Q2-r：generate:text scope 新增建議做／Q4-r：REACH_ENV 未設視為 prod 建議接受／
+> Q5-r：6 支工具斷言建議不改／Q7：已確認無影響）。
 
 > **⚠️ 延後至多使用者階段（社長 2026-12-07 裁決），不實作。**
 > REACH 目前是單機版，使用者自行購買雲端 API 額度；預授權／token allowance／plan budget／approval／

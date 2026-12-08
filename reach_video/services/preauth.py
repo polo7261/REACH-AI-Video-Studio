@@ -74,6 +74,24 @@ class Grant:
 
 current_grant: contextvars.ContextVar["Grant | None"] = contextvars.ContextVar("reach_preauth_grant", default=None)
 
+# P1b：票種相容（worker 同一張票涵蓋工作流內的附屬呼叫——
+# 如地端影片 worker 的劇本轉譯 chat；chat 出口的 kind='text'）。
+KIND_COMPAT: dict[str, frozenset[str]] = {
+    "image": frozenset({"image"}),
+    "video": frozenset({"video", "text"}),
+    "audio": frozenset({"audio", "text"}),
+    "text": frozenset({"text"}),
+    "free": frozenset({"free"}),
+}
+
+# 入口自由類（不耗額度、不寫列）：輪詢／下載／健康檢查的入口授權
+FREE_KINDS = frozenset({"free"})
+
+
+def adopt_grant(grant: Grant | None) -> None:
+    """P1b：背景 worker（threading.Thread 不繼承 contextvar）由 job／路由帶入授權票。"""
+    current_grant.set(grant)
+
 
 def _db_ready() -> bool:
     return _iam_db is not None and _iam_db.configured()
@@ -132,11 +150,17 @@ def authorize_generation(kind: str, provider: str, model: str, *, principal: str
                          job_id: str | None = None, node_kind: str | None = None,
                          idempotency_key: str | None = None, payload_sha256: str | None = None,
                          estimate: dict | None = None) -> Grant | None:
-    """入口預先取額度（規格 §3.4）；回 Grant（mode off → None）。
+    """入口預先取額度（規格 §3.4／§4）；回 Grant（mode off → None）。
 
-    - enforce：查 token allowance（SELECT FOR UPDATE）；無票／不足 → QuotaExceeded。
-      approval（pending_approval→單次核准）屬 P1b（裁決 Q3）。
-    - shadow：不擋；查得到的 allowance 不扣抵（扣抵與 job 同交易屬 P1b 路由接線）。
+    P1b 語意：
+    - kind='free'（輪詢／下載）：不耗額度 → 發 free 票（不寫列）。
+    - shadow：不擋；有 token+workspace 查得到 allowance → succeeded（would=allow）；
+      查不到（含 cookie 無 token）→ rejected/quota_exceeded（would=deny，runbook §4 查詢命中）。
+    - enforce：查 token allowance（SELECT FOR UPDATE）扣抵屬出口 finish_grant；
+      無票／不足 → 單次核准流程（Q3）：payload_sha256 吻合的有效 approval_grants
+      → approved（一次性消耗）；否則記 pending_approval → raise ApprovalRequired（428）。
+      approval 建立走 approve_request()（僅 Cookie，app 層檢查）。
+    - 無 DB＋enforce → QuotaExceeded（fail-closed 維持 P1a）。
     """
     mode = flags.gen_preauth_mode()
     est = _estimate(kind, estimate)
@@ -150,6 +174,14 @@ def authorize_generation(kind: str, provider: str, model: str, *, principal: str
     db_ready = _db_ready()
     allowance_id = None
     row_id = None
+    if kind in FREE_KINDS:
+        # 自由類：任何模式都放行；不寫列（輪詢不洗版，runbook §4）
+        grant = Grant(request_db_id=None, request_id=like["request_id"], kind=kind,
+                      provider=provider, model=model, workspace_id=workspace_id, user_id=user_id,
+                      token_id=token_id, allowance_id=None, authorized_by="free_entry",
+                      estimate=est, job_id=job_id)
+        current_grant.set(grant)
+        return grant
     if mode == "enforce":
         if not db_ready:
             raise QuotaExceeded("無法授權：DATABASE_URL 未設定（fail-closed）", provider=provider)
@@ -164,16 +196,31 @@ def authorize_generation(kind: str, provider: str, model: str, *, principal: str
                        ORDER BY id DESC LIMIT 1 FOR UPDATE""",
                     (token_id, workspace_id, kind))
                 row = cur.fetchone()
-            if row is None:
-                raise QuotaExceeded("無可用額度（token allowance 未頒發；approval 流程屬 P1b）", provider=provider)
-            jobs_left = (row["limit_jobs"] or 0) - (row["used_jobs"] or 0)
-            gpu_left = (row["limit_gpu_seconds"] or 0) - (row["used_gpu_seconds"] or 0)
-            if jobs_left < (est.get("jobs") or 0) or gpu_left < (est.get("gpu_seconds") or 0):
-                raise QuotaExceeded(f"額度不足：{kind} 尚餘 {max(jobs_left, 0)} job", provider=provider)
-            allowance_id = row["id"]
-            like["authorized_by"] = f"token_allowance:{allowance_id}"
+            if row is not None:
+                jobs_left = (row["limit_jobs"] or 0) - (row["used_jobs"] or 0)
+                gpu_left = (row["limit_gpu_seconds"] or 0) - (row["used_gpu_seconds"] or 0)
+                if jobs_left >= (est.get("jobs") or 0) and gpu_left >= (est.get("gpu_seconds") or 0):
+                    allowance_id = row["id"]
+                    like["authorized_by"] = f"token_allowance:{allowance_id}"
+                    row_id = _insert_request(cur, kind=kind, provider=provider, model=model,
+                                             status="approved", grant_like=like)
+                    grant = _grant_from(like, row_id=row_id, kind=kind, provider=provider,
+                                        model=model, allowance_id=allowance_id)
+                    current_grant.set(grant)
+                    return grant
+            # 無可用額度／額度不足：Bearer（PAT）不得自行核准 → 429；
+            # Cookie 使用者 → 單次核准流程（規格 §4，Q3；社長裁示「Bearer token 不得自行核准」）
+            consumed = _consume_approval(cur, payload_sha256)
+            if consumed is not None:
+                approval_id, _gr_row = consumed
+                like["authorized_by"] = f"approval:{approval_id}"
+                cur.execute("UPDATE generation_requests SET status = 'approved', authorized_by = %s "
+                            "WHERE id = %s", (like["authorized_by"], _gr_row))
+                grant = _grant_from(like, row_id=_gr_row, kind=kind, provider=provider, model=model)
+                current_grant.set(grant)
+                return grant
             row_id = _insert_request(cur, kind=kind, provider=provider, model=model,
-                                     status="approved", grant_like=like)
+                                     status="pending_approval", grant_like=like)
     else:  # shadow：不擋，記錄「若 enforce 會怎樣」（§5.6 觀察期）
         if db_ready and token_id and workspace_id:
             with _iam_db.tx() as cur:
@@ -191,12 +238,131 @@ def authorize_generation(kind: str, provider: str, model: str, *, principal: str
                          status="succeeded" if like["authorized_by"] else "rejected",
                          error_code=None if like["authorized_by"] else "quota_exceeded",
                          grant_like=like)
-    grant = Grant(request_db_id=row_id, request_id=like["request_id"], kind=kind,
-                  provider=provider, model=model, workspace_id=workspace_id, user_id=user_id,
-                  token_id=token_id, allowance_id=allowance_id,
-                  authorized_by=like["authorized_by"], estimate=est, job_id=job_id)
+    grant = _grant_from(like, row_id=row_id, kind=kind, provider=provider, model=model,
+                        allowance_id=allowance_id)
     current_grant.set(grant)
+    if mode == "enforce":
+        if token_id:  # Bearer：不得自行核准（社長裁示）→ 429 quota_exceeded
+            raise QuotaExceeded(f"額度不足：{kind} 無可用 token allowance", provider=provider)
+        ui_url = f"/projects/{project_id}?approval={like['request_id']}" if project_id else ""
+        raise ApprovalRequired("此生成需核准（額度未頒發）——請於專案頁申請單次核准",
+                               provider=provider, request_id=like["request_id"], ui_url=ui_url)
     return grant
+
+
+def _grant_from(like: dict, *, row_id: int | None, kind: str, provider: str, model: str,
+                allowance_id: int | None = None) -> Grant:
+    return Grant(request_db_id=row_id, request_id=like["request_id"], kind=kind,
+                 provider=provider, model=model, workspace_id=like.get("workspace_id"),
+                 user_id=like.get("user_id"), token_id=like.get("token_id"),
+                 allowance_id=allowance_id, authorized_by=like.get("authorized_by"),
+                 estimate=like.get("estimate") or {}, job_id=like.get("job_id"))
+
+
+def _consume_approval(cur, payload_sha256: str | None) -> tuple[str, int] | None:
+    """規格 §5.2：payload_sha256 必須吻合、一次性、未過期 → 消耗並回 (approval_id, request_row)。"""
+    if not payload_sha256:
+        return None
+    cur.execute(
+        """SELECT ag.id, ag.approval_id FROM approval_grants ag
+           WHERE ag.payload_sha256 = %s AND ag.used_at IS NULL AND ag.expires_at > now()
+           ORDER BY ag.id DESC LIMIT 1 FOR UPDATE""",
+        (payload_sha256,))
+    row = cur.fetchone()
+    if row is None:
+        return None
+    cur.execute("UPDATE approval_grants SET used_at = now() WHERE id = %s", (row["id"],))
+    # 該 approval 對應的原始 pending request：核准憑證以其 payload 核發——原列標 approved
+    cur.execute("""SELECT id FROM generation_requests
+                   WHERE payload_sha256 = %s AND status = 'pending_approval'
+                   ORDER BY id DESC LIMIT 1""", (payload_sha256,))
+    orig = cur.fetchone()
+    return row["approval_id"], (orig["id"] if orig else 0)
+
+
+def approve_request(request_id: str, *, approver_user_id: int,
+                    payload_sha256: str | None = None) -> dict:
+    """單次核准（規格 §5.2 Q3）：建立 approval_grants（一次性、15 分鐘）。
+
+    request_id 對應 generation_requests（pending_approval）；payload_sha256 缺省時
+    取該請求列的值（重送同 body → 同 sha → consume）。Bearer 不得自行核准由 app 層檢查。"""
+    if not _db_ready():
+        raise RuntimeError("preauth: approval 需要 IAM DB")
+    token = "ag_" + secrets.token_hex(8)
+    with _iam_db.tx() as cur:
+        cur.execute("""SELECT id, payload_sha256, status FROM generation_requests
+                       WHERE request_id = %s ORDER BY id DESC LIMIT 1""", (request_id,))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("找不到該生成請求")
+        if row["status"] not in ("pending_approval", "rejected", "expired"):
+            raise ValueError(f"請求狀態為 {row['status']}，不可核准")
+        sha = payload_sha256 or row["payload_sha256"]
+        if not sha:
+            raise ValueError("該請求沒有 payload 指紋，無法核發核准")
+        cur.execute(
+            """INSERT INTO approval_grants
+               (approval_id, generation_request_id, approved_by, payload_sha256, expires_at)
+               VALUES (%s, %s, %s, %s, now() + interval '15 minutes') RETURNING id, expires_at""",
+            (token, row["id"], approver_user_id, sha))
+        created = cur.fetchone()
+        cur.execute("""UPDATE generation_requests SET status = 'pending_approval', updated_at = now()
+                       WHERE id = %s AND status = 'rejected'""", (row["id"],))
+    return {"approval_id": token, "request_id": request_id,
+            "expires_at": created["expires_at"].isoformat()}
+
+
+def reject_request(request_id: str, *, by_user_id: int) -> None:
+    """拒絕：pending_approval → rejected（保留紀錄；既有 approval_grants 一併作廢）。"""
+    if not _db_ready():
+        raise RuntimeError("preauth: reject 需要 IAM DB")
+    with _iam_db.tx() as cur:
+        cur.execute("""SELECT id FROM generation_requests WHERE request_id = %s
+                       ORDER BY id DESC LIMIT 1""", (request_id,))
+        row = cur.fetchone()
+        if row is None:
+            raise LookupError("找不到該生成請求")
+        cur.execute("""UPDATE generation_requests SET status = 'rejected', error_code = 'approval_rejected',
+                       updated_at = now() WHERE id = %s AND status = 'pending_approval'""", (row["id"],))
+        cur.execute("""UPDATE approval_grants SET used_at = now()
+                       WHERE generation_request_id = %s AND used_at IS NULL""", (row["id"],))
+
+
+def allowance_summary(*, user_id: int | None = None, workspace_id: str | None = None,
+                      token_id: int | None = None) -> list[dict]:
+    """P1b：額度查詢（composer「剩餘 N 次」資料來源＝後端，不得前端計算）。"""
+    if not _db_ready():
+        return []
+    conds = ["a.revoked_at IS NULL", "(a.expires_at IS NULL OR a.expires_at > now())"]
+    params: list = []
+    if user_id is not None:
+        conds.append("t.user_id = %s")
+        params.append(user_id)
+    if token_id is not None:
+        conds.append("a.token_id = %s")
+        params.append(token_id)
+    if workspace_id is not None:
+        conds.append("a.workspace_id = %s")
+        params.append(workspace_id)
+    with _iam_db.tx() as cur:
+        cur.execute(
+            f"""SELECT a.id, a.token_id, a.workspace_id, a.kind, a.limit_jobs, a.used_jobs,
+                       a.limit_gpu_seconds, a.used_gpu_seconds, a.expires_at, a.created_by, a.created_at
+                FROM generation_allowances a JOIN access_tokens t ON t.id = a.token_id
+                WHERE {' AND '.join(conds)} ORDER BY a.id DESC""", tuple(params))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def remaining_by_kind(*, user_id: int, workspace_id: str | None = None) -> dict[str, int | None]:
+    """composer 資源預估資料源：該使用者（全部有效 allowance）每 kind 的剩餘 job 合計；
+    無任何有效 allowance 的 kind → None（UI 顯示「需核准」）。"""
+    rows = allowance_summary(user_id=user_id, workspace_id=workspace_id)
+    out: dict[str, int | None] = {"image": None, "video": None, "audio": None, "text": None}
+    for r in rows:
+        k = r["kind"]
+        left = max(0, (r["limit_jobs"] or 0) - (r["used_jobs"] or 0))
+        out[k] = (out[k] or 0) + left if out[k] is not None else left
+    return out
 
 
 def finish_grant(grant: Grant | None, *, status: str, message: str | None = None,
@@ -233,10 +399,10 @@ def preauth_gate(kind: str, provider: str, model: str, *, node_kind: str | None 
     if mode == "off":
         return
     grant = current_grant.get()
-    if grant is not None and (kind == "free" or grant.kind == kind):
+    if grant is not None and (kind == "free" or kind in KIND_COMPAT.get(grant.kind, frozenset({grant.kind}))):
         return
-    if grant is not None and kind != "free" and grant.kind != kind:
-        # 票種不符視同無票（不得用 text 票出 video 門）
+    if grant is not None and kind != "free" and kind not in KIND_COMPAT.get(grant.kind, frozenset({grant.kind})):
+        # 票種不符視同無票（不得用 text 票出 video 門；video 票可過附屬 text/chat 門）
         grant = None
     if grant is None:
         if flags.preauth_bypass():

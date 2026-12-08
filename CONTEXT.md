@@ -74,7 +74,7 @@ Wireframe：[AI_DIRECTOR_V3.md](docs/architecture/AI_DIRECTOR_V3.md)；資料模
 | M1 Director 隔離＋Package | **IMPLEMENTED** | `data/director/`、services/、flock、MCP stdio guard、Idempotency |
 | M2 Remote MCP＋IAM＋CLI | **IMPLEMENTED** | Bearer、OAuth 2.1（M2c r5 已合併）、17 支工具 |
 | M3 AI Director V3 | **IMPLEMENTED**（r2 已合併；UI hotfix 已合併） | r2 追蹤清單遺留項（跨檔 `$ref`、兌換頁等）**IN_PROGRESS** 待確認 |
-| M4-1 Model Registry capabilities | **IMPLEMENTED**（PR #21 已合併） | M4 其餘（AssetVersion 選定、額度預授權）未確認，視為未完成 |
+| M4-1 Model Registry capabilities | **IMPLEMENTED**（PR #21 已合併） | AssetVersion 選定未完成。**額度預授權 P1a＋P1b 實作**（分支 `feat/m4-preauth`/`feat/m4-preauth-p1b`，2026-12-09）：P1a 閘門已上線 shadow 觀察中；P1b 入口接線＋X-Preauth-Would＋單次核准＋allowance API 完成，**enforce 未開啟**待裁示 |
 | SKL-01（chaoge 分鏡匯入 Director） | **IMPLEMENTED** | S3→M3 proposal 轉換器（PR #17 前） |
 | SKL-02（Skill 存取控制） | **IMPLEMENTED** | admin-only 限制內容檢視 |
 | SKL-04A–04E（Skill 正規化＋品牌適配） | **IMPLEMENTED** | r7 security closure 已 merge（`e23b795`）並結案 **CLOSED**（`59a9d6f`） |
@@ -106,7 +106,7 @@ Wireframe：[AI_DIRECTOR_V3.md](docs/architecture/AI_DIRECTOR_V3.md)；資料模
 
 ## 11. 下一階段產品開發目標
 
-1. **M4 收尾**：AssetVersion 選定/比較、額度與預授權（未授權生成 0 Provider 呼叫）；ComfyUI 實機驗證需社長同意。
+1. **M4 收尾**：額度預授權 P1b 完成（shadow 觀察後裁示是否切 enforce）；AssetVersion 選定/比較；ComfyUI 實機驗證需社長同意。
 2. **M5 Director→Canvas Graph Builder**：冪等 build、分歧 conflicts、orphaned 不刪除。
 3. **M3 r2 遺留項**清償後，Legacy 寫入退役（`DIRECTOR_LEGACY_WRITE` off）。
 4. **打通雲端影片**：Seedance 開通（標準 Ark 後付費或 Agent Plan Large）。

@@ -55,6 +55,19 @@
     VENDOR_SCALE = m.vendors || {};
     if (!pop.hidden) drawL4();
   }).catch(() => {});
+  // M4 P1b：剩餘額度（後端資料源 /api/settings/preauth——不得前端計算，社長裁示範圍 5）
+  let preauthState = null;
+  fetch("/api/settings/preauth", { headers: { "X-Requested-With": "fetch" } }).then((r) => (r.ok ? r.json() : null)).then((s) => {
+    preauthState = s;
+    if (!pop.hidden) drawL4();
+  }).catch(() => {});
+  const estLabel = (fallback, kind) => {
+    if (!preauthState || !preauthState.remaining) return fallback;
+    const k = kind === "tts" ? "audio" : kind;
+    const left = preauthState.remaining[k];
+    if (left === null || left === undefined) return "資源預估：需核准";
+    return `資源預估：剩餘 ${left} 次`;
+  };
   const vendorIconHtml = (vendor, cls) => {
     const scale = VENDOR_SCALE[vendor]?.scale ?? 1;
     const sz = Math.round(22 * scale * 10) / 10;
@@ -284,7 +297,7 @@
           const ent = L.agentBar[id] || [id, ""];
           return `<button type="button" class="ccp-tool" data-l4="${esc(id)}" title="${esc(ent[1])}" disabled>${icons[id] || ""}<span>${esc(ent[0])}</span></button>`;
         }).join("");
-        l4.innerHTML = items + `<span class="ccp-est">${esc(L.est)}</span>` + sendBtn();
+        l4.innerHTML = items + `<span class="ccp-est">${esc(estLabel(L.est, "text"))}</span>` + sendBtn();
       } else {
         const kind = curKind();
         const list = modelList(cfg, kind);
@@ -306,7 +319,7 @@
           ${o.l4 && o.l4.camera === false ? "" : `<button type="button" class="ccp-tool" data-l4="camera" title="${esc(L.cameraBtn[1])}" disabled>${I.camera}<span>${esc(L.cameraBtn[0])}</span></button>`}
           ${o.params === false ? "" : `<button type="button" class="ccp-tool ${hasRatioOpt ? "on" : ""}" data-l4="params" title="${esc(L.paramsBtn[1])}">${I.params}<span>${esc(pText)}</span></button>`}
           ${o.tightL4 ? `<button type="button" class="ccp-tool ccp-more" data-l4="more" title="更多" hidden>${I.more || "⋯"}</button>` : ""}
-          <span class="ccp-est">${esc(L.est)}</span>
+          <span class="ccp-est">${esc(estLabel(L.est, kind))}</span>
           ${sendBtn()}`;
         l4.querySelectorAll("[data-l4]").forEach((b) => {
           b.onclick = () => {
