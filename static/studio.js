@@ -281,20 +281,53 @@
     }));
   }
 
+  // 角色設定圖「生成中」：來自專案檔 cast_pending（重新整理／換頁仍在），逾時 10 分鐘視為殘留
+  const CAST_BUSY_TTL = 600;
+  const castPending = (plan) => (plan.cast_pending || []).filter((x) => Date.now() / 1000 - Number(x.ts || 0) < CAST_BUSY_TTL);
+  const spinBox = (label, p) => `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+      background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;border-radius:6px;text-align:center;padding:4px">
+      <span style="width:18px;height:18px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:vgenspin 1s linear infinite"></span>
+      <b>${label}</b><span style="opacity:.85">${esc(p.provider || "")}</span><span style="opacity:.85">已 <span data-elapsed="${esc(p.started_at || "")}">—</span></span></div>`;
+
+  function watchCastBusy(plan) {
+    clearTimeout(state.castTimer);
+    if (!castPending(plan).length) return;
+    state.castTimer = setTimeout(async () => {
+      if (!onProject(plan.id)) return;
+      try {
+        const data = await api(`/api/projects/${plan.id}`);
+        if (!onProject(plan.id)) return;
+        const key = (pl) => castPending(pl).map((x) => x.token).join() + "|" + (pl.cast || []).map((c) => c.sheet).join();
+        if (key(plan) !== key(data.plan)) { await openProject(plan.id, { push: false }); return; }
+        watchCastBusy(data.plan);
+      } catch { watchCastBusy(plan); }
+    }, 4000);
+  }
+
   async function renderFlow(plan) {
     const box = $("#cast");
     const cast = plan.cast || [];
-    if (!cast.length) { box.innerHTML = '<div class="muted">尚無角色（先建立角色設定圖）</div>'; return; }
-    box.innerHTML = cast.map((c) => `
+    const pend = castPending(plan);
+    const regen = Object.fromEntries(pend.filter((x) => x.kind === "regen").map((x) => [x.cid, x]));
+    const newCards = pend.filter((x) => x.kind !== "regen").map((p) => `
       <div style="display:flex;gap:10px;align-items:flex-start;margin:8px 0">
-        <img src="/media/${plan.id}/${c.sheet}" style="width:110px;border-radius:6px;border:1px solid var(--line)">
+        <div style="position:relative;width:110px;height:110px;border-radius:6px;border:1px dashed var(--line);background:var(--panel)">${spinBox("角色設定圖生成中", p)}</div>
+        <div style="flex:1"><b>${esc(p.name || "角色")}</b> <span class="chip warn">生成中</span>
+          <div class="muted" style="font-size:11.5px">${esc(p.description || "")}</div>
+          <div class="muted" style="font-size:11.5px;margin-top:4px">約需 20–60 秒；可離開此頁，完成後會自動出現</div></div>
+      </div>`).join("");
+    watchCastBusy(plan);
+    if (!cast.length && !newCards) { box.innerHTML = '<div class="muted">尚無角色（先建立角色設定圖）</div>'; return; }
+    box.innerHTML = newCards + cast.map((c) => `
+      <div style="display:flex;gap:10px;align-items:flex-start;margin:8px 0">
+        <div style="position:relative;width:110px"><img src="/media/${plan.id}/${c.sheet}" style="width:110px;border-radius:6px;border:1px solid var(--line);display:block">${regen[c.id] ? spinBox("重生中", regen[c.id]) : ""}</div>
         <div style="flex:1">
           <b>${esc(c.id)} ${esc(c.name)}</b>
           <span class="chip ${c.status === "approved" ? "ok" : "warn"}">${esc(c.status)}</span>
           <div class="muted" style="font-size:11.5px">${esc(c.description)}</div>
           <div class="actions" style="margin-top:6px">
             <button class="ghost small" data-approve="${c.id}">${c.status === "approved" ? "已確認" : "確認角色"}</button>
-            <button class="ghost small" data-regen="${c.id}">重生</button>
+            <button class="ghost small" data-regen="${c.id}" ${regen[c.id] ? "disabled" : ""}>${regen[c.id] ? "重生中…" : "重生"}</button>
           </div>
         </div>
       </div>`).join("");
@@ -304,8 +337,11 @@
     }));
     box.querySelectorAll("[data-regen]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true; b.textContent = "重生中…";
+      const img = b.closest("div[style*='display:flex']")?.querySelector("img");
+      if (img && !img.parentElement.querySelector("[data-elapsed]")) img.insertAdjacentHTML("afterend",
+        spinBox("重生中", { provider: "", started_at: new Date().toLocaleString("sv-SE").replace("T", " ") }));
       try { await api(`/api/projects/${plan.id}/characters/${b.dataset.regen}/regenerate`, { method: "POST", body: "{}" }); toast("角色圖已重生"); await openProject(plan.id, { push: false }); }
-      catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "重生"; }
+      catch (err) { toast(err.message, true); if (onProject(plan.id)) await openProject(plan.id, { push: false }); }
     }));
   }
 
@@ -313,14 +349,22 @@
     const desc = $("#char-desc").value.trim();
     if (!desc) { toast("請填角色描述", true); return; }
     const btn = $("#btn-char"); btn.disabled = true; btn.textContent = "生成中…";
+    if (state.plan) {  // 立即顯示佔位卡（伺服器也同步記錄，重新整理後仍在）
+      state.plan.cast_pending = [...(state.plan.cast_pending || []), { token: "local", kind: "new",
+        name: $("#char-name").value.trim() || "角色", description: desc, provider: "",
+        ts: Date.now() / 1000, started_at: new Date().toLocaleString("sv-SE").replace("T", " ") }];
+      renderFlow(state.plan);
+    }
     try {
       await api(`/api/projects/${state.pid}/characters`, { method: "POST",
         body: JSON.stringify({ name: $("#char-name").value.trim() || "角色", description: desc }) });
       $("#char-desc").value = ""; $("#char-name").value = "";
       toast("角色設定圖已生成，確認後再產劇本");
-      await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); }
-    finally { btn.disabled = false; btn.textContent = "生成角色設定圖"; }
+    finally {
+      btn.disabled = false; btn.textContent = "生成角色設定圖";
+      if (onProject(state.pid)) await openProject(state.pid, { push: false });  // 成功或失敗都以伺服器狀態為準（清掉佔位卡）
+    }
   }
 
   // START-01 P1-7：「② 生成劇本與分鏡」改走 P1-3（背景 script job）；進行中 → 409 + 既有 job。

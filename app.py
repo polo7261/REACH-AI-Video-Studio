@@ -1604,6 +1604,42 @@ def _image_bytes(provider: str, model: str, prompt: str) -> tuple[bytes, str]:
     return providers.download(url), url
 
 
+CAST_BUSY_TTL = 600  # 秒；角色設定圖生成中標記逾時視為殘留
+
+
+def _cast_busy_add(pid: str, item: dict) -> str:
+    """角色設定圖「生成中」標記寫進專案檔：換頁／重新整理仍看得到進度。回 token。"""
+    token = uuid.uuid4().hex[:8]
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return token
+        now = time.time()
+        pend = [x for x in plan.get("cast_pending") or [] if now - float(x.get("ts") or 0) < CAST_BUSY_TTL]
+        pend.append({**item, "token": token, "ts": round(now, 1), "started_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        plan["cast_pending"] = pend
+        save_project(plan)
+    return token
+
+
+def _cast_busy_drop(plan: dict, token: str) -> None:
+    plan["cast_pending"] = [x for x in plan.get("cast_pending") or [] if x.get("token") != token]
+    if not plan["cast_pending"]:
+        plan.pop("cast_pending", None)
+
+
+def _cast_busy_remove(pid: str, token: str) -> None:
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return
+        if any(x.get("token") == token for x in plan.get("cast_pending") or []):
+            _cast_busy_drop(plan, token)
+            save_project(plan)
+
+
 @app.post("/api/projects/<pid>/characters")
 @ws.requires("project:write")
 def api_character_add(pid: str):
@@ -1626,10 +1662,15 @@ def api_character_add(pid: str):
     cap_err = image_size_allowed(provider, model, "1024x1024")  # M4-1：預設 size 一併預檢
     if cap_err:
         return jsonify(error=cap_err, code="unsupported_capability"), 422
+    token = _cast_busy_add(pid, {"kind": "new", "name": name, "description": desc[:120], "provider": provider})
     try:
         data, url = _image_bytes(provider, model, prompt)
     except ProviderError as exc:
+        _cast_busy_remove(pid, token)
         return jsonify(error=str(exc)), 502
+    except BaseException:
+        _cast_busy_remove(pid, token)
+        raise
 
     with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
         try:
@@ -1643,6 +1684,7 @@ def api_character_add(pid: str):
                  "status": "draft", "provider": provider, "model": model}
         plan.setdefault("cast", []).append(entry)
         plan["stage"] = "character"
+        _cast_busy_drop(plan, token)  # 與新增角色同一次寫入，不會閃爍
         save_project(plan)
         return jsonify(character=entry, image_url=f"/media/{pid}/{sheet}")
 
@@ -1682,11 +1724,17 @@ def api_character_regenerate(pid: str, cid: str):
                                  target.get("model", "doubao-seedream-5.5"), "1024x1024")
     if cap_err:
         return jsonify(error=cap_err, code="unsupported_capability"), 422
+    token = _cast_busy_add(pid, {"kind": "regen", "cid": cid, "name": target.get("name"),
+                                 "provider": target.get("provider", "volcano-plan")})
     try:
         data, url = _image_bytes(target.get("provider", "volcano-plan"),
                                  target.get("model", "doubao-seedream-5.5"), prompt)
     except ProviderError as exc:
+        _cast_busy_remove(pid, token)
         return jsonify(error=str(exc)), 502
+    except BaseException:
+        _cast_busy_remove(pid, token)
+        raise
     with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
         try:
             plan = load_project(pid)
@@ -1699,6 +1747,7 @@ def api_character_regenerate(pid: str, cid: str):
         sheet = _save_generated_image(pid, data, url, f"sheet-{cid}")
         target["sheet"] = sheet
         target["status"] = "draft"
+        _cast_busy_drop(plan, token)
         save_project(plan)
         return jsonify(character=target, image_url=f"/media/{pid}/{sheet}")
 
