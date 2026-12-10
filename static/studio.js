@@ -353,6 +353,7 @@
       const meta = [String(err.at || "").slice(0, 19), err.provider].filter(Boolean).join(" · ");
       sb.innerHTML = `<span class="chip err">${esc("生成失敗")}</span>` +
         `<span class="muted">${esc(String(err.message || ""))}${meta ? `（${esc(meta)}）` : ""}</span>` +
+        `<a class="ghost small" href="/api-page">前往模型設定</a>` +  // R2/S5
         `<button class="ghost small" data-script-retry type="button">重試</button>`;
       sb.querySelector("[data-script-retry]").addEventListener("click", expandScript);
     } else {

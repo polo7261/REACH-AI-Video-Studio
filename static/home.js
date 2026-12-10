@@ -87,6 +87,10 @@
       clearError() { errEl.hidden = true; errEl.textContent = ""; retryBtn.hidden = true; },
       setFailed(msg) {
         errEl.hidden = false; errEl.textContent = msg;
+        const link = document.createElement("a");  // R2/S5：失敗訊息附「前往模型設定」
+        link.href = "/api-page"; link.textContent = t("home.openModelSettings");
+        errEl.appendChild(document.createElement("br"));
+        errEl.appendChild(link);
         retryBtn.hidden = false;
         stateEl.textContent = t("home.createFailed");
       },

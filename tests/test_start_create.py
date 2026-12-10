@@ -307,7 +307,7 @@ class AutoScriptCreateTest(StartBase):
             r = self.create(key="k-auto-3", auto_script=True)
             job = self.wait_job(r.get_json()["job"]["id"])
         self.assertEqual(job["state"], "error")
-        self.assertIn("401", job["message"])  # explain_failure 保留原文（金鑰無效）
+        self.assertIn("401", job["message"])  # explain_failure 轉換後仍保留原文（R2/S5 金鑰無效規則）
 
     def test_idempotent_replay_returns_same_job(self):
         with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_SCRIPT):

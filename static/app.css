@@ -181,6 +181,8 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .start-elapsed { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
 .start-state { min-height: 1.2em; font-size: 13px; font-weight: 600; color: var(--fg-soft); }
 .start-err { color: var(--error, #e5484d); font-size: 12.5px; line-height: 1.6; word-break: break-word; }
+.start-err a { color: var(--error, #e5484d); font-weight: 600; }  /* R2/S5：前往模型設定連結 */
+.script-banner a { color: var(--fg); }  /* R2/S5：前往模型設定連結（ghost 小按鈕外觀走既有 class） */
 .start-actions { display: grid; gap: 8px; margin-top: 2px; }
 /* START-01 P1-7：studio 專案頁的背景 script job 狀態列（暖色 warn／主題變數） */
 .script-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0;

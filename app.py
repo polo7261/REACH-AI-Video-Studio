@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -74,6 +75,25 @@ def save_job(job: dict) -> dict:
     return _orig_save_job(job)
 
 app = Flask(__name__)
+
+
+def service_addr_from_env(environ=None) -> str:
+    """R2/S6：頁尾顯示的服務位址——依實際 REACH_HOST／REACH_PORT（預設 127.0.0.1:35350）。
+    0.0.0.0（監聽所有介面）對使用者無意義，顯示 127.0.0.1。"""
+    env = os.environ if environ is None else environ
+    port = int(env.get("REACH_PORT") or 35350)
+    host = (env.get("REACH_HOST") or "").strip()
+    return f"{'127.0.0.1' if host in ('', '0.0.0.0') else host}:{port}"
+
+
+SERVICE_ADDR = service_addr_from_env()
+
+
+@app.context_processor
+def _inject_service_addr():
+    return {"service_addr": SERVICE_ADDR}
+
+
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024  # 512 MB（影片上傳）
 app.config["TEMPLATES_AUTO_RELOAD"] = True  # 改模板不必重啟
 
@@ -1165,6 +1185,17 @@ def explain_failure(raw: str, provider: str = "") -> str:
     if m:  # KeyError repr，例如 'local-h3'
         key = m.group(m.lastindex)
         return f"系統設定找不到「{key}」（未知的影片來源或缺少設定，請檢查 config／.env 後重送）"
+    # R2/S5：金鑰無效／未授權——各家雲端措辭不一（aliyun「Invalid API-key provided」、
+    # minimax/volcano「Unauthorized」「invalid_api_key」「Incorrect API key」、HTTP 401），
+    # 通用一條（不分大小寫），圖片／影片／劇本 job 共用；原文保留供除錯。
+    # ScriptExpandError 先包過一層「LLM 產生劇本失敗：…」——金鑰規則比對與引用時剝掉，
+    # 讓「原始訊息」貼近 Provider 原文；其餘規則與未命中的 passthrough 維持原訊息。
+    key_raw = msg
+    if msg.startswith("LLM 產生劇本失敗："):
+        key_raw = msg[len("LLM 產生劇本失敗："):]
+    if re.search(r"invalid[\s_-]*api[\s_-]*key|incorrect[\s_-]*api[\s_-]*key|unauthorized|401", key_raw, re.I):
+        return (f"{prov or '服務'} API Key 無效或未授權，"
+                f"請到『API 與網址』（/api-page）檢查金鑰（原始訊息：{key_raw[:160]}）")
     rules = [
         ("ReadTimeout", f"{prov or '服務'} 在時限內沒有回應（逾時）。遠端可能仍在生成，請稍後確認 GPU 狀態再重送，避免重複佔用"),
         ("ConnectTimeout", f"連不上 {prov or '服務'}（連線逾時）：主機可能關機、斷網或埠號錯誤"),
@@ -1173,7 +1204,6 @@ def explain_failure(raw: str, provider: str = "") -> str:
         ("服務重啟", "伺服器重新啟動，地端生成被中斷，請重新生成"),
         ("insufficient", "雲端額度不足，請儲值或改用其他來源"),
         ("額度", "雲端額度不足，請儲值或改用其他來源"),
-        ("401", f"{prov or '服務'} 金鑰無效或未授權（401），請檢查 API Key"),
         ("403", f"{prov or '服務'} 拒絕存取（403），請檢查權限或額度"),
         ("429", f"{prov or '服務'} 請求過於頻繁（429），請稍後再試"),
         ("沒有 URL", f"{prov or '服務'} 回報成功但沒有提供影片網址"),

@@ -27,7 +27,7 @@
       "reach.toolCreate": "一句話故事 → 劇本分鏡 plan", "reach.toolList": "列出所有專案", "reach.toolGet": "取得專案 plan 與時間軸",
       "reach.toolImage": "生成圖片（依全域 routing 選模型）", "reach.toolVideo": "建立影片生成任務，回傳 task_id", "reach.toolTask": "查詢任務狀態與結果網址",
       "reach.keyHint1": "外部生成引擎需自備 API Key，於", "reach.keyHintLink": "「API 與網址」", "reach.keyHint2": "設定。",
-      "reach.localNote": "REACH Video 跑在你自己的電腦（127.0.0.1:35350），MCP 透過 stdio 連線，不需對外開埠。",
+      "reach.localNote": "REACH Video 跑在你自己的電腦（{addr}），MCP 透過 stdio 連線，不需對外開埠。",
       "reach.demoTitle": "看看 REACH Video Plugin 能做什麼",
       "reach.cap1": "一句話生成分鏡", "reach.cap2": "全模型出圖出片", "reach.cap3": "任務追蹤與素材",
       "reach.demoAsk": "為我的夜市小吃頻道做一支 24 秒廣告：雨夜霓虹的攤位街道，音樂用輕盈流動的鋼琴。",
@@ -87,6 +87,7 @@
       "home.stageCreate": "建立創作專案", "home.stageScript": "生成劇本與分鏡",
       "home.elapsed": "已執行時間", "home.created": "專案已建立", "home.createFailed": "建立失敗",
       "home.actOpen": "前往專案", "home.actBackground": "背景執行", "home.actRetry": "重試",
+      "home.openModelSettings": "前往模型設定",
       "home.pending": "建立進行中，請稍候重試", "home.loginCancel": "已取消登入",
       "home.scriptQueued": "專案已建立，正在排入劇本與分鏡生成…",
       "home.scriptDone": "專案與分鏡已就緒",
@@ -174,7 +175,7 @@
       "reach.toolCreate": "一句话故事 → 剧本分镜 plan", "reach.toolList": "列出所有项目", "reach.toolGet": "取得项目 plan 与时间轴",
       "reach.toolImage": "生成图片（依全局 routing 选模型）", "reach.toolVideo": "创建视频生成任务，回传 task_id", "reach.toolTask": "查询任务状态与结果网址",
       "reach.keyHint1": "外部生成引擎需自备 API Key，于", "reach.keyHintLink": "「API 与网址」", "reach.keyHint2": "设置。",
-      "reach.localNote": "REACH Video 跑在你自己的电脑（127.0.0.1:35350），MCP 透过 stdio 连线，不需对外开埠。",
+      "reach.localNote": "REACH Video 跑在你自己的电脑（{addr}），MCP 透过 stdio 连线，不需对外开埠。",
       "reach.demoTitle": "看看 REACH Video Plugin 能做什么",
       "reach.cap1": "一句话生成分镜", "reach.cap2": "全模型出图出片", "reach.cap3": "任务追踪与素材",
       "reach.demoAsk": "为我的夜市小吃频道做一支 24 秒广告：雨夜霓虹的摊位街道，音乐用轻盈流动的钢琴。",
@@ -234,6 +235,7 @@
       "home.stageCreate": "建立创作项目", "home.stageScript": "生成剧本与分镜",
       "home.elapsed": "已执行时间", "home.created": "项目已建立", "home.createFailed": "建立失败",
       "home.actOpen": "前往项目", "home.actBackground": "背景执行", "home.actRetry": "重试",
+      "home.openModelSettings": "前往模型设定",
       "home.pending": "建立进行中，请稍候重试", "home.loginCancel": "已取消登录",
       "home.scriptQueued": "项目已建立，正在排入剧本与分镜生成…",
       "home.scriptDone": "项目与分镜已就绪",
@@ -321,7 +323,7 @@
       "reach.toolCreate": "One-line story → storyboard plan", "reach.toolList": "List all projects", "reach.toolGet": "Get a project plan and timeline",
       "reach.toolImage": "Generate images (model from global routing)", "reach.toolVideo": "Create a video job, returns task_id", "reach.toolTask": "Poll job status and result URL",
       "reach.keyHint1": "External engines need your own API key — set it in ", "reach.keyHintLink": "APIs & Endpoints", "reach.keyHint2": ".",
-      "reach.localNote": "REACH Video runs on your own machine (127.0.0.1:35350); MCP connects over stdio — no open ports.",
+      "reach.localNote": "REACH Video runs on your own machine ({addr}); MCP connects over stdio — no open ports.",
       "reach.demoTitle": "See what the REACH Video Plugin can do",
       "reach.cap1": "Storyboards from one line", "reach.cap2": "Images & video, all models", "reach.cap3": "Job tracking & assets",
       "reach.demoAsk": "Make a 24-second ad for my night-market food channel: neon stall street on a rainy night, with a light, flowing piano track.",
@@ -382,6 +384,7 @@
       "home.stageCreate": "Create project", "home.stageScript": "Generate script & storyboard",
       "home.elapsed": "Elapsed", "home.created": "Project created", "home.createFailed": "Creation failed",
       "home.actOpen": "Open project", "home.actBackground": "Run in background", "home.actRetry": "Retry",
+      "home.openModelSettings": "Open model settings",
       "home.pending": "Creation in progress — please retry shortly", "home.loginCancel": "Login cancelled",
       "home.scriptQueued": "Project created — script & storyboard queued",
       "home.scriptDone": "Project and storyboard ready",
@@ -455,7 +458,12 @@
 
   function applyLang() {
     root.lang = lang;
-    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    // R2/S6：localNote 等字串的 {addr} 以頁尾實際服務位址（base.html 由後端注入）替換。
+    const addr = ((document.querySelector(".side-bottom .ver")?.textContent || "").split("·")[1] || "").trim() || "127.0.0.1:35350";
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const s = t(el.dataset.i18n);
+      el.textContent = s.includes("{addr}") ? s.split("{addr}").join(addr) : s;
+    });
     document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
     document.querySelectorAll("#lang-menu [data-lang]").forEach((b) => {
       const on = b.dataset.lang === lang;
