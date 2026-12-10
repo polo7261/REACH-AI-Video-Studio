@@ -210,3 +210,24 @@ class FailureReasonTest(P0Base):
         r = self.client.patch(f"/api/projects/{pid}/shots/{sid}", json={"video_provider": "minimax"}, headers=H)
         self.assertEqual(r.status_code, 200, r.get_json())
         self.assertNotIn("video_error", self.shot(pid))
+
+
+class GenDurationTest(P0Base):
+    """影片生成耗時：完成時寫 finished_at 與 video_meta.gen_seconds；GET 專案回 video_gen_seconds。"""
+    def test_duration_recorded_and_returned(self):
+        pid, sid = self.project()
+        j = self.job("fffffffffff1", pid, sid)
+        j["created_at"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 125))
+        self.store.save_job(j)
+        self.set_shot(pid, video_job="fffffffffff1", status="video_queued")
+        self.appmod._job_finish_download("fffffffffff1", j, "https://x/v.mp4", b"V")
+        meta = self.shot(pid)["video_meta"]
+        self.assertTrue(120 <= meta["gen_seconds"] <= 135, meta["gen_seconds"])
+        self.assertTrue(self.store.load_job("fffffffffff1")["finished_at"])
+        d = self.client.get(f"/api/projects/{pid}", headers=H).get_json()
+        self.assertEqual(d["plan"]["shots"][0]["video_gen_seconds"], meta["gen_seconds"])
+
+    def test_elapsed_helper(self):
+        e = self.appmod._job_elapsed
+        self.assertEqual(e({"created_at": "2026-12-10 10:00:00", "finished_at": "2026-12-10 10:02:30"}), 150)
+        self.assertIsNone(e({"created_at": "bad"}))

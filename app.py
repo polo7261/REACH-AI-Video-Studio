@@ -1464,6 +1464,21 @@ def api_project_get(pid: str):
         plan = load_project(pid, persist_migration=False)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
+    for sh in plan.get("shots") or []:  # 影片生成耗時：新資料存於 video_meta；舊資料以 job 檔（created_at→finished_at／檔案時間）推算
+        if not sh.get("video"):
+            continue
+        meta = sh.get("video_meta") or {}
+        secs = meta.get("gen_seconds")
+        if secs is None and sh.get("video_job"):
+            try:
+                from reach_video.store import JOBS as _JOBS
+                jb = load_job(sh["video_job"])
+                if jb.get("state") == "succeeded" and jb.get("video") == sh.get("video"):
+                    secs = _job_elapsed(jb, end=(_JOBS / f"{sh['video_job']}.json").stat().st_mtime)
+            except (FileNotFoundError, ValueError, OSError):
+                secs = None
+        sh["video_gen_seconds"] = secs
+        sh["video_gen_provider"] = meta.get("provider")
     for sh in plan.get("shots") or []:  # 舊資料的失敗原因也轉成可讀文字（僅回應，不寫檔）
         if sh.get("video_error"):
             sh["video_error"] = explain_failure(sh["video_error"], sh.get("video_error_provider") or "")
@@ -2356,7 +2371,8 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
                 return  # 已取消 → 丟棄結果：不覆蓋取消狀態、不寫 media
             name = f"{sid}-{uuid.uuid4().hex[:6]}.mp4"
             (media_dir(plan_id) / name).write_bytes(data)
-            fresh.update(state="succeeded", video=name, video_url=f"/media/{plan_id}/{name}", meta=result.get("meta"))
+            fresh.update(state="succeeded", video=name, video_url=f"/media/{plan_id}/{name}", meta=result.get("meta"),
+                         finished_at=time.strftime("%Y-%m-%d %H:%M:%S"))
             save_job(fresh)
             _shot_video_writeback(plan, fresh, name, len(data))  # P0：舊任務只留版本不覆蓋
             save_project(plan)
@@ -2419,6 +2435,20 @@ def _video_release(pid: str, sid: str) -> None:
             save_project(plan)
 
 
+def _job_elapsed(job: dict, end: float | None = None) -> int | None:
+    """job 從送出（created_at）到完成（finished_at，無則 end／現在）的秒數；資料不足回 None。"""
+    def ts(v):
+        try:
+            return time.mktime(time.strptime(str(v), "%Y-%m-%d %H:%M:%S"))
+        except (TypeError, ValueError):
+            return None
+    t0 = ts(job.get("created_at"))
+    t1 = ts(job.get("finished_at")) or end or time.time()
+    if t0 is None or t1 < t0:
+        return None
+    return int(round(t1 - t0))
+
+
 def _shot_video_writeback(plan: dict, job: dict, name: str, size_bytes: int | None = None) -> bool:
     """P0／B3：影片結果一律存成 video_versions；僅當 shot.video_job 仍指向此 job 才設為正式影片。
     回 True＝已設為正式；False＝較舊任務，只留版本不覆蓋。須在 project_lock 內呼叫（呼叫端負責 save）。"""
@@ -2445,6 +2475,7 @@ def _shot_video_writeback(plan: dict, job: dict, name: str, size_bytes: int | No
         "camera": shot.get("camera"), "camera_zh": shot.get("camera_zh"),
         "character_ids": shot.get("character_ids") or [],
         "created_at": time.strftime("%Y-%m-%d %H:%M:%S"), "file": name, "size_bytes": size_bytes,
+        "gen_seconds": _job_elapsed(job),
     }
     return True
 
@@ -2724,7 +2755,8 @@ def _job_finish_download(jid: str, job: dict, url: str, data: bytes) -> dict:
             vext = ".webm" if ".webm" in (url or "").lower() else ".mp4"
             name = f"{job['shot_id']}-{uuid.uuid4().hex[:6]}{vext}"
             (media_dir(pid) / name).write_bytes(data)
-            fresh.update(state="succeeded", video=name, video_url=f"/media/{pid}/{name}")
+            fresh.update(state="succeeded", video=name, video_url=f"/media/{pid}/{name}",
+                         finished_at=time.strftime("%Y-%m-%d %H:%M:%S"))
             save_job(fresh)
             _shot_video_writeback(plan, fresh, name, len(data))  # 舊任務只留版本不覆蓋
             save_project(plan)

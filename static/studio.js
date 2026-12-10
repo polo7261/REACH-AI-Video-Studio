@@ -482,6 +482,7 @@
               <b>影片生成中</b><span style="opacity:.85">${esc(vjob(s).provider)} · 已 <span data-elapsed="${esc(vjob(s).created_at || "")}">—</span></span></div>` : ""}${s.video
             ? `<video src="/media/${plan.id}/${esc(s.video)}" controls muted loop></video>`
             : s.image ? `<img src="/media/${plan.id}/${esc(s.image)}" alt="">` : `<span>${s.framing || "no frame"}</span>`}</div>
+          ${s.video ? `<div class="muted" style="font-size:12px;margin:4px 0 2px">⏱ 影片生成耗時 ${s.video_gen_seconds != null ? fmtElapsed(s.video_gen_seconds) : "—（無紀錄）"}${s.video_gen_provider ? ` · ${esc(s.video_gen_provider)}` : ""}</div>` : ""}
           <select data-cam>${cams.map((c) => `<option value="${c}" ${c === s.camera ? "selected" : ""}>${c}${c === s.camera ? " · " + esc(s.camera_zh) : ""}</option>`).join("")}</select>
           <label class="muted" style="font-size:11.5px;margin:4px 0 2px;display:block">分鏡說明（中文，可修改）</label>
           <textarea data-desc rows="2" placeholder="${esc(beatZh(plan, s) || "尚無中文說明：可按上方「補上各鏡中文說明」")}" style="font-size:13px">${esc(s.desc_zh || "")}</textarea>
