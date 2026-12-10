@@ -618,13 +618,14 @@ def load_job(jid: str) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def list_jobs(predicate: Callable[[dict], bool] | None = None, limit: int = 30) -> list[dict]:
+def list_jobs(predicate: Callable[[dict], bool] | None = None, limit: int | None = 30) -> list[dict]:
     """列出 job 檔（mtime 新→舊）。設計 §3：**先過濾可見性（predicate）、後排序與截斷**
     ——不得先取全系統前 N 筆再過濾，否則他人新增會擠掉本人清單。
 
     - ``predicate``：可見性鉤子，收 job dict、回傳是否可見（例：app 端以專案現值
       解析 workspace 後判斷）。None = 不過濾。
-    - ``limit``：過濾後截斷筆數。
+    - ``limit``：過濾後截斷筆數；``None`` = 不截斷（START-01 S2/R1：lifecycle 推導需
+      全量 script job，否則較舊專案會被擠出誤判）。
     """
     out: list[dict] = []
     for path in sorted(JOBS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
@@ -635,6 +636,6 @@ def list_jobs(predicate: Callable[[dict], bool] | None = None, limit: int = 30) 
         if predicate is not None and not predicate(job):
             continue
         out.append(job)
-        if len(out) >= limit:
+        if limit is not None and len(out) >= limit:
             break
     return out

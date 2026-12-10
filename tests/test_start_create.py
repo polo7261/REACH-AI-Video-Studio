@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -537,6 +538,166 @@ class ScriptJobIsolationTest(StartBase):
             event.wait(5)
             return LLM_SCRIPT
         return handler
+
+
+class IdemKeyReleaseTest(StartBase):
+    """F1（R1）：claim 之前的出口不消耗鍵——同鍵重送不得卡 409 idempotency_pending。
+    三個原本在 claim 之後的出口各一案例（authorize 403/404、workspace_id 無效 400、
+    個人工作區尚未建立 409）。"""
+
+    def _no_idem_record(self, key):
+        path = self.idem._path("anonymous", self.appmod.IDEM_OP_CREATE, key)
+        self.assertFalse(path.is_file(), f"鍵 {key} 不應被 claim（不應留下紀錄）")
+
+    def test_workspace_invalid_400_does_not_consume_key(self):
+        with mock.patch.object(self.appmod, "_visible_wids", return_value=["w_1234567890"]):
+            r1 = self.create(key="k-f1-400", workspace_id="bogus")
+            self.assertEqual(r1.status_code, 400)
+            self._no_idem_record("k-f1-400")  # 同鍵原樣重送 → 同樣 400，不是 pending
+            r2 = self.create(key="k-f1-400", workspace_id="bogus")
+            self.assertEqual(r2.status_code, 400)
+            self.assertNotEqual(r2.get_json().get("code"), "idempotency_pending")
+        r3 = self.create(key="k-f1-400")  # 之後改用合法內容＋同一把鍵（前端換鍵前的兜底）
+        self.assertEqual(r3.status_code, 200)
+        self.assertEqual(len(self.pids()), 1)
+
+    def test_authorize_fail_does_not_consume_key(self):
+        with mock.patch.object(self.appmod, "_visible_wids", return_value=["w_1234567890"]), \
+             mock.patch.object(self.appmod.ws, "authorize",
+                               side_effect=self.appmod.ws.AuthzError(403, "forbidden")):
+            r1 = self.create(key="k-f1-403", workspace_id="w_1234567890")
+            self.assertEqual(r1.status_code, 403)
+            self._no_idem_record("k-f1-403")
+            r2 = self.create(key="k-f1-403", workspace_id="w_1234567890")  # 同鍵重送 → 同樣 403
+            self.assertEqual(r2.status_code, 403)
+            self.assertNotEqual(r2.get_json().get("code"), "idempotency_pending")
+        self.assertEqual(len(self.pids()), 0)
+
+    def test_personal_workspace_missing_409_does_not_consume_key(self):
+        with mock.patch.object(self.appmod, "_visible_wids", return_value=["w_1234567890"]), \
+             mock.patch.object(self.appmod, "_personal_wid", return_value=None):
+            r1 = self.create(key="k-f1-409")
+            self.assertEqual(r1.status_code, 409)
+            self.assertEqual(r1.get_json().get("error"), "個人工作區尚未建立")
+            self._no_idem_record("k-f1-409")
+            r2 = self.create(key="k-f1-409")  # 同鍵重送 → 同樣 409，不是 pending
+            self.assertEqual(r2.status_code, 409)
+            self.assertNotEqual(r2.get_json().get("code"), "idempotency_pending")
+        self.assertEqual(len(self.pids()), 0)
+
+    def test_save_failure_releases_key_via_fail(self):
+        """claim 之後 save_project 例外 → fail() 釋放鍵；同鍵重送可正常建立。"""
+        with mock.patch.object(self.appmod, "save_project", side_effect=RuntimeError("disk full")):
+            r1 = self.create(key="k-f1-fail")
+            self.assertEqual(r1.status_code, 500)
+        path = self.idem._path("anonymous", self.appmod.IDEM_OP_CREATE, "k-f1-fail")
+        self.assertEqual(json.loads(path.read_text())["state"], "failed")  # 已釋放
+        r2 = self.create(key="k-f1-fail")  # TAKEOVER 重做 → 成功
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(len(self.pids()), 1)
+
+
+class IdemCrashRecoveryTest(StartBase):
+    """F1（R1）：claim 後程序消失（pending 殘留）→ 逾時接手；reserved pid 已落盤不重建、
+    未落盤沿用同一 pid 重做，都只有 1 個專案。"""
+
+    def _pending_record(self, key, pid, age_s):
+        """模擬 kill -9：claim 之後、complete 之前程序消失——直接寫 pending 紀錄。"""
+        body = {"idea": IDEA}
+        sha = self.appmod._create_request_sha(body, IDEA, 24.0)
+        rec = {"principal": "anonymous", "operation": self.appmod.IDEM_OP_CREATE,
+               "idempotency_key": key, "request_sha256": sha, "state": "pending",
+               "reserved_ids": {"pid": pid}, "result_ref": None,
+               "expires_at": time.time() + 86400,
+               "updated_at": (datetime.now(timezone.utc) - timedelta(seconds=age_s)).isoformat(timespec="seconds")}
+        path = self.idem._path("anonymous", self.appmod.IDEM_OP_CREATE, key)
+        path.parent.mkdir(parents=True, exist_ok=True)  # claim 才會建目錄；直接寫入前先補
+        self.idem._atomic_write(path, rec)
+        return body
+
+    def _send(self, key, body):
+        return self.client.post("/api/projects", json=body, headers={**H, "Idempotency-Key": key})
+
+    def test_takeover_pid_absent_recreates_with_same_pid(self):
+        pid = "a1b2c3d4e5"  # 預留但沒落盤（crash 在 save_project 之前）
+        body = self._pending_record("k-crash-1", pid, age_s=61)
+        with mock.patch.dict(os.environ, {"REACH_IDEM_CREATE_PENDING_SECONDS": "60"}):
+            r = self._send("k-crash-1", body)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["plan"]["id"], pid)  # 沿用預留 pid，不產生第二個 id
+        self.assertEqual(len(self.pids()), 1)
+
+    def test_takeover_pid_exists_returns_existing(self):
+        # crash 在 save_project 之後、complete 之前：專案已落盤
+        plan = self.appmod.pipeline.make_plan(title="x", idea=IDEA, style="s", duration=24, ratio="16:9",
+                                              character="", location="")
+        self.store.save_project(plan, create=True)
+        body = self._pending_record("k-crash-2", plan["id"], age_s=61)
+        with mock.patch.dict(os.environ, {"REACH_IDEM_CREATE_PENDING_SECONDS": "60"}):
+            r = self._send("k-crash-2", body)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["plan"]["id"], plan["id"])  # 回既有專案
+        self.assertEqual(len(self.pids()), 1)  # 不重建第二個
+        # 鍵已完成：再一次同鍵重送走 DONE、回同一個 plan
+        r2 = self._send("k-crash-2", body)
+        self.assertEqual(r2.get_json()["plan"]["id"], plan["id"])
+        self.assertEqual(len(self.pids()), 1)
+
+    def test_fresh_pending_still_409_in_progress(self):
+        """預設（未設 env）或時限未到：同鍵並發仍是 409 pending（不誤接手）。"""
+        pid = "b1b2c3d4e5"
+        body = self._pending_record("k-crash-3", pid, age_s=1)
+        r = self._send("k-crash-3", body)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json().get("code"), "idempotency_pending")
+        self.assertEqual(len(self.pids()), 0)
+
+
+class SyncExpandBusyTest(StartBase):
+    """S1（R1）：同步 /script/expand 在有進行中 script job 時回 409 script_busy。"""
+
+    def test_sync_expand_busy_409(self):
+        pid = self.create(key="k-s1-1").get_json()["plan"]["id"]  # 不帶 auto_script，避免建立本身的 job 干擾
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with mock.patch.object(self.appmod.providers, "chat", side_effect=_blocking_chat(release)):
+            rj = self.client.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)
+            self.assertEqual(rj.status_code, 200, rj.get_json())
+            jid = rj.get_json()["job"]["id"]
+            rs = self.client.post(f"/api/projects/{pid}/script/expand", json={}, headers=H)
+            self.assertEqual(rs.status_code, 409)
+            self.assertEqual(rs.get_json().get("code"), "script_busy")
+            self.assertEqual(rs.get_json().get("job", {}).get("id"), jid)
+            release.set()
+            self.wait_job(jid)
+
+    def test_sync_expand_ok_when_no_active_job(self):
+        pid = self.create(key="k-s1-2").get_json()["plan"]["id"]
+        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_SCRIPT):
+            rs = self.client.post(f"/api/projects/{pid}/script/expand", json={}, headers=H)
+        self.assertEqual(rs.status_code, 200)  # 無進行中 job → 行為不變
+
+
+class LatestScriptJobScanTest(StartBase):
+    """S2（R1）：script job 超過舊 limit=30 之後，較舊專案的 failed 仍要算得出來。"""
+
+    def test_failed_beyond_30_jobs_still_failed(self):
+        pid = self.create(key="k-s2-1").get_json()["plan"]["id"]
+        plan = self.store.load_project(pid)
+        plan["script"] = None
+        self.store.save_project(plan)
+        self.store.save_job({"id": uuid.uuid4().hex[:12], "kind": "script", "project_id": pid,
+                             "state": "error", "message": "x", "attempts": 1,
+                             "created_at": "2026-12-10 12:00:00", "updated_at": "2026-12-10 12:00:00"})
+        # 補 35 筆其他專案的較新 script job（舊 limit=30 會把上面的 error 擠掉）
+        for i in range(35):
+            self.store.save_job({"id": uuid.uuid4().hex[:12], "kind": "script", "project_id": f"ffffffffff{i:02d}"[:10],
+                                 "state": "succeeded", "message": "", "attempts": 1,
+                                 "created_at": "2026-12-10 12:01:00", "updated_at": "2026-12-10 12:01:00"})
+            time.sleep(0.005)  # 確保 mtime 遞增（新→舊排序穩定）
+        r = self.client.get("/api/projects", headers=H)
+        mine = [p for p in r.get_json()["projects"] if p["id"] == pid]
+        self.assertEqual(mine[0]["lifecycle"], "failed")  # 不會被 30 筆上限擠成 awaiting
 
 
 if __name__ == "__main__":

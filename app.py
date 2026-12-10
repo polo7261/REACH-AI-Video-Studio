@@ -1255,6 +1255,20 @@ def _create_request_sha(body: dict, idea: str, duration: float) -> str:
     }, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def _create_pending_timeout() -> float:
+    """START-01 F1（R1）：建立專案 pending 的接手時限（秒）。預設 60；env
+    REACH_IDEM_CREATE_PENDING_SECONDS 可設定（<=0 = 立即允許接手；非法值回 60）。
+    超過時限的 pending 視為建立程序已崩潰，同鍵重送可接手重做，不再卡 24 小時。"""
+    import os
+    raw = (os.environ.get("REACH_IDEM_CREATE_PENDING_SECONDS") or "").strip()
+    if not raw:
+        return 60.0
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return 60.0
+
+
 def _project_lifecycle(summary: dict, latest_script_state: str | None) -> str:
     """START-01 P2-1：專案生命週期（唯讀推導，不寫檔；/api/projects 每筆附 lifecycle 字串）。
 
@@ -1279,9 +1293,12 @@ def _project_lifecycle(summary: dict, latest_script_state: str | None) -> str:
 
 
 def _latest_script_job_states() -> dict[str, str]:
-    """pid → 該專案最新一筆 script job 的 state（list_jobs 以 mtime 新→舊，取首見）。"""
+    """pid → 該專案最新一筆 script job 的 state（list_jobs 以 mtime 新→舊，取首見）。
+
+    START-01 S2（R1）：limit=None 全掃——預設 limit=30 會讓第 31 筆起的較舊失敗專案
+    誤顯 awaiting。代價是 /api/projects 每次讀全部 job 檔（本機 JSON，量級見回報）。"""
     latest: dict[str, str] = {}
-    for j in list_jobs(predicate=lambda j: j.get("kind") == "script"):
+    for j in list_jobs(predicate=lambda j: j.get("kind") == "script", limit=None):
         pid = j.get("project_id")
         if pid and pid not in latest:
             latest[pid] = j.get("state")
@@ -1316,22 +1333,6 @@ def api_project_create():
     if len(idem_key) > 200:
         return jsonify(error="Idempotency-Key 過長（上限 200 字元）"), 400
     principal = str(g.user["id"]) if g.get("user") else "anonymous"
-    if idem_key:
-        request_sha = _create_request_sha(body, idea, duration)
-        status, rec = svc_idem.claim(principal, IDEM_OP_CREATE, idem_key, request_sha, {})
-        if status == svc_idem.DONE:  # 同鍵同內容 → 回第一次結果，不再建第二個專案
-            result = (rec or {}).get("result_ref") or {}
-            if result.get("plan"):
-                return jsonify(**result)
-            return jsonify(error="建立紀錄不完整，請換一組 Idempotency-Key 重送", code="idempotency_conflict"), 409
-        if status == svc_idem.CONFLICT:  # 同鍵不同內容
-            return jsonify(error="同一 Idempotency-Key 已用於不同內容", code="idempotency_conflict"), 409
-        if status == svc_idem.IN_PROGRESS:  # 另一個請求正在建立 → 409 可重試
-            try:
-                wait_s = max(1, min(5, int(float((rec or {}).get("expires_at") or 0) - time.time())))
-            except (TypeError, ValueError):
-                wait_s = 2
-            return jsonify(error="專案建立進行中，請稍候重試", code="idempotency_pending", retry_after=wait_s), 409
     user_title = str(body.get("title", "")).strip()
     # START-01 P0-1：建立時不再同步呼叫 LLM 命名——一律截句暫定標題（_auto_title）、
     # title_auto=True、title_source="cut"；AI 命名維持在劇本展開時（社長裁示 2026-12-10）。
@@ -1352,6 +1353,9 @@ def api_project_create():
         plan["creation_source"] = source
     # S2 §2.2 初建 ownership：S2a 預設落建立者 personal；body 帶 workspace_id（team）時
     # 需對該 workspace 有 write 角色（非成員 404／viewer 403）。
+    # START-01 F1（R1）：整段 workspace 判定／授權移到 claim 之前——原本 claim 之後的
+    # 三個出口（authorize 403/404、workspace_id 無效 400、個人工作區尚未建立 409）不會
+    # 呼叫 fail()，鍵會卡在 pending 24 小時；移到前面後這些出口不再消耗鍵。
     twid = body.get("workspace_id")
     if _visible_wids() is not None:
         if isinstance(twid, str) and re.fullmatch(r"w_[0-9a-f]{10}", twid):
@@ -1366,6 +1370,40 @@ def api_project_create():
             if me is None:
                 return jsonify(error="個人工作區尚未建立"), 409
             plan["workspace_id"] = me
+    # START-01 P0-2＋F1（R1）：Idempotency-Key 冪等（缺少時行為不變）。claim 在所有
+    # 驗證／授權之後、save_project 之前；reserved pid＝本次 plan id——崩潰接手（TAKEOVER）
+    # 時先看該 pid 是否已落盤，避免重建出第二個專案。pending 接手時限預設 60 秒
+    # （env REACH_IDEM_CREATE_PENDING_SECONDS 可設定），不再等 24 小時 TTL。
+    if idem_key:
+        request_sha = _create_request_sha(body, idea, duration)
+        status, rec = svc_idem.claim(principal, IDEM_OP_CREATE, idem_key, request_sha,
+                                     {"pid": plan["id"]}, pending_timeout=_create_pending_timeout())
+        if status == svc_idem.DONE:  # 同鍵同內容 → 回第一次結果，不再建第二個專案
+            result = (rec or {}).get("result_ref") or {}
+            if result.get("plan"):
+                return jsonify(**result)
+            return jsonify(error="建立紀錄不完整，請換一組 Idempotency-Key 重送", code="idempotency_conflict"), 409
+        if status == svc_idem.CONFLICT:  # 同鍵不同內容
+            return jsonify(error="同一 Idempotency-Key 已用於不同內容", code="idempotency_conflict"), 409
+        if status == svc_idem.IN_PROGRESS:  # 另一個請求正在建立 → 409 可重試
+            try:
+                wait_s = max(1, min(5, int(float((rec or {}).get("expires_at") or 0) - time.time())))
+            except (TypeError, ValueError):
+                wait_s = 2
+            return jsonify(error="專案建立進行中，請稍候重試", code="idempotency_pending", retry_after=wait_s), 409
+        if status == svc_idem.TAKEOVER:
+            # 崩潰接手：該鍵預留的 pid 已落盤 → 視同完成，回既有專案（不重建第二個）
+            rpid = ((rec or {}).get("reserved_ids") or {}).get("pid")
+            if rpid:
+                try:
+                    done_plan = load_project(rpid)
+                except (FileNotFoundError, ValueError):
+                    done_plan = None
+                if done_plan is not None:
+                    result = {"plan": done_plan}
+                    svc_idem.complete(principal, IDEM_OP_CREATE, idem_key, result)
+                    return jsonify(**result)
+                plan["id"] = rpid  # 未落盤 → 沿用預留 id 重做（不產生新 id）
     try:
         save_project(plan, create=True)  # §2.2 入口：首次建立
         # START-01 P1-4：auto_script=true → 建立後在同一請求排入背景 script job，回
@@ -1375,7 +1413,7 @@ def api_project_create():
             result = {"plan": plan, "job": job or existing}
         else:
             result = {"plan": plan}
-    except Exception:  # noqa: BLE001 — 建立失敗 → 釋放鍵（failed 可接手重做）
+    except BaseException:  # noqa: BLE001 — 建立失敗 → 釋放鍵（failed 可接手重做；含 KeyboardInterrupt）
         if idem_key:
             svc_idem.fail(principal, IDEM_OP_CREATE, idem_key)
         raise
@@ -1750,7 +1788,13 @@ def _run_script_expand(pid: str, body: dict | None, *, reverify: bool = True) ->
 @app.post("/api/projects/<pid>/script/expand")
 @ws.requires("project:write")
 def api_script_expand(pid: str):
-    """同步劇本展開（契約不變）：主體在 _run_script_expand（START-01 P1-1），錯誤碼不變。"""
+    """同步劇本展開（契約不變）：主體在 _run_script_expand（START-01 P1-1），錯誤碼不變。
+    START-01 S1（R1）：已有進行中的 script job → 409 script_busy（與 /script/jobs 一致），
+    避免同步與背景同時呼叫 LLM、互相覆寫劇本。檢查與執行間有極小 TOCTOU 窗口（同步端點
+    不持鎖等待），足夠擋掉直接 API 呼叫的常規衝突。"""
+    active = _active_script_job(pid)
+    if active:
+        return jsonify(error="已有劇本與分鏡生成進行中", code="script_busy", job=active), 409
     body = request.get_json(silent=True) or {}
     try:
         result = _run_script_expand(pid, body)
