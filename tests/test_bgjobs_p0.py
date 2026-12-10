@@ -178,3 +178,35 @@ class CancelTerminalTest(P0Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FailureReasonTest(P0Base):
+    """失敗原因要看得懂：KeyError／逾時／GPU 忙碌轉成中文說明；換來源清掉舊錯誤；轉換冪等。"""
+    def test_explain(self):
+        ex = self.appmod.explain_failure
+        self.assertIn("找不到「local-h3」", ex("'local-h3'", "local-h3"))
+        t = ex("[local-h3] 連線失敗：ReadTimeout", "local-h3")
+        self.assertIn("逾時", t); self.assertIn("遠端可能仍在生成", t)
+        self.assertIn("GPU 正在處理", ex("[local-h3] engine busy", "local-h3"))
+        self.assertEqual(ex(t, "local-h3"), t)  # 冪等
+
+    def test_failed_job_records_reason_time_provider(self):
+        pid, sid = self.project()
+        self.set_shot(pid, video_job="eeeeeeeeeee1", status="video_queued", image="x.png")
+        self.job("eeeeeeeeeee1", pid, sid)
+        self.appmod._job_apply("eeeeeeeeeee1", {"project_id": pid},
+                               {"state": "error", "message": "[minimax] 連線失敗：ConnectionError"})
+        s = self.shot(pid)
+        self.assertIn("連不上", s["video_error"])
+        self.assertEqual(s["video_error_provider"], "minimax")
+        self.assertTrue(s["video_error_at"])
+
+    def test_legacy_error_readable_and_cleared_on_provider_change(self):
+        pid, sid = self.project()
+        self.set_shot(pid, video_error="'local-h3'")
+        d = self.client.get(f"/api/projects/{pid}", headers=H).get_json()
+        self.assertIn("找不到「local-h3」", d["plan"]["shots"][0]["video_error"])
+        self.assertEqual(self.shot(pid)["video_error"], "'local-h3'")  # GET 不寫檔
+        r = self.client.patch(f"/api/projects/{pid}/shots/{sid}", json={"video_provider": "minimax"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertNotIn("video_error", self.shot(pid))

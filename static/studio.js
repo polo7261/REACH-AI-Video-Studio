@@ -367,7 +367,7 @@
             <button class="small" data-act="vid" ${vjob(s) ? "disabled" : ""}>${vjob(s) ? "生成中…" : "生成影片"}</button>
             ${vjob(s) ? `<button class="ghost small" data-act="vcancel">取消</button>` : ""}
           </div>
-          ${s.video_error ? `<div class="muted" style="font-size:12px;color:#b91c1c;margin-top:4px">⚠ 上次影片失敗：${esc(s.video_error)}</div>` : ""}
+          ${s.video_error ? `<div class="muted" style="font-size:12px;color:#b91c1c;margin-top:4px;line-height:1.5">⚠ 上次影片失敗${s.video_error_at || s.video_error_provider ? `（${esc([String(s.video_error_at || "").slice(11, 16), s.video_error_provider].filter(Boolean).join(" · "))}）` : ""}：${esc(s.video_error)}</div>` : ""}
         </div>
       </article>`).join("");
 

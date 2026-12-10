@@ -1146,6 +1146,35 @@ def _job_apply(jid: str, known: dict, updates: dict) -> dict:
         return known
 
 
+def explain_failure(raw: str, provider: str = "") -> str:
+    """把底層例外文字轉成看得懂的失敗原因（保留原文於括號，方便除錯）。舊資料顯示時也套用。"""
+    msg = str(raw or "").strip()
+    prov = provider or ""
+    if "（原始訊息：" in msg or msg.startswith("系統設定找不到"):
+        return msg[:400]  # 已轉換過 → 冪等
+    m = re.fullmatch(r"\[?([\w.-]+)?\]?\s*'([\w.-]+)'", msg) or re.fullmatch(r"'([\w.-]+)'", msg)
+    if m:  # KeyError repr，例如 'local-h3'
+        key = m.group(m.lastindex)
+        return f"系統設定找不到「{key}」（未知的影片來源或缺少設定，請檢查 config／.env 後重送）"
+    rules = [
+        ("ReadTimeout", f"{prov or '服務'} 在時限內沒有回應（逾時）。遠端可能仍在生成，請稍後確認 GPU 狀態再重送，避免重複佔用"),
+        ("ConnectTimeout", f"連不上 {prov or '服務'}（連線逾時）：主機可能關機、斷網或埠號錯誤"),
+        ("ConnectionError", f"連不上 {prov or '服務'}：主機未開機、服務未啟動或網路不通"),
+        ("engine busy", f"{prov or '地端'} GPU 正在處理其他生成（單 GPU 一次一個），請等前一個完成後再送"),
+        ("服務重啟", "伺服器重新啟動，地端生成被中斷，請重新生成"),
+        ("insufficient", "雲端額度不足，請儲值或改用其他來源"),
+        ("額度", "雲端額度不足，請儲值或改用其他來源"),
+        ("401", f"{prov or '服務'} 金鑰無效或未授權（401），請檢查 API Key"),
+        ("403", f"{prov or '服務'} 拒絕存取（403），請檢查權限或額度"),
+        ("429", f"{prov or '服務'} 請求過於頻繁（429），請稍後再試"),
+        ("沒有 URL", f"{prov or '服務'} 回報成功但沒有提供影片網址"),
+    ]
+    for needle, text in rules:
+        if needle in msg:
+            return f"{text}（原始訊息：{msg[:160]}）"
+    return msg[:300] or "未知原因（服務沒有回傳錯誤訊息）"
+
+
 def _shot_job_failed(job: dict) -> None:
     """影片任務失敗 → 分鏡退回 image_ready 並記下原因（否則卡在 video_queued，無法重送／合成）。
     須在 project_lock 內呼叫；只處理仍指向這個 job 的分鏡。"""
@@ -1160,7 +1189,10 @@ def _shot_job_failed(job: dict) -> None:
     if not shot or shot.get("video_job") != job.get("id") or shot.get("status") != "video_queued":
         return
     shot["status"] = "image_ready" if shot.get("image") else "planned"
-    shot["video_error"] = str(job.get("message") or job.get("state"))[:300]
+    shot["video_error"] = explain_failure(job.get("message") or job.get("state"), job.get("provider", ""))[:400]
+    shot["video_error_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    shot["video_error_provider"] = job.get("provider")
+    shot["video_error_job"] = job.get("id")
     save_project(plan)
 
 
@@ -1226,6 +1258,9 @@ def api_project_get(pid: str):
         plan = load_project(pid, persist_migration=False)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
+    for sh in plan.get("shots") or []:  # 舊資料的失敗原因也轉成可讀文字（僅回應，不寫檔）
+        if sh.get("video_error"):
+            sh["video_error"] = explain_failure(sh["video_error"], sh.get("video_error_provider") or "")
     # 進行中的影片任務一併回傳（不寫檔）：重新整理／換頁回來仍看得到「生成中」並可接續輪詢
     active = {}
     for sh in plan.get("shots") or []:
@@ -1290,6 +1325,8 @@ def api_shot_update(pid: str, sid: str):
             if body["video_provider"] not in allowed:
                 return jsonify(error="unsupported video_provider"), 400
             shot["video_provider"] = body["video_provider"]
+            for k in ("video_error", "video_error_at", "video_error_provider", "video_error_job"):
+                shot.pop(k, None)  # 換來源 → 舊來源的失敗原因不再適用
         if "camera" in body and body["camera"] in pipeline.CAMERAS:
             shot["camera"] = body["camera"]
             shot["camera_zh"] = pipeline.CAMERAS[body["camera"]]["zh"]
@@ -2034,6 +2071,7 @@ def _api_shot_video_submit(pid: str, sid: str, body: dict):
             shot["video_job"] = job["id"]
             shot["status"] = "video_queued"
             shot.pop("video_error", None)
+            shot.pop("video_error_at", None)
             shot.pop("video_pending", None)
             save_project(plan)
         threading.Thread(
@@ -2104,6 +2142,7 @@ def _api_shot_video_submit(pid: str, sid: str, body: dict):
         shot["video_job"] = job["id"]
         shot["status"] = "video_queued"
         shot.pop("video_error", None)
+        shot.pop("video_error_at", None)
         shot.pop("video_pending", None)
         save_project(plan)
         return jsonify(job=job)
