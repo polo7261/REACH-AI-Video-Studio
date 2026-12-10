@@ -223,6 +223,7 @@
       renderDetail(data.plan, data.timeline, !!data.can_write);
       renderFlow(data.plan);
       renderModelBar(data.plan);
+      renderFilm(data.plan);
       $("#narration-text").value = data.plan.narration || "";
       renderUploads();
       showWorkspace();
@@ -354,11 +355,12 @@
           <div class="actions" style="margin-top:0">
             <button class="ghost small" data-act="img">生成關鍵影格</button>
             <select data-provider style="max-width:150px">
-              ${[["minimax", "MiniMax H3 ✅"], ["volcano", "火山 Seedance（待開通）"], ["local-comfy", "地端 ComfyUI（240）"], ["local-ltx", "地端 LTXV（219）"], ["local-wan", "地端 Wan（慢）"]]
+              ${[["minimax", "MiniMax H3 ✅"], ["volcano", "火山 Seedance（待開通）"], ["local-h3", "地端 H3 ncnn（220）"], ["local-comfy", "地端 ComfyUI（240）"], ["local-ltx", "地端 LTXV（219）"], ["local-wan", "地端 Wan（慢）"]]
                 .map(([v, label]) => `<option value="${v}" ${(s.video_provider || "volcano") === v ? "selected" : ""}>${label}</option>`).join("")}
             </select>
             <button class="small" data-act="vid">生成影片</button>
           </div>
+          ${s.video_error ? `<div class="muted" style="font-size:12px;color:#b91c1c;margin-top:4px">⚠ 上次影片失敗：${esc(s.video_error)}</div>` : ""}
         </div>
       </article>`).join("");
 
@@ -393,15 +395,109 @@
     } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "生成關鍵影格"; }
   }
 
+  async function startVideo(sid, provider) {
+    const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider }) });
+    toast(`影片任務已建立：${sid} · ${data.job.task_id}`);
+    pollJob(data.job.id);
+    return data;
+  }
+
   async function genVideo(sid, btn, provider = "volcano") {
     btn.disabled = true; btn.textContent = "送出中…";
     try {
-      const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider }) });
-      toast(`影片任務已建立：${data.job.task_id}`);
+      await startVideo(sid, provider);
       await openProject(state.pid, { push: false });
-      pollJob(data.job.id);
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "生成影片"; }
+  }
+
+  // ------------------------------------------------------------- ④ 成片
+  function renderFilm(plan) {
+    const shots = plan.shots || [];
+    const ready = shots.filter((s) => s.video).length;
+    const queued = shots.filter((s) => !s.video && s.status === "video_queued").length;
+    const total = shots.reduce((a, s) => a + Number(s.duration_seconds || 0), 0);
+    $("#film-status").textContent = `影片就緒 ${ready}/${shots.length} 鏡` + (queued ? ` · 生成中 ${queued}` : "")
+      + ` · 預計片長 ${total.toFixed(1)}s` + (plan.narration_audio ? " · 已有旁白音檔" : " · 尚無旁白音檔");
+    $("#btn-film").disabled = !shots.length || ready < shots.length;
+    $("#btn-film").title = ready < shots.length ? "所有分鏡都有影片才能合成" : "";
+    $("#film-narr").disabled = !plan.narration_audio;
+    const f = plan.film;
+    $("#film-out").innerHTML = f ? `
+      <video src="/media/${plan.id}/${esc(f.file)}" ${f.cover ? `poster="/media/${plan.id}/${esc(f.cover)}"` : ""} controls style="width:100%;max-width:960px;border-radius:8px"></video>
+      <div class="muted" style="font-size:12px;margin-top:6px">${esc(f.width)}×${esc(f.height)} · ${esc(f.fps)}fps · ${esc(f.duration)}s · ${esc(f.clips)} 鏡 · ${esc(f.transition)}${f.narration ? " · 旁白" : ""}${f.ambience ? " · 底噪" : ""} · ${esc(f.created_at || "")}
+        · <a href="/media/${plan.id}/${esc(f.file)}" download>下載 MP4</a></div>
+      ${(f.warnings || []).map((w) => `<div class="muted" style="font-size:12px;color:#b45309">⚠ ${esc(w)}</div>`).join("")}` : "";
+  }
+
+  async function jobState(jid) {
+    try { return (await api(`/api/jobs/${jid}`)).job.state; } catch { return "unknown"; }
+  }
+
+  async function waitJob(jid, label) {
+    for (let i = 0; i < 360; i++) {  // 最多約 30 分鐘
+      const st = await jobState(jid);
+      if (!["queued", "running", "unknown"].includes(st)) return st;
+      $("#btn-all-video").textContent = `${label} 生成中…（${Math.floor(i * 5 / 60)}m${(i * 5) % 60}s）`;
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+    return "timeout";
+  }
+
+  // 雲端來源同時送；地端（local-*，單 GPU）同一來源一次只跑一鏡，排隊依序送
+  async function genAllVideos() {
+    const btn = $("#btn-all-video");
+    const shots = state.plan?.shots || [];
+    const todo = [];
+    for (const s of shots) {
+      if (s.video) continue;
+      if (s.status === "video_queued" && s.video_job) {
+        const st = await jobState(s.video_job);
+        if (["queued", "running"].includes(st)) continue;  // 真的還在跑
+      }
+      todo.push(s);
+    }
+    if (!todo.length) { toast("所有分鏡都已有影片或正在生成"); return; }
+    btn.disabled = true;
+    const prov = (s) => s.video_provider || "minimax";
+    // 地端同來源若已有在跑的任務，先等它
+    const busy = {};
+    for (const s of shots) {
+      if (!s.video && s.status === "video_queued" && s.video_job && prov(s).startsWith("local-")) busy[prov(s)] = s.video_job;
+    }
+    const lanes = {};
+    for (const s of todo) {
+      const key = prov(s).startsWith("local-") ? prov(s) : `cloud-${s.id}`;
+      (lanes[key] = lanes[key] || []).push(s);
+    }
+    let ok = 0, fail = 0;
+    await Promise.all(Object.entries(lanes).map(async ([key, list]) => {
+      if (busy[key]) await waitJob(busy[key], key);
+      for (const s of list) {
+        try {
+          const data = await startVideo(s.id, prov(s));
+          if (key.startsWith("local-")) {
+            const st = await waitJob(data.job.id, s.id);
+            if (st === "succeeded") ok += 1; else { fail += 1; toast(`${s.id} 影片失敗（${st}）`, true); }
+          } else { ok += 1; }
+        } catch (err) { fail += 1; toast(`${s.id}：${err.message}`, true); }
+      }
+    }));
+    btn.disabled = false; btn.textContent = "一鍵生成缺少的影片";
+    toast(`影片任務：成功送出／完成 ${ok}，失敗 ${fail}`, fail > 0);
+    await openProject(state.pid, { push: false });
+  }
+
+  async function composeFilm() {
+    const btn = $("#btn-film");
+    btn.disabled = true; btn.textContent = "合成中…（約 1 分鐘）";
+    try {
+      const body = { transition: $("#film-trans").value, narration: $("#film-narr").checked, ambience: $("#film-amb").checked };
+      const data = await api(`/api/projects/${state.pid}/film`, { method: "POST", body: JSON.stringify(body) });
+      toast(`成片完成：${data.film.duration}s`);
+      await openProject(state.pid, { push: false });
+    } catch (err) { toast(err.message, true); }
+    finally { btn.textContent = "合成成片"; if (state.plan) renderFilm(state.plan); }
   }
 
   async function pollJob(jid) {
@@ -509,6 +605,8 @@
   $("#btn-char").addEventListener("click", addCharacter);
   $("#btn-script").addEventListener("click", expandScript);
   $("#btn-tts").addEventListener("click", tts);
+  $("#btn-all-video").addEventListener("click", genAllVideos);
+  $("#btn-film").addEventListener("click", composeFilm);
   $("#btn-ai-script").addEventListener("click", aiScript);
 
   // PUB-01：公開瀏覽開關——監聽只在模組載入掛一次（renderDetail 會重複執行，只同步狀態）。

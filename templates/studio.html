@@ -70,6 +70,25 @@
       </div>
     </section>
     <div id="shots" class="shots" style="margin-top:12px"></div>
+    <!-- ④ 成片：一鍵生成缺少的分鏡影片 → 合成成片（POST /api/projects/<pid>/film） -->
+    <section class="card ws-card" id="film-card" style="margin-top:12px">
+      <h3>④ 成片：各鏡影片 → 合成</h3>
+      <div class="muted" id="film-status" style="font-size:12px;margin-bottom:8px">—</div>
+      <div class="actions" style="margin-top:0;flex-wrap:wrap;gap:8px">
+        <button class="ghost" id="btn-all-video" type="button">一鍵生成缺少的影片</button>
+        <select id="film-trans" style="max-width:150px" aria-label="轉場">
+          <option value="cut">硬切（cut）</option>
+          <option value="fade">淡入淡出</option>
+          <option value="dissolve">溶接</option>
+          <option value="fadeblack">黑場轉場</option>
+        </select>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;margin:0"><input type="checkbox" id="film-narr" checked> 混入旁白</label>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;margin:0"><input type="checkbox" id="film-amb" checked> 環境底噪</label>
+        <button id="btn-film" type="button">合成成片</button>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:6px">規格：依比例 720p（16:9 = 1280×720）· 24fps · H.264 CRF18 · AAC 192k/48kHz · loudnorm -16 LUFS</div>
+      <div id="film-out" style="margin-top:10px"></div>
+    </section>
 
     <section class="card st-tabs-card">
       <div class="tabs st-tabs" id="st-tabs">

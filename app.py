@@ -21,7 +21,7 @@ from pathlib import Path
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_file, send_from_directory
 import yaml
 
-from reach_video import pipeline, providers, voices
+from reach_video import film, pipeline, providers, voices
 from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
 from reach_video.config import DATA, PROJECTS, PROVIDERS, image_size_allowed, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
@@ -1132,9 +1132,29 @@ def _job_apply(jid: str, known: dict, updates: dict) -> dict:
                 return fresh  # 已進終態 → 丟棄 updates、不覆寫
             fresh.update(updates)
             save_job(fresh)
+            if fresh.get("state") in ("error", "failed"):
+                _shot_job_failed(fresh)
             return fresh
     except (FileNotFoundError, ValueError):
         return known
+
+
+def _shot_job_failed(job: dict) -> None:
+    """影片任務失敗 → 分鏡退回 image_ready 並記下原因（否則卡在 video_queued，無法重送／合成）。
+    須在 project_lock 內呼叫；只處理仍指向這個 job 的分鏡。"""
+    sid, pid = job.get("shot_id"), job.get("project_id")
+    if not sid or not pid or job.get("node_id"):
+        return
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return
+    shot = next((x for x in plan.get("shots") or [] if x["id"] == sid), None)
+    if not shot or shot.get("video_job") != job.get("id") or shot.get("status") != "video_queued":
+        return
+    shot["status"] = "image_ready" if shot.get("image") else "planned"
+    shot["video_error"] = str(job.get("message") or job.get("state"))[:300]
+    save_project(plan)
 
 
 @app.post("/api/projects")
@@ -1244,7 +1264,7 @@ def api_shot_update(pid: str, sid: str):
             shot["positive_prompt"] = str(body["positive_prompt"]).strip()[:2000]
         if "video_provider" in body:
             # comfy-multi（1be5238）＋S2a（local-comfy）：註冊表動態端點併入允許清單
-            allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy",
+            allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy", "local-h3",
                        *{pid_ for pid_, pp in PROVIDERS.items() if pp.get("kind") == "comfyui"}}
             if body["video_provider"] not in allowed:
                 return jsonify(error="unsupported video_provider"), 400
@@ -1717,6 +1737,7 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
             if shot:
                 shot["video"] = name
                 shot["status"] = "video_ready"
+                shot.pop("video_error", None)
                 save_project(plan)
     except Exception as exc:  # noqa: BLE001 — 任何失敗都要落成 job.error（但不重建已刪除的 job）
         with project_lock(plan_id):  # F2：與成功路徑同守衛——鎖內重讀 job 與 project
@@ -1729,6 +1750,7 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
                 return  # 已取消／終態 → 不覆寫
             fresh.update(state="error", message=str(exc)[:300])
             save_job(fresh)
+            _shot_job_failed(fresh)
 
 
 @app.post("/api/projects/<pid>/shots/<sid>/video")
@@ -1754,18 +1776,19 @@ def api_shot_video(pid: str, sid: str):
             "minimax": "MiniMax-H3",
             "local-wan": "wan2.2-ti2v-5b",
             "local-ltx": "ltxv-2b-0.9.x",
+            "local-h3": "minimax-h3-ncnn",
         }.get(provider, "doubao-seedance-2-5-flash-261115"))
     prompt = pipeline.compile_prompt(shot, plan)
     duration = int(body.get("duration") or min(30, max(3, round(shot["duration_seconds"]))))
     duration = max(1, min(30, duration))
     steps = body.get("steps")
 
-    if provider in ("local-wan", "local-ltx"):
+    if provider in ("local-wan", "local-ltx", "local-h3"):
         job = {
             "id": uuid.uuid4().hex[:12],
             "kind": "video",
             "provider": provider,
-            "model": "ltxv-2b-0.9.x" if provider == "local-ltx" else "wan2.2-ti2v-5b",
+            "model": {"local-ltx": "ltxv-2b-0.9.x", "local-wan": "wan2.2-ti2v-5b", "local-h3": "minimax-h3-ncnn"}[provider],
             "project_id": pid,
             "shot_id": sid,
             "task_id": f"local-{uuid.uuid4().hex[:8]}",
@@ -1787,6 +1810,7 @@ def api_shot_video(pid: str, sid: str):
             save_job(job)
             shot["video_job"] = job["id"]
             shot["status"] = "video_queued"
+            shot.pop("video_error", None)
             save_project(plan)
         threading.Thread(
             target=_local_wan_worker,
@@ -1855,6 +1879,7 @@ def api_shot_video(pid: str, sid: str):
         save_job(job)
         shot["video_job"] = job["id"]
         shot["status"] = "video_queued"
+        shot.pop("video_error", None)
         save_project(plan)
         return jsonify(job=job)
 
@@ -1881,7 +1906,7 @@ def api_job_status(jid: str):
     guarded = _job_terminal_guard(jid, known=job)  # §4 終態守衛：已取消／檔案已刪 → 不再推進
     if guarded is not None:
         return jsonify(job=guarded)
-    if job.get("provider") in ("local-wan", "local-ltx"):
+    if job.get("provider") in ("local-wan", "local-ltx", "local-h3"):
         # 背景執行緒直接更新 job 檔；不需要向 Provider 輪詢
         return jsonify(job=job)
     try:
@@ -1956,6 +1981,42 @@ def _job_finish_download(jid: str, job: dict, url: str, data: bytes) -> dict:
         }
         save_project(plan)
     return fresh
+
+
+@app.post("/api/projects/<pid>/film")
+@ws.requires("project:write")
+def api_project_film(pid: str):
+    """Studio ④ 合成成片：依分鏡順序串接各鏡影片（轉場／旁白／環境底噪可選），結果記在 plan["film"]。"""
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    ffmpeg = _ffbin("ffmpeg")
+    if not ffmpeg or not _ffbin("ffprobe"):
+        return jsonify(error="伺服器找不到 ffmpeg／ffprobe（brew install ffmpeg）"), 500
+    shots = plan.get("shots") or []
+    if not shots:
+        return jsonify(error="專案沒有分鏡"), 400
+    nar_file = plan.get("narration_audio")
+    opts = film.normalize_opts(body, bool(nar_file))
+    try:
+        out = film.run(media_dir(pid), shots, plan.get("ratio", "16:9"), opts, nar_file, ffmpeg,
+                       _ffprobe, lambda f: bool(_MEDIA_NAME.fullmatch(f)))
+    except (RuntimeError, OSError, ValueError) as exc:
+        return jsonify(error=str(exc)[:400]), 400
+    out["url"] = f"/media/{pid}/{out['file']}"
+    out["cover_url"] = f"/media/{pid}/{out['cover']}" if out.get("cover") else None
+    out["created_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)
+        plan["film"] = out
+        save_project(plan)
+    return jsonify(film=out)
 
 
 @app.post("/api/projects/<pid>/tts")
