@@ -841,3 +841,57 @@
     })
     .catch((err) => toast(err.message, true));
 })();
+
+// 圖片放大檢視：Studio 工作區內的角色設定圖、關鍵影格點一下即全螢幕檢視（Esc／點背景關閉；←→ 切換同區圖片）
+(() => {
+  const ws = document.getElementById("workspace");
+  if (!ws) return;
+  const st = document.createElement("style");
+  st.textContent = `#workspace #cast img, #workspace .shot .thumb img { cursor: zoom-in; }
+    .lbx { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; }
+    .lbx img { max-width: 94vw; max-height: 86vh; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.5); background: #222; }
+    .lbx .lbx-bar { position: fixed; left: 0; right: 0; bottom: 14px; display: flex; gap: 10px; justify-content: center; align-items: center; color: #eee; font-size: 13px; }
+    .lbx .lbx-bar a, .lbx .lbx-bar button { color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 5px 10px; text-decoration: none; cursor: pointer; font-size: 12.5px; }
+    .lbx .lbx-nav { position: fixed; top: 50%; transform: translateY(-50%); font-size: 30px; color: #fff; background: rgba(255,255,255,.12); border: 0; border-radius: 50%; width: 46px; height: 46px; cursor: pointer; }
+    .lbx .lbx-prev { left: 18px; } .lbx .lbx-next { right: 18px; }`;
+  document.head.appendChild(st);
+
+  let list = [], idx = 0, box = null;
+  const show = () => {
+    const img = list[idx];
+    box.querySelector("img").src = img.src;
+    box.querySelector(".lbx-cap").textContent = `${img.dataset.cap || img.alt || ""}　${list.length > 1 ? `${idx + 1} / ${list.length}` : ""}`;
+    box.querySelector(".lbx-open").href = img.src;
+    box.querySelectorAll(".lbx-nav").forEach((b) => { b.hidden = list.length < 2; });
+  };
+  const close = () => { box?.remove(); box = null; document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+    if (e.key === "ArrowRight" && list.length > 1) { idx = (idx + 1) % list.length; show(); }
+    if (e.key === "ArrowLeft" && list.length > 1) { idx = (idx - 1 + list.length) % list.length; show(); }
+  };
+  ws.addEventListener("click", (e) => {
+    const img = e.target.closest("#cast img, .shot .thumb img");
+    if (!img) return;
+    const scope = img.closest("#cast") ? "#cast img" : ".shot .thumb img";
+    list = [...ws.querySelectorAll(scope)];
+    list.forEach((el) => {  // 標題：角色名稱／分鏡編號
+      if (el.dataset.cap) return;
+      const card = el.closest(".shot");
+      el.dataset.cap = card ? (card.querySelector(".head span")?.textContent || "") : (el.closest("div[style*='display:flex']")?.querySelector("b")?.textContent || "");
+    });
+    idx = Math.max(0, list.indexOf(img));
+    box = document.createElement("div");
+    box.className = "lbx"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "圖片檢視");
+    box.innerHTML = `<button class="lbx-nav lbx-prev" aria-label="上一張">‹</button><img alt=""><button class="lbx-nav lbx-next" aria-label="下一張">›</button>
+      <div class="lbx-bar"><span class="lbx-cap"></span><a class="lbx-open" target="_blank" rel="noopener">開新分頁看原圖</a><button class="lbx-close">關閉（Esc）</button></div>`;
+    box.addEventListener("click", (ev) => {
+      if (ev.target === box || ev.target.closest(".lbx-close")) return close();
+      if (ev.target.closest(".lbx-prev")) { idx = (idx - 1 + list.length) % list.length; show(); }
+      if (ev.target.closest(".lbx-next")) { idx = (idx + 1) % list.length; show(); }
+    });
+    document.body.appendChild(box);
+    document.addEventListener("keydown", onKey);
+    show();
+  });
+})();
