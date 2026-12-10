@@ -227,6 +227,7 @@ h2.sec { color: var(--fg); font-size: 15px; letter-spacing: 0; margin: 26px 0 12
 .rthumb video { width: 100%; height: 100%; object-fit: cover; }
 .rmeta { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; }
 .rmeta b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rmeta-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } /* START-01 P2-2:lifecycle+分區 tag 同列 */
 /* F1-a：首頁兩區的來源小標籤（工作台／畫布／導演／未開始） */
 .rzone-tag { align-self: flex-start; font-size: 10px; }
 /* PUB-01：專案頁「公開瀏覽」開關（ghost 按鈕外觀的 label＋checkbox） */

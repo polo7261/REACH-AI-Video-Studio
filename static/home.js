@@ -245,6 +245,14 @@
   // 沒資料的區塊顯示空狀態，不整區消失。卡片導向依後端 workspace 決策表。
   const RECENT_N = 8;
 
+  // START-01 P2-2：專案卡片真實狀態（後端推導 lifecycle → 既有 chip 樣式）
+  const LIFE_CHIP = { preparing: "warn", scripting: "warn", awaiting: "", done: "ok", failed: "err" };
+
+  function lifeChip(p) {
+    const life = p.lifecycle || "awaiting";
+    return `<span class="chip ${LIFE_CHIP[life] || ""} rzone-tag">${esc(t(`life.${life}`))}</span>`;
+  }
+
   function zoneHtml(p) {
     const href = window.REACH.projectHref(p, !window.REACH.user);  // PUB-01：匿名導專案頁
     // 「專案」區（studio 來源）不需小標籤；「自由創作」區標工作台／畫布／導演／未開始；
@@ -260,7 +268,8 @@
           : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>'}</span>
         <span class="rmeta"><b>${esc(p.title)}</b>
           <span class="muted">${esc((p.created_at || "").slice(0, 10))} · ${p.shots} 鏡 · ${p.images} 圖 / ${p.videos} 片</span>
-          ${tag}${ro}</span>
+          <span class="rmeta-tags">${lifeChip(p)}${tag}${ro}</span>
+        </span>
       </a>`;
   }
 
@@ -272,6 +281,16 @@
         : `<div class="muted">${esc(t("home.zoneEmpty"))}</div>`}</div>`;
   }
 
+  let lifeTimer = null;
+  // START-01 P2-2：有 preparing／scripting 的專案 → 首頁每 5 秒重抓一次清單（只顯示）；
+  // 沒有就不輪詢。
+  function scheduleLifeRefresh() {
+    clearTimeout(lifeTimer);
+    const active = (projects || []).some((p) => p.lifecycle === "preparing" || p.lifecycle === "scripting");
+    if (!active) return;
+    lifeTimer = setTimeout(async () => { await refreshRecent(); scheduleLifeRefresh(); }, 5000);
+  }
+
   function renderRecent() {
     const box = $("#recent");
     // 兩區恆顯示（各含空狀態），不因無資料整區消失（r1 finding）
@@ -279,6 +298,7 @@
     (projects || []).forEach((p) => byZone[window.REACH.projectZone(p)].push(p));
     box.innerHTML = zoneSection(t("home.zoneProjects"), byZone.projects.slice(0, RECENT_N))
       + zoneSection(t("home.zoneFree"), byZone.free.slice(0, RECENT_N));
+    scheduleLifeRefresh();
   }
 
   async function refreshRecent() {

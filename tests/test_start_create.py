@@ -11,10 +11,13 @@ import tempfile
 import threading
 import time
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
 H = {"X-Requested-With": "fetch", "Content-Type": "application/json"}
+
+IDEA = "一個人走進暗黑森林，感受難以置信"  # 各測試共用的建立範例
 
 LLM_SCRIPT = json.dumps({
     "elements": ["鹽酥雞攤", "霓虹招牌"],
@@ -160,10 +163,17 @@ class ExpectedUserMismatchTest(StartBase):
 TEST_URL = os.environ.get("TEST_DATABASE_URL", "")
 
 
+def _blocking_chat(event):
+    """mock providers.chat 用：等 event 才回，讓 script job 停在 running。"""
+    def handler(*a, **k):
+        event.wait(5)
+        return LLM_SCRIPT
+    return handler
+
+
 @unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
-class ResendAfterLoginTest(unittest.TestCase):
-    """§4.3（真實 IAM 模式，需 TEST_DATABASE_URL）：匿名 401（gate 擋在 claim 之前）→
-    登入後同一把鍵原地重送只建 1 個專案；X-Expected-User 不符 → 409。"""
+class IamBase(unittest.TestCase):
+    """IAM 模式基底（需 TEST_DATABASE_URL）：PG 帳號 + 每測試獨立檔案區。"""
 
     @classmethod
     def setUpClass(cls):
@@ -194,6 +204,10 @@ class ResendAfterLoginTest(unittest.TestCase):
         p = mock.patch.multiple(self.store, PROJECTS=self.tmp / "projects",
                                 MEDIA=self.tmp / "media", JOBS=self.tmp / "jobs")
         p.start(); self.addCleanup(p.stop)
+        # app.py 自己 import 的 DATA/PROJECTS（gate 的 _project_ws、刪除路由用）也要指向同
+        # 一個 per-test 區，否則 IAM 模式授權會讀到 class 層舊路徑而 404。
+        a = mock.patch.multiple(self.appmod, DATA=self.tmp, PROJECTS=self.tmp / "projects")
+        a.start(); self.addCleanup(a.stop)
         i = mock.patch.object(self.idem, "IDEM_ROOT", self.tmp / "idempotency")
         i.start(); self.addCleanup(i.stop)
         self.iam_service.bootstrap_owner("Boss@Example.com", "correct-horse-battery")
@@ -203,6 +217,24 @@ class ResendAfterLoginTest(unittest.TestCase):
 
     def pids(self):
         return [p["id"] for p in self.store.list_projects()]
+
+    def wait_job(self, jid, states=("succeeded", "error", "failed"), timeout=10.0):
+        """等背景 script worker 收斂到終態（daemon thread；避免 dirty tmpdir）。"""
+        deadline = time.time() + timeout
+        job = {}
+        while time.time() < deadline:
+            try:
+                job = self.store.load_job(jid)
+            except (FileNotFoundError, ValueError):
+                time.sleep(0.02); continue
+            if job.get("state") in states:
+                return job
+            time.sleep(0.02)
+        self.fail(f"job {jid} 未收斂：{job}")
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class ResendAfterLoginTest(IamBase):
 
     def test_401_then_login_resend_same_key(self):
         key = "k-login-1"
@@ -329,6 +361,110 @@ class ScriptJobEndpointTest(StartBase):
         self.assertEqual(job["state"], "error")
         self.assertIn("尚未確認", job["message"])  # 業務驗證錯誤也寫成中文原因
         self.assertIn("尚未確認", self.store.load_project(pid)["script_error"]["message"])
+
+
+class LifecycleTest(StartBase):
+    """§4.8：/api/projects 每筆專案附 lifecycle（唯讀推導）；五種狀態各一案例＋最新 job 優先。"""
+
+    def _job(self, pid, state, n=1):
+        for i in range(n):
+            self.store.save_job({"id": uuid.uuid4().hex[:12], "kind": "script", "project_id": pid,
+                                 "state": state, "created_at": "2026-12-10 12:00:00",
+                                 "updated_at": "2026-12-10 12:00:00"})
+
+    def _life(self):
+        r = self.client.get("/api/projects", headers=H)
+        self.assertEqual(r.status_code, 200)
+        return {p["id"]: p.get("lifecycle") for p in r.get_json()["projects"]}
+
+    def test_preparing_queued(self):
+        pid = self.create(key="k-lc-1").get_json()["plan"]["id"]
+        self._job(pid, "queued")
+        self.assertEqual(self._life()[pid], "preparing")
+
+    def test_scripting_running(self):
+        pid = self.create(key="k-lc-2").get_json()["plan"]["id"]
+        self._job(pid, "running")
+        self.assertEqual(self._life()[pid], "scripting")
+
+    def test_failed_error_without_expanded_script(self):
+        pid = self.create(key="k-lc-3").get_json()["plan"]["id"]
+        plan = self.store.load_project(pid)
+        self._job(pid, "error")
+        self.assertIsNone(plan["script"])  # 沒有展開出的分鏡（模板鏡不算）
+        self.assertEqual(self._life()[pid], "failed")
+
+    def test_done_with_film(self):
+        pid = self.create(key="k-lc-4").get_json()["plan"]["id"]
+        plan = self.store.load_project(pid)
+        plan["script"] = {}
+        plan["film"] = {"file": "a.mp4"}
+        self.store.save_project(plan)
+        self.assertEqual(self._life()[pid], "done")
+
+    def test_awaiting_without_job(self):
+        pid = self.create(key="k-lc-5").get_json()["plan"]["id"]
+        self.assertEqual(self._life()[pid], "awaiting")  # 無 job、無展開分鏡
+
+    def test_succeeded_without_film_is_awaiting(self):
+        pid = self.create(key="k-lc-6").get_json()["plan"]["id"]
+        plan = self.store.load_project(pid)
+        plan["script"] = {}
+        self.store.save_project(plan)
+        self._job(pid, "succeeded")
+        self.assertEqual(self._life()[pid], "awaiting")  # 展開成功但還沒合成影片
+
+    def test_latest_job_wins(self):
+        pid = self.create(key="k-lc-7").get_json()["plan"]["id"]
+        plan = self.store.load_project(pid)
+        plan["script"] = None
+        self.store.save_project(plan)
+        self._job(pid, "error")
+        self.assertEqual(self._life()[pid], "failed")
+        self._job(pid, "queued")  # 失敗後重新排入（較新的 job）
+        self.assertEqual(self._life()[pid], "preparing")
+
+
+@unittest.skipUnless(TEST_URL, "TEST_DATABASE_URL 未設定")
+class LifecycleIamTest(IamBase):
+    """§4.7（IAM 模式）：匿名 /api/projects——public 專案附 lifecycle 但不含 job 內容；
+    帳號 B 讀不到帳號 A 的 script job（404）。"""
+
+    def test_anonymous_list_has_lifecycle_but_no_jobs(self):
+        r = self.c.post("/api/projects", json={"idea": IDEA, "title": "匿名生命週期"},
+                        headers={**H, "Idempotency-Key": "k-lc-anon-1"})
+        self.assertEqual(r.status_code, 200)
+        pid = r.get_json()["plan"]["id"]
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with mock.patch.object(self.appmod.providers, "chat", side_effect=_blocking_chat(release)):
+            rj = self.c.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)
+            self.assertEqual(rj.status_code, 200, rj.get_json())
+            jid = rj.get_json()["job"]["id"]
+            rv = self.c.put(f"/api/projects/{pid}/visibility", json={"visibility": "public"}, headers=H)
+            self.assertEqual(rv.status_code, 200, rv.get_json())
+            # 匿名（無 session cookie）列表：有 lifecycle、jobs=[]、專案物件不含 job
+            anon = self.appmod.app.test_client()
+            rl = anon.get("/api/projects", headers=H)
+            self.assertEqual(rl.status_code, 200)
+            data = rl.get_json()
+            mine = [p for p in data["projects"] if p["id"] == pid]
+            self.assertTrue(mine)
+            # worker 可能在 GET 前已把 queued 推進成 running——lifecycle 必須如實映射當下狀態
+            live = self.store.load_job(jid)["state"]
+            expected = {"queued": "preparing", "running": "scripting"}[live]
+            self.assertEqual(mine[0]["lifecycle"], expected)
+            self.assertEqual(data["jobs"], [])
+            self.assertNotIn("job", mine[0])
+            # 帳號 B（非成員）讀 A 的 script job → 404
+            with self.db.tx() as cur:
+                self.iam_service._create_user(cur, "b@example.com", "b-password-123", "member", "B")
+            c2 = self.appmod.app.test_client()
+            c2.post("/api/auth/login", json={"email": "b@example.com", "password": "b-password-123"}, headers=H)
+            r404 = c2.get(f"/api/jobs/{jid}", headers=H)
+            self.assertEqual(r404.status_code, 404)
+            release.set()
+            self.wait_job(jid)  # worker 在 mock 視窗內收尾
 
 
 class ScriptJobRecoverTest(StartBase):

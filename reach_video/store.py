@@ -548,6 +548,9 @@ def list_projects() -> list[dict]:
                 "videos": videos,
                 "cover": cover,
                 "cover_video": cover_video,
+                # START-01 P2-1：lifecycle 推導用布林值（摘要不帶 script/film 內容）
+                "script_expanded": bool(plan.get("script")),
+                "has_film": bool(plan.get("film")),
                 # §3 後端 8：摘要附路由結果，前端免二次請求（決策表 §2，純讀）
                 "workspace": route["workspace"],
                 "restore_sid": route["sid"],

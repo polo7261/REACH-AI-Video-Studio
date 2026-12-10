@@ -1002,6 +1002,9 @@ def _s2_audit(action: str, target: str, detail: dict | None = None) -> None:
 @app.get("/api/projects")
 @ws.requires("project:list", token_scopes=("project:read",))
 def api_projects():
+    # START-01 P2-1：每筆專案附 lifecycle（後端唯讀推導；匿名與 PAT 無 job:read 的分支
+    # 只回狀態字串，不含任何 job 內容）。job 檔讀取僅為推導，不隨回應外洩。
+    latest_script = _latest_script_job_states()
     # PUB-01：匿名（已登入牆放行的唯讀）只列 public 專案、不附 jobs（jobs 內含
     # created_by 等內部欄位）；?workspace_id 篩選對匿名無意義，忽略不放大可見範圍。
     if not iam_http._dev_anonymous() and not g.get("user"):
@@ -1009,6 +1012,7 @@ def api_projects():
                     if p.get("workspace_id") and project_visibility(p) == "public"]
         for p in projects:
             p["role"] = None
+            p["lifecycle"] = _project_lifecycle(p, latest_script.get(p.get("id")))
         return jsonify(projects=projects, jobs=[])
     wids = _visible_wids()
     # D46 P2-3（Codex r1）：?workspace_id 篩選——指定本人所屬 workspace 才縮限；
@@ -1040,6 +1044,9 @@ def api_projects():
                 p["role"] = roles.get(p.get("workspace_id"))
     else:
         jobs = list_jobs() if include_jobs else []
+    # START-01 P2-1：lifecycle 字串（PAT 無 job:read 也回——只有狀態，無 job 內容）
+    for p in projects:
+        p["lifecycle"] = _project_lifecycle(p, latest_script.get(p.get("id")))
     return jsonify(projects=projects, jobs=jobs)
 
 
@@ -1246,6 +1253,39 @@ def _create_request_sha(body: dict, idea: str, duration: float) -> str:
         "creation_source": str(body.get("creation_source") or "").strip(),
         "workspace_id": body.get("workspace_id"),
     }, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _project_lifecycle(summary: dict, latest_script_state: str | None) -> str:
+    """START-01 P2-1：專案生命週期（唯讀推導，不寫檔；/api/projects 每筆附 lifecycle 字串）。
+
+    輸入為 list_projects 的摘要投影（script_expanded／has_film 布林，不帶內容）。
+    - preparing：最新 script job queued（已建立、等 worker 接手）
+    - scripting：最新 script job running
+    - failed：最新 script job error/failed 且還沒有展開出的劇本分鏡（script_expanded=False；
+      註：make_plan 一定先給 4 鏡「模板分鏡」，故以 script 展開與否判定，而非 shots 是否為空）
+    - done：有分鏡且已合成影片（has_film）
+    - awaiting：其餘（含新舊專案無 job、無分鏡、成功展開但未合成）
+    """
+    state = latest_script_state
+    if state == "queued":
+        return "preparing"
+    if state == "running":
+        return "scripting"
+    if state in ("error", "failed") and not summary.get("script_expanded"):
+        return "failed"
+    if summary.get("shots") and summary.get("has_film"):
+        return "done"
+    return "awaiting"
+
+
+def _latest_script_job_states() -> dict[str, str]:
+    """pid → 該專案最新一筆 script job 的 state（list_jobs 以 mtime 新→舊，取首見）。"""
+    latest: dict[str, str] = {}
+    for j in list_jobs(predicate=lambda j: j.get("kind") == "script"):
+        pid = j.get("project_id")
+        if pid and pid not in latest:
+            latest[pid] = j.get("state")
+    return latest
 
 
 @app.post("/api/projects")
