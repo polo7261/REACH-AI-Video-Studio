@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
@@ -41,6 +42,7 @@ from reach_video.store import (
     save_project,
 )
 from reach_video.services import authz as svc_authz
+from reach_video.services import idempotency as svc_idem  # START-01 P0：建立專案冪等
 from reach_video.services import skill_access  # SKL-02
 from reach_video.services import director as svc_director
 from reach_video.services import package as svc_package
@@ -1228,6 +1230,24 @@ def _auto_title(idea: str, limit: int = 16) -> str:
     return first if len(first) <= limit else first[:limit].rstrip() + "…"
 
 
+IDEM_OP_CREATE = "project:create"  # START-01 P0：建立專案的冪等 operation 名稱
+
+
+def _create_request_sha(body: dict, idea: str, duration: float) -> str:
+    """START-01 P0-2：正規化 body 的 sha256——只取建立端點實際消費的欄位，排序後雜湊。
+    endpoint 與測試共用，避免兩處正規化漂移。"""
+    return hashlib.sha256(json.dumps({
+        "idea": idea, "duration": duration,
+        "title": str(body.get("title", "")).strip(),
+        "style": str(body.get("style", "電影感寫實")).strip() or "電影感寫實",
+        "ratio": str(body.get("ratio", "16:9")),
+        "character": str(body.get("character", "")).strip(),
+        "location": str(body.get("location", "")).strip(),
+        "creation_source": str(body.get("creation_source") or "").strip(),
+        "workspace_id": body.get("workspace_id"),
+    }, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 @app.post("/api/projects")
 @ws.requires("project:create")
 def api_project_create():
@@ -1249,10 +1269,34 @@ def api_project_create():
     except (TypeError, ValueError):
         return jsonify(error="duration 必須是數字"), 400
     duration = max(6.0, min(180.0, duration))
+    # START-01 P0-2：Idempotency-Key 冪等（缺少時行為不變）。principal＝目前使用者 id；
+    # request_sha256＝正規化 body 的 sha256（只取本端點實際消費的欄位，排序後雜湊）。
+    # 400 類驗證錯誤在上面的 claim 之前擋下，不消耗鍵。
+    idem_key = (request.headers.get("Idempotency-Key") or "").strip()
+    if len(idem_key) > 200:
+        return jsonify(error="Idempotency-Key 過長（上限 200 字元）"), 400
+    principal = str(g.user["id"]) if g.get("user") else "anonymous"
+    if idem_key:
+        request_sha = _create_request_sha(body, idea, duration)
+        status, rec = svc_idem.claim(principal, IDEM_OP_CREATE, idem_key, request_sha, {})
+        if status == svc_idem.DONE:  # 同鍵同內容 → 回第一次結果，不再建第二個專案
+            result = (rec or {}).get("result_ref") or {}
+            if result.get("plan"):
+                return jsonify(**result)
+            return jsonify(error="建立紀錄不完整，請換一組 Idempotency-Key 重送", code="idempotency_conflict"), 409
+        if status == svc_idem.CONFLICT:  # 同鍵不同內容
+            return jsonify(error="同一 Idempotency-Key 已用於不同內容", code="idempotency_conflict"), 409
+        if status == svc_idem.IN_PROGRESS:  # 另一個請求正在建立 → 409 可重試
+            try:
+                wait_s = max(1, min(5, int(float((rec or {}).get("expires_at") or 0) - time.time())))
+            except (TypeError, ValueError):
+                wait_s = 2
+            return jsonify(error="專案建立進行中，請稍候重試", code="idempotency_pending", retry_after=wait_s), 409
     user_title = str(body.get("title", "")).strip()
-    ai_title = "" if user_title else _ai_title(idea)  # 沒給片名 → AI 依整段描述命名；失敗才退回截句
+    # START-01 P0-1：建立時不再同步呼叫 LLM 命名——一律截句暫定標題（_auto_title）、
+    # title_auto=True、title_source="cut"；AI 命名維持在劇本展開時（社長裁示 2026-12-10）。
     plan = pipeline.make_plan(
-        title=user_title or ai_title or _auto_title(idea),
+        title=user_title or _auto_title(idea),
         idea=idea,
         style=str(body.get("style", "電影感寫實")).strip() or "電影感寫實",
         duration=duration,
@@ -1260,8 +1304,8 @@ def api_project_create():
         character=str(body.get("character", "")).strip(),
         location=str(body.get("location", "")).strip(),
     )
-    plan["title_source"] = "user" if user_title else ("ai" if ai_title else "cut")
-    if not user_title and not ai_title:
+    plan["title_source"] = "user" if user_title else "cut"
+    if not user_title:
         plan["title_auto"] = True  # 截句暫定標題：劇本展開時再由 AI 依內容命名（使用者自訂標題不動）
     source = str(body.get("creation_source") or "").strip()
     if source in CREATION_SOURCES:
@@ -1282,7 +1326,14 @@ def api_project_create():
             if me is None:
                 return jsonify(error="個人工作區尚未建立"), 409
             plan["workspace_id"] = me
-    save_project(plan, create=True)  # §2.2 入口：首次建立
+    try:
+        save_project(plan, create=True)  # §2.2 入口：首次建立
+    except Exception:  # noqa: BLE001 — 建立失敗 → 釋放鍵（failed 可接手重做）
+        if idem_key:
+            svc_idem.fail(principal, IDEM_OP_CREATE, idem_key)
+        raise
+    if idem_key:
+        svc_idem.complete(principal, IDEM_OP_CREATE, idem_key, {"plan": plan})
     return jsonify(plan=plan)
 
 

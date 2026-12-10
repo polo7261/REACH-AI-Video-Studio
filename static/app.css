@@ -162,6 +162,26 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .auth-err { color: var(--error, #e5484d); font-size: 12.5px; text-align: left; }
 .auth-later { margin-top: 2px; background: transparent; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; }
 .auth-later:hover { color: var(--fg); }
+/* START-01 P0：首頁「開始創作」進度彈窗——沿用 auth-pop 的 card 樣式（cfabab4），
+   點遮罩／ESC 不關閉；暖色系（--warn／tint-warn）與明暗主題變數。 */
+.start-pop { width: min(430px, 100%); text-align: left; padding: 20px; display: grid; gap: 12px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
+.start-pop h3 { margin: 0; font-size: 16px; }
+.start-idea { margin: 0; padding: 9px 11px; border-radius: 9px; background: var(--input); border: 1px solid var(--line);
+  color: var(--fg-soft); font-size: 13px; line-height: 1.6; max-height: 88px; overflow: auto; word-break: break-word; }
+.start-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.start-stages li { display: flex; align-items: center; gap: 9px; color: var(--muted); min-height: 20px; }
+.start-stages li.st-running { color: var(--fg-soft); }
+.start-stages li.st-done { color: var(--ok); }
+.start-stages li.st-failed { color: var(--err); }
+.start-stages li.st-pending { color: var(--muted); }
+.st-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--line); }
+.start-stages .st-running .st-dot { border-color: var(--warn); border-top-color: transparent; animation: cvspin .8s linear infinite; }
+.start-stages .st-done .st-dot { border-color: var(--ok); background: var(--ok); }
+.start-stages .st-failed .st-dot { border-color: var(--err); }
+.start-elapsed { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
+.start-state { min-height: 1.2em; font-size: 13px; font-weight: 600; color: var(--fg-soft); }
+.start-err { color: var(--error, #e5484d); font-size: 12.5px; line-height: 1.6; word-break: break-word; }
+.start-actions { display: grid; gap: 8px; margin-top: 2px; }
 .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px;
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
 .icon-btn:hover { border-color: var(--line-hover); }

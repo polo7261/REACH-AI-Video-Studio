@@ -76,6 +76,7 @@ Wireframe：[AI_DIRECTOR_V3.md](docs/architecture/AI_DIRECTOR_V3.md)；資料模
 | M3 AI Director V3 | **IMPLEMENTED**（r2 已合併；UI hotfix 已合併） | r2 追蹤清單遺留項（跨檔 `$ref`、兌換頁等）**IN_PROGRESS** 待確認 |
 | M4-1 Model Registry capabilities | **IMPLEMENTED**（PR #21 已合併） | M4 其餘（AssetVersion 選定、額度預授權）未確認，視為未完成 |
 | SKL-01（chaoge 分鏡匯入 Director） | **IMPLEMENTED** | S3→M3 proposal 轉換器（PR #17 前） |
+| START-01 首頁「開始創作」 | **IN_PROGRESS**（分支 `feat/start-create-bgjob`） | 依 [docs/specs/START-01-brief.md](docs/specs/START-01-brief.md)：P0 建立 0 LLM 呼叫＋Idempotency-Key 冪等＋進度彈窗（已）；P1 背景 script job、P2 專案 lifecycle（進行中） |
 | SKL-02（Skill 存取控制） | **IMPLEMENTED** | admin-only 限制內容檢視 |
 | SKL-04A–04E（Skill 正規化＋品牌適配） | **IMPLEMENTED** | r7 security closure 已 merge（`e23b795`）並結案 **CLOSED**（`59a9d6f`） |
 | M5 Director→Canvas Builder | **DESIGN_ONLY** | [DIRECTOR_TO_CANVAS.md](docs/architecture/DIRECTOR_TO_CANVAS.md)、[CANVAS] |

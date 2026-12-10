@@ -111,8 +111,9 @@ class AutoTitleTest(ScriptExpandThemeTest):
         self.assertEqual(plan2["title"], "我的片名")
 
 
-class AiTitleOnCreateTest(ScriptExpandThemeTest):
-    """建專案時沒給片名 → AI 依整段描述命名（不是截句）；AI 失敗才退回截句。"""
+class CreateTitleTest(ScriptExpandThemeTest):
+    """START-01 P0-1：建立專案不再同步呼叫 LLM 命名——一律截句暫定（title_source="cut"、
+    title_auto=True）；AI 命名移到劇本展開時（社長裁示 2026-12-10）。"""
     def test_theme_mode_without_cast(self):
         pass
 
@@ -122,20 +123,20 @@ class AiTitleOnCreateTest(ScriptExpandThemeTest):
     def test_existing_narration_not_overwritten(self):
         pass
 
-    def test_ai_names_project(self):
+    def test_create_does_not_call_llm(self):
         idea = "一個人走進去了一個暗黑森林，暗黑森林散發出一股讓人無法置信的感受"
         with mock.patch.dict(os.environ, {"REACH_AI_TITLE": "1"}):
-            self.chat.return_value = "片名：《幽林異境》"
             p = self.client.post("/api/projects", json={"idea": idea}, headers=H).get_json()["plan"]
-        self.assertEqual(p["title"], "幽林異境")
-        self.assertEqual(p["title_source"], "ai")
-        self.assertIn(idea, self.chat.call_args[0][2][0]["content"])  # 整段描述都給 AI
+        self.assertEqual(p["title"], "一個人走進去了一個暗黑森林")  # 截句暫定，不是 AI 命名
+        self.assertEqual((p["title_source"], p["title_auto"]), ("cut", True))
+        self.chat.assert_not_called()  # 建立專案 0 次 LLM 呼叫
 
-    def test_ai_failure_falls_back(self):
-        with mock.patch.dict(os.environ, {"REACH_AI_TITLE": "1"}):
-            self.chat.side_effect = self.appmod.ProviderError("x", "down")
-            p = self.client.post("/api/projects", json={"idea": "一個人走進暗黑森林，感受難以置信"}, headers=H).get_json()["plan"]
-        self.assertEqual((p["title"], p["title_source"]), ("一個人走進暗黑森林", "cut"))
+    def test_user_title_not_replaced(self):
+        p = self.client.post("/api/projects", json={"idea": "一個人走進暗黑森林", "title": "我的片名"},
+                             headers=H).get_json()["plan"]
+        self.assertEqual((p["title"], p["title_source"]), ("我的片名", "user"))
+        self.assertNotIn("title_auto", p)
+        self.chat.assert_not_called()
 
 
 class TitleEditTest(ScriptExpandThemeTest):
