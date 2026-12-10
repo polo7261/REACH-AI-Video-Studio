@@ -628,9 +628,9 @@ def probe(provider: str) -> dict:
                     "seconds": round(time.time() - started, 2)}
         except comfyui.ComfyError as exc:
             return {"ok": False, "model": "comfyui", "error": str(exc)[:200]}
-    if provider in ("local-wan", "local-ltx", "local-bluemagpie"):
+    if provider in ("local-wan", "local-ltx", "local-bluemagpie", "local-h3"):
         health = local_wan_health(provider)
-        names = {"local-ltx": "ltxv-2b", "local-wan": "wan2.2-ti2v-5b", "local-bluemagpie": "bluemagpie-48k"}
+        names = {"local-ltx": "ltxv-2b", "local-wan": "wan2.2-ti2v-5b", "local-bluemagpie": "bluemagpie-48k", "local-h3": "minimax-h3-ncnn"}
         return {"ok": health["ok"], "model": names[provider],
                 "reply": json.dumps(health.get("state") or {}, ensure_ascii=False)[:120],
                 "error": health.get("error"), "seconds": round(time.time() - started, 2)}

@@ -123,6 +123,19 @@ PROVIDERS: dict[str, dict] = {
             {"id": "ltxv-2b-0.9.x", "model_vendor": "lightricks", "kind": "video", "status": "untested", "note": "服務部署中；參數量約為 Wan2.2 5B 的 2/5"},
         ],
     },
+    "local-h3": {
+        "scope": "local",
+        "name": "地端 MiniMax-H3 ncnn（192.168.0.220）",
+        "model_vendor": "minimax",
+        "base_url": env("REACH_H3_BASE", "http://192.168.0.220:35340"),
+        "base_env": "REACH_H3_BASE",
+        "kind": "local-h3",
+        "key_env": "REACH_H3_KEY",
+        "catalog_note": "MiniMax-H3（h3-ncnn-vulkan）/ 24fps / Vulkan RX 9070 XT / 768P 起 / 自帶 AAC 音軌；同步生成（5s 約 15–30 分鐘）。需 GPU 空閒。",
+        "models": [
+            {"id": "minimax-h3-ncnn", "model_vendor": "minimax", "kind": "video", "status": "ok", "note": "T2VA（文字→影片+音訊）；50 點排程；同步端點"},
+        ],
+    },
     "local-bluemagpie": {
         "scope": "local",
         "name": "地端 BlueMagpie TTS（192.168.0.219）",

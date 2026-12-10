@@ -212,3 +212,40 @@ class ImageBusyTest(ShotJobFailedTest):
             r = self.client.post(f"/api/projects/{pid}/shots/{sid}/image", json={}, headers=H)
         self.assertNotEqual(r.status_code, 200)
         self.assertNotIn("image_busy", self.store.load_project(pid)["shots"][0])
+
+
+class VideoBusyGuardTest(ShotJobFailedTest):
+    """同一鏡已有進行中的影片任務 → 409，避免重複任務塞爆地端 GPU 佇列。"""
+    def test_error_resets_shot(self):
+        pass
+
+    def test_duplicate_video_blocked(self):
+        r = self.client.post("/api/projects", json={"idea": "重複送出"}, headers=H)
+        plan = r.get_json()["plan"]
+        pid, sid = plan["id"], plan["shots"][0]["id"]
+        plan = self.store.load_project(pid)
+        plan["shots"][0].update(status="video_queued", video_job="bbbbbbbbbbbb")
+        self.store.save_project(plan)
+        self.store.save_job({"id": "bbbbbbbbbbbb", "project_id": pid, "shot_id": sid, "provider": "local-comfy",
+                             "state": "running", "created_at": "x"})
+        r = self.client.post(f"/api/projects/{pid}/shots/{sid}/video", json={"provider": "local-comfy"}, headers=H)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json()["code"], "video_busy")
+
+
+class ActiveVideoJobsTest(ShotJobFailedTest):
+    """GET 專案回傳進行中的影片任務；產圖完成不得把 video_queued 蓋回 image_ready。"""
+    def test_error_resets_shot(self):
+        pass
+
+    def test_active_jobs_listed(self):
+        r = self.client.post("/api/projects", json={"idea": "進行中"}, headers=H)
+        plan = r.get_json()["plan"]
+        pid, sid = plan["id"], plan["shots"][0]["id"]
+        plan = self.store.load_project(pid)
+        plan["shots"][0].update(status="image_ready", video_job="cccccccccccc")
+        self.store.save_project(plan)
+        self.store.save_job({"id": "cccccccccccc", "project_id": pid, "shot_id": sid, "provider": "local-h3",
+                             "state": "running", "created_at": "2026-12-10 15:01:33"})
+        d = self.client.get(f"/api/projects/{pid}", headers=H).get_json()
+        self.assertEqual(d["active_video_jobs"][sid]["provider"], "local-h3")

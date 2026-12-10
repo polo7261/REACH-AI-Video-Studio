@@ -617,8 +617,9 @@
       const swap = e.target.closest("[data-swap]");
       if (swap) return mode(swap.dataset.swap);
       if (e.target.closest("[data-google]")) {
-        const err = mask.querySelector(".auth-form:not([hidden]) .auth-err");
-        if (err) { err.textContent = t("auth.googleSoon"); err.hidden = false; }
+        // 網頁 Google 登入：跳轉 Google，回來後由 auth／auth_error 參數提示（見檔尾）
+        const back = location.pathname + location.search.replace(/([?&])(auth|auth_error)=[^&]*/g, "$1").replace(/[?&]+$/, "");
+        location.href = "/oauth/login/google/web?next=" + encodeURIComponent(back || "/");
       }
     });
     let busy = false;  // 提交鎖（Codex S1.1 r5 finding 2 / D21）：送出中不得重複提交
@@ -718,4 +719,39 @@
   }
   window.REACH_refreshMembersBadge = refresh;
   refresh(); setInterval(refresh, 60000);
+})();
+
+
+// 網頁 Google 登入回來的結果提示（?auth=google_ok|pending、?auth_error=google_*），顯示後從網址移除
+(() => {
+  const q = new URLSearchParams(location.search);
+  const ok = q.get("auth"), err = q.get("auth_error");
+  if (!ok && !err) return;
+  const MSG = {
+    google_ok: "已用 Google 帳號登入",
+    pending: "已收到申請，管理員核准後即可用 Google 帳號登入",
+    google_unconfigured: "伺服器尚未設定 Google 登入（GOOGLE_CLIENT_ID／SECRET）",
+    google_unreachable: "連不到 Google，請稍後再試",
+    google_cancelled: "已取消 Google 登入",
+    google_state: "登入逾時或驗證失敗，請重新操作",
+    google_verify: "Google 身分驗證失敗（請確認網址與 Google Console 的重新導向 URI 一致）",
+    google_email_unverified: "此 Google 帳號的 Email 尚未驗證",
+    google_closed: "目前未開放註冊，請向管理員索取邀請連結",
+    google_disabled: "此帳號已被停用，請聯絡管理員",
+    google_bound_other: "這個 Email 的帳號已綁定另一個 Google 帳號",
+    google_full: "待核准申請已達上限，請聯絡管理員",
+    google_db: "伺服器錯誤，請稍後再試",
+  };
+  const text = MSG[err || ok] || (err ? "Google 登入失敗：" + err : "");
+  const bad = !!err;
+  const box = document.createElement("div");
+  box.setAttribute("role", "status");
+  box.textContent = text;
+  box.style.cssText = `position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:10000;padding:10px 16px;border-radius:8px;
+    font-size:13.5px;color:#fff;background:${bad ? "#991b1b" : ok === "pending" ? "#92400e" : "#166534"};box-shadow:0 6px 18px rgba(0,0,0,.25)`;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 6000);
+  q.delete("auth"); q.delete("auth_error");
+  const rest = q.toString();
+  history.replaceState(history.state, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
 })();

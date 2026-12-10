@@ -220,7 +220,9 @@
       const data = await api(`/api/projects/${pid}`);
       state.pid = pid;
       state.plan = data.plan;
+      state.activeVideo = data.active_video_jobs || {};
       renderDetail(data.plan, data.timeline, !!data.can_write);
+      Object.values(state.activeVideo).forEach((j) => pollJob(j.id));  // 重新整理／換頁回來接續輪詢
       renderFlow(data.plan);
       renderModelBar(data.plan);
       renderFilm(data.plan);
@@ -322,7 +324,8 @@
     const btn = $("#btn-script"); btn.disabled = true; btn.textContent = "編寫中…";
     try {
       const data = await api(`/api/projects/${state.pid}/script/expand`, { method: "POST", body: "{}" });
-      toast(`劇本與 ${data.plan.shots.length} 鏡分鏡完成（${data.source}）`);
+      const sc = data.plan.script || {};
+      toast(`${sc.mode === "theme" ? "主題短片" : "角色敘事"}：${(sc.elements || []).length} 個主題元素、${data.plan.shots.length} 鏡分鏡${data.plan.narration ? "＋旁白" : ""}（${data.source}）`);
       await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "② 生成劇本與分鏡"; }
@@ -346,9 +349,11 @@
     const cams = ["locked", "pan", "tilt", "dolly_in", "dolly_out", "tracking", "crane", "orbit_180", "orbit_360", "bullet_time", "dolly_zoom", "whip_pan", "pov", "handheld", "drone"];
     $("#shots").innerHTML = plan.shots.map((s) => `
       <article class="shot" data-sid="${s.id}">
-        <div class="head"><span>${esc(s.id)} · ${esc(s.beat)} · ${esc(s.camera_zh)}</span>${statusChip(s.status)}</div>
+        <div class="head"><span>${esc(s.id)} · ${esc(s.beat)} · ${esc(s.camera_zh)}</span>${vjob(s) ? `<span class="chip warn">影片生成中</span>` : statusChip(s.status)}</div>
         <div class="body">
-          <div class="thumb" data-thumb>${s.video
+          <div class="thumb" data-thumb style="position:relative">${vjob(s) ? `<div class="vgen-overlay" style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;border-radius:inherit">
+              <span class="vgen-spin" style="width:22px;height:22px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:vgenspin 1s linear infinite"></span>
+              <b>影片生成中</b><span style="opacity:.85">${esc(vjob(s).provider)} · 已 <span data-elapsed="${esc(vjob(s).created_at || "")}">—</span></span></div>` : ""}${s.video
             ? `<video src="/media/${plan.id}/${esc(s.video)}" controls muted loop></video>`
             : s.image ? `<img src="/media/${plan.id}/${esc(s.image)}" alt="">` : `<span>${s.framing || "no frame"}</span>`}</div>
           <select data-cam>${cams.map((c) => `<option value="${c}" ${c === s.camera ? "selected" : ""}>${c}${c === s.camera ? " · " + esc(s.camera_zh) : ""}</option>`).join("")}</select>
@@ -359,7 +364,8 @@
               ${[["minimax", "MiniMax H3 ✅"], ["volcano", "火山 Seedance（待開通）"], ["local-h3", "地端 H3 ncnn（220）"], ["local-comfy", "地端 ComfyUI（240）"], ["local-ltx", "地端 LTXV（219）"], ["local-wan", "地端 Wan（慢）"]]
                 .map(([v, label]) => `<option value="${v}" ${(s.video_provider || "volcano") === v ? "selected" : ""}>${label}</option>`).join("")}
             </select>
-            <button class="small" data-act="vid">生成影片</button>
+            <button class="small" data-act="vid" ${vjob(s) ? "disabled" : ""}>${vjob(s) ? "生成中…" : "生成影片"}</button>
+            ${vjob(s) ? `<button class="ghost small" data-act="vcancel">取消</button>` : ""}
           </div>
           ${s.video_error ? `<div class="muted" style="font-size:12px;color:#b91c1c;margin-top:4px">⚠ 上次影片失敗：${esc(s.video_error)}</div>` : ""}
         </div>
@@ -381,6 +387,13 @@
           await api(`/api/projects/${plan.id}/shots/${sid}`, { method: "PATCH", body: JSON.stringify({ video_provider: e.target.value }) });
           toast(`已記住 ${sid} 的影片來源：${e.target.value}`);
         } catch (err) { toast(err.message, true); }
+      });
+      card.querySelector('[data-act="vcancel"]')?.addEventListener("click", async () => {
+        const j = state.activeVideo?.[sid];
+        if (!j || !confirm(`取消 ${sid} 的影片任務（${j.provider}）？地端任務若已開始可能無法立即停止。`)) return;
+        try { await api(`/api/projects/${plan.id}/jobs/${j.id}/cancel`, { method: "POST", body: "{}" }); toast(`已取消 ${sid}`); }
+        catch (err) { toast(err.message, true); }
+        await openProject(plan.id, { push: false });
       });
       card.querySelector('[data-act="vid"]').addEventListener("click", (e) =>
         genVideo(sid, e.target, card.querySelector("[data-provider]").value));
@@ -430,7 +443,16 @@
   async function genVideo(sid, btn, provider = "volcano") {
     btn.disabled = true; btn.textContent = "送出中…";
     try {
-      await startVideo(sid, provider);
+      try { await startVideo(sid, provider); }
+      catch (err) {
+        const shot = (state.plan?.shots || []).find((s) => s.id === sid);
+        if (!/進行中/.test(err.message) || !shot?.video_job) throw err;
+        if (!confirm(`${err.message}\n\n要取消舊任務、改用 ${provider} 重新生成嗎？`)) return;
+        await api(`/api/projects/${state.pid}/jobs/${shot.video_job}/cancel`, { method: "POST", body: "{}" }).catch(() => {});
+        const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider, force: true }) });
+        toast(`已改用 ${provider} 重新送出：${sid}`);
+        pollJob(data.job.id);
+      }
       await openProject(state.pid, { push: false });
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "生成影片"; }
@@ -440,7 +462,7 @@
   function renderFilm(plan) {
     const shots = plan.shots || [];
     const ready = shots.filter((s) => s.video).length;
-    const queued = shots.filter((s) => !s.video && s.status === "video_queued").length;
+    const queued = Object.keys(state.activeVideo || {}).length;
     const total = shots.reduce((a, s) => a + Number(s.duration_seconds || 0), 0);
     $("#film-status").textContent = `影片就緒 ${ready}/${shots.length} 鏡` + (queued ? ` · 生成中 ${queued}` : "")
       + ` · 預計片長 ${total.toFixed(1)}s` + (plan.narration_audio ? " · 已有旁白音檔" : " · 尚無旁白音檔");
@@ -525,15 +547,34 @@
     finally { btn.textContent = "合成成片"; if (state.plan) renderFilm(state.plan); }
   }
 
+  const vjob = (s) => state.activeVideo?.[s.id] || null;
+  const fmtElapsed = (sec) => `${Math.floor(sec / 60)}m${String(Math.floor(sec % 60)).padStart(2, "0")}s`;
+  if (!document.getElementById("vgen-style")) {
+    const st = document.createElement("style"); st.id = "vgen-style";
+    st.textContent = "@keyframes vgenspin{to{transform:rotate(360deg)}}"; document.head.appendChild(st);
+  }
+  setInterval(() => {
+    document.querySelectorAll("[data-elapsed]").forEach((el) => {
+      const t0 = Date.parse((el.dataset.elapsed || "").replace(" ", "T"));
+      el.textContent = isNaN(t0) ? "—" : fmtElapsed(Math.max(0, (Date.now() - t0) / 1000));
+    });
+  }, 1000);
+
   async function pollJob(jid) {
     if (state.polls.has(jid)) return;
     state.polls.add(jid);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 720; i++) {  // 最長約 1 小時（地端 H3 一鏡可達 30 分鐘）
       await new Promise((r) => setTimeout(r, 5000));
       try {
         const { job } = await api(`/api/jobs/${jid}`);
-        if (job.state === "succeeded") { toast(`影片完成：${job.shot_id}`); await openProject(state.pid, { push: false }); await loadProjects(); state.polls.delete(jid); return; }
-        if (job.state === "error" || job.state === "failed") { toast(`影片失敗：${job.message || job.state}`, true); state.polls.delete(jid); return; }
+        const done = ["succeeded", "error", "failed", "cancelled"].includes(job.state);
+        if (!done) continue;
+        state.polls.delete(jid);
+        if (job.state === "succeeded") toast(`影片完成：${job.shot_id}`);
+        else if (job.state !== "cancelled") toast(`影片失敗：${job.shot_id} ${job.message || job.state}`, true);
+        if (onProject(job.project_id)) await openProject(job.project_id, { push: false });  // 只刷新目前開著的專案
+        await loadProjects();
+        return;
       } catch { /* keep polling */ }
     }
     state.polls.delete(jid);

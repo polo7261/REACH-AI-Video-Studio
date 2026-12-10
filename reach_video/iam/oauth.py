@@ -978,3 +978,59 @@ def google_nonce_of(pr_id: str) -> str:
         cur.execute("SELECT google_nonce FROM oauth_pending WHERE id = %s", (pr_id,))
         row = cur.fetchone()
     return (row["google_nonce"] if row else "") or ""
+
+
+# ------------------------------------------------------------------ 網頁 Google 登入／申請
+@retriable_tx
+def google_web_account(email: str, display_name: str, iss: str, sub: str, ip: str = "") -> tuple[str, dict | None]:
+    """網頁 Google 登入（非 MCP 授權流程）：回 (結果, user)。
+
+    - ``ok``：已綁定或以 email 對映到 active 帳號（同 link_identity 規則）→ 可建 session
+    - ``pending``：帳號（含本次新建）待管理員核准
+    - ``disabled``：帳號已停用
+    - ``closed``：查無帳號且未開放註冊（REGISTRATION_ENABLED != true）
+    - ``bound_other``：此 email 的帳號已綁定別的 Google 帳號
+    - ``full``：待核准名單已滿
+    新申請一律建立 pending member 並綁 (iss, sub)，須經 Owner/Admin 核准（與 Email 申請一致）。
+    """
+    from reach_video.iam import service as _svc
+
+    user = identity_user(iss, sub)
+    if user:
+        return "ok", user
+    with db.tx() as cur:
+        cur.execute("SELECT u.status FROM user_identities i JOIN users u ON u.id = i.user_id "
+                    "WHERE i.iss = %s AND i.sub = %s", (iss, sub))
+        bound = cur.fetchone()
+    if bound:
+        return ("pending" if bound["status"] == "pending" else "disabled"), None
+    if not email:
+        return "closed", None
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM users WHERE lower(email) = %s", (email,))
+        cand = cur.fetchone()
+    if cand:
+        if cand["status"] == "pending":
+            return "pending", None
+        if cand["status"] != "active":
+            return "disabled", None
+        linked = link_identity(email, iss, sub, ip=ip)
+        return ("ok", linked) if linked else ("bound_other", None)
+    if not _svc.registration_enabled():
+        return "closed", None
+    with db.tx() as cur:
+        cur.execute("SELECT count(*) AS n FROM users WHERE status = 'pending'")
+        if cur.fetchone()["n"] >= _svc.MAX_PENDING:
+            return "full", None
+        cur.execute(
+            "INSERT INTO users (email, display_name, system_role, status) VALUES (%s, %s, 'member', 'pending') "
+            "ON CONFLICT (email) DO NOTHING RETURNING id",
+            (email, (display_name or "").strip()[:60]),
+        )
+        row = cur.fetchone()
+        if not row:
+            return "pending", None  # 併發下同 email 剛建立
+        cur.execute("INSERT INTO user_identities (user_id, iss, sub) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                    (row["id"], iss, sub))
+        audit(cur, "register_google", row["id"], email, ip)
+    return "pending", None

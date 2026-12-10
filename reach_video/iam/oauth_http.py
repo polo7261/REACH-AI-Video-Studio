@@ -26,6 +26,8 @@ from reach_video.iam.oauth import ACCESS_TTL_SECONDS, OauthError
 
 bp = Blueprint("oauth", __name__)
 OAUTH_STATE_COOKIE = "reach_oauth_state"
+WEB_STATE_PREFIX = "web:"
+WEB_NONCE_COOKIE = "reach_google_web"  # 網頁 Google 登入：nonce＋next（httponly、10 分鐘、path=/oauth）
 
 
 def _state_hash(state: str, nonce: str) -> str:
@@ -35,7 +37,11 @@ def _state_hash(state: str, nonce: str) -> str:
 
 @bp.before_request
 def _oauth_gate():
-    """M2C-10：OAUTH_ENABLED=false（預設）時 OAuth 端點一律 404；與 PAT_ENABLED 分開。"""
+    """M2C-10：OAUTH_ENABLED=false（預設）時 OAuth 端點一律 404；與 PAT_ENABLED 分開。
+    例外：網頁 Google 登入（/oauth/login/google/web 與 state 為 web: 的 callback）不受此開關影響。"""
+    if request.endpoint == "oauth.google_web_login" or (
+            request.endpoint == "oauth.google_callback" and request.args.get("state", "").startswith(WEB_STATE_PREFIX)):
+        return None
     if not asvc.oauth_enabled():
         return jsonify({"error": "not_found", "error_description": "OAuth 未啟用"}), 404
 
@@ -355,10 +361,106 @@ def google_login():
         return _iam_error(exc)
 
 
+@bp.get("/oauth/login/google/web")
+def google_web_login():
+    """網頁登入視窗的「使用 Google 帳號」：與 MCP 授權流程共用同一個 Google redirect_uri
+    （/oauth/callback/google），以 state 前綴 web: 區分；state／nonce 綁瀏覽器短效 cookie。"""
+    nxt = _safe_next(request.args.get("next", "/"))
+    if not asvc.google_configured():
+        return redirect(_with_auth_flag(nxt, "auth_error", "google_unconfigured"))
+    try:
+        disc = asvc.google_discovery()
+    except Exception:
+        return redirect(_with_auth_flag(nxt, "auth_error", "google_unreachable"))
+    nonce = secrets.token_urlsafe(24)
+    state = f"{WEB_STATE_PREFIX}{secrets.token_urlsafe(24)}"
+    q = urllib.parse.urlencode({
+        "client_id": os.environ["GOOGLE_CLIENT_ID"],
+        "redirect_uri": f"{asvc.issuer()}/oauth/callback/google",
+        "response_type": "code", "scope": " ".join(asvc.GOOGLE_SCOPES),
+        "state": state, "nonce": nonce, "access_type": "online", "prompt": "select_account",
+    })
+    resp = redirect(f"{disc['authorization_endpoint']}?{q}")
+    resp.set_cookie(OAUTH_STATE_COOKIE, _state_hash(state, nonce), max_age=600,
+                    httponly=True, samesite="Lax", secure=_secure_cookie(), path="/oauth")
+    resp.set_cookie(WEB_NONCE_COOKIE, f"{nonce}|{nxt}", max_age=600,
+                    httponly=True, samesite="Lax", secure=_secure_cookie(), path="/oauth")
+    return resp
+
+
+def _with_auth_flag(nxt: str, key: str, val: str) -> str:
+    sep = "&" if "?" in nxt else "?"
+    return f"{nxt}{sep}{key}={urllib.parse.quote(val)}"
+
+
+def _google_claims(code: str, nonce: str) -> dict:
+    """code → id_token → JWKS 驗簽（aud／iss／exp）→ nonce 比對。失敗丟 OauthError。"""
+    disc = asvc.google_discovery()
+    tr = httpx.post(disc["token_endpoint"], data={
+        "grant_type": "authorization_code", "code": code,
+        "client_id": os.environ["GOOGLE_CLIENT_ID"],
+        "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+        "redirect_uri": f"{asvc.issuer()}/oauth/callback/google",
+    }, timeout=15)
+    tr.raise_for_status()
+    id_token = (tr.json() or {}).get("id_token", "")
+    import jwt as pyjwt
+    jwk = pyjwt.PyJWKClient(disc["jwks_uri"]).get_signing_key_from_jwt(id_token)
+    claims = pyjwt.decode(id_token, jwk.key, algorithms=["RS256"],
+                          audience=os.environ["GOOGLE_CLIENT_ID"], issuer=asvc.google_issuer(),
+                          options={"require": ["iss", "aud", "exp", "iat", "sub", "nonce"]}, leeway=60)
+    if claims.get("nonce") != nonce:
+        raise OauthError("invalid_request", "nonce 驗證失敗", 400)
+    return claims
+
+
+def _google_web_callback():
+    """網頁 Google 登入回呼：成功 → session cookie 回 next；其他情況帶 auth_error／auth=pending 回 next。"""
+    raw = request.cookies.get(WEB_NONCE_COOKIE, "")
+    nonce, _, nxt = raw.partition("|")
+    nxt = _safe_next(nxt or "/")
+
+    def back(key: str, val: str):
+        resp = redirect(_with_auth_flag(nxt, key, val))
+        resp.delete_cookie(OAUTH_STATE_COOKIE, path="/oauth")
+        resp.delete_cookie(WEB_NONCE_COOKIE, path="/oauth")
+        return resp
+
+    if not asvc.google_configured():
+        return back("auth_error", "google_unconfigured")
+    if request.args.get("error"):
+        return back("auth_error", "google_cancelled")
+    code, state = request.args.get("code", ""), request.args.get("state", "")
+    cookie = request.cookies.get(OAUTH_STATE_COOKIE, "")
+    if not code or not nonce or not cookie or not secrets.compare_digest(cookie, _state_hash(state, nonce)):
+        return back("auth_error", "google_state")
+    try:
+        claims = _google_claims(code, nonce)
+    except Exception:
+        return back("auth_error", "google_verify")
+    if claims.get("email_verified") is not True:
+        return back("auth_error", "google_email_unverified")
+    iss, sub = str(claims.get("iss") or asvc.google_issuer()), str(claims.get("sub") or "")
+    email = service.normalize_email(claims.get("email", "")) if claims.get("email") else ""
+    try:
+        result, user = asvc.google_web_account(email, str(claims.get("name") or ""), iss, sub, ip=_ip())
+    except Exception:
+        return back("auth_error", "google_db")
+    if result != "ok" or not user:
+        return back("auth", "pending") if result == "pending" else back("auth_error", f"google_{result}")
+    token = service.create_session(user["id"], _ip(), request.headers.get("User-Agent", ""))
+    resp = back("auth", "google_ok")
+    resp.set_cookie(COOKIE, token, max_age=service.SESSION_DAYS * 86400, httponly=True,
+                    samesite="Lax", secure=_secure_cookie(), path="/")
+    return resp
+
+
 @bp.get("/oauth/callback/google")
 def google_callback():
     """Google 回呼：驗 state 綁瀏覽器（cookie）→ 換 id_token → JWKS 驗簽 → nonce 一律驗證
     → (iss,sub) 對映 → 建 session cookie → 回 /oauth/authorize?pr=…（或 /）。"""
+    if request.args.get("state", "").startswith(WEB_STATE_PREFIX):
+        return _google_web_callback()
     try:
         if not asvc.google_configured():
             return _iam_error(OauthError("access_denied", "Google 登入未設定", 403))

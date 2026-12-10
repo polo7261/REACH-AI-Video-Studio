@@ -1226,8 +1226,22 @@ def api_project_get(pid: str):
         plan = load_project(pid, persist_migration=False)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
+    # 進行中的影片任務一併回傳（不寫檔）：重新整理／換頁回來仍看得到「生成中」並可接續輪詢
+    active = {}
+    for sh in plan.get("shots") or []:
+        jid = sh.get("video_job")
+        if not jid:
+            continue
+        try:
+            jb = load_job(jid)
+        except (FileNotFoundError, ValueError):
+            continue
+        if jb.get("state") in ("queued", "running", "cancelling"):
+            active[sh["id"]] = {"id": jid, "state": jb.get("state"), "provider": jb.get("provider"),
+                                "created_at": jb.get("created_at")}
     # PUB-01：can_write 供前端決定是否顯示「公開瀏覽」開關（viewer／非成員／匿名＝唯讀）
-    return jsonify(plan=plan, timeline=pipeline.timeline(plan), can_write=_user_can_write(plan))
+    return jsonify(plan=plan, timeline=pipeline.timeline(plan), can_write=_user_can_write(plan),
+                   active_video_jobs=active)
 
 
 @app.put("/api/projects/<pid>/visibility")
@@ -1427,29 +1441,50 @@ def api_character_regenerate(pid: str, cid: str):
 @app.post("/api/projects/<pid>/script/expand")
 @ws.requires("project:write")
 def api_script_expand(pid: str):
-    """劇本階段：依已確認角色產生劇本節拍與分鏡（LLM），並重置既有影像。"""
+    """劇本階段：先展開主題元素，再產生劇本節拍、分鏡與旁白（LLM），並重置既有影像。
+
+    主角是選項：有已確認角色 → 角色敘事；完全沒有角色 → 主題短片模式（以場景、在地元素、
+    群像與氛圍構成，不出現固定主角）。有角色但尚未確認 → 擋下（避免長相漂移，維持原關卡）。"""
     body = request.get_json(silent=True) or {}
     try:
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
         return jsonify(error="找不到專案"), 404
-    cast = [c for c in (plan.get("cast") or []) if c.get("status") == "approved"]
-    if not cast:
-        return jsonify(error="請先建立角色設定圖並按「確認角色」"), 400
+    all_cast = plan.get("cast") or []
+    cast = [c for c in all_cast if c.get("status") == "approved"]
+    if all_cast and not cast:
+        return jsonify(error="已建立的角色尚未確認：請按「確認」，或刪除角色改用主題短片模式"), 400
 
-    cast_text = "；".join(f"{c['id']} {c['name']}：{c['description']}" for c in cast)
     idea = plan.get("idea", "")
     style = plan.get("style", "")
-    n = int(body.get("shots") or 4)
+    secs = float(plan.get("duration_seconds") or 24)
+    n = int(body.get("shots") or max(3, min(12, round(secs / 6))))
+    chars = max(20, int(secs * 3.5))  # 中文旁白約每秒 3.5–4 字，留呼吸
+    if cast:
+        cast_text = "；".join(f"{c['id']} {c['name']}：{c['description']}" for c in cast)
+        who = (f"固定角色（不得改變外觀/服裝）：{cast_text}\n"
+               "角色是故事主線，但畫面仍要充分呈現主題場景與在地元素。")
+        cid_rule = "character_ids 填出場角色 id（如 [\"C1\"]），未出場填 []"
+    else:
+        who = ("本片沒有固定主角（主題短片模式）：以場景、物件、群像、動作細節與氛圍構成，"
+               "人物只作為路人／群像，不要出現需跨鏡維持長相的主角。")
+        cid_rule = "character_ids 一律填 []"
     prompt = (
-        "你是電影編劇兼分鏡師。只輸出 JSON，不要解釋。\n"
-        f"故事：{idea}\n視覺風格：{style}\n固定角色（不得改變外觀/服裝）：{cast_text}\n"
-        f"輸出格式：{{\"beats\":[{{\"beat\":\"建立\",\"description\":\"...\"}}],\"shots\":[{{\"beat\":\"建立\",\"framing\":\"...\",\"camera\":\"locked|pan|tilt|dolly_in|dolly_out|tracking|crane|orbit_180|orbit_360|dolly_zoom|whip_pan|pov|handheld|drone\",\"action\":\"...\",\"lighting\":\"...\",\"positive_prompt\":\"英文提示詞，含角色外觀與運鏡\",\"character_ids\":[\"C1\"]}}]}}\n"
-        f"鏡頭數 {n}，每鏡 4-8 秒，故事要完整（起承轉合）。positive_prompt 用英文，描述具體可拍。"
+        "你是短影音導演兼編劇、分鏡師。只輸出 JSON，不要解釋。\n"
+        f"主題／一句話：{idea}\n視覺風格：{style}\n片長：{secs:.0f} 秒\n{who}\n"
+        "步驟：1) 先展開這個主題最具代表性、具體可拍的元素（地點特色、招牌物件與食物、人物職業與動作、"
+        "聲音、光線與時間、在地文化細節），寫進 elements；2) 依元素安排起承轉合的節拍；"
+        "3) 把元素分配到各鏡，每鏡要有明確的主體與可見細節，避免空泛；4) 寫一段可配音的中文旁白。\n"
+        "輸出格式：{\"elements\":[\"...\"],\"beats\":[{\"beat\":\"建立\",\"description\":\"...\"}],"
+        "\"shots\":[{\"beat\":\"建立\",\"framing\":\"...\",\"camera\":\"locked|pan|tilt|dolly_in|dolly_out|tracking|crane|orbit_180|orbit_360|dolly_zoom|whip_pan|pov|handheld|drone\","
+        "\"action\":\"...\",\"lighting\":\"...\",\"positive_prompt\":\"英文提示詞，含主體、具體細節與運鏡\",\"character_ids\":[]}],"
+        "\"narration\":\"...\"}\n"
+        f"鏡頭數 {n}。{cid_rule}。positive_prompt 用英文、描述具體可拍。"
+        f"narration 為繁體中文、約 {chars} 字以內（配合 {secs:.0f} 秒片長，不可超過）。"
     )
     provider, model = resolve("script", plan, body)
     try:
-        text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=2000)
+        text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=3000)
         clean = re.sub(r"```(?:json)?|```", "", text).strip()
         data = json.loads(clean)
     except (ProviderError, ValueError, json.JSONDecodeError) as exc:
@@ -1465,6 +1500,7 @@ def api_script_expand(pid: str):
             return jsonify(error="找不到專案"), 404
         _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
         per = round(float(plan.get("duration_seconds", 24)) / len(shots_tpl), 2)
+        cast_ids = {c["id"] for c in cast}  # 只留已確認角色；主題短片模式一律為空
         shots = []
         for i, item in enumerate(shots_tpl):
             cam = item.get("camera") if item.get("camera") in pipeline.CAMERAS else "locked"
@@ -1478,14 +1514,19 @@ def api_script_expand(pid: str):
                 "camera_zh": pipeline.CAMERAS[cam]["zh"],
                 "action": str(item.get("action", ""))[:400],
                 "lighting": str(item.get("lighting", ""))[:200],
-                "character_ids": item.get("character_ids") or [],
+                "character_ids": [c for c in (item.get("character_ids") or []) if c in cast_ids],
                 "positive_prompt": str(item.get("positive_prompt") or item.get("action") or "")[:2000],
                 "negative_prompt": "blurry, distorted hands, extra limbs, watermark, text overlay",
                 "image": None, "video": None, "video_job": None, "video_provider": resolve("video", plan)[0],
                 "status": "planned",
             })
         plan["shots"] = shots
-        plan["script"] = {"beats": data.get("beats") or [], "synopsis": idea}
+        elements = [str(x)[:80] for x in (data.get("elements") or []) if str(x).strip()][:30]
+        plan["script"] = {"beats": data.get("beats") or [], "synopsis": idea, "elements": elements,
+                          "mode": "character" if cast else "theme"}
+        nar = str(data.get("narration") or "").strip()
+        if nar and not str(plan.get("narration") or "").strip():
+            plan["narration"] = nar[:2000]  # 只在旁白空白時帶入，不覆寫使用者寫的
         plan["stage"] = "storyboard"
         save_project(plan)
         return jsonify(plan=plan, source=f"{provider}/{model}")
@@ -1664,7 +1705,8 @@ def api_shot_image(pid: str, sid: str):
         if not shot:
             raise ws.not_found()  # 編號32：統一 404 body（D34）
         shot["image"] = name
-        shot["status"] = "image_ready"
+        if shot.get("status") != "video_queued":  # 影片任務進行中 → 保留 video_queued（避免看似沒在跑）
+            shot["status"] = "image_ready"
         shot.pop("image_busy", None)
         save_project(plan)
         return jsonify(shot=shot, image_url=f"/media/{pid}/{name}", provider=provider, model=model)
@@ -1807,6 +1849,15 @@ def api_shot_video(pid: str, sid: str):
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot:
         raise ws.not_found()  # 編號32：統一 404 body（D34）
+    # 同一鏡已有進行中的影片任務 → 擋重複送出（重複任務會佔滿地端 GPU 佇列，越送越慢）
+    if shot.get("video_job") and not body.get("force"):
+        try:
+            prev = load_job(shot["video_job"])
+        except (FileNotFoundError, ValueError):
+            prev = None
+        if prev and prev.get("state") in ("queued", "running", "cancelling"):
+            return jsonify(error=f"{sid} 已有影片任務進行中（{prev.get('provider')}，{prev.get('created_at')}），"
+                                 "要改用其他來源請先取消舊任務", code="video_busy", job=prev), 409
 
     route_provider, route_model = resolve("video", plan)
     provider = provider or shot.get("video_provider") or route_provider
@@ -4798,7 +4849,7 @@ ws.EXACT_PUBLIC.update({
     # M2c：OAuth 2.1 AS（gate 的 /oauth/ 公開前綴；登入導向由端點自處）
     "/.well-known/oauth-authorization-server",
     "/oauth/authorize", "/oauth/token", "/oauth/revoke",
-    "/oauth/login/google", "/oauth/callback/google",
+    "/oauth/login/google", "/oauth/callback/google", "/oauth/login/google/web",
     "/oauth/consent",
 })
 ws.PREFIX_PUBLIC = ws.PREFIX_PUBLIC + ("/download/", "/api/skills/", "/api/docs/", "/api/schemas/", "/plugins/")
