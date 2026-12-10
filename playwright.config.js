@@ -67,6 +67,24 @@ module.exports = defineConfig({
       },
     },
     {
+      // 登入／註冊彈窗互動修正（fix/auth-modal-interaction）匿名側：遮罩／ESC 不關窗、
+      // 失敗保留輸入、稍後再說、捲動鎖定、焦點陷阱、OAuth 失敗恢復（桌機）
+      name: "auth-modal",
+      testMatch: /e2e_auth_modal\.spec\.js/,
+      dependencies: ["setup"],
+    },
+    {
+      // 同上，行動版視窗（觸控）：鍵盤／滑鼠／觸控操作相容
+      name: "auth-modal-mobile",
+      testMatch: /e2e_auth_modal\.spec\.js/,
+      dependencies: ["setup"],
+      use: {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
       // M3：AI Director V3 UI——Desktop/Mobile × Light/Dark 截圖比對
       name: "directorv3",
       testMatch: /e2e_director_v3\.spec\.js/,

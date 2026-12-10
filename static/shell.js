@@ -6,7 +6,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 導演", "nav.canvas": "無限畫布", "nav.timeline": "時間軸剪輯", "tag.soon": "即將推出",
       "nav.settings": "設定", "nav.api": "API 與網址", "nav.docs": "技術文件", "nav.logout": "登出",
             "acct.guest": "訪客", "acct.noLogin": "尚未登入", "acct.login": "登入", "acct.register": "申請帳號", "acct.keys": "API 與網址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.identityChanged": "帳號已變更，請重新操作", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說",
+      "auth.title": "登入 REACH AI", "auth.email": "Email", "auth.password": "密碼", "auth.displayName": "顯示名稱", "auth.regSubmit": "送出申請", "auth.toLogin": "返回登入", "auth.pending": "已送出申請，管理員核准後即可登入", "auth.failed": "登入失敗", "auth.identityChanged": "帳號已變更，請重新操作", "auth.or": "或", "auth.google": "使用 Google 帳號註冊", "auth.googleSoon": "Google 帳號登入尚未開放，請先用 Email 註冊", "auth.reqBody": "出圖、出片與 AI 功能需要 REACH AI 帳戶。登入或申請帳號後即可開始生成。", "auth.later": "稍後再說", "auth.loading": "處理中…",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下載",
       "tag.paid": "付費", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，讓你的 Agent 開始創作",
@@ -144,7 +144,7 @@
       "nav.workbench": "Skill 工作台", "nav.director": "AI 导演", "nav.canvas": "无限画布", "nav.timeline": "时间轴剪辑", "tag.soon": "即将推出",
       "nav.settings": "设置", "nav.api": "API 与网址", "nav.docs": "技术文档", "nav.logout": "登出",
             "acct.guest": "访客", "acct.noLogin": "尚未登录", "acct.login": "登录", "acct.register": "申请帐号", "acct.keys": "API 与网址", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender 插件",
-      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.identityChanged": "账号已变更，请重新操作", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说",
+      "auth.title": "登录 REACH AI", "auth.email": "Email", "auth.password": "密码", "auth.displayName": "显示名称", "auth.regSubmit": "提交申请", "auth.toLogin": "返回登录", "auth.pending": "已提交申请，管理员核准后即可登录", "auth.failed": "登录失败", "auth.identityChanged": "账号已变更，请重新操作", "auth.or": "或", "auth.google": "使用 Google 帐号注册", "auth.googleSoon": "Google 帐号登录尚未开放，请先用 Email 注册", "auth.reqBody": "出图、出片与 AI 功能需要 REACH AI 帐户。登录或申请帐号后即可开始生成。", "auth.later": "稍后再说", "auth.loading": "处理中…",
       "nav.plugins": "插件", "nav.pluginBlender": "Blender 插件", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "外部", "tag.download": "下载",
       "tag.paid": "付费", "tag.soon": "待推出",
       "reach.heroTitle": "REACH Video Plugin，让你的 Agent 开始创作",
@@ -282,7 +282,7 @@
       "nav.workbench": "Skill Workbench", "nav.director": "AI Director", "nav.canvas": "Canvas", "nav.timeline": "Timeline", "tag.soon": "Soon",
       "nav.settings": "Settings", "nav.api": "APIs & Endpoints", "nav.docs": "Docs", "nav.logout": "Log out",
             "acct.guest": "Guest", "acct.noLogin": "Not signed in", "acct.login": "Sign in", "acct.register": "Request an account", "acct.keys": "APIs & Endpoints", "acct.plugin": "REACH Video Plugin", "acct.blender": "Blender Plugin",
-      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.identityChanged": "Account changed — please try again", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later",
+      "auth.title": "Sign in to REACH AI", "auth.email": "Email", "auth.password": "Password", "auth.displayName": "Display name", "auth.regSubmit": "Submit request", "auth.toLogin": "Back to sign in", "auth.pending": "Request sent. You can sign in once an admin approves it.", "auth.failed": "Sign-in failed", "auth.identityChanged": "Account changed — please try again", "auth.or": "or", "auth.google": "Continue with Google", "auth.googleSoon": "Google sign-in is not available yet — please register with Email for now.", "auth.reqBody": "Image & video generation and AI features need a REACH AI account. Sign in or request an account to start.", "auth.later": "Later", "auth.loading": "Working…",
       "nav.plugins": "Plugins", "nav.pluginBlender": "Blender Plugin", "nav.pluginCli": "reach-video Skill", "nav.pluginReach": "REACH Video Plugin", "tag.external": "External", "tag.download": "Download",
       "tag.paid": "Paid", "tag.soon": "Coming soon",
       "reach.heroTitle": "REACH Video Plugin. Let your Agent start creating.",
@@ -518,7 +518,8 @@
     return { ok: r.ok, body };
   };
   const showAuth = (reg = false, opts = null) => {
-    if (authMask) { authMask.remove(); authMask = null; if (typeof activeOpts?.onClose === "function") activeOpts.onClose(); }  // 舊彈窗被取代：token 失效，並通知等待者（外掛登入牆）
+    if (authMask) { const old = authMask; authMask = null; if (typeof old._teardown === "function") old._teardown();
+      if (typeof activeOpts?.onClose === "function") activeOpts.onClose(); }  // 舊彈窗被取代：token 失效，並通知等待者（外掛登入牆）
     // onSuccess（hero 401 流程的登入後原地重送）與 token 綁定「這個」彈窗實例：
     // 關閉/取代後在途的登入回應不得觸發建立／reload，也不得誤用另一個彈窗的 callback
     // （Codex S1.1 r5 finding 3 / D21）。
@@ -532,7 +533,7 @@
     authMask = mask;
     mask.className = "auth-mask";
     authMask.innerHTML =
-      '<div class="auth-pop card" role="dialog" aria-modal="true" aria-label="auth">' +
+      '<div class="auth-pop card" role="dialog" aria-modal="true" aria-label="auth" tabindex="-1">' +
       '<h3>' + t("auth.title") + '</h3>' +
       '<p class="muted">' + t("auth.reqBody") + '</p>' +
       '<form class="auth-form" id="auth-login">' +
@@ -560,7 +561,44 @@
       '<button type="button" class="auth-later" id="auth-later">' + t("auth.later") + '</button>' +
       '</div>';
     document.body.appendChild(mask);
-    const close = (fromSuccess = false) => { currentMaskToken = null; mask.remove(); if (authMask === mask) authMask = null;
+    // —— Modal 開啟期間鎖定背景（修正誤觸關窗）：遮罩點擊與 ESC 皆不關窗（僅「稍後再說」可主動關閉）、
+    //    Tab 焦點困在彈窗內、彈窗外按鍵全鎖、捲動以 body position:fixed 鎖定（含 iOS 觸控捲動鏈）。
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const savedBody = { position: document.body.style.position, top: document.body.style.top,
+      left: document.body.style.left, right: document.body.style.right, width: document.body.style.width };
+    const savedScrollY = window.scrollY;
+    document.body.style.position = "fixed";
+    document.body.style.left = "0"; document.body.style.right = "0";
+    document.body.style.top = `-${savedScrollY}px`; document.body.style.width = "100%";
+    const onDocKey = (e) => {
+      if (!mask.isConnected) return;
+      if (e.key === "Tab") {  // 焦點陷阱：Tab／Shift+Tab 只在彈窗內循環
+        const focusables = [...mask.querySelectorAll("button, input, [href], select, textarea")]
+          .filter((el) => !el.disabled && !el.closest("[hidden]"));
+        if (!focusables.length) { e.preventDefault(); return; }
+        const active = document.activeElement;
+        if (!mask.contains(active)) { e.preventDefault(); (e.shiftKey ? focusables[focusables.length - 1] : focusables[0]).focus(); return; }
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+        return;
+      }
+      const inPop = e.target instanceof Node && mask.contains(e.target);
+      if (e.key === "Escape" || !inPop) { e.preventDefault(); e.stopPropagation(); }  // ESC 一律吞掉；彈窗外按鍵不影響背景
+    };
+    document.addEventListener("keydown", onDocKey, true);
+    const teardown = () => {
+      document.removeEventListener("keydown", onDocKey, true);
+      mask.querySelectorAll('input[type="password"]').forEach((i) => { i.value = ""; });  // 清敏感欄位；憑證不落任何 storage
+      mask.remove();
+      document.body.style.position = savedBody.position; document.body.style.top = savedBody.top;
+      document.body.style.left = savedBody.left; document.body.style.right = savedBody.right; document.body.style.width = savedBody.width;
+      window.scrollTo({ top: savedScrollY, behavior: "instant" });
+      if (prevFocus && prevFocus.isConnected) prevFocus.focus();
+      if (authMask === mask) authMask = null;
+    };
+    mask._teardown = teardown;
+    const close = (fromSuccess = false) => { currentMaskToken = null; teardown();
       if (!fromSuccess && typeof activeOpts?.onClose === "function") activeOpts.onClose();  // 外掛登入牆：取消時通知等待者
       if (authMask === null) activeOpts = null; };
     const mode = (m) => {
@@ -570,8 +608,12 @@
       mask.querySelector("[data-swap=login]").hidden = m !== "reg";
     };
     mode(reg ? "reg" : "login");
+    // 初始焦點：桌機聚焦第一個輸入框；觸控裝置只聚焦容器（避免鍵盤立即彈出遮住彈窗）
+    const firstInput = mask.querySelector(reg ? "#auth-reg input[name=display_name]" : "#auth-login input[name=email]");
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches && firstInput) firstInput.focus();
+    else mask.querySelector(".auth-pop").focus();
     mask.addEventListener("click", (e) => {
-      if (e.target === mask || e.target.id === "auth-later") return close();
+      if (e.target.id === "auth-later") return close();  // 唯一主動關閉入口；點遮罩與 ESC 皆不關窗
       const swap = e.target.closest("[data-swap]");
       if (swap) return mode(swap.dataset.swap);
       if (e.target.closest("[data-google]")) {
@@ -585,7 +627,7 @@
       if (busy) return;
       busy = true;
       const btn = e.target.querySelector("[type=submit]");
-      if (btn) btn.disabled = true;
+      if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.dataset.label = btn.textContent; btn.textContent = t("auth.loading"); }
       const err = e.target.querySelector(".auth-err");
       err.hidden = true;
       try {
@@ -595,7 +637,7 @@
         if (!res.ok) { err.textContent = res.body.error || t("auth.failed"); err.hidden = false; }
       } finally {
         busy = false;
-        if (btn) btn.disabled = false;
+        if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); if (btn.dataset.label) btn.textContent = btn.dataset.label; delete btn.dataset.label; }
       }
     });
     wire("#auth-login", async (fd) => {
@@ -651,6 +693,8 @@
   applyLang();
   // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。
   if (location.pathname === "/login") showAuth();
+  // Google OAuth 取消／失敗回跳（?auth_error=…）：恢復登入彈窗（提示由檔尾 toast 顯示；成功回跳不開彈窗）
+  else if (new URLSearchParams(location.search).get("auth_error")) showAuth();
 })();
 
 // 成員管理：側欄「成員管理」待核准數量徽章（僅 admin 以上的頁面有 #members-badge；每 60 秒更新）
