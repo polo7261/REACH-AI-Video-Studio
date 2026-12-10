@@ -219,6 +219,7 @@
     try {
       const data = await api(`/api/projects/${pid}`);
       state.pid = pid;
+      if (state.pid !== pid || state.plan?.id !== pid) state.castError = null;  // 換專案不帶上一個專案的錯誤
       state.plan = data.plan;
       state.activeVideo = data.active_video_jobs || {};
       state.activeScript = data.active_script_job || null;  // START-01 P1-7
@@ -317,8 +318,9 @@
           <div class="muted" style="font-size:11.5px;margin-top:4px">約需 20–60 秒；可離開此頁，完成後會自動出現</div></div>
       </div>`).join("");
     watchCastBusy(plan);
-    if (!cast.length && !newCards) { box.innerHTML = '<div class="muted">尚無角色（先建立角色設定圖）</div>'; return; }
-    box.innerHTML = newCards + cast.map((c) => `
+    const errBox = state.castError && !pend.length ? `<div style="font-size:12px;color:#b91c1c;margin:6px 0;line-height:1.5">⚠ 角色設定圖生成失敗（${esc(state.castError.at)}）：${esc(state.castError.msg)}</div>` : "";
+    if (!cast.length && !newCards) { box.innerHTML = errBox + '<div class="muted">尚無角色（先建立角色設定圖）</div>'; return; }
+    box.innerHTML = errBox + newCards + cast.map((c) => `
       <div style="display:flex;gap:10px;align-items:flex-start;margin:8px 0">
         <div style="position:relative;width:110px"><img src="/media/${plan.id}/${c.sheet}" style="width:110px;border-radius:6px;border:1px solid var(--line);display:block">${regen[c.id] ? spinBox("重生中", regen[c.id]) : ""}</div>
         <div style="flex:1">
@@ -360,7 +362,8 @@
         body: JSON.stringify({ name: $("#char-name").value.trim() || "角色", description: desc }) });
       $("#char-desc").value = ""; $("#char-name").value = "";
       toast("角色設定圖已生成，確認後再產劇本");
-    } catch (err) { toast(err.message, true); }
+      state.castError = null;
+    } catch (err) { toast(err.message, true); state.castError = { msg: err.message, at: new Date().toLocaleTimeString("zh-TW", { hour12: false }) }; }
     finally {
       btn.disabled = false; btn.textContent = "生成角色設定圖";
       if (onProject(state.pid)) await openProject(state.pid, { push: false });  // 成功或失敗都以伺服器狀態為準（清掉佔位卡）

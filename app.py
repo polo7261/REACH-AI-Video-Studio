@@ -1667,7 +1667,7 @@ def api_character_add(pid: str):
         data, url = _image_bytes(provider, model, prompt)
     except ProviderError as exc:
         _cast_busy_remove(pid, token)
-        return jsonify(error=str(exc)), 502
+        return jsonify(error=explain_failure(str(exc), getattr(exc, "provider", "") or "")), 502
     except BaseException:
         _cast_busy_remove(pid, token)
         raise
@@ -1731,7 +1731,7 @@ def api_character_regenerate(pid: str, cid: str):
                                  target.get("model", "doubao-seedream-5.5"), prompt)
     except ProviderError as exc:
         _cast_busy_remove(pid, token)
-        return jsonify(error=str(exc)), 502
+        return jsonify(error=explain_failure(str(exc), getattr(exc, "provider", "") or "")), 502
     except BaseException:
         _cast_busy_remove(pid, token)
         raise
