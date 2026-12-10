@@ -171,6 +171,33 @@ PROVIDERS: dict[str, dict] = {
         "catalog_note": "RTX PRO 6000 96GB；模型＝workflows/comfyui/*.json（用 scripts/comfy_import.py 匯入）。",
         "models": [],
     },
+    "local-comfy-153": {
+        "scope": "local",
+        "name": "地端 ComfyUI（192.168.0.153）",
+        "base_url": env("COMFYUI_153_BASE_URL", "http://192.168.0.153:8188"),
+        "base_env": "COMFYUI_153_BASE_URL",
+        "kind": "comfyui",
+        "key_env": "COMFYUI_153_API_KEY",
+        "key_optional": True,
+        "catalog_note": "地端 ComfyUI 0.34（192.168.0.153:8188）；MiniMax-H3 FL2VA／LTX 2.5／Flux2／Qwen Image Edit；模型＝workflows/comfyui/*.json＋該端點已裝檔案。與同機 Tela Studio 分開列管。",
+        "models": [],
+    },
+    "local-tela": {
+        "scope": "local",
+        "name": "地端 Tela 引擎（192.168.0.153）",
+        "base_url": env("TELA_BASE_URL", "http://192.168.0.153:8765"),
+        "base_env": "TELA_BASE_URL",
+        "kind": "local-tela",
+        "key_env": "TELA_API_KEY",
+        "key_optional": True,
+        "catalog_note": "sfumato-ai/tela 引擎原生 tela serve（OpenAI 相容 /v1/*，192.168.0.153:8765）；MiniMax-H3 本地影片（含音軌）＋H3-Image 生圖。KV cache 常駐；模型由 serve 啟動 --checkpoint 決定。與同機 ComfyUI 分開列管。",
+        "models": [
+            {"id": "minimax-h3", "model_vendor": "minimax", "kind": "video", "status": "untested",
+             "note": "T2VA／I2V（首幀）；24fps 17k+5 幀網格；官方 MP 格線（0.98MP≈768P、2MP≈1080P）；含音軌"},
+            {"id": "h3-image", "model_vendor": "minimax", "kind": "image", "status": "untested",
+             "note": "H3-Image 同步生圖（serve 有裝 image checkpoint 時自動選用；否則退回影片底座出單幀）"},
+        ],
+    },
     "libtv": {
         "scope": "cloud",
         "name": "LibTV（哩布哩布雲端）",
@@ -458,6 +485,11 @@ apply_status()
 def is_comfy(provider_id: str) -> bool:
     """是否為任一 ComfyUI 端點（local-comfy／local-comfy-240／未來新增的 comfyui kind）。"""
     return bool((PROVIDERS.get(provider_id) or {}).get("kind") == "comfyui")
+
+
+def is_tela(provider_id: str) -> bool:
+    """是否為 Tela Studio 端點（local-tela；與 ComfyUI 分開的獨立 Provider kind）。"""
+    return bool((PROVIDERS.get(provider_id) or {}).get("kind") == "local-tela")
 
 
 def refresh_comfy() -> None:

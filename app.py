@@ -23,7 +23,7 @@ import yaml
 
 from reach_video import film, pipeline, providers, voices
 from reach_video import workspace as ws  # S2：工作區授權（D16a 預設拒絕）
-from reach_video.config import DATA, PROJECTS, PROVIDERS, image_size_allowed, is_comfy, load_routing, public_config, resolve, save_routing, valid_choice
+from reach_video.config import DATA, PROJECTS, PROVIDERS, image_size_allowed, is_comfy, is_tela, load_routing, public_config, resolve, save_routing, valid_choice
 from reach_video.providers import ProviderError
 from reach_video import quota as svc_quota  # M4：額度不足偵測（不新增 PG 表）
 from reach_video.store import (
@@ -1379,7 +1379,8 @@ def api_shot_update(pid: str, sid: str):
         if "video_provider" in body:
             # comfy-multi（1be5238）＋S2a（local-comfy）：註冊表動態端點併入允許清單
             allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy", "local-h3",
-                       *{pid_ for pid_, pp in PROVIDERS.items() if pp.get("kind") == "comfyui"}}
+                       *{pid_ for pid_, pp in PROVIDERS.items() if pp.get("kind") == "comfyui"},
+                       *{pid_ for pid_, pp in PROVIDERS.items() if pp.get("kind") == "local-tela"}}
             if body["video_provider"] not in allowed:
                 return jsonify(error="unsupported video_provider"), 400
             shot["video_provider"] = body["video_provider"]
@@ -2099,6 +2100,7 @@ def _api_shot_video_submit(pid: str, sid: str, body: dict):
             "local-wan": "wan2.2-ti2v-5b",
             "local-ltx": "ltxv-2b-0.9.x",
             "local-h3": "minimax-h3-ncnn",
+            "local-tela": "minimax-h3",
         }.get(provider, "doubao-seedance-2-5-flash-261115"))
     prompt = pipeline.compile_prompt(shot, plan)
     duration = int(body.get("duration") or min(30, max(3, round(shot["duration_seconds"]))))
@@ -2145,6 +2147,8 @@ def _api_shot_video_submit(pid: str, sid: str, body: dict):
 
     # 各家的參數規格不同
     resolution = body.get("resolution", "720p")
+    if is_tela(provider):
+        resolution = body.get("resolution") or "768P"  # Tela 官方格線：0.98MP≈768P
     first_frame_uri = None
     if provider == "minimax":
         if str(model).startswith("MiniMax-H3"):
@@ -2166,6 +2170,10 @@ def _api_shot_video_submit(pid: str, sid: str, body: dict):
         img_path = media_dir(pid) / shot["image"]
         if img_path.is_file():
             first_frame_uri = _data_uri(img_path)  # workflow 沒有 {{image}} 時會自動忽略
+    elif is_tela(provider) and body.get("use_first_frame", True) and shot.get("image"):
+        img_path = media_dir(pid) / shot["image"]
+        if img_path.is_file():
+            first_frame_uri = _data_uri(img_path)  # I2V 一致性：上傳關鍵影格當首幀
 
     try:
         created = providers.video_create(
@@ -3079,8 +3087,9 @@ def api_canvas_run(pid: str):
                 return jsonify(error="首幀模式需要連接上游的圖片節點（並已生成圖片）"), 400
             node["mode"] = "t2v"  # 上游沒有圖片：自動改用文字生成影片
         if node.get("mode") == "i2v":
-            if not ((provider == "minimax" and model.startswith("MiniMax-H3")) or is_comfy(provider)):
-                return jsonify(error="目前只有 MiniMax-H3 與地端 ComfyUI 支援首幀生成影片"), 400
+            if not ((provider == "minimax" and model.startswith("MiniMax-H3")) or is_comfy(provider)
+                    or is_tela(provider)):
+                return jsonify(error="目前只有 MiniMax-H3、Tela Studio 與地端 ComfyUI 支援首幀生成影片"), 400
             first_frame = _data_uri(media_dir(pid) / images[0])
         if provider == "minimax":
             duration = max(4, min(15, duration)) if model.startswith("MiniMax-H3") else (10 if duration > 6 else 6)
