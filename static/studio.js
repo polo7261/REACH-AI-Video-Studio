@@ -326,7 +326,10 @@
         <div style="position:relative;width:110px"><img src="/media/${plan.id}/${c.sheet}" style="width:110px;border-radius:6px;border:1px solid var(--line);display:block">${regen[c.id] ? spinBox("重生中", regen[c.id]) : ""}</div>
         <div style="flex:1">
           <b>${esc(c.id)} ${esc(c.name)}</b>
-          <span class="chip ${c.status === "approved" ? "ok" : "warn"}">${esc(c.status)}</span>
+          <span class="chip ${c.status === "approved" ? "ok" : "warn"}">${c.status === "approved" ? "已確認" : "待確認"}</span>
+          ${(plan.shots || []).some((s) => (s.character_ids || []).includes(c.id))
+            ? `<span class="chip ok">出場 ${(plan.shots || []).filter((s) => (s.character_ids || []).includes(c.id)).map((s) => esc(s.id)).join("、")}</span>`
+            : `<span class="chip" title="目前劇本與分鏡沒有使用這個角色">未出場</span>`}
           <div class="muted" style="font-size:11.5px">${esc(c.description)}</div>
           <div class="actions" style="margin-top:6px">
             <button class="ghost small" data-approve="${c.id}">${c.status === "approved" ? "已確認" : "確認角色"}</button>
@@ -449,6 +452,18 @@
     if (card.hidden) return;
     $("#script-mode").textContent = sc.mode === "theme" ? "主題短片" : sc.mode === "character" ? "角色敘事" : "";
     $("#script-mode").hidden = !sc.mode;
+    const cast = plan.cast || [];
+    const used = new Set((plan.shots || []).flatMap((s) => s.character_ids || []));
+    const unused = cast.filter((c) => !used.has(c.id));
+    const warn = $("#script-cast-warn");
+    if (warn) {
+      const draft = unused.filter((c) => c.status !== "approved");
+      warn.hidden = !unused.length;
+      warn.innerHTML = !unused.length ? "" :
+        `⚠ 角色 ${unused.map((c) => `<b>${esc(c.id)} ${esc(c.name)}</b>`).join("、")} 沒有出現在目前的劇本／分鏡中` +
+        (sc.mode === "theme" ? "（劇本是在沒有角色時產生的主題短片）" : "") +
+        `。要讓角色出場：${draft.length ? "先按角色旁的「確認角色」，再" : ""}按「② 生成劇本與分鏡」重新產生（會取代目前的分鏡與關鍵影格）。`;
+    }
     const missing = (plan.shots || []).some((s) => !String(s.desc_zh || "").trim());
     $("#btn-desc-zh").hidden = !missing;
     $("#script-body").innerHTML =

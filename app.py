@@ -1482,6 +1482,17 @@ def api_project_get(pid: str):
     for sh in plan.get("shots") or []:  # 舊資料的失敗原因也轉成可讀文字（僅回應，不寫檔）
         if sh.get("video_error"):
             sh["video_error"] = explain_failure(sh["video_error"], sh.get("video_error_provider") or "")
+    for sh in plan.get("shots") or []:  # 卡在 video_queued 但任務已失敗／取消 → 回應顯示為失敗（不寫檔；啟動時會落盤修正）
+        if sh.get("status") == "video_queued" and sh.get("video_job"):
+            try:
+                jb = load_job(sh["video_job"])
+            except (FileNotFoundError, ValueError):
+                jb = None
+            if jb and jb.get("state") in ("error", "failed", "cancelled"):
+                sh["status"] = "image_ready" if sh.get("image") else "planned"
+                sh["video_error"] = explain_failure(jb.get("message") or ("任務已取消" if jb.get("state") == "cancelled" else jb.get("state")),
+                                                    jb.get("provider", ""))
+                sh["video_error_provider"] = jb.get("provider")
     # 進行中的影片任務一併回傳（不寫檔）：重新整理／換頁回來仍看得到「生成中」並可接續輪詢
     active = {}
     for sh in plan.get("shots") or []:
@@ -2478,6 +2489,36 @@ def _shot_video_writeback(plan: dict, job: dict, name: str, size_bytes: int | No
         "gen_seconds": _job_elapsed(job),
     }
     return True
+
+
+def reconcile_stuck_shots() -> int:
+    """分鏡仍標 video_queued、但它指向的 job 已終態失敗／取消（例：重啟把地端任務判中斷）→
+    退回 image_ready 並寫入失敗原因，避免「看似在排隊卻沒有任何進度」。冪等；回處理筆數。"""
+    from reach_video.store import JOBS
+
+    n = 0
+    for jf in sorted(JOBS.glob("*.json")):
+        try:
+            job = json.loads(jf.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if job.get("kind") != "video" or job.get("node_id") or job.get("state") not in ("error", "failed", "cancelled"):
+            continue
+        pid = job.get("project_id")
+        if not pid:
+            continue
+        try:
+            with project_lock(pid):
+                plan = load_project(pid)
+                shot = next((x for x in plan.get("shots") or [] if x["id"] == job.get("shot_id")), None)
+                if shot and shot.get("video_job") == job.get("id") and shot.get("status") == "video_queued":
+                    if job.get("state") == "cancelled" and not job.get("message"):
+                        job = {**job, "message": "任務已取消"}
+                    _shot_job_failed(job)
+                    n += 1
+        except (FileNotFoundError, ValueError, OSError):
+            continue
+    return n
 
 
 def repair_video_writebacks() -> int:
@@ -5605,6 +5646,9 @@ if __name__ == "__main__":
             print("⚠ 免登入模式綁定 %s：同網段任何人都能存取（含使用 API 額度）" % _host, flush=True)
     _threads = max(4, int(os.environ.get("REACH_THREADS") or 16))  # STAB-01：預設 16（原 8）
     _orphans = recover_orphan_local_jobs()
+    _stuck = reconcile_stuck_shots()  # 重啟中斷的地端任務 → 分鏡退回並顯示原因
+    if _stuck:
+        print(f"已將 {_stuck} 個卡在排隊狀態的分鏡退回並標示失敗原因", flush=True)
     _repaired = repair_video_writebacks()  # P0／R-02
     if _repaired:
         print(f"補寫 {_repaired} 筆已完成但未回寫分鏡的影片任務", flush=True)
