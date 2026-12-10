@@ -1328,13 +1328,20 @@ def api_project_create():
             plan["workspace_id"] = me
     try:
         save_project(plan, create=True)  # §2.2 入口：首次建立
+        # START-01 P1-4：auto_script=true → 建立後在同一請求排入背景 script job，回
+        # {plan, job}。冪等重送（DONE 分支）直接回第一次的 plan 與 job，不再排第二個。
+        if body.get("auto_script"):
+            job, existing = _enqueue_script_job(plan["id"], {})
+            result = {"plan": plan, "job": job or existing}
+        else:
+            result = {"plan": plan}
     except Exception:  # noqa: BLE001 — 建立失敗 → 釋放鍵（failed 可接手重做）
         if idem_key:
             svc_idem.fail(principal, IDEM_OP_CREATE, idem_key)
         raise
     if idem_key:
-        svc_idem.complete(principal, IDEM_OP_CREATE, idem_key, {"plan": plan})
-    return jsonify(plan=plan)
+        svc_idem.complete(principal, IDEM_OP_CREATE, idem_key, result)
+    return jsonify(**result)
 
 
 @app.get("/api/projects/<pid>")
@@ -1362,9 +1369,12 @@ def api_project_get(pid: str):
         if jb.get("state") in ("queued", "running", "cancelling"):
             active[sh["id"]] = {"id": jid, "state": jb.get("state"), "provider": jb.get("provider"),
                                 "created_at": jb.get("created_at")}
+    # START-01 P1-7：進行中的背景 script job 一併回傳（studio 顯示「劇本與分鏡生成中」
+    # 並停用「② 生成劇本與分鏡」）；失敗原因在 plan["script_error"]（worker 寫入）。
+    active_script = _active_script_job(pid)
     # PUB-01：can_write 供前端決定是否顯示「公開瀏覽」開關（viewer／非成員／匿名＝唯讀）
     return jsonify(plan=plan, timeline=pipeline.timeline(plan), can_write=_user_can_write(plan),
-                   active_video_jobs=active)
+                   active_video_jobs=active, active_script_job=active_script)
 
 
 @app.put("/api/projects/<pid>/title")
@@ -1585,22 +1595,34 @@ def api_character_regenerate(pid: str, cid: str):
         return jsonify(character=target, image_url=f"/media/{pid}/{sheet}")
 
 
-@app.post("/api/projects/<pid>/script/expand")
-@ws.requires("project:write")
-def api_script_expand(pid: str):
+class ScriptExpandError(Exception):
+    """START-01 P1-1：劇本展開失敗（message 可直接回應；status 對應原端點錯誤碼）。"""
+
+    def __init__(self, message: str, status: int = 502):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+def _run_script_expand(pid: str, body: dict | None, *, reverify: bool = True) -> dict:
     """劇本階段：先展開主題元素，再產生劇本節拍、分鏡與旁白（LLM），並重置既有影像。
+
+    START-01 P1-1：自 api_script_expand 抽出——同步端點與背景 script worker（P1-2）共用。
+    成功回 {'plan': plan, 'source': 'provider/model'}；失敗 raise ScriptExpandError
+    （訊息與 404/400/502 對應原端點回應與錯誤碼，test_script_expand_theme.py 維持綠燈）。
+    reverify=False 供背景 worker 使用：授權已在排入端點完成，worker 無 request context。
 
     主角是選項：有已確認角色 → 角色敘事；完全沒有角色 → 主題短片模式（以場景、在地元素、
     群像與氛圍構成，不出現固定主角）。有角色但尚未確認 → 擋下（避免長相漂移，維持原關卡）。"""
-    body = request.get_json(silent=True) or {}
+    body = body or {}
     try:
         plan = load_project(pid)
     except (FileNotFoundError, ValueError):
-        return jsonify(error="找不到專案"), 404
+        raise ScriptExpandError("找不到專案", 404)
     all_cast = plan.get("cast") or []
     cast = [c for c in all_cast if c.get("status") == "approved"]
     if all_cast and not cast:
-        return jsonify(error="已建立的角色尚未確認：請按「確認」，或刪除角色改用主題短片模式"), 400
+        raise ScriptExpandError("已建立的角色尚未確認：請按「確認」，或刪除角色改用主題短片模式", 400)
 
     idea = plan.get("idea", "")
     style = plan.get("style", "")
@@ -1636,17 +1658,18 @@ def api_script_expand(pid: str):
         clean = re.sub(r"```(?:json)?|```", "", text).strip()
         data = json.loads(clean)
     except (ProviderError, ValueError, json.JSONDecodeError) as exc:
-        return jsonify(error=f"LLM 產生劇本失敗：{exc}"[:300]), 502
+        raise ScriptExpandError(f"LLM 產生劇本失敗：{exc}"[:300], 502)
 
     shots_tpl = data.get("shots") or []
     if not isinstance(shots_tpl, list) or len(shots_tpl) < 2:
-        return jsonify(error="LLM 回傳的分鏡格式不正確"), 502
+        raise ScriptExpandError("LLM 回傳的分鏡格式不正確", 502)
     with project_lock(pid):  # §3.1：寫回前鎖內重讀後重驗（比照 api_wb_shot_image）
         try:
             plan = load_project(pid)
         except (FileNotFoundError, ValueError):
-            return jsonify(error="找不到專案"), 404
-        _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）
+            raise ScriptExpandError("找不到專案", 404)
+        if reverify:
+            _ws_reverify("write", plan)  # 編號13：鎖內重讀後重驗（§3.1）；worker 免（無 context）
         per = round(float(plan.get("duration_seconds", 24)) / len(shots_tpl), 2)
         cast_ids = {c["id"] for c in cast}  # 只留已確認角色；主題短片模式一律為空
         shots = []
@@ -1679,8 +1702,127 @@ def api_script_expand(pid: str):
         if nar and not str(plan.get("narration") or "").strip():
             plan["narration"] = nar[:2000]  # 只在旁白空白時帶入，不覆寫使用者寫的
         plan["stage"] = "storyboard"
+        plan.pop("script_error", None)  # START-01 P1：成功 → 清掉上一次的失敗紀錄
         save_project(plan)
-        return jsonify(plan=plan, source=f"{provider}/{model}")
+    return {"plan": plan, "source": f"{provider}/{model}"}
+
+
+@app.post("/api/projects/<pid>/script/expand")
+@ws.requires("project:write")
+def api_script_expand(pid: str):
+    """同步劇本展開（契約不變）：主體在 _run_script_expand（START-01 P1-1），錯誤碼不變。"""
+    body = request.get_json(silent=True) or {}
+    try:
+        result = _run_script_expand(pid, body)
+    except ScriptExpandError as exc:
+        return jsonify(error=exc.message), exc.status
+    return jsonify(**result)
+
+
+# ------------------------------------------------------------- 背景 script job（START-01 P1）
+def _active_script_job(pid: str) -> dict | None:
+    """該專案進行中（queued／running）的 script job（新→舊取第一筆）；無則 None。"""
+    for job in list_jobs(predicate=lambda j: j.get("kind") == "script" and j.get("project_id") == pid):
+        if job.get("state") in ("queued", "running"):
+            return job
+    return None
+
+
+def _enqueue_script_job(pid: str, body: dict | None) -> tuple[dict | None, dict | None]:
+    """START-01 P1-2：排入背景 script job。鎖內檢查＋寫入（防並發雙送）；
+    同一專案已有 queued/running script job → 回 (None, existing)。成功回 (job, None)。"""
+    with project_lock(pid):
+        existing = _active_script_job(pid)
+        if existing:
+            return None, existing
+        now = time.strftime("%Y-%m-%d %H:%M:%S")
+        job = {
+            "id": uuid.uuid4().hex[:12],
+            "kind": "script",
+            "project_id": pid,
+            "state": "queued",
+            "message": "",
+            "attempts": 0,  # 重啟重排次數（P1-5：上限 1）
+            "created_at": now,
+            "updated_at": now,
+        }
+        save_job(job)  # app 包裝填 created_by／workspace_id
+    threading.Thread(target=_script_job_worker, args=(job, pid, body or {}),
+                     daemon=True, name=f"script-{job['id']}").start()
+    return job, None
+
+
+def _script_job_finish_error(job_id: str, pid: str, raw: str, provider: str) -> None:
+    """script job 失敗收斂：鎖內重讀 job＋專案（hard delete / 已終態 → 不回寫）；
+    job 與 plan["script_error"] 都寫 explain_failure 的中文原因（含時間、provider）。"""
+    reason = explain_failure(raw, provider)
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    with project_lock(pid):
+        try:
+            fresh = load_job(job_id)
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return  # hard delete → 不重建 job 檔、不寫專案
+        if fresh.get("state") not in ("queued", "running"):
+            return  # 已取消／終態 → 不覆寫
+        fresh.update(state="error", message=reason, updated_at=now)
+        save_job(fresh)
+        plan["script_error"] = {"message": reason, "at": now, "provider": provider or None}
+        save_project(plan)
+
+
+def _script_job_worker(job: dict, pid: str, body: dict) -> None:
+    """START-01 P1-2：背景執行 _run_script_expand（daemon thread，比照 _local_wan_worker）。
+    寫回前在 project_lock 內重讀 job 與專案＋終態守衛；失敗寫中文原因到 job 與專案。"""
+    with project_lock(pid):
+        try:
+            fresh = load_job(job["id"])
+            load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return  # hard delete → 不重建
+        if fresh.get("state") not in ("queued", "running"):
+            return  # 已取消／終態
+        fresh.update(state="running", updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+        save_job(fresh)
+    provider = ""
+    try:
+        _run_script_expand(pid, body, reverify=False)
+    except ScriptExpandError as exc:
+        try:
+            provider = resolve("script", load_project(pid), body)[0]
+        except Exception:  # noqa: BLE001 — provider 僅供失敗紀錄顯示
+            provider = ""
+        _script_job_finish_error(job["id"], pid, exc.message, provider)
+        return
+    except Exception as exc:  # noqa: BLE001 — 任何失敗都要落成 job.error
+        _script_job_finish_error(job["id"], pid, str(exc)[:300], provider)
+        return
+    with project_lock(pid):  # 成功收斂：鎖內重讀＋終態守衛
+        try:
+            fresh = load_job(job["id"])
+        except (FileNotFoundError, ValueError):
+            return
+        if fresh.get("state") not in ("queued", "running"):
+            return  # 已取消 → 不覆蓋取消狀態
+        fresh.update(state="succeeded", updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+        save_job(fresh)
+
+
+@app.post("/api/projects/<pid>/script/jobs")
+@ws.requires("project:write")
+def api_script_job_create(pid: str):
+    """START-01 P1-3：排入背景 script job（project:write）。同一專案已有 queued/running
+    script job → 409 並附既有 job（code=script_busy）。"""
+    body = request.get_json(silent=True) or {}
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    _ws_reverify("write", plan)  # 授權在排入前完成；worker 內不再驗（無 request context）
+    job, existing = _enqueue_script_job(pid, body)
+    if job is None:
+        return jsonify(error="已有劇本與分鏡生成進行中", code="script_busy", job=existing), 409
+    return jsonify(job=job)
 
 
 @app.post("/api/projects/<pid>/script")
@@ -1915,10 +2057,15 @@ ORPHAN_LOCAL_JOB_MESSAGE = "服務重啟，地端生成已中斷，請重新生�
 def recover_orphan_local_jobs() -> int:
     """STAB-01：地端生成跑在服務內的背景執行緒，服務重啟後必然中斷。
     啟動時把仍標示 queued/running 的地端 job 改為 error，避免前端永遠轉圈。
-    雲端 job（遠端 task_id）重啟後仍可輪詢，不動。回傳處理筆數。"""
+    雲端 job（遠端 task_id）重啟後仍可輪詢，不動。
+
+    START-01 P1-5：背景 script job（kind=script，無 task_id）重啟後同樣中斷——
+    queued/running → 重新排入一次（attempts 上限 1）；超過上限 → error「伺服器重啟中斷」；
+    cancelling → cancelled。回傳處理筆數。"""
     from reach_video.store import JOBS, _atomic_write
 
     n = 0
+    reschedule: list[dict] = []
     for jf in sorted(JOBS.glob("*.json")):
         try:
             job = json.loads(jf.read_text(encoding="utf-8"))
@@ -1926,11 +2073,26 @@ def recover_orphan_local_jobs() -> int:
             continue
         if job.get("state") not in ("queued", "running", "cancelling"):
             continue
+        if job.get("kind") == "script":
+            now = time.strftime("%Y-%m-%d %H:%M:%S")
+            if job.get("state") == "cancelling":
+                job.update(state="cancelled", updated_at=now)
+            elif int(job.get("attempts") or 0) < 1:  # 重啟後重排一次（上限 1）
+                job.update(attempts=int(job.get("attempts") or 0) + 1, state="queued", updated_at=now)
+                reschedule.append(job)
+            else:
+                job.update(state="error", message="伺服器重啟中斷", updated_at=now)
+            _atomic_write(jf, job)
+            n += 1
+            continue
         if not str(job.get("task_id") or "").startswith("local-"):
             continue
         job.update(state="error", message=ORPHAN_LOCAL_JOB_MESSAGE)
         _atomic_write(jf, job)
         n += 1
+    for job in reschedule:  # 鎖外重排 worker（job 已落盤為 queued）
+        threading.Thread(target=_script_job_worker, args=(job, job.get("project_id"), {}),
+                         daemon=True, name=f"script-{job['id']}").start()
     return n
 
 
@@ -2297,8 +2459,9 @@ def api_job_status(jid: str):
     guarded = _job_terminal_guard(jid, known=job)  # §4 終態守衛：已取消／檔案已刪 → 不再推進
     if guarded is not None:
         return jsonify(job=guarded)
-    if job.get("provider") in ("local-wan", "local-ltx", "local-h3"):
-        # 背景執行緒直接更新 job 檔；不需要向 Provider 輪詢
+    if job.get("kind") == "script" or job.get("provider") in ("local-wan", "local-ltx", "local-h3"):
+        # START-01 P1-8：script job 由背景 worker 直接更新 job 檔（無 provider/task_id，
+        # 不需向 Provider 輪詢）；讀取隔離走既有 wiring（job→專案→workspace→authorize）。
         return jsonify(job=job)
     try:
         state = providers.video_poll(job["provider"], job["task_id"], job.get("model"))

@@ -221,11 +221,14 @@
       state.pid = pid;
       state.plan = data.plan;
       state.activeVideo = data.active_video_jobs || {};
+      state.activeScript = data.active_script_job || null;  // START-01 P1-7
       renderDetail(data.plan, data.timeline, !!data.can_write);
+      watchScriptJob();  // START-01 P1-7：進行中 → 接續輪詢
       Object.values(state.activeVideo).forEach((j) => pollJob(j.id));  // 重新整理／換頁回來接續輪詢
       renderFlow(data.plan);
       renderModelBar(data.plan);
       renderFilm(data.plan);
+      renderScriptBanner(data.plan);  // START-01 P1-7：script job 進行中／失敗狀態
       watchImageBusy(data.plan);
       $("#narration-text").value = data.plan.narration || "";
       renderUploads();
@@ -320,15 +323,63 @@
     finally { btn.disabled = false; btn.textContent = "生成角色設定圖"; }
   }
 
+  // START-01 P1-7：「② 生成劇本與分鏡」改走 P1-3（背景 script job）；進行中 → 409 + 既有 job。
   async function expandScript() {
-    const btn = $("#btn-script"); btn.disabled = true; btn.textContent = "編寫中…";
+    const btn = $("#btn-script"); btn.disabled = true; btn.textContent = "送出中…";
     try {
-      const data = await api(`/api/projects/${state.pid}/script/expand`, { method: "POST", body: "{}" });
-      const sc = data.plan.script || {};
-      toast(`${sc.mode === "theme" ? "主題短片" : "角色敘事"}：${(sc.elements || []).length} 個主題元素、${data.plan.shots.length} 鏡分鏡${data.plan.narration ? "＋旁白" : ""}（${data.source}）`);
-      await openProject(state.pid, { push: false });
-    } catch (err) { toast(err.message, true); }
-    finally { btn.disabled = false; btn.textContent = "② 生成劇本與分鏡"; }
+      const data = await api(`/api/projects/${state.pid}/script/jobs`, { method: "POST", body: "{}" });
+      state.activeScript = data.job;
+      toast(`已排入背景生成：劇本與分鏡（${data.job.id}）`);
+      await openProject(state.pid, { push: false });  // renderDetail 會顯示生成中狀態
+    } catch (err) {
+      toast(err.message, true);
+      btn.disabled = false; btn.textContent = "② 生成劇本與分鏡";
+    }
+  }
+
+  // START-01 P1-7：專案頁的 script job 狀態列——進行中 → 停用按鈕＋提示；失敗 → 原因＋重試。
+  function renderScriptBanner(plan) {
+    const sb = $("#script-banner");
+    if (!sb) return;
+    const btn = $("#btn-script");
+    const active = state.activeScript && ["queued", "running", "cancelling"].includes(state.activeScript.state);
+    const err = plan.script_error;
+    if (active) {
+      sb.hidden = false;
+      sb.innerHTML = `<span class="chip warn">${esc("劇本與分鏡生成中")}</span>` +
+        `<span class="muted">背景執行中，完成後此頁會自動更新（可先離開此頁）</span>`;
+    } else if (err) {
+      sb.hidden = false;
+      const meta = [String(err.at || "").slice(0, 19), err.provider].filter(Boolean).join(" · ");
+      sb.innerHTML = `<span class="chip err">${esc("生成失敗")}</span>` +
+        `<span class="muted">${esc(String(err.message || ""))}${meta ? `（${esc(meta)}）` : ""}</span>` +
+        `<button class="ghost small" data-script-retry type="button">重試</button>`;
+      sb.querySelector("[data-script-retry]").addEventListener("click", expandScript);
+    } else {
+      sb.hidden = true;
+    }
+    btn.disabled = !!active;
+    btn.textContent = "② 生成劇本與分鏡";
+  }
+
+  // START-01 P1-7：輪詢進行中的 script job（5s）。完成／失敗 → toast（不跳轉：正在看
+  // 其他專案時只刷新目前開著的專案）；鏈在 job 終態收斂。
+  function watchScriptJob() {
+    clearTimeout(state.scriptTimer);
+    const j = state.activeScript;
+    if (!j || !["queued", "running", "cancelling"].includes(j.state)) return;
+    state.scriptTimer = setTimeout(async () => {
+      try {
+        const d = await api(`/api/jobs/${j.id}`);
+        const job = d.job || {};
+        const done = ["succeeded", "error", "failed", "cancelled"].includes(job.state);
+        if (!done) { state.activeScript = job; watchScriptJob(); return; }
+        state.activeScript = null;
+        if (job.state === "succeeded") toast("劇本與分鏡已完成");
+        else if (job.state !== "cancelled") toast(`劇本與分鏡生成失敗：${job.message || job.state}`, true);
+        if (onProject(job.project_id)) await openProject(job.project_id, { push: false });
+      } catch { watchScriptJob(); }
+    }, 5000);
   }
 
   function renderDetail(plan, timeline, canWrite = true) {

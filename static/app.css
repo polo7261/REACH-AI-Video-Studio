@@ -182,6 +182,11 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .start-state { min-height: 1.2em; font-size: 13px; font-weight: 600; color: var(--fg-soft); }
 .start-err { color: var(--error, #e5484d); font-size: 12.5px; line-height: 1.6; word-break: break-word; }
 .start-actions { display: grid; gap: 8px; margin-top: 2px; }
+/* START-01 P1-7：studio 專案頁的背景 script job 狀態列（暖色 warn／主題變數） */
+.script-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0;
+  padding: 9px 12px; border: 1px solid var(--warn-line); border-radius: 9px; background: var(--tint-warn);
+  font-size: 12.5px; color: var(--fg-soft); }
+.script-banner[hidden] { display: none; }
 .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px;
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
 .icon-btn:hover { border-color: var(--line-hover); }

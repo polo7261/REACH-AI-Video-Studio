@@ -232,5 +232,176 @@ class ResendAfterLoginTest(unittest.TestCase):
         self.assertEqual(len(self.pids()), 0)
 
 
+class AutoScriptCreateTest(StartBase):
+    """§4.4：auto_script=true → 回 {plan, job}；成功後專案有分鏡（AI 改暫定片名）；
+    失敗（ProviderError／401 Key／逾時）→ job error、專案保留、script_error 中文原因。"""
+
+    def test_auto_script_success(self):
+        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_SCRIPT):
+            r = self.create(key="k-auto-1", auto_script=True)
+            self.assertEqual(r.status_code, 200, r.get_json())
+            body = r.get_json()
+            self.assertIn("job", body)
+            self.assertEqual(body["job"]["kind"], "script")
+            job = self.wait_job(body["job"]["id"])  # worker 也在 mock 視窗內跑完
+        self.assertEqual(job["state"], "succeeded")
+        plan = self.store.load_project(body["plan"]["id"])
+        self.assertEqual(len(plan["shots"]), 2)  # 有分鏡
+        self.assertEqual(plan["stage"], "storyboard")
+        self.assertEqual(plan["title"], "夜市微光")  # title_auto → 劇本展開時 AI 改名
+        self.assertEqual(plan["title_source"], "cut")  # 使用者沒自訂 → AI 名只取代暫定
+
+    def test_auto_script_provider_error_keeps_project(self):
+        with mock.patch.object(self.appmod.providers, "chat",
+                               side_effect=self.appmod.ProviderError("aliyun", "[aliyun] 連線失敗：ReadTimeout")):
+            r = self.create(key="k-auto-2", auto_script=True)
+            self.assertEqual(r.status_code, 200)  # 建立本身成功
+            body = r.get_json()
+            job = self.wait_job(body["job"]["id"])
+        self.assertEqual(job["state"], "error")
+        self.assertIn("逾時", job["message"])
+        pid = body["plan"]["id"]
+        plan = self.store.load_project(pid)  # 專案保留
+        self.assertEqual(plan["stage"], "character")  # 沒有分鏡（未展開）
+        err = plan["script_error"]
+        self.assertIn("逾時", err["message"])
+        self.assertTrue(err["at"])
+        self.assertEqual(err["provider"], "aliyun")
+
+    def test_auto_script_401_key(self):
+        with mock.patch.object(self.appmod.providers, "chat",
+                               side_effect=self.appmod.ProviderError("aliyun", "401 Unauthorized")):
+            r = self.create(key="k-auto-3", auto_script=True)
+            job = self.wait_job(r.get_json()["job"]["id"])
+        self.assertEqual(job["state"], "error")
+        self.assertIn("401", job["message"])  # explain_failure 保留原文（金鑰無效）
+
+    def test_idempotent_replay_returns_same_job(self):
+        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_SCRIPT):
+            r1 = self.create(key="k-auto-4", auto_script=True)
+            r2 = self.create(key="k-auto-4", auto_script=True)  # 冪等重送
+            job = self.wait_job(r1.get_json()["job"]["id"])
+        self.assertEqual(r1.get_json()["plan"]["id"], r2.get_json()["plan"]["id"])
+        self.assertEqual(r1.get_json()["job"]["id"], r2.get_json()["job"]["id"])  # 不排第二個
+        self.assertEqual(len(self.pids()), 1)
+        self.assertEqual(job["state"], "succeeded")
+
+
+class ScriptJobEndpointTest(StartBase):
+    """§4.5：P1-3 排入／進行中再排 409；重試沿用原專案。"""
+
+    def _block_chat(self, event):
+        def handler(*a, **k):
+            event.wait(5)  # 模擬 LLM 執行中
+            return LLM_SCRIPT
+        return handler
+
+    def test_busy_conflict_then_retry_same_project(self):
+        pid = self.create().get_json()["plan"]["id"]
+        release = threading.Event()
+        with mock.patch.object(self.appmod.providers, "chat", side_effect=self._block_chat(release)):
+            r1 = self.client.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)
+            self.assertEqual(r1.status_code, 200, r1.get_json())
+            jid1 = r1.get_json()["job"]["id"]
+            r2 = self.client.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)
+            self.assertEqual(r2.status_code, 409)
+            self.assertEqual(r2.get_json().get("code"), "script_busy")
+            self.assertEqual(r2.get_json()["job"]["id"], jid1)  # 附既有 job
+            release.set()
+            self.wait_job(jid1)
+        n_before = len(self.pids())
+        r3 = self.client.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)  # 失敗後重試
+        if r3.status_code == 200:  # 前一次成功 → 專案已有分鏡仍可重排（新 job）
+            self.assertEqual(len(self.pids()), n_before)  # 沿用原專案，不新增
+            self.wait_job(r3.get_json()["job"]["id"])
+        else:
+            self.assertEqual(r3.status_code, 409)
+
+    def test_unapproved_cast_job_error(self):
+        pid = self.create().get_json()["plan"]["id"]
+        plan = self.store.load_project(pid)
+        plan["cast"] = [{"id": "C1", "name": "x", "description": "y", "status": "draft"}]
+        self.store.save_project(plan)
+        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_SCRIPT):
+            r = self.client.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)
+            self.assertEqual(r.status_code, 200)  # 排入成功
+            job = self.wait_job(r.get_json()["job"]["id"])
+        self.assertEqual(job["state"], "error")
+        self.assertIn("尚未確認", job["message"])  # 業務驗證錯誤也寫成中文原因
+        self.assertIn("尚未確認", self.store.load_project(pid)["script_error"]["message"])
+
+
+class ScriptJobRecoverTest(StartBase):
+    """§4.6：重啟回收——queued/running script job 重排一次（attempts 上限 1）；超過 → error。"""
+
+    def _mk_script_job(self, pid, state, attempts):
+        job = {"id": "eeeeeeeeeee1", "kind": "script", "project_id": pid, "state": state,
+               "message": "", "attempts": attempts,
+               "created_at": "2026-12-10 18:00:00", "updated_at": "2026-12-10 18:00:00"}
+        self.store.save_job(job)
+        return job
+
+    def test_queued_job_rescheduled_once(self):
+        pid = self.create().get_json()["plan"]["id"]
+        self._mk_script_job(pid, "queued", 0)
+        n = self.appmod.recover_orphan_local_jobs()
+        self.assertEqual(n, 1)
+        job = self.store.load_job("eeeeeeeeeee1")
+        self.assertEqual((job["state"], job["attempts"]), ("queued", 1))  # 重排一次
+        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_SCRIPT):
+            job = self.wait_job("eeeeeeeeeee1")
+        self.assertEqual(job["state"], "succeeded")  # 重排後真的會跑完
+
+    def test_second_restart_marks_error(self):
+        pid = self.create().get_json()["plan"]["id"]
+        self._mk_script_job(pid, "running", 1)  # 已重排過一次又中斷
+        self.appmod.recover_orphan_local_jobs()
+        job = self.store.load_job("eeeeeeeeeee1")
+        self.assertEqual((job["state"], job["message"]), ("error", "伺服器重啟中斷"))
+
+    def test_cancelling_script_job_finalized(self):
+        pid = self.create().get_json()["plan"]["id"]
+        self._mk_script_job(pid, "cancelling", 0)
+        self.appmod.recover_orphan_local_jobs()
+        self.assertEqual(self.store.load_job("eeeeeeeeeee1")["state"], "cancelled")
+
+    def test_local_video_job_still_error_marked(self):
+        pid, sid = self.create().get_json()["plan"]["id"], None
+        sid = self.store.load_project(pid)["shots"][0]["id"]
+        self.store.save_job({"id": "fffffffffff1", "kind": "video", "project_id": pid, "shot_id": sid,
+                             "provider": "local-wan", "task_id": "local-abc", "state": "running",
+                             "created_at": "2026-12-10 18:00:00"})
+        n = self.appmod.recover_orphan_local_jobs()
+        self.assertEqual(n, 1)
+        self.assertEqual(self.store.load_job("fffffffffff1")["message"], self.appmod.ORPHAN_LOCAL_JOB_MESSAGE)
+
+
+class ScriptJobIsolationTest(StartBase):
+    """§4.7（單元層）：非工作區成員讀 script job → 404（沿用 803c97a 讀取隔離）。"""
+
+    def test_non_member_gets_404(self):
+        pid = self.create().get_json()["plan"]["id"]
+        release = threading.Event()
+        with mock.patch.object(self.appmod.providers, "chat", side_effect=self._block(release)):
+            r = self.client.post(f"/api/projects/{pid}/script/jobs", json={}, headers=H)
+            jid = r.get_json()["job"]["id"]
+            ws = self.appmod.ws
+            with self.appmod.app.test_request_context(f"/api/jobs/{jid}"), \
+                    mock.patch.object(self.appmod.iam_http, "_dev_anonymous", return_value=False), \
+                    mock.patch.object(self.appmod, "_project_ws", return_value="w_other"), \
+                    mock.patch.object(ws, "authorize", side_effect=ws.AuthzError(403, "forbidden")):
+                with self.assertRaises(ws.AuthzError) as cm:
+                    self.appmod.api_job_status(jid)
+            self.assertEqual(cm.exception.args[0] if cm.exception.args else None, ws.not_found().args[0])
+            release.set()
+            self.wait_job(jid)
+
+    def _block(self, event):
+        def handler(*a, **k):
+            event.wait(5)
+            return LLM_SCRIPT
+        return handler
+
+
 if __name__ == "__main__":
     unittest.main()

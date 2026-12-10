@@ -70,6 +70,7 @@
         `<li class="st-${esc(s.state)}"><span class="st-dot"></span><span>${esc(s.label)}</span></li>`).join("");
     };
     let onClose = null;
+    let retryFn = null;
     const close = () => {
       clearInterval(timer);
       document.removeEventListener("keydown", onDocKey, true);
@@ -80,6 +81,7 @@
     const handle = {
       root: mask,
       setOnClose(fn) { onClose = fn || null; },
+      setRetry(fn) { retryFn = fn || null; },
       setIdea(v) { mask.querySelector("[data-start-idea]").textContent = v; },
       setStage(key, label, state) { stages.set(key, { label, state }); renderStages(); },
       clearError() { errEl.hidden = true; errEl.textContent = ""; retryBtn.hidden = true; },
@@ -95,7 +97,7 @@
       },
       close,
     };
-    retryBtn.addEventListener("click", () => start(null, create?.key));
+    retryBtn.addEventListener("click", () => { if (retryFn) retryFn(); });
     return handle;
   }
 
@@ -125,13 +127,13 @@
           "Idempotency-Key": key,
           ...(typeof expectedUid === "string" || typeof expectedUid === "number" ? { "X-Expected-User": String(expectedUid) } : {}),
         },
-        body: JSON.stringify({ idea }),
+        body: JSON.stringify({ idea, auto_script: true }),  // START-01 P1-6：建立後即排背景劇本生成
       });
       if (res.status === 401) {
         m.setNote(t("auth.loading"));  // 等待登入；登入成功後 onSuccess 原地重送（同一個 key）
         window.REACH?.showAuth?.(false, {
           onSuccess: (uid) => start(uid, key),
-          onClose: () => { m.setFailed(t("home.loginCancel")); restoreBtn(); },
+          onClose: () => { m.setFailed(t("home.loginCancel")); m.setRetry(() => start(null, create?.key)); restoreBtn(); },
         });
         return;
       }
@@ -146,6 +148,7 @@
           create.key = newIdemKey();
           m.setFailed(errBody.error || t("home.createFailed"));
         }
+        m.setRetry(() => start(null, create?.key));
         restoreBtn();
         return;
       }
@@ -153,14 +156,69 @@
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
       create.pid = body.plan.id;
       m.setStage("create", t("home.stageCreate"), "done");
-      m.setNote(t("home.created"));  // 不自動跳轉（P0-5）
+      if (body.job) {
+        // START-01 P1-6：auto_script——專案已建立，第二階段「生成劇本與分鏡」以
+        // GET /api/jobs/<jid> 輪詢只顯示；彈窗關閉（或離開頁面）後停止輪詢，不影響 job。
+        m.setNote(t("home.scriptQueued"));
+        pollScriptStage(m, body.job.id);
+      } else {
+        m.setNote(t("home.created"));  // 不自動跳轉（P0-5）
+      }
       m.allowOpen(body.plan.id);
+      m.setRetry(() => start(null, create?.key));  // 建立階段失敗重送沿用同一把鍵
       restoreBtn();
       refreshRecent();  // 新專案立即插入「最近專案」
     } catch (err) {
       m.setFailed(err.message);
+      m.setRetry(() => start(null, create?.key));
       restoreBtn();
     }
+  }
+
+  // START-01 P1-6：輪詢 script job（只顯示）。彈窗已關（root 不在 DOM）即停止；離開頁面
+  // 時 JS 結束同樣停止——job 由後端背景 worker 繼續，不受前端影響。
+  function pollScriptStage(m, jid) {
+    m.setStage("script", t("home.stageScript"), "running");
+    const tick = async () => {
+      if (!(m.root && m.root.isConnected)) return;
+      let st = null, msg = "";
+      try {
+        const b = await fetch(`/api/jobs/${encodeURIComponent(jid)}`).then((r) => r.json());
+        st = b.job?.state; msg = b.job?.message || "";
+      } catch { st = "unknown"; }
+      if (!(m.root && m.root.isConnected)) return;
+      if (st === "succeeded") {
+        m.setStage("script", t("home.stageScript"), "done");
+        m.setNote(t("home.scriptDone"));
+        refreshRecent();
+        return;
+      }
+      if (st === "error" || st === "failed") {
+        m.setStage("script", t("home.stageScript"), "failed");
+        m.setFailed(msg || t("home.createFailed"));  // job.message 已是中文失敗原因
+        const pid = create?.pid;
+        m.setRetry(() => pid && retryScript(pid));
+        return;
+      }
+      setTimeout(tick, 3000);
+    };
+    tick();
+  }
+
+  // START-01 P1-6：劇本階段失敗的重試——沿用原專案重排（P1-3），不新增專案。
+  async function retryScript(pid) {
+    const m = create?.modal;
+    if (!m || !(m.root && m.root.isConnected)) return;
+    m.setStage("script", t("home.stageScript"), "running");
+    m.clearError();
+    try {
+      const res = await fetch(`/api/projects/${encodeURIComponent(pid)}/script/jobs`, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: "{}",
+      });
+      const b = await res.json();
+      if (!res.ok) throw new Error(b.error || `HTTP ${res.status}`);
+      pollScriptStage(m, b.job.id);
+    } catch (err) { m.setFailed(err.message); }
   }
 
   function restoreBtn() {
