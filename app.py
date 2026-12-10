@@ -1093,7 +1093,7 @@ def api_job_cancel(pid: str, jid: str):
         if job.get("created_by") != (g.user["id"] if g.get("user") else None):
             return jsonify(error="僅發起者可取消"), 403
         state = job.get("state")
-        if state in ("succeeded", "error", "cancelled"):
+        if state in ("succeeded", "error", "failed", "done", "cancelled"):  # P0／R-06b：終態一律不可取消
             return jsonify(error="job_finished"), 409
         job["state"] = "cancelled" if state == "queued" else "cancelling"
         from reach_video.store import _atomic_write, JOBS
@@ -1670,9 +1670,8 @@ def api_shot_image(pid: str, sid: str):
     cap_err = image_size_allowed(provider, model, size)  # M4-1：不支援的 size 不呼叫 Provider
     if cap_err:
         return jsonify(error=cap_err, code="unsupported_capability"), 422
-    if _image_busy_active(shot) and not body.get("force"):
+    if not _image_busy_claim(pid, sid, force=bool(body.get("force"))):  # P0／R-03：鎖內檢查＋標記
         return jsonify(error=f"{sid} 關鍵影格正在生成中，請稍候", code="image_busy"), 409
-    _image_busy_set(pid, sid, True)
     try:
         result = providers.image(provider, model, prompt, size=size, references=refs or None)
         if result.get("b64"):
@@ -1720,6 +1719,23 @@ def _image_busy_active(shot: dict) -> bool:
         return time.time() - float(shot.get("image_busy") or 0) < IMAGE_BUSY_TTL
     except (TypeError, ValueError):
         return False
+
+
+def _image_busy_claim(pid: str, sid: str, force: bool = False) -> bool:
+    """鎖內原子「檢查＋標記」：已在生成中（未逾時）且非 force → False。"""
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return False
+        shot = next((x for x in plan.get("shots") or [] if x["id"] == sid), None)
+        if not shot:
+            return False
+        if _image_busy_active(shot) and not force:
+            return False
+        shot["image_busy"] = round(time.time(), 1)
+        save_project(plan)
+        return True
 
 
 def _image_busy_set(pid: str, sid: str, on: bool) -> None:
@@ -1817,12 +1833,8 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
             (media_dir(plan_id) / name).write_bytes(data)
             fresh.update(state="succeeded", video=name, video_url=f"/media/{plan_id}/{name}", meta=result.get("meta"))
             save_job(fresh)
-            shot = next((s for s in plan["shots"] if s["id"] == sid), None)
-            if shot:
-                shot["video"] = name
-                shot["status"] = "video_ready"
-                shot.pop("video_error", None)
-                save_project(plan)
+            _shot_video_writeback(plan, fresh, name, len(data))  # P0：舊任務只留版本不覆蓋
+            save_project(plan)
     except Exception as exc:  # noqa: BLE001 — 任何失敗都要落成 job.error（但不重建已刪除的 job）
         with project_lock(plan_id):  # F2：與成功路徑同守衛——鎖內重讀 job 與 project
             try:
@@ -1837,6 +1849,113 @@ def _local_wan_worker(job: dict, plan_id: str, sid: str, prompt: str, duration: 
             _shot_job_failed(fresh)
 
 
+VIDEO_PENDING_TTL = 300  # 秒；送出中佔位（雲端 video_create 最長約 120s）逾時視為殘留
+
+
+def _video_claim(pid: str, sid: str, force: bool = False):
+    """P0／R-03：鎖內檢查「進行中任務／送出中佔位」並寫入佔位。回 None＝取得；否則回 409 response。"""
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)
+        shot = next((x for x in plan.get("shots") or [] if x["id"] == sid), None)
+        if not shot:
+            raise ws.not_found()
+        try:
+            pending = time.time() - float(shot.get("video_pending") or 0) < VIDEO_PENDING_TTL
+        except (TypeError, ValueError):
+            pending = False
+        if pending:  # 送出中（另一個請求正在呼叫 Provider）→ 連 force 也不放行，避免雙計費
+            return jsonify(error=f"{sid} 影片任務送出中，請稍候", code="video_busy"), 409
+        if shot.get("video_job") and not force:
+            try:
+                prev = load_job(shot["video_job"])
+            except (FileNotFoundError, ValueError):
+                prev = None
+            if prev and prev.get("state") in ("queued", "running", "cancelling"):
+                return jsonify(error=f"{sid} 已有影片任務進行中（{prev.get('provider')}，{prev.get('created_at')}），"
+                                     "要改用其他來源請先取消舊任務", code="video_busy", job=prev), 409
+        shot["video_pending"] = round(time.time(), 1)
+        save_project(plan)
+    return None
+
+
+def _video_release(pid: str, sid: str) -> None:
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return
+        shot = next((x for x in plan.get("shots") or [] if x["id"] == sid), None)
+        if shot and "video_pending" in shot:
+            shot.pop("video_pending", None)
+            save_project(plan)
+
+
+def _shot_video_writeback(plan: dict, job: dict, name: str, size_bytes: int | None = None) -> bool:
+    """P0／B3：影片結果一律存成 video_versions；僅當 shot.video_job 仍指向此 job 才設為正式影片。
+    回 True＝已設為正式；False＝較舊任務，只留版本不覆蓋。須在 project_lock 內呼叫（呼叫端負責 save）。"""
+    shot = next((s for s in plan.get("shots") or [] if s["id"] == job.get("shot_id")), None)
+    if not shot:
+        return False
+    versions = shot.setdefault("video_versions", [])
+    if not any(isinstance(v, dict) and v.get("source_job_id") == job.get("id") for v in versions):
+        versions.append(_shot_version(shot, "video", file=name, provider=job.get("provider", ""),
+                                      model=job.get("model") or "", prompt=shot.get("positive_prompt") or "",
+                                      params={"duration": job.get("duration")}, source_job_id=job.get("id"),
+                                      source_asset_version_ids=job.get("source_asset_version_ids")))
+    current = shot.get("video_job")
+    if current and current != job.get("id"):
+        return False  # 已有較新任務接手 → 不覆蓋正式影片
+    ver = next(v for v in versions if isinstance(v, dict) and v.get("source_job_id") == job.get("id"))
+    shot["video"] = name
+    shot["status"] = "video_ready"
+    shot["active_video_version_id"] = ver["asset_version_id"]
+    shot.pop("video_error", None)
+    shot["video_meta"] = {
+        "provider": job.get("provider"), "model": job.get("model"), "task_id": job.get("task_id"),
+        "requested_seconds": job.get("duration"), "prompt": shot.get("positive_prompt"),
+        "camera": shot.get("camera"), "camera_zh": shot.get("camera_zh"),
+        "character_ids": shot.get("character_ids") or [],
+        "created_at": time.strftime("%Y-%m-%d %H:%M:%S"), "file": name, "size_bytes": size_bytes,
+    }
+    return True
+
+
+def repair_video_writebacks() -> int:
+    """P0／R-02：job 已 succeeded（有 video）但 shot 仍指向此 job 而未回寫 → 補寫。冪等；回補寫筆數。"""
+    from reach_video.store import JOBS
+
+    n = 0
+    for jf in sorted(JOBS.glob("*.json")):
+        try:
+            job = json.loads(jf.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if job.get("kind") != "video" or job.get("state") != "succeeded" or job.get("node_id"):
+            continue
+        name, pid = job.get("video"), job.get("project_id")
+        if not name or not pid or not _MEDIA_NAME.fullmatch(str(name)):
+            continue
+        try:
+            with project_lock(pid):
+                plan = load_project(pid)
+                shot = next((s for s in plan.get("shots") or [] if s["id"] == job.get("shot_id")), None)
+                if not shot or shot.get("video_job") != job.get("id") or shot.get("video") == name:
+                    continue
+                path = media_dir(pid) / name
+                if not path.is_file():
+                    continue
+                if _shot_video_writeback(plan, job, name, path.stat().st_size):
+                    save_project(plan)
+                    n += 1
+        except (FileNotFoundError, ValueError, OSError):
+            continue
+    return n
+
+
 @app.post("/api/projects/<pid>/shots/<sid>/video")
 @ws.requires("project:write")
 def api_shot_video(pid: str, sid: str):
@@ -1849,15 +1968,26 @@ def api_shot_video(pid: str, sid: str):
     shot = next((s for s in plan["shots"] if s["id"] == sid), None)
     if not shot:
         raise ws.not_found()  # 編號32：統一 404 body（D34）
-    # 同一鏡已有進行中的影片任務 → 擋重複送出（重複任務會佔滿地端 GPU 佇列，越送越慢）
-    if shot.get("video_job") and not body.get("force"):
-        try:
-            prev = load_job(shot["video_job"])
-        except (FileNotFoundError, ValueError):
-            prev = None
-        if prev and prev.get("state") in ("queued", "running", "cancelling"):
-            return jsonify(error=f"{sid} 已有影片任務進行中（{prev.get('provider')}，{prev.get('created_at')}），"
-                                 "要改用其他來源請先取消舊任務", code="video_busy", job=prev), 409
+    # P0／R-03：鎖內佔位（檢查＋標記同一臨界區），併發雙擊只會有一個通過；失敗路徑一律釋放
+    busy = _video_claim(pid, sid, force=bool(body.get("force")))
+    if busy is not None:
+        return busy
+    try:
+        return _api_shot_video_submit(pid, sid, body)
+    finally:
+        _video_release(pid, sid)
+
+
+def _api_shot_video_submit(pid: str, sid: str, body: dict):
+    """api_shot_video 本體（已持有佔位）。成功時於鎖內寫 video_job；佔位由呼叫端 finally 釋放。"""
+    provider = body.get("provider")
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    shot = next((s for s in plan["shots"] if s["id"] == sid), None)
+    if not shot:
+        raise ws.not_found()  # 編號32：統一 404 body（D34）
 
     route_provider, route_model = resolve("video", plan)
     provider = provider or shot.get("video_provider") or route_provider
@@ -1904,6 +2034,7 @@ def api_shot_video(pid: str, sid: str):
             shot["video_job"] = job["id"]
             shot["status"] = "video_queued"
             shot.pop("video_error", None)
+            shot.pop("video_pending", None)
             save_project(plan)
         threading.Thread(
             target=_local_wan_worker,
@@ -1973,6 +2104,7 @@ def api_shot_video(pid: str, sid: str):
         shot["video_job"] = job["id"]
         shot["status"] = "video_queued"
         shot.pop("video_error", None)
+        shot.pop("video_pending", None)
         save_project(plan)
         return jsonify(job=job)
 
@@ -1994,7 +2126,13 @@ def api_job_status(jid: str):
             wid = _project_ws(job["project_id"])
         except ws.AuthzError:
             wid = None
-        if wid is None or not _user_can_write({"workspace_id": wid}):
+        if wid is None:
+            raise ws.not_found()  # P0／R-04：專案不存在或未標記 → 不洩漏 job 中繼資料
+        try:
+            ws.authorize("read", wid)
+        except ws.AuthzError:
+            raise ws.not_found()  # 非工作區成員 → 404（與任務清單過濾一致）
+        if not _user_can_write({"workspace_id": wid}):
             return jsonify(job=job)
     guarded = _job_terminal_guard(jid, known=job)  # §4 終態守衛：已取消／檔案已刪 → 不再推進
     if guarded is not None:
@@ -2043,36 +2181,20 @@ def _job_finish_download(jid: str, job: dict, url: str, data: bytes) -> dict:
     delete 消失或 job 已進終態 → 丟棄結果（不重建 job 檔、不建 media 目錄、不回寫專案）。"""
     pid = job["project_id"]
     try:
-        with project_lock(pid):
+        with project_lock(pid):  # P0／R-02：媒體、job 終態、shot 回寫同一臨界區
             fresh = load_job(jid)
             plan = load_project(pid)
+            if fresh.get("state") not in ("queued", "running"):
+                return fresh
+            vext = ".webm" if ".webm" in (url or "").lower() else ".mp4"
+            name = f"{job['shot_id']}-{uuid.uuid4().hex[:6]}{vext}"
+            (media_dir(pid) / name).write_bytes(data)
+            fresh.update(state="succeeded", video=name, video_url=f"/media/{pid}/{name}")
+            save_job(fresh)
+            _shot_video_writeback(plan, fresh, name, len(data))  # 舊任務只留版本不覆蓋
+            save_project(plan)
     except (FileNotFoundError, ValueError):
         return job
-    if fresh.get("state") not in ("queued", "running"):
-        return fresh
-    vext = ".webm" if ".webm" in (url or "").lower() else ".mp4"
-    name = f"{job['shot_id']}-{uuid.uuid4().hex[:6]}{vext}"
-    (media_dir(pid) / name).write_bytes(data)
-    fresh.update(state="succeeded", video=name, video_url=f"/media/{pid}/{name}")
-    save_job(fresh)
-    shot = next((s for s in plan["shots"] if s["id"] == job["shot_id"]), None)
-    if shot:
-        shot["video"] = name
-        shot["status"] = "video_ready"
-        shot["video_meta"] = {
-            "provider": job["provider"],
-            "model": job.get("model"),
-            "task_id": job.get("task_id"),
-            "requested_seconds": job.get("duration"),
-            "prompt": shot.get("positive_prompt"),
-            "camera": shot.get("camera"),
-            "camera_zh": shot.get("camera_zh"),
-            "character_ids": shot.get("character_ids") or [],
-            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "file": name,
-            "size_bytes": (media_dir(pid) / name).stat().st_size,
-        }
-        save_project(plan)
     return fresh
 
 
@@ -4915,6 +5037,9 @@ if __name__ == "__main__":
             print("⚠ 免登入模式綁定 %s：同網段任何人都能存取（含使用 API 額度）" % _host, flush=True)
     _threads = max(4, int(os.environ.get("REACH_THREADS") or 16))  # STAB-01：預設 16（原 8）
     _orphans = recover_orphan_local_jobs()
+    _repaired = repair_video_writebacks()  # P0／R-02
+    if _repaired:
+        print(f"補寫 {_repaired} 筆已完成但未回寫分鏡的影片任務", flush=True)
     if _orphans:
         print(f"⚠ 已將 {_orphans} 筆中斷的地端生成標為失敗", flush=True)
     _stale = svc_director.recover_stale_turns()  # M3-10：daemon thread 隨重啟消失的 running turn
