@@ -466,6 +466,14 @@
     const total = shots.reduce((a, s) => a + Number(s.duration_seconds || 0), 0);
     $("#film-status").textContent = `影片就緒 ${ready}/${shots.length} 鏡` + (queued ? ` · 生成中 ${queued}` : "")
       + ` · 預計片長 ${total.toFixed(1)}s` + (plan.narration_audio ? " · 已有旁白音檔" : " · 尚無旁白音檔");
+    // 「生成影片」鈕：依剩餘鏡數動態命名；全部就緒時停用（避免「缺少」的誤解）
+    const todo = shots.filter((s) => !s.video && !(state.activeVideo || {})[s.id]).length;
+    const av = $("#btn-all-video");
+    if (!av.dataset.running) {
+      av.disabled = !todo;
+      av.textContent = todo ? `生成其餘 ${todo} 鏡影片` : "各鏡影片已全部完成";
+      av.title = todo ? "只送出還沒有影片、也不在生成中的分鏡；地端同一台 GPU 會依序排隊" : "";
+    }
     $("#btn-film").disabled = !shots.length || ready < shots.length;
     $("#btn-film").title = ready < shots.length ? "所有分鏡都有影片才能合成" : "";
     $("#film-narr").disabled = !plan.narration_audio;
@@ -505,7 +513,7 @@
       todo.push(s);
     }
     if (!todo.length) { toast("所有分鏡都已有影片或正在生成"); return; }
-    btn.disabled = true;
+    btn.disabled = true; btn.dataset.running = "1";
     const prov = (s) => s.video_provider || "minimax";
     // 地端同來源若已有在跑的任務，先等它
     const busy = {};
@@ -530,7 +538,7 @@
         } catch (err) { fail += 1; toast(`${s.id}：${err.message}`, true); }
       }
     }));
-    btn.disabled = false; btn.textContent = "一鍵生成缺少的影片";
+    delete btn.dataset.running; btn.disabled = false;
     toast(`影片任務：成功送出／完成 ${ok}，失敗 ${fail}`, fail > 0);
     await openProject(state.pid, { push: false });
   }
