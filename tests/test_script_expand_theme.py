@@ -159,3 +159,40 @@ class TitleEditTest(ScriptExpandThemeTest):
         self.chat.return_value = _j.dumps(llm, ensure_ascii=False)
         plan = self.client.post(f"/api/projects/{p['id']}/script/expand", json={}, headers=H).get_json()["plan"]
         self.assertEqual((plan["title"], plan["title_source"]), ("幽林", "user"))  # 自訂後 AI 不再改名
+
+
+class DescZhTest(ScriptExpandThemeTest):
+    """分鏡中文說明：補寫只填空白、可 PATCH 修改、劇本 prompt 要求 desc_zh。"""
+    def test_theme_mode_without_cast(self):
+        pass
+
+    def test_unapproved_cast_blocked(self):
+        pass
+
+    def test_existing_narration_not_overwritten(self):
+        pass
+
+    def _pid(self):
+        return self.client.post("/api/projects", json={"idea": "高雄夜市"}, headers=H).get_json()["plan"]["id"]
+
+    def test_describe_fills_only_blank(self):
+        pid = self._pid()
+        plan = self.store.load_project(pid)
+        plan["shots"][0]["desc_zh"] = "我寫的"
+        self.store.save_project(plan)
+        ids = [s["id"] for s in plan["shots"]]
+        import json as _j
+        self.chat.return_value = _j.dumps({i: f"{i} 說明" for i in ids}, ensure_ascii=False)
+        r = self.client.post(f"/api/projects/{pid}/shots/describe-zh", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(r.get_json()["updated"], len(ids) - 1)
+        shots = self.store.load_project(pid)["shots"]
+        self.assertEqual(shots[0]["desc_zh"], "我寫的")
+        self.assertEqual(shots[1]["desc_zh"], f"{ids[1]} 說明")
+
+    def test_patch_desc(self):
+        pid = self._pid()
+        sid = self.store.load_project(pid)["shots"][0]["id"]
+        r = self.client.patch(f"/api/projects/{pid}/shots/{sid}", json={"desc_zh": " 老闆翻炒 "}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(self.store.load_project(pid)["shots"][0]["desc_zh"], "老闆翻炒")

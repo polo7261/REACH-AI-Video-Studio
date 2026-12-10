@@ -229,6 +229,7 @@
       renderFlow(data.plan);
       renderModelBar(data.plan);
       renderFilm(data.plan);
+      renderScriptCard(data.plan);
       renderScriptBanner(data.plan);  // START-01 P1-7：script job 進行中／失敗狀態
       watchImageBusy(data.plan);
       $("#narration-text").value = data.plan.narration || "";
@@ -430,6 +431,32 @@
     }, 5000);
   }
 
+  const hasCjk = (t) => /[\u4e00-\u9fff]/.test(String(t || ""));
+  // 中文說明後備：舊專案沒有 desc_zh → 用中文 action，或同順序的劇本節拍
+  function beatZh(plan, s) {
+    if (hasCjk(s.action)) return s.action;
+    const beats = (plan.script || {}).beats || [];
+    const i = (plan.shots || []).indexOf(s);
+    const b = beats[i] || beats.find((x) => x.beat && x.beat === s.beat);
+    return b?.description || "";
+  }
+
+  function renderScriptCard(plan) {
+    const sc = plan.script || {};
+    const beats = sc.beats || [];
+    const card = $("#script-card");
+    card.hidden = !beats.length && !plan.narration;
+    if (card.hidden) return;
+    $("#script-mode").textContent = sc.mode === "theme" ? "主題短片" : sc.mode === "character" ? "角色敘事" : "";
+    $("#script-mode").hidden = !sc.mode;
+    const missing = (plan.shots || []).some((s) => !String(s.desc_zh || "").trim());
+    $("#btn-desc-zh").hidden = !missing;
+    $("#script-body").innerHTML =
+      (beats.length ? `<ol style="margin:0 0 8px 18px;padding:0">${beats.map((b) => `<li><b>${esc(b.beat || "")}</b>　${esc(b.description || "")}</li>`).join("")}</ol>` : "") +
+      ((sc.elements || []).length ? `<div class="muted" style="font-size:12px">主題元素：${(sc.elements || []).map(esc).join("、")}</div>` : "") +
+      (plan.narration ? `<div style="margin-top:6px"><span class="muted" style="font-size:12px">旁白：</span>${esc(plan.narration).replace(/\n+/g, " ")}</div>` : "");
+  }
+
   function renderDetail(plan, timeline, canWrite = true) {
     $("#d-title").textContent = plan.title;
     $("#d-meta").textContent = `${plan.style} · ${plan.ratio} · ${plan.duration_seconds}s · ${plan.shots.length} 鏡`;
@@ -456,7 +483,10 @@
             ? `<video src="/media/${plan.id}/${esc(s.video)}" controls muted loop></video>`
             : s.image ? `<img src="/media/${plan.id}/${esc(s.image)}" alt="">` : `<span>${s.framing || "no frame"}</span>`}</div>
           <select data-cam>${cams.map((c) => `<option value="${c}" ${c === s.camera ? "selected" : ""}>${c}${c === s.camera ? " · " + esc(s.camera_zh) : ""}</option>`).join("")}</select>
-          <textarea data-prompt rows="4">${esc(s.positive_prompt)}</textarea>
+          <label class="muted" style="font-size:11.5px;margin:4px 0 2px;display:block">分鏡說明（中文，可修改）</label>
+          <textarea data-desc rows="2" placeholder="${esc(beatZh(plan, s) || "尚無中文說明：可按上方「補上各鏡中文說明」")}" style="font-size:13px">${esc(s.desc_zh || "")}</textarea>
+          <details style="margin-top:4px"><summary class="muted" style="font-size:11.5px;cursor:pointer">英文提示詞（送給模型）</summary>
+          <textarea data-prompt rows="4">${esc(s.positive_prompt)}</textarea></details>
           <div class="actions" style="margin-top:0">
             <button class="ghost small" data-act="img" ${imgBusy(s) ? "disabled" : ""}>${imgBusy(s) ? "生成中…" : "生成關鍵影格"}</button>
             <select data-provider style="max-width:150px">
@@ -474,6 +504,10 @@
       const sid = card.dataset.sid;
       card.querySelector("[data-cam]").addEventListener("change", async (e) => {
         try { await api(`/api/projects/${plan.id}/shots/${sid}`, { method: "PATCH", body: JSON.stringify({ camera: e.target.value }) }); await openProject(plan.id, { push: false }); }
+        catch (err) { toast(err.message, true); }
+      });
+      card.querySelector("[data-desc]").addEventListener("change", async (e) => {
+        try { await api(`/api/projects/${plan.id}/shots/${sid}`, { method: "PATCH", body: JSON.stringify({ desc_zh: e.target.value }) }); toast("中文說明已儲存"); }
         catch (err) { toast(err.message, true); }
       });
       card.querySelector("[data-prompt]").addEventListener("change", async (e) => {
@@ -778,6 +812,15 @@
   $("#btn-char").addEventListener("click", addCharacter);
   $("#btn-script").addEventListener("click", expandScript);
   $("#btn-tts").addEventListener("click", tts);
+  $("#btn-desc-zh").addEventListener("click", async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = "產生中…";
+    try {
+      const r = await api(`/api/projects/${state.pid}/shots/describe-zh`, { method: "POST", body: "{}" });
+      toast(`已補上 ${r.updated} 鏡中文說明`);
+      await openProject(state.pid, { push: false });
+    } catch (err) { toast(err.message, true); }
+    finally { b.disabled = false; b.textContent = "補上各鏡中文說明"; }
+  });
   // 片名修改：點「✎ 改名」→ 行內輸入；Enter 儲存、Esc 取消
   $("#btn-title-edit").addEventListener("click", () => {
     const h = $("#d-title");

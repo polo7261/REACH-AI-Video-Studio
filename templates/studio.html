@@ -74,6 +74,14 @@
         </div>
       </div>
     </section>
+    <!-- 中文劇本：節拍、主題元素、旁白（劇本展開後出現） -->
+    <section class="card ws-card" id="script-card" style="margin-top:12px" hidden>
+      <div style="display:flex;align-items:center;gap:8px">
+        <h3 style="margin:0">劇本（中文）</h3><span class="chip" id="script-mode"></span>
+        <button class="ghost small" id="btn-desc-zh" type="button" style="margin-left:auto" hidden>補上各鏡中文說明</button>
+      </div>
+      <div id="script-body" style="margin-top:8px;font-size:13px;line-height:1.7"></div>
+    </section>
     <div id="shots" class="shots" style="margin-top:12px"></div>
     <!-- ④ 成片：一鍵生成缺少的分鏡影片 → 合成成片（POST /api/projects/<pid>/film） -->
     <section class="card ws-card" id="film-card" style="margin-top:12px">

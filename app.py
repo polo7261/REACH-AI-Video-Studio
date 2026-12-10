@@ -1197,6 +1197,9 @@ def explain_failure(raw: str, provider: str = "") -> str:
         return (f"{prov or '服務'} API Key 無效或未授權，"
                 f"請到『API 與網址』（/api-page）檢查金鑰（原始訊息：{key_raw[:160]}）")
     rules = [
+        ("sensitive information", f"{prov or '模型'} 內容審核未通過：描述可能含敏感或不雅字詞（例如粗俗俚語、暴力、性暗示），請改用中性描述後重試"),
+        ("sensitive content", f"{prov or '模型'} 內容審核未通過：描述可能含敏感或不雅字詞，請改用中性描述後重試"),
+        ("content policy", f"{prov or '模型'} 內容審核未通過：描述違反平台內容政策，請改寫後重試"),
         ("ReadTimeout", f"{prov or '服務'} 在時限內沒有回應（逾時）。遠端可能仍在生成，請稍後確認 GPU 狀態再重送，避免重複佔用"),
         ("ConnectTimeout", f"連不上 {prov or '服務'}（連線逾時）：主機可能關機、斷網或埠號錯誤"),
         ("ConnectionError", f"連不上 {prov or '服務'}：主機未開機、服務未啟動或網路不通"),
@@ -1545,6 +1548,8 @@ def api_shot_update(pid: str, sid: str):
             raise ws.not_found()  # 編號32：統一 404 body（D34）
         if "positive_prompt" in body:
             shot["positive_prompt"] = str(body["positive_prompt"]).strip()[:2000]
+        if "desc_zh" in body:
+            shot["desc_zh"] = str(body["desc_zh"]).strip()[:400]
         if "video_provider" in body:
             # comfy-multi（1be5238）＋S2a（local-comfy）：註冊表動態端點併入允許清單
             allowed = {"volcano", "volcano-plan", "minimax", "local-wan", "local-ltx", "local-comfy", "local-h3",
@@ -1803,9 +1808,10 @@ def _run_script_expand(pid: str, body: dict | None, *, reverify: bool = True) ->
         "3) 把元素分配到各鏡，每鏡要有明確的主體與可見細節，避免空泛；4) 寫一段可配音的中文旁白。\n"
         "輸出格式：{\"elements\":[\"...\"],\"beats\":[{\"beat\":\"建立\",\"description\":\"...\"}],"
         "\"shots\":[{\"beat\":\"建立\",\"framing\":\"...\",\"camera\":\"locked|pan|tilt|dolly_in|dolly_out|tracking|crane|orbit_180|orbit_360|dolly_zoom|whip_pan|pov|handheld|drone\","
-        "\"action\":\"...\",\"lighting\":\"...\",\"positive_prompt\":\"英文提示詞，含主體、具體細節與運鏡\",\"character_ids\":[]}],"
+        "\"action\":\"...\",\"lighting\":\"...\",\"desc_zh\":\"繁體中文分鏡說明\",\"positive_prompt\":\"英文提示詞，含主體、具體細節與運鏡\",\"character_ids\":[]}],"
         "\"narration\":\"...\",\"title\":\"...\"}\n"
         f"鏡頭數 {n}。{cid_rule}。positive_prompt 用英文、描述具體可拍。"
+        "action、lighting、framing 用繁體中文；desc_zh 用繁體中文 1–2 句寫清楚這一鏡拍什麼（主體、動作、運鏡、氛圍），給人看的分鏡說明。"
         f"narration 為繁體中文、約 {chars} 字以內（配合 {secs:.0f} 秒片長，不可超過）。"
         "title 為繁體中文片名，4–12 字，貼合內容，不要照抄主題句。"
     )
@@ -1841,6 +1847,7 @@ def _run_script_expand(pid: str, body: dict | None, *, reverify: bool = True) ->
                 "camera": cam,
                 "camera_zh": pipeline.CAMERAS[cam]["zh"],
                 "action": str(item.get("action", ""))[:400],
+                "desc_zh": str(item.get("desc_zh") or "")[:400],
                 "lighting": str(item.get("lighting", ""))[:200],
                 "character_ids": [c for c in (item.get("character_ids") or []) if c in cast_ids],
                 "positive_prompt": str(item.get("positive_prompt") or item.get("action") or "")[:2000],
@@ -1988,6 +1995,46 @@ def api_script_job_create(pid: str):
     return jsonify(job=job)
 
 
+@app.post("/api/projects/<pid>/shots/describe-zh")
+@ws.requires("project:write")
+def api_shots_describe_zh(pid: str):
+    """為沒有中文說明的分鏡補上 desc_zh（依英文提示詞翻成給人看的分鏡說明）。只填空白欄位，不改提示詞。"""
+    try:
+        plan = load_project(pid)
+    except (FileNotFoundError, ValueError):
+        return jsonify(error="找不到專案"), 404
+    todo = [s for s in plan.get("shots") or [] if not str(s.get("desc_zh") or "").strip()]
+    if not todo:
+        return jsonify(updated=0, shots=plan.get("shots") or [])
+    items = [{"id": s["id"], "camera": s.get("camera_zh") or s.get("camera"), "prompt": (s.get("positive_prompt") or "")[:800]}
+             for s in todo]
+    prompt = ("把每個分鏡的英文提示詞寫成給人看的繁體中文分鏡說明（1–2 句：主體、動作、運鏡、氛圍），"
+              "不要逐字翻譯、不要加入原文沒有的內容。只輸出 JSON 物件 {\"S01\":\"說明\", ...}。\n"
+              + json.dumps(items, ensure_ascii=False))
+    provider, model = resolve("script", plan, {})
+    try:
+        text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=1500)
+        data = json.loads(re.sub(r"```(?:json)?|```", "", text).strip())
+        if not isinstance(data, dict):
+            raise ValueError("格式不正確")
+    except (ProviderError, ValueError, json.JSONDecodeError) as exc:
+        return jsonify(error=explain_failure(f"中文說明產生失敗：{exc}", provider)), 502
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)
+        n = 0
+        for sh in plan.get("shots") or []:
+            txt = str(data.get(sh["id"]) or "").strip()
+            if txt and not str(sh.get("desc_zh") or "").strip():
+                sh["desc_zh"] = txt[:400]
+                n += 1
+        save_project(plan)
+    return jsonify(updated=n, shots=plan.get("shots") or [])
+
+
 @app.post("/api/projects/<pid>/script")
 @ws.requires("project:write")
 def api_project_script(pid: str):
@@ -2004,7 +2051,8 @@ def api_project_script(pid: str):
         "你是電影分鏡師。把下面的一句話故事擴寫成 6 個鏡頭的 JSON 陣列，只輸出 JSON，不要解釋。\n"
         f"故事：{idea}\n風格：{style}\n"
         '每個元素格式：{"beat":"建立|衝突|轉折|收束","framing":"景別描述","camera":"locked|pan|tilt|dolly_in|dolly_out|tracking|crane|orbit_180|orbit_360|dolly_zoom|whip_pan|pov|handheld|drone",'
-        '"action":"畫面動作","lighting":"光線","positive_prompt":"英文提示詞，含風格與運鏡"}'
+        '"action":"畫面動作（繁體中文）","lighting":"光線（繁體中文）","desc_zh":"繁體中文分鏡說明 1–2 句：主體、動作、運鏡、氛圍",'
+        '"positive_prompt":"英文提示詞，含風格與運鏡"}'
     )
     try:
         text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=1200)
@@ -2034,6 +2082,7 @@ def api_project_script(pid: str):
                     "camera": cam,
                     "camera_zh": pipeline.CAMERAS[cam]["zh"],
                     "action": str(item.get("action", ""))[:400],
+                    "desc_zh": str(item.get("desc_zh") or "")[:400],
                     "lighting": str(item.get("lighting", ""))[:200],
                     "positive_prompt": str(item.get("positive_prompt") or item.get("action") or "")[:2000],
                     "negative_prompt": "blurry, distorted hands, extra limbs, watermark, text overlay",

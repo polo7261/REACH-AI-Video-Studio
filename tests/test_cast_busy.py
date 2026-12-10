@@ -74,3 +74,12 @@ class CastBusyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModerationReasonTest(unittest.TestCase):
+    def test_sensitive_text_explained(self):
+        os.environ.setdefault("APP_ENV", "development")
+        import app as appmod
+        t = appmod.explain_failure("[volcano-plan] The request failed because the input text may contain sensitive information. Request id: x", "volcano-plan")
+        self.assertIn("內容審核未通過", t)
+        self.assertEqual(appmod.explain_failure(t, "volcano-plan"), t)
