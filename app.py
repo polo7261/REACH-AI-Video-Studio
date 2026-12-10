@@ -390,6 +390,13 @@ def page_api():
     return render_template("api.html")
 
 
+@app.get("/members")
+@ws.requires("account:admin")
+def page_members():
+    """成員管理（Owner／Admin）：核准申請、改角色、停用、邀請。資料走既有 /api/admin/*。"""
+    return render_template("members.html")
+
+
 @app.get("/docs/")
 @app.get("/docs")
 def page_docs():
@@ -1622,6 +1629,9 @@ def api_shot_image(pid: str, sid: str):
     cap_err = image_size_allowed(provider, model, size)  # M4-1：不支援的 size 不呼叫 Provider
     if cap_err:
         return jsonify(error=cap_err, code="unsupported_capability"), 422
+    if _image_busy_active(shot) and not body.get("force"):
+        return jsonify(error=f"{sid} 關鍵影格正在生成中，請稍候", code="image_busy"), 409
+    _image_busy_set(pid, sid, True)
     try:
         result = providers.image(provider, model, prompt, size=size, references=refs or None)
         if result.get("b64"):
@@ -1635,8 +1645,12 @@ def api_shot_image(pid: str, sid: str):
                 raise ProviderError(provider, "回應沒有圖片 URL")
             data = providers.download(url)
     except ProviderError as exc:
+        _image_busy_set(pid, sid, False)
         q = _quota_error(exc, provider, model)
         return q if q is not None else (jsonify(error=str(exc)), 502)
+    except BaseException:
+        _image_busy_set(pid, sid, False)
+        raise
 
     name = f"{sid}-{uuid.uuid4().hex[:6]}{_ext_from_bytes(data, url)}"
     (media_dir(pid) / name).write_bytes(data)
@@ -1651,8 +1665,36 @@ def api_shot_image(pid: str, sid: str):
             raise ws.not_found()  # 編號32：統一 404 body（D34）
         shot["image"] = name
         shot["status"] = "image_ready"
+        shot.pop("image_busy", None)
         save_project(plan)
         return jsonify(shot=shot, image_url=f"/media/{pid}/{name}", provider=provider, model=model)
+
+
+IMAGE_BUSY_TTL = 600  # 秒；同步產圖最長等待，超過視為殘留（服務重啟／連線中斷）
+
+
+def _image_busy_active(shot: dict) -> bool:
+    try:
+        return time.time() - float(shot.get("image_busy") or 0) < IMAGE_BUSY_TTL
+    except (TypeError, ValueError):
+        return False
+
+
+def _image_busy_set(pid: str, sid: str, on: bool) -> None:
+    """關鍵影格「生成中」標記寫進專案檔：換頁／重新整理回來仍顯示生成中，並擋重複送出（避免重複計費）。"""
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return
+        shot = next((x for x in plan.get("shots") or [] if x["id"] == sid), None)
+        if not shot or (not on and "image_busy" not in shot):
+            return
+        if on:
+            shot["image_busy"] = round(time.time(), 1)
+        else:
+            shot.pop("image_busy", None)
+        save_project(plan)
 
 
 # STAB-01：地端 GPU 同時生成數上限（預設 1）。超過的任務排隊等候，避免多人同時生成把顯存打爆。

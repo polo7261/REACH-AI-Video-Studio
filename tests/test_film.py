@@ -168,3 +168,47 @@ class ShotJobFailedTest(unittest.TestCase):
         s = self.store.load_project(pid)["shots"][0]
         self.assertEqual(s["status"], "image_ready")
         self.assertIn("engine busy", s["video_error"])
+
+
+class ImageBusyTest(ShotJobFailedTest):
+    """關鍵影格生成中標記：呼叫期間寫入專案檔、完成／失敗後清除、生成中重送回 409。"""
+    def test_error_resets_shot(self):  # 不重跑父類測試
+        pass
+
+    def _pid(self):
+        r = self.client.post("/api/projects", json={"idea": "產圖測試"}, headers=H)
+        plan = r.get_json()["plan"]
+        return plan["id"], plan["shots"][0]["id"]
+
+    def test_busy_marker_lifecycle(self):
+        import base64
+        pid, sid = self._pid()
+        seen = {}
+
+        def fake_image(*a, **k):
+            seen["busy"] = self.store.load_project(pid)["shots"][0].get("image_busy")
+            return {"b64": base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\n" + b"0" * 32).decode()}
+        with mock.patch.object(self.appmod.providers, "image", side_effect=fake_image):
+            r = self.client.post(f"/api/projects/{pid}/shots/{sid}/image", json={}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertTrue(seen["busy"])
+        self.assertNotIn("image_busy", self.store.load_project(pid)["shots"][0])
+
+    def test_busy_blocks_duplicate_and_clears_on_error(self):
+        import time as _t
+        pid, sid = self._pid()
+        plan = self.store.load_project(pid)
+        plan["shots"][0]["image_busy"] = _t.time()
+        self.store.save_project(plan)
+        with mock.patch.object(self.appmod.providers, "image") as m:
+            r = self.client.post(f"/api/projects/{pid}/shots/{sid}/image", json={}, headers=H)
+            self.assertEqual(r.status_code, 409)
+            m.assert_not_called()
+        plan = self.store.load_project(pid)
+        plan["shots"][0]["image_busy"] = _t.time() - 9999  # 殘留標記過期 → 可重送
+        self.store.save_project(plan)
+        err = self.appmod.ProviderError("x", "boom")
+        with mock.patch.object(self.appmod.providers, "image", side_effect=err):
+            r = self.client.post(f"/api/projects/{pid}/shots/{sid}/image", json={}, headers=H)
+        self.assertNotEqual(r.status_code, 200)
+        self.assertNotIn("image_busy", self.store.load_project(pid)["shots"][0])

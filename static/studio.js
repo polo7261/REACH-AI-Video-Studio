@@ -224,6 +224,7 @@
       renderFlow(data.plan);
       renderModelBar(data.plan);
       renderFilm(data.plan);
+      watchImageBusy(data.plan);
       $("#narration-text").value = data.plan.narration || "";
       renderUploads();
       showWorkspace();
@@ -353,7 +354,7 @@
           <select data-cam>${cams.map((c) => `<option value="${c}" ${c === s.camera ? "selected" : ""}>${c}${c === s.camera ? " · " + esc(s.camera_zh) : ""}</option>`).join("")}</select>
           <textarea data-prompt rows="4">${esc(s.positive_prompt)}</textarea>
           <div class="actions" style="margin-top:0">
-            <button class="ghost small" data-act="img">生成關鍵影格</button>
+            <button class="ghost small" data-act="img" ${imgBusy(s) ? "disabled" : ""}>${imgBusy(s) ? "生成中…" : "生成關鍵影格"}</button>
             <select data-provider style="max-width:150px">
               ${[["minimax", "MiniMax H3 ✅"], ["volcano", "火山 Seedance（待開通）"], ["local-h3", "地端 H3 ncnn（220）"], ["local-comfy", "地端 ComfyUI（240）"], ["local-ltx", "地端 LTXV（219）"], ["local-wan", "地端 Wan（慢）"]]
                 .map(([v, label]) => `<option value="${v}" ${(s.video_provider || "volcano") === v ? "selected" : ""}>${label}</option>`).join("")}
@@ -386,13 +387,37 @@
     });
   }
 
+  // 關鍵影格「生成中」狀態存在專案檔（shot.image_busy），換頁／重新整理回來仍保留
+  const IMAGE_BUSY_TTL = 600;
+  const imgBusy = (s) => !!s.image_busy && (Date.now() / 1000 - Number(s.image_busy)) < IMAGE_BUSY_TTL;
+  const onProject = (pid) => state.pid === pid && !$("#workspace").hidden;
+
+  function watchImageBusy(plan) {
+    clearTimeout(state.imgTimer);
+    if (!(plan.shots || []).some(imgBusy)) return;
+    state.imgTimer = setTimeout(async () => {
+      if (!onProject(plan.id)) return;
+      try {
+        const data = await api(`/api/projects/${plan.id}`);
+        if (!onProject(plan.id)) return;
+        const was = (plan.shots || []).filter(imgBusy).map((s) => s.id);
+        const still = (data.plan.shots || []).filter(imgBusy).map((s) => s.id);
+        if (was.join() !== still.join()) { await openProject(plan.id, { push: false }); return; }
+        watchImageBusy(data.plan);
+      } catch { watchImageBusy(plan); }
+    }, 5000);
+  }
+
   async function genImage(sid, btn) {
+    const pid = state.pid;
     btn.disabled = true; btn.textContent = "生成中…";
+    const shot = (state.plan?.shots || []).find((s) => s.id === sid);
+    if (shot) { shot.image_busy = Date.now() / 1000; watchImageBusy(state.plan); }
     try {
-      const data = await api(`/api/projects/${state.pid}/shots/${sid}/image`, { method: "POST", body: JSON.stringify({}) });
-      toast(`關鍵影格完成（${data.provider}/${data.model}）`);
-      await openProject(state.pid, { push: false });
-    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "生成關鍵影格"; }
+      const data = await api(`/api/projects/${pid}/shots/${sid}/image`, { method: "POST", body: JSON.stringify({}) });
+      toast(`${sid} 關鍵影格完成（${data.provider}/${data.model}）`);
+    } catch (err) { toast(`${sid}：${err.message}`, true); }
+    if (onProject(pid)) await openProject(pid, { push: false });
   }
 
   async function startVideo(sid, provider) {

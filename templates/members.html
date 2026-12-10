@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set active = "members" %}
+{% block title %}成員管理{% endblock %}
+{% block content %}
+<style>
+  .mem-wrap { display: grid; gap: 14px; max-width: 1100px; }
+  .mem-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mem-head h1 { margin: 0; font-size: 20px; }
+  .mem-tools { margin-left: auto; display: flex; gap: 8px; }
+  .mem-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mem-invite { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mem-invite input { max-width: 280px; }
+  .mem-invite select { max-width: 120px; }
+  .mem-link { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+  .mem-empty { padding: 10px 0; }
+  table.map td { vertical-align: middle; }
+</style>
+<div class="mem-wrap">
+  <header class="mem-head">
+    <h1>成員管理</h1>
+    <span class="chip" id="mem-summary">載入中…</span>
+    <div class="mem-tools">
+      <input type="search" id="mem-search" placeholder="搜尋 Email／名稱…" aria-label="搜尋成員">
+      <button class="ghost small" id="mem-reload" type="button">重新整理</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <h3>待核准申請 <span class="chip warn" id="pending-count">0</span></h3>
+    <div id="pending-list" class="muted mem-empty">—</div>
+  </section>
+
+  <section class="card">
+    <h3>邀請成員</h3>
+    <div class="mem-invite">
+      <input type="email" id="inv-email" placeholder="email@example.com" aria-label="邀請 Email">
+      <select id="inv-role" aria-label="角色">
+        <option value="member">member</option>
+        <option value="admin">admin（限 Owner）</option>
+      </select>
+      <button id="inv-send" type="button">產生邀請</button>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px">對方開啟連結設定密碼即可登入（免核准）。有設定寄信時會一併寄出。</div>
+    <div id="inv-out" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card">
+    <h3>全部成員</h3>
+    <div id="all-list" class="muted">—</div>
+  </section>
+</div>
+<script>window.REACH_ROLE = {{ (g.user.system_role if g.user else None) | tojson }};</script>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('members.js') }}"></script>{% endblock %}

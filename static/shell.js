@@ -652,3 +652,26 @@
   // 由私人頁面 302 到 /login 時直接開啟登入彈窗（登入成功後 login_page 會導回 next）。
   if (location.pathname === "/login") showAuth();
 })();
+
+// 成員管理：側欄「成員管理」待核准數量徽章（僅 admin 以上的頁面有 #members-badge；每 60 秒更新）
+(() => {
+  const badge = document.getElementById("members-badge");
+  if (!badge) return;
+  const toggle = document.getElementById("settings-toggle");
+  async function refresh() {
+    try {
+      const r = await fetch("/api/admin/users", { headers: { "X-Requested-With": "fetch" } });
+      if (!r.ok) return;
+      const n = ((await r.json()).users || []).filter((u) => u.status === "pending").length;
+      badge.hidden = !n; badge.textContent = n ? `${n} 待核准` : "";
+      if (toggle) {
+        let dot = toggle.querySelector(".mem-dot");
+        if (n && !dot) { dot = document.createElement("span"); dot.className = "mem-dot"; dot.title = `${n} 筆待核准`;
+          dot.style.cssText = "width:7px;height:7px;border-radius:50%;background:#dc2626;display:inline-block;margin-left:6px"; toggle.insertBefore(dot, toggle.querySelector(".chev")); }
+        if (!n && dot) dot.remove();
+      }
+    } catch { /* 離線／未登入：略過 */ }
+  }
+  window.REACH_refreshMembersBadge = refresh;
+  refresh(); setInterval(refresh, 60000);
+})();

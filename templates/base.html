@@ -12,7 +12,7 @@
 </head>
 <body class="{% block body_class %}{% endblock %}">
 {% from "_icons.html" import icon %}
-{% set settings_open = active in ("api", "docs") %}
+{% set settings_open = active in ("api", "docs", "members") %}
 {% set plugins_open = active in ("plugins", "plugins-cli", "plugin", "blender") %}
 <div class="layout">
   <aside>
@@ -50,6 +50,9 @@
       <nav class="side sub" id="settings-menu" hidden>
         <a href="/api-page" class="{{ 'active' if active == 'api' }}">{{ icon("api", 16) }}<span data-i18n="nav.api">API 與網址</span></a>
         <a href="/docs/" class="{{ 'active' if active == 'docs' }}">{{ icon("docs", 16) }}<span data-i18n="nav.docs">技術文件</span></a>
+        {% if g.user and g.user.system_role in ("owner", "admin") %}
+        <a href="/members" class="{{ 'active' if active == 'members' }}">{{ icon("character", 16) }}<span>成員管理</span><span class="tag" id="members-badge" hidden></span></a>
+        {% endif %}
       </nav>
       <div class="muted mono ver">v0.4 · 127.0.0.1:35350</div>
     </div>
