@@ -78,3 +78,83 @@ class ScriptExpandThemeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoTitleTest(ScriptExpandThemeTest):
+    """專案標題：不在句子中間硬切；劇本展開時 AI 命名只取代暫定標題。"""
+    def test_theme_mode_without_cast(self):
+        pass
+
+    def test_unapproved_cast_blocked(self):
+        pass
+
+    def test_existing_narration_not_overwritten(self):
+        pass
+
+    def test_auto_title_cuts_at_punctuation(self):
+        t = self.appmod._auto_title
+        self.assertEqual(t("一個人走進去了一個暗黑森林，暗黑森林散發出一股讓人無法置信的感受"), "一個人走進去了一個暗黑森林")
+        self.assertTrue(t("這是一段完全沒有任何標點符號而且非常非常長的一句話主題").endswith("…"))
+
+    def test_ai_title_replaces_only_auto_title(self):
+        import json as _j
+        llm = _j.loads(LLM); llm["title"] = "「暗林迷蹤」"
+        self.chat.return_value = _j.dumps(llm, ensure_ascii=False)
+        r = self.client.post("/api/projects", json={"idea": "一個人走進暗黑森林，感受難以置信"}, headers=H)
+        pid = r.get_json()["plan"]["id"]
+        self.assertEqual(r.get_json()["plan"]["title"], "一個人走進暗黑森林")
+        plan = self.client.post(f"/api/projects/{pid}/script/expand", json={}, headers=H).get_json()["plan"]
+        self.assertEqual(plan["title"], "暗林迷蹤")
+        r = self.client.post("/api/projects", json={"idea": "同上", "title": "我的片名"}, headers=H)
+        pid2 = r.get_json()["plan"]["id"]
+        plan2 = self.client.post(f"/api/projects/{pid2}/script/expand", json={}, headers=H).get_json()["plan"]
+        self.assertEqual(plan2["title"], "我的片名")
+
+
+class AiTitleOnCreateTest(ScriptExpandThemeTest):
+    """建專案時沒給片名 → AI 依整段描述命名（不是截句）；AI 失敗才退回截句。"""
+    def test_theme_mode_without_cast(self):
+        pass
+
+    def test_unapproved_cast_blocked(self):
+        pass
+
+    def test_existing_narration_not_overwritten(self):
+        pass
+
+    def test_ai_names_project(self):
+        idea = "一個人走進去了一個暗黑森林，暗黑森林散發出一股讓人無法置信的感受"
+        with mock.patch.dict(os.environ, {"REACH_AI_TITLE": "1"}):
+            self.chat.return_value = "片名：《幽林異境》"
+            p = self.client.post("/api/projects", json={"idea": idea}, headers=H).get_json()["plan"]
+        self.assertEqual(p["title"], "幽林異境")
+        self.assertEqual(p["title_source"], "ai")
+        self.assertIn(idea, self.chat.call_args[0][2][0]["content"])  # 整段描述都給 AI
+
+    def test_ai_failure_falls_back(self):
+        with mock.patch.dict(os.environ, {"REACH_AI_TITLE": "1"}):
+            self.chat.side_effect = self.appmod.ProviderError("x", "down")
+            p = self.client.post("/api/projects", json={"idea": "一個人走進暗黑森林，感受難以置信"}, headers=H).get_json()["plan"]
+        self.assertEqual((p["title"], p["title_source"]), ("一個人走進暗黑森林", "cut"))
+
+
+class TitleEditTest(ScriptExpandThemeTest):
+    def test_theme_mode_without_cast(self):
+        pass
+
+    def test_unapproved_cast_blocked(self):
+        pass
+
+    def test_existing_narration_not_overwritten(self):
+        pass
+
+    def test_user_rename_sticks(self):
+        p = self.client.post("/api/projects", json={"idea": "一個人走進暗黑森林，感受難以置信"}, headers=H).get_json()["plan"]
+        r = self.client.put(f"/api/projects/{p['id']}/title", json={"title": "  幽林  "}, headers=H)
+        self.assertEqual(r.get_json()["title"], "幽林")
+        self.assertEqual(self.client.put(f"/api/projects/{p['id']}/title", json={"title": " "}, headers=H).status_code, 400)
+        import json as _j
+        llm = _j.loads(LLM); llm["title"] = "AI 改的名"
+        self.chat.return_value = _j.dumps(llm, ensure_ascii=False)
+        plan = self.client.post(f"/api/projects/{p['id']}/script/expand", json={}, headers=H).get_json()["plan"]
+        self.assertEqual((plan["title"], plan["title_source"]), ("幽林", "user"))  # 自訂後 AI 不再改名

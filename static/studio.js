@@ -679,6 +679,27 @@
   $("#btn-char").addEventListener("click", addCharacter);
   $("#btn-script").addEventListener("click", expandScript);
   $("#btn-tts").addEventListener("click", tts);
+  // 片名修改：點「✎ 改名」→ 行內輸入；Enter 儲存、Esc 取消
+  $("#btn-title-edit").addEventListener("click", () => {
+    const h = $("#d-title");
+    if (!state.plan || h.querySelector("input")) return;
+    const old = state.plan.title || "";
+    h.innerHTML = `<input type="text" maxlength="60" style="font-size:20px;font-weight:700;padding:2px 8px;min-width:280px" aria-label="片名">`;
+    const inp = h.querySelector("input"); inp.value = old; inp.focus(); inp.select();
+    let done = false;
+    const finish = async (save) => {
+      if (done) return; done = true;
+      const val = inp.value.trim();
+      if (!save || !val || val === old) { h.textContent = old; return; }
+      try {
+        const r = await api(`/api/projects/${state.pid}/title`, { method: "PUT", body: JSON.stringify({ title: val }) });
+        state.plan.title = r.title; h.textContent = r.title; toast("片名已更新");
+        loadProjects();
+      } catch (err) { h.textContent = old; toast(err.message, true); }
+    };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+    inp.addEventListener("blur", () => finish(true));
+  });
   $("#btn-all-video").addEventListener("click", genAllVideos);
   $("#btn-film").addEventListener("click", composeFilm);
   $("#btn-ai-script").addEventListener("click", aiScript);

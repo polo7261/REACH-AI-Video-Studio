@@ -1196,6 +1196,38 @@ def _shot_job_failed(job: dict) -> None:
     save_project(plan)
 
 
+def _ai_title(idea: str) -> str:
+    """用劇本模型為一段描述取片名（4–12 字）。抓核心意象與氛圍、不照抄原句。
+    任何失敗／不合格輸出 → 回 ""（呼叫端退回截句）。測試環境預設不呼叫付費模型。"""
+    import os
+
+    if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("REACH_AI_TITLE") != "1":
+        return ""
+    if os.environ.get("REACH_AI_TITLE") == "0":
+        return ""
+    prompt = ("請依下面這段描述，取一個繁體中文片名。\n"
+              "要求：4 到 12 個字；抓住核心意象與氛圍（例如場景、情緒、懸念），不要照抄或截取原句；"
+              "不要標點、引號、書名號或解釋。只輸出片名本身。\n\n描述：" + idea[:500])
+    try:
+        provider, model = resolve("script", None, {})
+        out = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=40, timeout=15)
+    except Exception:  # noqa: BLE001 — 命名失敗不影響建專案
+        return ""
+    line = next((ln for ln in str(out or "").splitlines() if ln.strip()), "")
+    line = re.sub(r"^(片名|標題)\s*[:：]\s*", "", line.strip())
+    title = re.sub(r"[「」『』《》〈〉\"'“”‘’。，、！？!?,.:：;；\s]", "", line)
+    if not (2 <= len(title) <= 14) or "{" in line:
+        return ""
+    return title
+
+
+def _auto_title(idea: str, limit: int = 16) -> str:
+    """暫定標題：取第一個完整句段（遇標點即止），過長才截斷並加「…」，不在詞中間硬切。"""
+    text = re.sub(r"\s+", " ", idea).strip()
+    first = re.split(r"[，。！？；、,.!?;\n]", text, maxsplit=1)[0].strip() or text
+    return first if len(first) <= limit else first[:limit].rstrip() + "…"
+
+
 @app.post("/api/projects")
 @ws.requires("project:create")
 def api_project_create():
@@ -1217,8 +1249,10 @@ def api_project_create():
     except (TypeError, ValueError):
         return jsonify(error="duration 必須是數字"), 400
     duration = max(6.0, min(180.0, duration))
+    user_title = str(body.get("title", "")).strip()
+    ai_title = "" if user_title else _ai_title(idea)  # 沒給片名 → AI 依整段描述命名；失敗才退回截句
     plan = pipeline.make_plan(
-        title=str(body.get("title", "")).strip() or idea[:16],
+        title=user_title or ai_title or _auto_title(idea),
         idea=idea,
         style=str(body.get("style", "電影感寫實")).strip() or "電影感寫實",
         duration=duration,
@@ -1226,6 +1260,9 @@ def api_project_create():
         character=str(body.get("character", "")).strip(),
         location=str(body.get("location", "")).strip(),
     )
+    plan["title_source"] = "user" if user_title else ("ai" if ai_title else "cut")
+    if not user_title and not ai_title:
+        plan["title_auto"] = True  # 截句暫定標題：劇本展開時再由 AI 依內容命名（使用者自訂標題不動）
     source = str(body.get("creation_source") or "").strip()
     if source in CREATION_SOURCES:
         plan["creation_source"] = source
@@ -1277,6 +1314,27 @@ def api_project_get(pid: str):
     # PUB-01：can_write 供前端決定是否顯示「公開瀏覽」開關（viewer／非成員／匿名＝唯讀）
     return jsonify(plan=plan, timeline=pipeline.timeline(plan), can_write=_user_can_write(plan),
                    active_video_jobs=active)
+
+
+@app.put("/api/projects/<pid>/title")
+@ws.requires("project:write")
+def api_project_title(pid: str):
+    """修改片名（使用者自訂後，AI 不再自動改名）。"""
+    body = request.get_json(silent=True) or {}
+    title = re.sub(r"\s+", " ", str(body.get("title") or "")).strip()[:60]
+    if not title:
+        return jsonify(error="片名不可空白"), 400
+    with project_lock(pid):
+        try:
+            plan = load_project(pid)
+        except (FileNotFoundError, ValueError):
+            return jsonify(error="找不到專案"), 404
+        _ws_reverify("write", plan)
+        plan["title"] = title
+        plan["title_source"] = "user"
+        plan.pop("title_auto", None)
+        save_project(plan)
+    return jsonify(title=title)
 
 
 @app.put("/api/projects/<pid>/visibility")
@@ -1515,9 +1573,10 @@ def api_script_expand(pid: str):
         "輸出格式：{\"elements\":[\"...\"],\"beats\":[{\"beat\":\"建立\",\"description\":\"...\"}],"
         "\"shots\":[{\"beat\":\"建立\",\"framing\":\"...\",\"camera\":\"locked|pan|tilt|dolly_in|dolly_out|tracking|crane|orbit_180|orbit_360|dolly_zoom|whip_pan|pov|handheld|drone\","
         "\"action\":\"...\",\"lighting\":\"...\",\"positive_prompt\":\"英文提示詞，含主體、具體細節與運鏡\",\"character_ids\":[]}],"
-        "\"narration\":\"...\"}\n"
+        "\"narration\":\"...\",\"title\":\"...\"}\n"
         f"鏡頭數 {n}。{cid_rule}。positive_prompt 用英文、描述具體可拍。"
         f"narration 為繁體中文、約 {chars} 字以內（配合 {secs:.0f} 秒片長，不可超過）。"
+        "title 為繁體中文片名，4–12 字，貼合內容，不要照抄主題句。"
     )
     provider, model = resolve("script", plan, body)
     try:
@@ -1561,6 +1620,9 @@ def api_script_expand(pid: str):
         elements = [str(x)[:80] for x in (data.get("elements") or []) if str(x).strip()][:30]
         plan["script"] = {"beats": data.get("beats") or [], "synopsis": idea, "elements": elements,
                           "mode": "character" if cast else "theme"}
+        new_title = re.sub(r"[「」『』\"]", "", str(data.get("title") or "")).strip()[:20]
+        if new_title and plan.get("title_auto"):
+            plan["title"] = new_title  # 只取代暫定標題；使用者改過或自訂的不動
         nar = str(data.get("narration") or "").strip()
         if nar and not str(plan.get("narration") or "").strip():
             plan["narration"] = nar[:2000]  # 只在旁白空白時帶入，不覆寫使用者寫的
