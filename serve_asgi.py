@@ -78,9 +78,10 @@ root = build_root()
 
 
 def main() -> None:
-    from app import recover_orphan_local_jobs, repair_video_writebacks  # STAB-01／P0 R-02
+    from app import reconcile_stuck_shots, recover_orphan_local_jobs, repair_video_writebacks  # STAB-01／P0 R-02
 
     recover_orphan_local_jobs()
+    reconcile_stuck_shots()
     repair_video_writebacks()
     port = int(os.environ.get("REACH_PORT", "35350"))
     uvicorn.run(root, host=os.environ.get("REACH_HOST", "127.0.0.1"), port=port, workers=1)
