@@ -1288,3 +1288,38 @@ body.dv3-immersive .dv3-composer{flex:none}
   background: var(--tint-accent); color: var(--accent); border: 1px solid var(--tint-accent-line); }
 .hero-err { max-width: 760px; margin: 10px auto 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
   justify-content: center; font-size: 13px; color: var(--err); line-height: 1.5; }
+
+/* ===== HOME-COMPOSER P1：副標＋一體式輸入卡＋靈感標籤 ===== */
+.hero-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.hero-composer { max-width: 760px; margin: 0 auto; background: var(--input);
+  border: 1px solid var(--line); border-radius: 16px; text-align: left;
+  transition: border-color .15s; }
+.hero-composer:focus-within { border-color: var(--accent); }
+.hc-input textarea { border: 0; background: transparent; width: 100%; resize: none;
+  padding: 14px 16px 8px; line-height: 1.6; }
+.hc-input textarea:focus { outline: none; }
+.hc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 10px; border-top: 1px solid var(--line); }
+.hc-params { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
+.hc-refwrap { position: relative; display: inline-flex; }
+.hc-ref { display: inline-flex; align-items: center; justify-content: center;
+  padding: 7px; border-radius: 9px; border: 1px solid var(--line);
+  background: transparent; color: var(--faint); cursor: not-allowed; }
+.hc-tip { pointer-events: none; opacity: 0; transition: opacity .15s;
+  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font-size: 11px; padding: 3px 8px; border-radius: 7px;
+  background: var(--fg); color: var(--bg); z-index: 20; }
+.hc-refwrap:hover .hc-tip { opacity: 1; }
+.hc-opt { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px;
+  color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 9px; padding: 6px 10px; white-space: nowrap; }
+.hc-opt select { border: 0; background: transparent; color: var(--fg);
+  font-size: 13px; padding: 0 2px; }
+.hc-opt select:focus { outline: none; }
+.hc-cta { padding: 9px 18px; border-radius: 10px; }
+.hero-insp { max-width: 760px; margin: 14px auto 0; display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; }
+.hi-label { color: var(--faint); font-weight: 600; }
+.hi-pill { padding: 5px 12px; border-radius: 999px; background: var(--panel);
+  border: 1px solid var(--line); color: var(--fg-soft); font-size: 12px; cursor: pointer; }
+.hi-pill:hover { border-color: var(--accent); color: var(--accent); }
