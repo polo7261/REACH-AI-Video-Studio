@@ -24,16 +24,27 @@
   };
 
   const ZONE_KEY = "reach.home.zone";
-  const savedZone = (() => { try { return localStorage.getItem(ZONE_KEY); } catch { return null; } })();
-  if (savedZone === "pro") { location.replace("/director"); return; }
+  // HOME-COMPOSER P2：新手區／專業區改為同一表單原地切換（照設計 demo）。
+  // 專業區：副標換「自由配置節點流程…」＋展開「工作流／推論」膠囊；送出後仍進 /studio 專業流程。
+  // 記住上次選擇：上次是 pro → 進頁直接還原 pro 模式（不跳轉，可切回）。
+  let zone = (() => { try { return localStorage.getItem(ZONE_KEY); } catch { return null; } })() === "pro" ? "pro" : "novice";
 
   function goZone(z) {
+    zone = z;
     try { localStorage.setItem(ZONE_KEY, z); } catch { /* 隱私模式等：不擋切換 */ }
-    if (z === "pro") { location.href = "/director"; return; }
-    $("#zone-novice").classList.add("active");
-    $("#zone-novice").setAttribute("aria-selected", "true");
-    $("#zone-pro").classList.remove("active");
-    $("#zone-pro").setAttribute("aria-selected", "false");
+    const nov = $("#zone-novice"), pro = $("#zone-pro");
+    nov.classList.toggle("active", z === "novice");
+    nov.setAttribute("aria-selected", String(z === "novice"));
+    pro.classList.toggle("active", z === "pro");
+    pro.setAttribute("aria-selected", String(z === "pro"));
+    const sub = $("#hero-sub");
+    if (sub) sub.textContent = t(z === "pro" ? "home.heroSubPro" : "home.heroSub");
+    const extra = $("#hc-pro-extra");
+    if (extra) {
+      extra.hidden = z !== "pro";
+      extra.classList.toggle("flex", z === "pro");  // display:flex 才會與其他膠囊同排
+    }
+    moveIndicatorTo(z === "pro" ? pro : nov, true);
   }
   $("#zone-novice").addEventListener("click", () => goZone("novice"));
   $("#zone-pro").addEventListener("click", () => goZone("pro"));
@@ -62,6 +73,7 @@
     });
     tabsBox.addEventListener("mouseleave", () => moveIndicatorTo(activeTab()));
   }
+  goZone(zone);  // HOME-COMPOSER P2：還原上次模式（indicator 定位、副標、專業膠囊）
   // HOME-COMPOSER：參考圖改禁用圖示＋tooltip（#hero-ref disabled，無需事件）
 
   // 匿名送出 → 401：開啟登入彈窗並帶 onSuccess；登入成功後 shell.js 呼叫 onSuccess(uid) 以
@@ -119,6 +131,9 @@
         body: JSON.stringify({
           idea,
           auto_proposal: true,  // NOVICE-01：先發展 AI 創作提案（採用後才寫劇本）
+          zone,  // HOME-COMPOSER P2：novice｜pro（後端現階段僅記錄，流程整合第二階段）
+          workflow: zone === "pro" ? ($("#hc-workflow").value || "全自動") : undefined,
+          compute: zone === "pro" ? ($("#hc-compute").value || "本機優先") : undefined,
           ratio: $("#hero-ratio").value || "16:9",
           duration: $("#hero-duration").value || "auto",  // "auto" 或秒數
           style: $("#hero-style").value || "auto",        // "auto" 或風格名稱
