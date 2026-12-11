@@ -316,7 +316,13 @@ def chat(provider: str, model: str, messages: list[dict], max_tokens: int = 800,
             raise ProviderError(provider, f"無 choices：{str(body)[:160]}")
         msg = choices[0].get("message") or {}
         return (msg.get("content") or "").strip()
-    body = _post(provider, "/chat/completions", {"model": model, "messages": messages, "max_tokens": max_tokens}, timeout=timeout)
+    payload = {"model": model, "messages": messages, "max_tokens": max_tokens}
+    if provider in ("volcano", "volcano-plan"):
+        # VOLCANO-CHAT-TIMEOUT：方舟 doubao 文字模型預設開深度思考，實測劇本 prompt
+        # 103.7s（帶角色描述會超過 TIMEOUT=120 被 ReadTimeout 砍掉）；關閉後同 prompt 36.2s。
+        # 只影響火山系 chat，其他 provider 的 payload 一個位元組都不變。
+        payload["thinking"] = {"type": "disabled"}
+    body = _post(provider, "/chat/completions", payload, timeout=timeout)
     choices = body.get("choices") or []
     if not choices:
         raise ProviderError(provider, f"無 choices：{str(body)[:160]}")
