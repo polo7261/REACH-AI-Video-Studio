@@ -6,11 +6,12 @@
 <section class="hero">
   <!-- NOVICE-01：新手區｜專業區切換（記住上次選擇；專業區直接導向 /director） -->
   <div class="zone-tabs" role="tablist" aria-label="建立模式">
+    <span class="zone-indicator" id="zone-indicator" aria-hidden="true"></span>
     <button type="button" id="zone-novice" class="zone-tab active" role="tab" aria-selected="true" data-i18n="home.zoneNovice">新手區</button>
     <button type="button" id="zone-pro" class="zone-tab" role="tab" aria-selected="false" data-i18n="home.zonePro">專業區</button>
   </div>
   <!-- HOME-COMPOSER：模式副標說明 -->
-  <p class="hero-sub" data-i18n="home.heroSub">自動串接腳本、分鏡與配音，一句話生成完整影片</p>
+  <p class="hero-sub" id="hero-sub" data-i18n="home.heroSub">自動串接腳本、分鏡與配音，一句話生成完整影片</p>
   <h1 class="hero-title" data-i18n="home.heroTitle">一句話，開始一部片</h1>
 
   <!-- HOME-COMPOSER：一體式輸入卡（Unified Composer）——上方輸入區、下方參數工具列 -->
@@ -49,6 +50,18 @@
             <option value="廣告感" data-i18n="home.stAd">廣告感</option>
             <option value="復古" data-i18n="home.stRetro">復古</option>
           </select></label>
+        <span id="hc-pro-extra" hidden>
+          <label class="hc-opt hc-pro"><span data-i18n="home.workflow">工作流</span>
+            <select id="hc-workflow">
+              <option value="全自動" selected data-i18n="home.wfAuto">全自動</option>
+              <option value="分鏡優先" data-i18n="home.wfBoard">分鏡優先</option>
+            </select></label>
+          <label class="hc-opt hc-pro"><span data-i18n="home.compute">推論</span>
+            <select id="hc-compute">
+              <option value="本機優先" selected data-i18n="home.cpLocal">本機優先</option>
+              <option value="雲端極速" data-i18n="home.cpCloud">雲端極速</option>
+            </select></label>
+        </span>
       </div>
       <button id="hero-start" class="hero-btn hc-cta">{{ icon("plus", 16) }}<span data-i18n="home.start">開始創作</span></button>
     </div>
