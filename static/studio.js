@@ -102,7 +102,7 @@
       <span class="proj-cover">${coverHtml(p)}</span>
       <span class="proj-body">
         <b class="proj-title">${esc(p.title || "未命名專案")}</b>
-        <span class="proj-meta muted">${esc(p.style || "—")} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡${tag}${ro}</span>
+        <span class="proj-meta muted">${esc(p.style_auto ? "智慧（待提案）" : (p.style || "—"))} · ${esc(p.ratio || "16:9")} · ${p.duration_seconds || 0}s · ${total} 鏡${tag}${ro}</span>
         <progress class="proj-progress" value="${done}" max="${total}" aria-label="完成 ${done}/${total} 鏡"></progress>
         <span class="proj-foot">
           <span class="muted">${p.images} 圖 · ${p.videos} 片 · 完成 ${done}/${total}</span>
@@ -668,7 +668,8 @@
 
   function renderDetail(plan, timeline, canWrite = true) {
     $("#d-title").textContent = plan.title;
-    $("#d-meta").textContent = `${plan.style} · ${plan.ratio} · ${plan.duration_seconds}s · ${plan.shots.length} 鏡`;
+    const styleLabel = (p) => (p.style_auto ? "智慧（待提案）" : (p.style || "—")); // NOVICE-01 R1 F2
+    $("#d-meta").textContent = `${styleLabel(plan)} · ${plan.ratio} · ${plan.duration_seconds}s · ${plan.shots.length} 鏡`;
     const ready = plan.shots.filter((s) => s.status === "video_ready").length;
     $("#d-status").textContent = `完成 ${ready}/${plan.shots.length} 鏡`;
     $("#timeline").innerHTML = timeline.map((t) => `<div class="${esc(t.status)}" title="${esc(t.shot_id)} · ${esc(t.camera)}"></div>`).join("");

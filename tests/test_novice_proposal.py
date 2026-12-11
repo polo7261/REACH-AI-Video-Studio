@@ -14,6 +14,7 @@ store 的 PROJECTS／JOBS／MEDIA 與 idempotency.IDEM_ROOT 一律 patch 到暫�
 - 權限：非成員 404、viewer 403（_ws_reverify 授權比照既有寫入路由）
 - 舊專案（無 proposal）行為不變
 """
+import base64
 import json
 import os
 import shutil
@@ -105,6 +106,20 @@ class NoviceBase(unittest.TestCase):
     def plan(self, pid):
         return self.store.load_project(pid)
 
+    def _new(self, **kw):
+        r = self.create(key=f"k-{time.time_ns()}", **kw)
+        self.assertEqual(r.status_code, 200)
+        return r.get_json()["plan"]["id"]
+
+    def _prepared(self):
+        """建立專案並完成一份提案（LLM mock）。"""
+        r = self.create(key=f"k-{time.time_ns()}", duration="auto", style="auto")
+        pid = r.get_json()["plan"]["id"]
+        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_PROPOSAL):
+            jid = self.client.post(f"/api/projects/{pid}/proposal/jobs", headers=H).get_json()["job"]["id"]
+            self.wait_job(jid)
+        return pid
+
 
 class CreateAutoProposalTest(NoviceBase):
     """建立端點：auto_proposal／智慧欄位記號。"""
@@ -138,11 +153,6 @@ class CreateAutoProposalTest(NoviceBase):
 
 class ProposalJobTest(NoviceBase):
     """proposal job：完成寫回、409、失敗原因、重新整理後仍可見。"""
-
-    def _new(self, **kw):
-        r = self.create(key=f"k-{time.time_ns()}", **kw)
-        self.assertEqual(r.status_code, 200)
-        return r.get_json()["plan"]["id"]
 
     def test_status_endpoint_returns_proposal_job(self):
         """/api/jobs/<id> 對 proposal job 不得走 video_poll（修前 KeyError → 500）。"""
@@ -345,14 +355,6 @@ class AdoptProposalTest(NoviceBase):
 
 
 class PatchProposalTest(NoviceBase):
-    def _prepared(self):
-        r = self.create(key=f"k-{time.time_ns()}", duration="auto", style="auto")
-        pid = r.get_json()["plan"]["id"]
-        with mock.patch.object(self.appmod.providers, "chat", return_value=LLM_PROPOSAL):
-            jid = self.client.post(f"/api/projects/{pid}/proposal/jobs", headers=H).get_json()["job"]["id"]
-            self.wait_job(jid)
-        return pid
-
     def test_patch_after_adopt_syncs_plan(self):
         """已採用後修改提案：片長／風格同步到製作；手改過的片名不被覆蓋。"""
         pid = self._prepared()
@@ -423,6 +425,42 @@ class ProposalScriptPromptTest(NoviceBase):
         prompt = mchat.call_args[0][2][0]["content"]
         self.assertIn("視覺風格：動畫", prompt)
         self.assertNotIn("視覺風格：智慧", prompt)
+
+
+class EffectiveStyleTest(NoviceBase):
+    """R1 F2：智慧風格時 prompt 用提案值，無提案回退「電影感寫實」；不出現「智慧」字樣。"""
+
+    def test_effective_style_precedence(self):
+        from reach_video import pipeline as pl
+        self.assertEqual(pl.effective_style({"style_auto": True,
+                                             "proposal": {"style": "紀錄片"}}), "紀錄片")
+        self.assertEqual(pl.effective_style({"style_auto": True, "proposal": {}}), "電影感寫實")
+        self.assertEqual(pl.effective_style({"style_auto": True}), "電影感寫實")  # 舊專案／提案前
+        self.assertEqual(pl.effective_style({"style_auto": False, "style": "動畫"}), "動畫")
+
+    def test_compile_prompt_uses_effective_style(self):
+        from reach_video import pipeline as pl
+        shot = {"positive_prompt": "a dog", "camera": "locked"}
+        out = pl.compile_prompt(shot, {"style_auto": True, "proposal": {"style": "復古"}, "ratio": "16:9"})
+        self.assertIn("style: 復古", out)
+        self.assertNotIn("智慧", out)
+
+    def test_character_prompt_uses_proposal_style(self):
+        """角色設定圖 prompt：智慧風格跟隨提案（不出現「智慧」），不需要主角流程不變。"""
+        pid = self._prepared()
+        captured = {}
+
+        def fake_image(provider, model, prompt, **kw):
+            captured["prompt"] = prompt
+            return {"b64": base64.b64encode(b"\x89PNG fake").decode()}
+
+        with mock.patch.object(self.appmod.providers, "image", side_effect=fake_image), \
+             mock.patch.object(self.appmod, "image_size_allowed", return_value=None):
+            r = self.client.post(f"/api/projects/{pid}/characters", headers=H,
+                                 json={"name": "豆豆", "description": "黃金獵犬"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("動畫", captured["prompt"])  # LLM_PROPOSAL.style（智慧 → 跟隨提案）
+        self.assertNotIn("智慧", captured["prompt"])
 
 
 class ProposalPermissionsTest(NoviceBase):

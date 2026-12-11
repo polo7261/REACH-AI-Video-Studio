@@ -104,13 +104,24 @@ def make_plan(
     }
 
 
+def effective_style(plan: dict[str, Any]) -> str:
+    """NOVICE-01 R1 F2：prompt 實際使用的風格——智慧風格跟隨提案，無提案回退預設。
+
+    智慧模式下 plan["style"] 只是「智慧」標示，不得原樣進 prompt（字面會出現在生成
+    提示詞）。有提案用提案風格；無提案（尚未生成／採用前／舊專案）回退「電影感寫實」；
+    非智慧模式回 plan["style"] 原值。"""
+    if plan.get("style_auto"):
+        return str((plan.get("proposal") or {}).get("style") or "").strip() or "電影感寫實"
+    return str(plan.get("style") or "").strip()
+
+
 def compile_prompt(shot: dict[str, Any], plan: dict[str, Any]) -> str:
     """把鏡頭欄位編成單段 Prompt（給影像/影片模型）。"""
     cam_en = CAMERAS.get(shot.get("camera", "locked"), CAMERAS["locked"])["en"]
     parts = [
         shot.get("positive_prompt", ""),
         f"camera: {cam_en}",
-        f"style: {plan.get('style', '')}",
+        f"style: {effective_style(plan)}",
         f"aspect ratio {plan.get('ratio', '16:9')}",
     ]
     return "。".join(p.strip("。 ") for p in parts if p and p.strip())

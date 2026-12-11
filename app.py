@@ -1712,7 +1712,7 @@ def api_character_add(pid: str):
 
     prompt = (
         "character design sheet, full body, front / three-quarter / side / back views on a neutral grey background, "
-        f"consistent proportions, {desc}, {plan.get('style', '')}, clean lighting, no text"
+        f"consistent proportions, {desc}, {pipeline.effective_style(plan)}, clean lighting, no text"
     )
     provider, model = resolve("character", plan, body)
     cap_err = image_size_allowed(provider, model, "1024x1024")  # M4-1：預設 size 一併預檢
@@ -1774,7 +1774,7 @@ def api_character_regenerate(pid: str, cid: str):
         raise ws.not_found()  # 編號32：統一 404 body（D34）
     prompt = (
         "character design sheet, full body, front / three-quarter / side / back views on a neutral grey background, "
-        f"consistent proportions, {target['description']}, {plan.get('style', '')}, clean lighting, no text"
+        f"consistent proportions, {target['description']}, {pipeline.effective_style(plan)}, clean lighting, no text"
     )
     cap_err = image_size_allowed(target.get("provider", "volcano-plan"),
                                  target.get("model", "doubao-seedream-5.5"), "1024x1024")
@@ -1839,9 +1839,7 @@ def _run_script_expand(pid: str, body: dict | None, *, reverify: bool = True) ->
 
     idea = plan.get("idea", "")
     proposal = plan.get("proposal") or {}
-    style = plan.get("style") or ""
-    if plan.get("style_auto"):  # NOVICE-01：智慧風格 → 用提案風格（無提案則回退預設，prompt 不出現「智慧」）
-        style = str(proposal.get("style") or "") or "電影感寫實"
+    style = pipeline.effective_style(plan)  # NOVICE-01 R1 F2：智慧風格→提案值，無提案回退預設（prompt 不出現「智慧」）
     secs = float(plan.get("duration_seconds") or 24)
     n = int(body.get("shots") or max(3, min(12, round(secs / 6))))
     chars = max(20, int(secs * 3.5))  # 中文旁白約每秒 3.5–4 字，留呼吸
@@ -2434,7 +2432,7 @@ def api_project_script(pid: str):
         return jsonify(error="找不到專案"), 404
     provider, model = resolve("script", plan, body)
     idea = plan["idea"]
-    style = plan["style"]
+    style = pipeline.effective_style(plan)  # NOVICE-01 R1 F2：智慧風格→提案值，無提案回退預設
     prompt = (
         "你是電影分鏡師。把下面的一句話故事擴寫成 6 個鏡頭的 JSON 陣列，只輸出 JSON，不要解釋。\n"
         f"故事：{idea}\n風格：{style}\n"
