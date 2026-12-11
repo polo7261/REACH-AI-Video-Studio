@@ -220,9 +220,16 @@
       const data = await api(`/api/projects/${pid}`);
       state.pid = pid;
       state.plan = data.plan;
+      state.activeVideo = data.active_video_jobs || {};
+      state.activeScript = data.active_script_job || null;  // START-01 P1-7
       renderDetail(data.plan, data.timeline, !!data.can_write);
+      watchScriptJob();  // START-01 P1-7：進行中 → 接續輪詢
+      Object.values(state.activeVideo).forEach((j) => pollJob(j.id));  // 重新整理／換頁回來接續輪詢
       renderFlow(data.plan);
       renderModelBar(data.plan);
+      renderFilm(data.plan);
+      renderScriptBanner(data.plan);  // START-01 P1-7：script job 進行中／失敗狀態
+      watchImageBusy(data.plan);
       $("#narration-text").value = data.plan.narration || "";
       renderUploads();
       showWorkspace();
@@ -316,14 +323,64 @@
     finally { btn.disabled = false; btn.textContent = "生成角色設定圖"; }
   }
 
+  // START-01 P1-7：「② 生成劇本與分鏡」改走 P1-3（背景 script job）；進行中 → 409 + 既有 job。
   async function expandScript() {
-    const btn = $("#btn-script"); btn.disabled = true; btn.textContent = "編寫中…";
+    const btn = $("#btn-script"); btn.disabled = true; btn.textContent = "送出中…";
     try {
-      const data = await api(`/api/projects/${state.pid}/script/expand`, { method: "POST", body: "{}" });
-      toast(`劇本與 ${data.plan.shots.length} 鏡分鏡完成（${data.source}）`);
-      await openProject(state.pid, { push: false });
-    } catch (err) { toast(err.message, true); }
-    finally { btn.disabled = false; btn.textContent = "② 生成劇本與分鏡"; }
+      const data = await api(`/api/projects/${state.pid}/script/jobs`, { method: "POST", body: "{}" });
+      state.activeScript = data.job;
+      toast(`已排入背景生成：劇本與分鏡（${data.job.id}）`);
+      await openProject(state.pid, { push: false });  // renderDetail 會顯示生成中狀態
+    } catch (err) {
+      toast(err.message, true);
+      btn.disabled = false; btn.textContent = "② 生成劇本與分鏡";
+    }
+  }
+
+  // START-01 P1-7：專案頁的 script job 狀態列——進行中 → 停用按鈕＋提示；失敗 → 原因＋重試。
+  function renderScriptBanner(plan) {
+    const sb = $("#script-banner");
+    if (!sb) return;
+    const btn = $("#btn-script");
+    const active = state.activeScript && ["queued", "running", "cancelling"].includes(state.activeScript.state);
+    const err = plan.script_error;
+    if (active) {
+      sb.hidden = false;
+      sb.innerHTML = `<span class="chip warn">${esc("劇本與分鏡生成中")}</span>` +
+        `<span class="muted">背景執行中，完成後此頁會自動更新（可先離開此頁）</span>`;
+    } else if (err) {
+      sb.hidden = false;
+      const meta = [String(err.at || "").slice(0, 19), err.provider].filter(Boolean).join(" · ");
+      sb.innerHTML = `<span class="chip err">${esc("生成失敗")}</span>` +
+        `<span class="muted">${esc(String(err.message || ""))}${meta ? `（${esc(meta)}）` : ""}</span>` +
+        `<a class="ghost small" href="/api-page">前往模型設定</a>` +  // R2/S5
+        `<button class="ghost small" data-script-retry type="button">重試</button>`;
+      sb.querySelector("[data-script-retry]").addEventListener("click", expandScript);
+    } else {
+      sb.hidden = true;
+    }
+    btn.disabled = !!active;
+    btn.textContent = "② 生成劇本與分鏡";
+  }
+
+  // START-01 P1-7：輪詢進行中的 script job（5s）。完成／失敗 → toast（不跳轉：正在看
+  // 其他專案時只刷新目前開著的專案）；鏈在 job 終態收斂。
+  function watchScriptJob() {
+    clearTimeout(state.scriptTimer);
+    const j = state.activeScript;
+    if (!j || !["queued", "running", "cancelling"].includes(j.state)) return;
+    state.scriptTimer = setTimeout(async () => {
+      try {
+        const d = await api(`/api/jobs/${j.id}`);
+        const job = d.job || {};
+        const done = ["succeeded", "error", "failed", "cancelled"].includes(job.state);
+        if (!done) { state.activeScript = job; watchScriptJob(); return; }
+        state.activeScript = null;
+        if (job.state === "succeeded") toast("劇本與分鏡已完成");
+        else if (job.state !== "cancelled") toast(`劇本與分鏡生成失敗：${job.message || job.state}`, true);
+        if (onProject(job.project_id)) await openProject(job.project_id, { push: false });
+      } catch { watchScriptJob(); }
+    }, 5000);
   }
 
   function renderDetail(plan, timeline, canWrite = true) {
@@ -344,21 +401,25 @@
     const cams = ["locked", "pan", "tilt", "dolly_in", "dolly_out", "tracking", "crane", "orbit_180", "orbit_360", "bullet_time", "dolly_zoom", "whip_pan", "pov", "handheld", "drone"];
     $("#shots").innerHTML = plan.shots.map((s) => `
       <article class="shot" data-sid="${s.id}">
-        <div class="head"><span>${esc(s.id)} · ${esc(s.beat)} · ${esc(s.camera_zh)}</span>${statusChip(s.status)}</div>
+        <div class="head"><span>${esc(s.id)} · ${esc(s.beat)} · ${esc(s.camera_zh)}</span>${vjob(s) ? `<span class="chip warn">影片生成中</span>` : statusChip(s.status)}</div>
         <div class="body">
-          <div class="thumb" data-thumb>${s.video
+          <div class="thumb" data-thumb style="position:relative">${vjob(s) ? `<div class="vgen-overlay" style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;border-radius:inherit">
+              <span class="vgen-spin" style="width:22px;height:22px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:vgenspin 1s linear infinite"></span>
+              <b>影片生成中</b><span style="opacity:.85">${esc(vjob(s).provider)} · 已 <span data-elapsed="${esc(vjob(s).created_at || "")}">—</span></span></div>` : ""}${s.video
             ? `<video src="/media/${plan.id}/${esc(s.video)}" controls muted loop></video>`
             : s.image ? `<img src="/media/${plan.id}/${esc(s.image)}" alt="">` : `<span>${s.framing || "no frame"}</span>`}</div>
           <select data-cam>${cams.map((c) => `<option value="${c}" ${c === s.camera ? "selected" : ""}>${c}${c === s.camera ? " · " + esc(s.camera_zh) : ""}</option>`).join("")}</select>
           <textarea data-prompt rows="4">${esc(s.positive_prompt)}</textarea>
           <div class="actions" style="margin-top:0">
-            <button class="ghost small" data-act="img">生成關鍵影格</button>
+            <button class="ghost small" data-act="img" ${imgBusy(s) ? "disabled" : ""}>${imgBusy(s) ? "生成中…" : "生成關鍵影格"}</button>
             <select data-provider style="max-width:150px">
-              ${[["minimax", "MiniMax H3 ✅"], ["volcano", "火山 Seedance（待開通）"], ["local-comfy", "地端 ComfyUI（240）"], ["local-ltx", "地端 LTXV（219）"], ["local-wan", "地端 Wan（慢）"]]
+              ${[["minimax", "MiniMax H3 ✅"], ["volcano", "火山 Seedance（待開通）"], ["local-h3", "地端 H3 ncnn（220）"], ["local-comfy", "地端 ComfyUI（240）"], ["local-ltx", "地端 LTXV（219）"], ["local-wan", "地端 Wan（慢）"]]
                 .map(([v, label]) => `<option value="${v}" ${(s.video_provider || "volcano") === v ? "selected" : ""}>${label}</option>`).join("")}
             </select>
-            <button class="small" data-act="vid">生成影片</button>
+            <button class="small" data-act="vid" ${vjob(s) ? "disabled" : ""}>${vjob(s) ? "生成中…" : "生成影片"}</button>
+            ${vjob(s) ? `<button class="ghost small" data-act="vcancel">取消</button>` : ""}
           </div>
+          ${s.video_error ? `<div class="muted" style="font-size:12px;color:#b91c1c;margin-top:4px;line-height:1.5">⚠ 上次影片失敗${s.video_error_at || s.video_error_provider ? `（${esc([String(s.video_error_at || "").slice(11, 16), s.video_error_provider].filter(Boolean).join(" · "))}）` : ""}：${esc(s.video_error)}</div>` : ""}
         </div>
       </article>`).join("");
 
@@ -379,40 +440,201 @@
           toast(`已記住 ${sid} 的影片來源：${e.target.value}`);
         } catch (err) { toast(err.message, true); }
       });
+      card.querySelector('[data-act="vcancel"]')?.addEventListener("click", async () => {
+        const j = state.activeVideo?.[sid];
+        if (!j || !confirm(`取消 ${sid} 的影片任務（${j.provider}）？地端任務若已開始可能無法立即停止。`)) return;
+        try { await api(`/api/projects/${plan.id}/jobs/${j.id}/cancel`, { method: "POST", body: "{}" }); toast(`已取消 ${sid}`); }
+        catch (err) { toast(err.message, true); }
+        await openProject(plan.id, { push: false });
+      });
       card.querySelector('[data-act="vid"]').addEventListener("click", (e) =>
         genVideo(sid, e.target, card.querySelector("[data-provider]").value));
     });
   }
 
+  // 關鍵影格「生成中」狀態存在專案檔（shot.image_busy），換頁／重新整理回來仍保留
+  const IMAGE_BUSY_TTL = 600;
+  const imgBusy = (s) => !!s.image_busy && (Date.now() / 1000 - Number(s.image_busy)) < IMAGE_BUSY_TTL;
+  const onProject = (pid) => state.pid === pid && !$("#workspace").hidden;
+
+  function watchImageBusy(plan) {
+    clearTimeout(state.imgTimer);
+    if (!(plan.shots || []).some(imgBusy)) return;
+    state.imgTimer = setTimeout(async () => {
+      if (!onProject(plan.id)) return;
+      try {
+        const data = await api(`/api/projects/${plan.id}`);
+        if (!onProject(plan.id)) return;
+        const was = (plan.shots || []).filter(imgBusy).map((s) => s.id);
+        const still = (data.plan.shots || []).filter(imgBusy).map((s) => s.id);
+        if (was.join() !== still.join()) { await openProject(plan.id, { push: false }); return; }
+        watchImageBusy(data.plan);
+      } catch { watchImageBusy(plan); }
+    }, 5000);
+  }
+
   async function genImage(sid, btn) {
+    const pid = state.pid;
     btn.disabled = true; btn.textContent = "生成中…";
+    const shot = (state.plan?.shots || []).find((s) => s.id === sid);
+    if (shot) { shot.image_busy = Date.now() / 1000; watchImageBusy(state.plan); }
     try {
-      const data = await api(`/api/projects/${state.pid}/shots/${sid}/image`, { method: "POST", body: JSON.stringify({}) });
-      toast(`關鍵影格完成（${data.provider}/${data.model}）`);
-      await openProject(state.pid, { push: false });
-    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "生成關鍵影格"; }
+      const data = await api(`/api/projects/${pid}/shots/${sid}/image`, { method: "POST", body: JSON.stringify({}) });
+      toast(`${sid} 關鍵影格完成（${data.provider}/${data.model}）`);
+    } catch (err) { toast(`${sid}：${err.message}`, true); }
+    if (onProject(pid)) await openProject(pid, { push: false });
+  }
+
+  async function startVideo(sid, provider) {
+    const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider }) });
+    toast(`影片任務已建立：${sid} · ${data.job.task_id}`);
+    pollJob(data.job.id);
+    return data;
   }
 
   async function genVideo(sid, btn, provider = "volcano") {
     btn.disabled = true; btn.textContent = "送出中…";
     try {
-      const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider }) });
-      toast(`影片任務已建立：${data.job.task_id}`);
+      try { await startVideo(sid, provider); }
+      catch (err) {
+        const shot = (state.plan?.shots || []).find((s) => s.id === sid);
+        if (!/進行中/.test(err.message) || !shot?.video_job) throw err;
+        if (!confirm(`${err.message}\n\n要取消舊任務、改用 ${provider} 重新生成嗎？`)) return;
+        await api(`/api/projects/${state.pid}/jobs/${shot.video_job}/cancel`, { method: "POST", body: "{}" }).catch(() => {});
+        const data = await api(`/api/projects/${state.pid}/shots/${sid}/video`, { method: "POST", body: JSON.stringify({ provider, force: true }) });
+        toast(`已改用 ${provider} 重新送出：${sid}`);
+        pollJob(data.job.id);
+      }
       await openProject(state.pid, { push: false });
-      pollJob(data.job.id);
     } catch (err) { toast(err.message, true); }
     finally { btn.disabled = false; btn.textContent = "生成影片"; }
   }
 
+  // ------------------------------------------------------------- ④ 成片
+  function renderFilm(plan) {
+    const shots = plan.shots || [];
+    const ready = shots.filter((s) => s.video).length;
+    const queued = Object.keys(state.activeVideo || {}).length;
+    const total = shots.reduce((a, s) => a + Number(s.duration_seconds || 0), 0);
+    $("#film-status").textContent = `影片就緒 ${ready}/${shots.length} 鏡` + (queued ? ` · 生成中 ${queued}` : "")
+      + ` · 預計片長 ${total.toFixed(1)}s` + (plan.narration_audio ? " · 已有旁白音檔" : " · 尚無旁白音檔");
+    // 「生成影片」鈕：依剩餘鏡數動態命名；全部就緒時停用（避免「缺少」的誤解）
+    const todo = shots.filter((s) => !s.video && !(state.activeVideo || {})[s.id]).length;
+    const av = $("#btn-all-video");
+    if (!av.dataset.running) {
+      av.disabled = !todo;
+      av.textContent = todo ? `生成其餘 ${todo} 鏡影片` : "各鏡影片已全部完成";
+      av.title = todo ? "只送出還沒有影片、也不在生成中的分鏡；地端同一台 GPU 會依序排隊" : "";
+    }
+    $("#btn-film").disabled = !shots.length || ready < shots.length;
+    $("#btn-film").title = ready < shots.length ? "所有分鏡都有影片才能合成" : "";
+    $("#film-narr").disabled = !plan.narration_audio;
+    const f = plan.film;
+    $("#film-out").innerHTML = f ? `
+      <video src="/media/${plan.id}/${esc(f.file)}" ${f.cover ? `poster="/media/${plan.id}/${esc(f.cover)}"` : ""} controls style="width:100%;max-width:960px;border-radius:8px"></video>
+      <div class="muted" style="font-size:12px;margin-top:6px">${esc(f.width)}×${esc(f.height)} · ${esc(f.fps)}fps · ${esc(f.duration)}s · ${esc(f.clips)} 鏡 · ${esc(f.transition)}${f.narration ? " · 旁白" : ""}${f.ambience ? " · 底噪" : ""} · ${esc(f.created_at || "")}
+        · <a href="/media/${plan.id}/${esc(f.file)}" download>下載 MP4</a></div>
+      ${(f.warnings || []).map((w) => `<div class="muted" style="font-size:12px;color:#b45309">⚠ ${esc(w)}</div>`).join("")}` : "";
+  }
+
+  async function jobState(jid) {
+    try { return (await api(`/api/jobs/${jid}`)).job.state; } catch { return "unknown"; }
+  }
+
+  async function waitJob(jid, label) {
+    for (let i = 0; i < 360; i++) {  // 最多約 30 分鐘
+      const st = await jobState(jid);
+      if (!["queued", "running", "unknown"].includes(st)) return st;
+      $("#btn-all-video").textContent = `${label} 生成中…（${Math.floor(i * 5 / 60)}m${(i * 5) % 60}s）`;
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+    return "timeout";
+  }
+
+  // 雲端來源同時送；地端（local-*，單 GPU）同一來源一次只跑一鏡，排隊依序送
+  async function genAllVideos() {
+    const btn = $("#btn-all-video");
+    const shots = state.plan?.shots || [];
+    const todo = [];
+    for (const s of shots) {
+      if (s.video) continue;
+      if (s.status === "video_queued" && s.video_job) {
+        const st = await jobState(s.video_job);
+        if (["queued", "running"].includes(st)) continue;  // 真的還在跑
+      }
+      todo.push(s);
+    }
+    if (!todo.length) { toast("所有分鏡都已有影片或正在生成"); return; }
+    btn.disabled = true; btn.dataset.running = "1";
+    const prov = (s) => s.video_provider || "minimax";
+    // 地端同來源若已有在跑的任務，先等它
+    const busy = {};
+    for (const s of shots) {
+      if (!s.video && s.status === "video_queued" && s.video_job && prov(s).startsWith("local-")) busy[prov(s)] = s.video_job;
+    }
+    const lanes = {};
+    for (const s of todo) {
+      const key = prov(s).startsWith("local-") ? prov(s) : `cloud-${s.id}`;
+      (lanes[key] = lanes[key] || []).push(s);
+    }
+    let ok = 0, fail = 0;
+    await Promise.all(Object.entries(lanes).map(async ([key, list]) => {
+      if (busy[key]) await waitJob(busy[key], key);
+      for (const s of list) {
+        try {
+          const data = await startVideo(s.id, prov(s));
+          if (key.startsWith("local-")) {
+            const st = await waitJob(data.job.id, s.id);
+            if (st === "succeeded") ok += 1; else { fail += 1; toast(`${s.id} 影片失敗（${st}）`, true); }
+          } else { ok += 1; }
+        } catch (err) { fail += 1; toast(`${s.id}：${err.message}`, true); }
+      }
+    }));
+    delete btn.dataset.running; btn.disabled = false;
+    toast(`影片任務：成功送出／完成 ${ok}，失敗 ${fail}`, fail > 0);
+    await openProject(state.pid, { push: false });
+  }
+
+  async function composeFilm() {
+    const btn = $("#btn-film");
+    btn.disabled = true; btn.textContent = "合成中…（約 1 分鐘）";
+    try {
+      const body = { transition: $("#film-trans").value, narration: $("#film-narr").checked, ambience: $("#film-amb").checked };
+      const data = await api(`/api/projects/${state.pid}/film`, { method: "POST", body: JSON.stringify(body) });
+      toast(`成片完成：${data.film.duration}s`);
+      await openProject(state.pid, { push: false });
+    } catch (err) { toast(err.message, true); }
+    finally { btn.textContent = "合成成片"; if (state.plan) renderFilm(state.plan); }
+  }
+
+  const vjob = (s) => state.activeVideo?.[s.id] || null;
+  const fmtElapsed = (sec) => `${Math.floor(sec / 60)}m${String(Math.floor(sec % 60)).padStart(2, "0")}s`;
+  if (!document.getElementById("vgen-style")) {
+    const st = document.createElement("style"); st.id = "vgen-style";
+    st.textContent = "@keyframes vgenspin{to{transform:rotate(360deg)}}"; document.head.appendChild(st);
+  }
+  setInterval(() => {
+    document.querySelectorAll("[data-elapsed]").forEach((el) => {
+      const t0 = Date.parse((el.dataset.elapsed || "").replace(" ", "T"));
+      el.textContent = isNaN(t0) ? "—" : fmtElapsed(Math.max(0, (Date.now() - t0) / 1000));
+    });
+  }, 1000);
+
   async function pollJob(jid) {
     if (state.polls.has(jid)) return;
     state.polls.add(jid);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 720; i++) {  // 最長約 1 小時（地端 H3 一鏡可達 30 分鐘）
       await new Promise((r) => setTimeout(r, 5000));
       try {
         const { job } = await api(`/api/jobs/${jid}`);
-        if (job.state === "succeeded") { toast(`影片完成：${job.shot_id}`); await openProject(state.pid, { push: false }); await loadProjects(); state.polls.delete(jid); return; }
-        if (job.state === "error" || job.state === "failed") { toast(`影片失敗：${job.message || job.state}`, true); state.polls.delete(jid); return; }
+        const done = ["succeeded", "error", "failed", "cancelled"].includes(job.state);
+        if (!done) continue;
+        state.polls.delete(jid);
+        if (job.state === "succeeded") toast(`影片完成：${job.shot_id}`);
+        else if (job.state !== "cancelled") toast(`影片失敗：${job.shot_id} ${job.message || job.state}`, true);
+        if (onProject(job.project_id)) await openProject(job.project_id, { push: false });  // 只刷新目前開著的專案
+        await loadProjects();
+        return;
       } catch { /* keep polling */ }
     }
     state.polls.delete(jid);
@@ -509,6 +731,29 @@
   $("#btn-char").addEventListener("click", addCharacter);
   $("#btn-script").addEventListener("click", expandScript);
   $("#btn-tts").addEventListener("click", tts);
+  // 片名修改：點「✎ 改名」→ 行內輸入；Enter 儲存、Esc 取消
+  $("#btn-title-edit").addEventListener("click", () => {
+    const h = $("#d-title");
+    if (!state.plan || h.querySelector("input")) return;
+    const old = state.plan.title || "";
+    h.innerHTML = `<input type="text" maxlength="60" style="font-size:20px;font-weight:700;padding:2px 8px;min-width:280px" aria-label="片名">`;
+    const inp = h.querySelector("input"); inp.value = old; inp.focus(); inp.select();
+    let done = false;
+    const finish = async (save) => {
+      if (done) return; done = true;
+      const val = inp.value.trim();
+      if (!save || !val || val === old) { h.textContent = old; return; }
+      try {
+        const r = await api(`/api/projects/${state.pid}/title`, { method: "PUT", body: JSON.stringify({ title: val }) });
+        state.plan.title = r.title; h.textContent = r.title; toast("片名已更新");
+        loadProjects();
+      } catch (err) { h.textContent = old; toast(err.message, true); }
+    };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+    inp.addEventListener("blur", () => finish(true));
+  });
+  $("#btn-all-video").addEventListener("click", genAllVideos);
+  $("#btn-film").addEventListener("click", composeFilm);
   $("#btn-ai-script").addEventListener("click", aiScript);
 
   // PUB-01：公開瀏覽開關——監聽只在模組載入掛一次（renderDetail 會重複執行，只同步狀態）。

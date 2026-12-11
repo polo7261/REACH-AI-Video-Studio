@@ -42,6 +42,14 @@ def _now_ts() -> float:
     return time.time()
 
 
+def _parse_iso(value) -> float:
+    """START-01 F1（R1）：ISO 時間字串 → epoch 秒；無效一律視為「已逾時」（0）。"""
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _path(principal: str, operation: str, key: str) -> Path:
     h = hashlib.sha256(f"{principal}\x00{operation}\x00{key}".encode()).hexdigest()
     return IDEM_ROOT / f"{h}.json"
@@ -77,11 +85,15 @@ def _read(path: Path) -> Optional[dict]:
 
 
 def claim(principal: str, operation: str, key: str, request_sha256: str,
-          reserved_ids: dict) -> tuple[str, Optional[dict]]:
+          reserved_ids: dict, pending_timeout: float | None = None) -> tuple[str, Optional[dict]]:
     """原子搶佔冪等紀錄。回傳 (status, record)。
 
     以「先寫完整內容到 temp → os.link」達成原子搶佔：link 在目標已存在時 FileExistsError，
     且內容已完整，避免並發讀者看到 O_EXCL 空檔／半寫入而誤判為損毀並重複搶佔。
+
+    START-01 F1（R1）：``pending_timeout``（秒）給定時，pending 的存活判定改用
+    ``updated_at`` 年齡（短時限接手，供「建立專案」等快操作使用；預設 None 維持
+    既有 24h TTL 語意，不影響 M1 Director 等既有呼叫端）。
     """
     path = _path(principal, operation, key)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -111,7 +123,7 @@ def claim(principal: str, operation: str, key: str, request_sha256: str,
                 return CONFLICT, fresh
             if fresh.get("state") == "done":
                 return DONE, fresh
-            if fresh.get("state") == "pending" and float(fresh.get("expires_at") or 0) > _now_ts():
+            if fresh.get("state") == "pending" and _pending_fresh(fresh, pending_timeout):
                 return IN_PROGRESS, fresh
             # failed，或 pending 已逾時 → 接手：轉 pending、刷新 expires_at（只有一個執行緒成功）
             fresh["state"] = "pending"
@@ -122,6 +134,14 @@ def claim(principal: str, operation: str, key: str, request_sha256: str,
     else:
         tmp.unlink(missing_ok=True)
         return CLAIMED, rec
+
+
+def _pending_fresh(rec: dict, pending_timeout: float | None) -> bool:
+    """pending 是否仍在進行中：pending_timeout 給定 → updated_at 年齡 < timeout；
+    否則沿用既有語意 expires_at（claim 時 + TTL）未到。"""
+    if pending_timeout is None:
+        return float(rec.get("expires_at") or 0) > _now_ts()
+    return (_now_ts() - _parse_iso(rec.get("updated_at"))) < pending_timeout
 
 
 def complete(principal: str, operation: str, key: str, result_ref: dict) -> None:

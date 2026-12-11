@@ -210,7 +210,8 @@ def get_user(user_id: int) -> dict | None:
 def list_users() -> list[dict]:
     with db.tx() as cur:
         cur.execute("SELECT * FROM users ORDER BY id")
-        return [public_user(r) for r in cur.fetchall()]
+        return [{**public_user(r), "created_at": r["created_at"].isoformat() if r.get("created_at") else None}
+                for r in cur.fetchall()]
 
 
 @db.retriable_tx

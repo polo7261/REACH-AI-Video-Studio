@@ -138,7 +138,7 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .menu .acct-div { height: 1px; background: var(--line); margin: 4px 2px; }
 .icon-btn.acct-user { display: inline-flex; align-items: center; gap: 7px; width: auto; padding: 0 10px; font-size: 12.5px; font-weight: 600; }
 .acct-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.auth-mask { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; padding: 20px; }
+.auth-mask { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; padding: 20px; overscroll-behavior: contain; }
 .auth-pop { width: min(360px, 100%); text-align: center; padding: 22px; display: grid; gap: 10px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
 .auth-pop h3 { margin: 0; font-size: 16px; }
 .auth-pop p { margin: 0; font-size: 13px; line-height: 1.7; }
@@ -148,6 +148,9 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .auth-form input:focus { outline: none; border-color: var(--accent); }
 .auth-cta { display: inline-grid; place-items: center; padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; text-decoration: none; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); cursor: pointer; width: 100%; }
 .auth-cta:hover { filter: brightness(1.08); }
+.auth-cta[aria-busy="true"]::after { content: ""; width: 11px; height: 11px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: cvspin .8s linear infinite; }
+.auth-pop:focus { outline: none; }
+@media (max-height: 620px) { .auth-mask { align-items: start; overflow-y: auto; } .auth-pop { margin: 12px auto; } }
 .auth-swap { display: flex; justify-content: center; gap: 14px; }
 .auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11.5px; }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -159,6 +162,33 @@ nav.side.sub a { padding-left: 22px; font-size: 12.5px; }
 .auth-err { color: var(--error, #e5484d); font-size: 12.5px; text-align: left; }
 .auth-later { margin-top: 2px; background: transparent; border: 0; color: var(--muted); font-size: 12px; cursor: pointer; }
 .auth-later:hover { color: var(--fg); }
+/* START-01 P0：首頁「開始創作」進度彈窗——沿用 auth-pop 的 card 樣式（cfabab4），
+   點遮罩／ESC 不關閉；暖色系（--warn／tint-warn）與明暗主題變數。 */
+.start-pop { width: min(430px, 100%); text-align: left; padding: 20px; display: grid; gap: 12px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); }
+.start-pop h3 { margin: 0; font-size: 16px; }
+.start-idea { margin: 0; padding: 9px 11px; border-radius: 9px; background: var(--input); border: 1px solid var(--line);
+  color: var(--fg-soft); font-size: 13px; line-height: 1.6; max-height: 88px; overflow: auto; word-break: break-word; }
+.start-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.start-stages li { display: flex; align-items: center; gap: 9px; color: var(--muted); min-height: 20px; }
+.start-stages li.st-running { color: var(--fg-soft); }
+.start-stages li.st-done { color: var(--ok); }
+.start-stages li.st-failed { color: var(--err); }
+.start-stages li.st-pending { color: var(--muted); }
+.st-dot { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--line); }
+.start-stages .st-running .st-dot { border-color: var(--warn); border-top-color: transparent; animation: cvspin .8s linear infinite; }
+.start-stages .st-done .st-dot { border-color: var(--ok); background: var(--ok); }
+.start-stages .st-failed .st-dot { border-color: var(--err); }
+.start-elapsed { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; }
+.start-state { min-height: 1.2em; font-size: 13px; font-weight: 600; color: var(--fg-soft); }
+.start-err { color: var(--error, #e5484d); font-size: 12.5px; line-height: 1.6; word-break: break-word; }
+.start-err a { color: var(--error, #e5484d); font-weight: 600; }  /* R2/S5：前往模型設定連結 */
+.script-banner a { color: var(--fg); }  /* R2/S5：前往模型設定連結（ghost 小按鈕外觀走既有 class） */
+.start-actions { display: grid; gap: 8px; margin-top: 2px; }
+/* START-01 P1-7：studio 專案頁的背景 script job 狀態列（暖色 warn／主題變數） */
+.script-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0;
+  padding: 9px 12px; border: 1px solid var(--warn-line); border-radius: 9px; background: var(--tint-warn);
+  font-size: 12.5px; color: var(--fg-soft); }
+.script-banner[hidden] { display: none; }
 .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px;
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
 .icon-btn:hover { border-color: var(--line-hover); }
@@ -199,6 +229,7 @@ h2.sec { color: var(--fg); font-size: 15px; letter-spacing: 0; margin: 26px 0 12
 .rthumb video { width: 100%; height: 100%; object-fit: cover; }
 .rmeta { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; }
 .rmeta b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rmeta-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } /* START-01 P2-2:lifecycle+分區 tag 同列 */
 /* F1-a：首頁兩區的來源小標籤（工作台／畫布／導演／未開始） */
 .rzone-tag { align-self: flex-start; font-size: 10px; }
 /* PUB-01：專案頁「公開瀏覽」開關（ghost 按鈕外觀的 label＋checkbox） */

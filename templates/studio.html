@@ -33,7 +33,10 @@
     <header class="ws-bar">
       <button class="ghost small" id="btn-back" type="button">← 專案列表</button>
       <div class="ws-heading">
-        <h1 id="d-title" style="margin:0"></h1>
+        <div style="display:flex;align-items:center;gap:6px">
+          <h1 id="d-title" style="margin:0"></h1>
+          <button class="ghost small" id="btn-title-edit" type="button" title="修改片名" aria-label="修改片名">✎ 修改</button>
+        </div>
         <div class="ws-meta">
           <span class="chip" id="d-meta"></span>
           <span class="chip" id="d-status"></span>
@@ -49,6 +52,8 @@
       </div>
     </header>
     <div id="timeline" class="timeline"></div>
+    <!-- START-01 P1-7：背景 script job 狀態（生成中／失敗＋重試）；由 studio.js renderDetail 控制 -->
+    <div id="script-banner" class="script-banner" hidden></div>
 
     <section class="card ws-card">
       <h3>製作流程：① 角色 → ② 劇本／分鏡 → ③ 出圖 → ④ 影片</h3>
@@ -62,7 +67,7 @@
           <textarea id="char-desc" rows="3" placeholder="例：二十多歲韓系男子，短黑髮，深藍圍裙，白色短袖，神情專注"></textarea>
           <div class="actions"><button id="btn-char">生成角色設定圖</button>
             <button class="ghost" id="btn-script">② 生成劇本與分鏡</button></div>
-          <div class="muted" style="font-size:12px;margin-top:6px">角色需按「確認」才能產生劇本（避免長相漂移）</div>
+          <div class="muted" style="font-size:12px;margin-top:6px">主角可選：建角色 → 角色敘事（需按「確認」避免長相漂移）；不建角色 → 主題短片（以場景與在地元素構成）。劇本會一併產生旁白草稿。</div>
         </div>
         <div>
           <div id="cast" class="muted">尚無角色</div>
@@ -70,6 +75,25 @@
       </div>
     </section>
     <div id="shots" class="shots" style="margin-top:12px"></div>
+    <!-- ④ 成片：一鍵生成缺少的分鏡影片 → 合成成片（POST /api/projects/<pid>/film） -->
+    <section class="card ws-card" id="film-card" style="margin-top:12px">
+      <h3>④ 成片：各鏡影片 → 合成</h3>
+      <div class="muted" id="film-status" style="font-size:12px;margin-bottom:8px">—</div>
+      <div class="actions" style="margin-top:0;flex-wrap:wrap;gap:8px">
+        <button class="ghost" id="btn-all-video" type="button">生成各鏡影片</button>
+        <select id="film-trans" style="max-width:150px" aria-label="轉場">
+          <option value="cut">硬切（cut）</option>
+          <option value="fade">淡入淡出</option>
+          <option value="dissolve">溶接</option>
+          <option value="fadeblack">黑場轉場</option>
+        </select>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;margin:0"><input type="checkbox" id="film-narr" checked> 混入旁白</label>
+        <label class="muted" style="display:flex;align-items:center;gap:4px;margin:0"><input type="checkbox" id="film-amb" checked> 環境底噪</label>
+        <button id="btn-film" type="button">合成成片</button>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:6px">規格：依比例 720p（16:9 = 1280×720）· 24fps · H.264 CRF18 · AAC 192k/48kHz · loudnorm -16 LUFS</div>
+      <div id="film-out" style="margin-top:10px"></div>
+    </section>
 
     <section class="card st-tabs-card">
       <div class="tabs st-tabs" id="st-tabs">

@@ -17,6 +17,7 @@ import requests
 
 from . import comfyui
 from . import quota as _quota
+from . import tela as _tela
 from .config import PROVIDERS, key_for, mark_model
 from .services import preauth as _preauth
 
@@ -139,6 +140,11 @@ def _comfy(provider: str, fn, *args, **kw):
 def _is_comfy(provider: str) -> bool:
     """provider 是否為任一 ComfyUI 端點（依 PROVIDERS 的 kind，不寫死 id）。"""
     return bool((PROVIDERS.get(provider) or {}).get("kind") == "comfyui")
+
+
+def _is_tela(provider: str) -> bool:
+    """provider 是否為 Tela Studio 端點（與 ComfyUI 分開的 kind=local-tela）。"""
+    return bool((PROVIDERS.get(provider) or {}).get("kind") == "local-tela")
 
 
 def _headers(provider: str) -> dict[str, str]:
@@ -325,6 +331,11 @@ def image(provider: str, model: str, prompt: str, size: str = "1024x1024",
     _gate("image", provider, model)
     if _is_comfy(provider):
         return _comfy(provider, comfyui.run_image, model, prompt, size, references, provider_id=provider)
+    if _is_tela(provider):
+        try:
+            return _tela.run_image(model, prompt, size, references, provider_id=provider)
+        except _tela.TelaError as exc:
+            raise ProviderError(provider, str(exc)) from exc
     if provider == "minimax":
         ratio = {"1280x720": "16:9", "720x1280": "9:16", "1024x1024": "1:1", "1024x768": "4:3"}.get(size, "1:1")
         body = _post(
@@ -451,6 +462,13 @@ def video_create(provider: str, model: str, prompt: str, duration: int = 6,
     if _is_comfy(provider):
         return _comfy(provider, comfyui.video_create, model, prompt, duration, resolution, ratio,
                       first_frame_data_uri, provider_id=provider)
+    if _is_tela(provider):
+        try:
+            return _tela.video_create(model, prompt, duration, resolution, ratio,
+                                      first_frame_data_uri, generate_audio=generate_audio,
+                                      provider_id=provider)
+        except _tela.TelaError as exc:
+            raise ProviderError(provider, str(exc)) from exc
     if provider == "libtv":
         res = _libtv_call("generate_video", {"prompt": prompt, "duration": int(duration),
                                              "ratio": ratio, "resolution": resolution, "count": 1}, timeout=900)
@@ -551,6 +569,16 @@ def video_poll(provider: str, task_id: str, model: str | None = None) -> dict:
 
     if _is_comfy(provider):
         return _comfy(provider, comfyui.poll, task_id, "video", provider_id=provider)
+    if _is_tela(provider):
+        try:
+            st = _tela.poll(task_id, provider_id=provider)
+        except _tela.TelaError as exc:
+            raise ProviderError(provider, str(exc)) from exc
+        if st["state"] == "succeeded" and model:
+            mark_model(provider, model, "ok", note="實際生成成功")
+        if st["state"] == "failed" and model:
+            _record_poll_failure(provider, model, st.get("message") or "")
+        return {k: v for k, v in st.items() if k != "raw"}
     if provider == "minimax" and str(model or "").startswith("MiniMax-H3"):
         # 注意：v2 查詢是「路徑參數」，用 query string 會忽略 task_id 回傳清單
         body = _get_url(_minimax_v2_root() + f"/v2/query/video_generation/{task_id}", {})
@@ -628,9 +656,18 @@ def probe(provider: str) -> dict:
                     "seconds": round(time.time() - started, 2)}
         except comfyui.ComfyError as exc:
             return {"ok": False, "model": "comfyui", "error": str(exc)[:200]}
-    if provider in ("local-wan", "local-ltx", "local-bluemagpie"):
+    if _is_tela(provider):
+        try:
+            h = _tela.health(provider)
+            return {"ok": True, "model": "Tela Studio",
+                    "reply": f"v{h['version']} queue {'執行中' if h['active'] else '空閒'}"
+                             f"{'，待排 ' + str(h['pending_count']) if h['pending_count'] else ''}",
+                    "seconds": round(time.time() - started, 2)}
+        except _tela.TelaError as exc:
+            return {"ok": False, "model": "tela", "error": str(exc)[:200]}
+    if provider in ("local-wan", "local-ltx", "local-bluemagpie", "local-h3"):
         health = local_wan_health(provider)
-        names = {"local-ltx": "ltxv-2b", "local-wan": "wan2.2-ti2v-5b", "local-bluemagpie": "bluemagpie-48k"}
+        names = {"local-ltx": "ltxv-2b", "local-wan": "wan2.2-ti2v-5b", "local-bluemagpie": "bluemagpie-48k", "local-h3": "minimax-h3-ncnn"}
         return {"ok": health["ok"], "model": names[provider],
                 "reply": json.dumps(health.get("state") or {}, ensure_ascii=False)[:120],
                 "error": health.get("error"), "seconds": round(time.time() - started, 2)}
