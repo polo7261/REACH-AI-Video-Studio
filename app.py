@@ -1175,6 +1175,40 @@ def _job_apply(jid: str, known: dict, updates: dict) -> dict:
         return known
 
 
+def _all_indexof(s: str, ch: str) -> list[int]:
+    out, i = [], s.find(ch)
+    while i >= 0:
+        out.append(i)
+        i = s.find(ch, i + 1)
+    return out
+
+
+def _llm_json(text: str):
+    """解析 LLM 回應的 JSON（LLM-JSON-TOLERANT）。
+
+    實測部分模型（custom JEV-27B-VL、火山 doubao 深度思考關不掉的版本）會在
+    JSON 前面自言自語（推理文字／前導句），甚至用 ```json 圍籬包住。
+    原本 json.loads 直接炸「Expecting value: line 1 column 1 (char 0)」，
+    使用者看不懂。這裡依序嘗試：圍籬剝除 → 直接解析 → 抓第一個 { 或 [ 起解析。
+    都失敗就 raise ValueError，訊息帶回應前 80 字方便判讀。
+    """
+    clean = re.sub(r"```(?:json)?|```", "", text or "").strip()
+    try:
+        return json.loads(clean)
+    except ValueError:
+        pass
+    # 自言自語前綴：逐候選起點解析。前綴文字本身可能含 { 符號（find 只給第一個），
+    # 所以枚舉所有 { 與 [ 的出現位置，任一起點能完整解析到尾即採用。
+    opens = sorted(ix for ch in "{[" for ix in _all_indexof(clean, ch))
+    for i in opens:
+        try:
+            return json.loads(clean[i:])
+        except ValueError:
+            continue
+    snippet = (clean or "(空回應)")[:80]
+    raise ValueError(f"回應不是有效 JSON（前 80 字：{snippet}）")
+
+
 def explain_failure(raw: str, provider: str = "") -> str:
     """把底層例外文字轉成看得懂的失敗原因（保留原文於括號，方便除錯）。舊資料顯示時也套用。"""
     msg = str(raw or "").strip()
@@ -1875,8 +1909,7 @@ def _run_script_expand(pid: str, body: dict | None, *, reverify: bool = True) ->
     provider, model = resolve("script", plan, body)
     try:
         text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=3000)
-        clean = re.sub(r"```(?:json)?|```", "", text).strip()
-        data = json.loads(clean)
+        data = _llm_json(text)
     except (ProviderError, ValueError, json.JSONDecodeError) as exc:
         raise ScriptExpandError(f"LLM 產生劇本失敗：{exc}"[:300], 502)
 
@@ -2087,8 +2120,7 @@ def _run_proposal(pid: str, body: dict | None, *, reverify: bool = True) -> dict
     provider, model = resolve("script", plan, body)
     try:
         text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=1500)
-        clean = re.sub(r"```(?:json)?|```", "", text).strip()
-        data = json.loads(clean)
+        data = _llm_json(text)
     except (ProviderError, ValueError, json.JSONDecodeError) as exc:
         raise ProposalError(f"LLM 產生創作提案失敗：{exc}"[:300], 502)
     if not isinstance(data, dict):
@@ -2400,7 +2432,7 @@ def api_shots_describe_zh(pid: str):
     provider, model = resolve("script", plan, {})
     try:
         text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=1500)
-        data = json.loads(re.sub(r"```(?:json)?|```", "", text).strip())
+        data = _llm_json(text)
         if not isinstance(data, dict):
             raise ValueError("格式不正確")
     except (ProviderError, ValueError, json.JSONDecodeError) as exc:
@@ -2442,8 +2474,7 @@ def api_project_script(pid: str):
     )
     try:
         text = providers.chat(provider, model, [{"role": "user", "content": prompt}], max_tokens=1200)
-        clean = re.sub(r"```(?:json)?|```", "", text).strip()
-        data = json.loads(clean)
+        data = _llm_json(text)
         if not isinstance(data, list) or len(data) < 3:
             raise ValueError("LLM 回的 JSON 不是鏡頭陣列")
     except (ProviderError, ValueError, json.JSONDecodeError) as exc:
