@@ -52,11 +52,13 @@
       </div>
     </header>
     <div id="timeline" class="timeline"></div>
+    <!-- NOVICE-01：AI 創作提案卡（生成中／完成／失敗＋採用／重新提案／修改）；舊專案無提案時整卡隱藏 -->
+    <section class="card ws-card" id="proposal-card" hidden></section>
     <!-- START-01 P1-7：背景 script job 狀態（生成中／失敗＋重試）；由 studio.js renderDetail 控制 -->
     <div id="script-banner" class="script-banner" hidden></div>
 
     <section class="card ws-card">
-      <h3>製作流程：① 角色 → ② 劇本／分鏡 → ③ 出圖 → ④ 影片</h3>
+      <h3>製作流程：① 創作提案 → ② 角色 → ③ 劇本／分鏡 → ④ 出圖 → ⑤ 影片</h3>
       <div class="muted" style="font-size:12px;margin-bottom:6px">本專案使用模型（選「沿用全域」= 依 <a href="/api-page">API 與網址</a> 的設定）</div>
       <div id="model-bar" class="modelbar" style="margin-bottom:14px"></div>
       <div class="grid two" style="gap:12px">
@@ -66,10 +68,11 @@
           <label>角色描述（外觀／服裝／氣質）</label>
           <textarea id="char-desc" rows="3" placeholder="例：二十多歲韓系男子，短黑髮，深藍圍裙，白色短袖，神情專注"></textarea>
           <div class="actions"><button id="btn-char">生成角色設定圖</button>
-            <button class="ghost" id="btn-script">② 生成劇本與分鏡</button></div>
-          <div class="muted" style="font-size:12px;margin-top:6px">主角可選：建角色 → 角色敘事（需按「確認」避免長相漂移）；不建角色 → 主題短片（以場景與在地元素構成）。劇本會一併產生旁白草稿。</div>
+            <button class="ghost" id="btn-script">③ 生成劇本與分鏡</button></div>
+          <div class="muted" style="font-size:12px;margin-top:6px">主角可選：建角色 → 角色敘事（需按「確認」避免長相漂移）；不建角色 → 主題短片（以場景與在地元素構成）。劇本會一併產生旁白草稿。採用 AI 提案後，建議角色會以草稿列在下方，按「生成角色設定圖」才會建立。</div>
         </div>
         <div>
+          <div id="char-drafts" hidden></div>
           <div id="cast" class="muted">尚無角色</div>
         </div>
       </div>
@@ -86,7 +89,7 @@
     <div id="shots" class="shots" style="margin-top:12px"></div>
     <!-- ④ 成片：一鍵生成缺少的分鏡影片 → 合成成片（POST /api/projects/<pid>/film） -->
     <section class="card ws-card" id="film-card" style="margin-top:12px">
-      <h3>④ 成片：各鏡影片 → 合成</h3>
+      <h3>⑤ 成片：各鏡影片 → 合成</h3>
       <div class="muted" id="film-status" style="font-size:12px;margin-bottom:8px">—</div>
       <div class="actions" style="margin-top:0;flex-wrap:wrap;gap:8px">
         <button class="ghost" id="btn-all-video" type="button">生成各鏡影片</button>

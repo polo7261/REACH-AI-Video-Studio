@@ -4,11 +4,46 @@
 {% block title %}首頁{% endblock %}
 {% block content %}
 <section class="hero">
+  <!-- NOVICE-01：新手區｜專業區切換（記住上次選擇；專業區直接導向 /director） -->
+  <div class="zone-tabs" role="tablist" aria-label="建立模式">
+    <button type="button" id="zone-novice" class="zone-tab active" role="tab" aria-selected="true" data-i18n="home.zoneNovice">新手區</button>
+    <button type="button" id="zone-pro" class="zone-tab" role="tab" aria-selected="false" data-i18n="home.zonePro">專業區</button>
+  </div>
   <h1 class="hero-title" data-i18n="home.heroTitle">一句話，開始一部片</h1>
   <div class="hero-box">
     <textarea id="hero-idea" rows="2" data-i18n-ph="home.heroPh" placeholder="例：一名少女在雨夜的霓虹街道上追逐一枚飄走的紙鶴"></textarea>
     <button id="hero-start" class="hero-btn">{{ icon("plus", 18) }}<span data-i18n="home.start">開始創作</span></button>
   </div>
+  <div class="hero-opts">
+    <!-- NOVICE-01：參考圖第二階段實作，先放入口與提示 -->
+    <button type="button" id="hero-ref" class="hero-ref" title="參考圖上傳即將推出">
+      <span data-i18n="home.refImg">參考圖</span><span class="tag" data-i18n="tag.soon">即將推出</span>
+    </button>
+    <label class="hero-opt"><span data-i18n="home.ratio">比例</span>
+      <select id="hero-ratio">
+        <option value="16:9" selected data-i18n="home.ratio169">16:9 橫式</option>
+        <option value="9:16" data-i18n="home.ratio916">9:16 直式</option>
+        <option value="1:1" data-i18n="home.ratio11">1:1 方形</option>
+      </select></label>
+    <label class="hero-opt"><span data-i18n="home.duration">片長</span>
+      <select id="hero-duration">
+        <option value="auto" selected data-i18n="home.durAuto">智慧</option>
+        <option value="15" data-i18n="home.dur15">15 秒</option>
+        <option value="30" data-i18n="home.dur30">30 秒</option>
+        <option value="60" data-i18n="home.dur60">60 秒</option>
+      </select></label>
+    <label class="hero-opt"><span data-i18n="home.style">風格</span>
+      <select id="hero-style">
+        <option value="auto" selected data-i18n="home.styleAuto">智慧</option>
+        <option value="電影寫實" data-i18n="home.stCine">電影寫實</option>
+        <option value="動畫" data-i18n="home.stAni">動畫</option>
+        <option value="紀錄片" data-i18n="home.stDoc">紀錄片</option>
+        <option value="廣告感" data-i18n="home.stAd">廣告感</option>
+        <option value="復古" data-i18n="home.stRetro">復古</option>
+      </select></label>
+  </div>
+  <!-- NOVICE-01：失敗才在首頁顯示錯誤與重試；成功直接跳轉 Studio -->
+  <div class="hero-err" id="hero-err" hidden></div>
 </section>
 
 <h2 class="sec" data-i18n="home.tools">創作工具</h2>

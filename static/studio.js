@@ -1,6 +1,7 @@
 (() => {
   const $ = (sel) => document.querySelector(sel);
-  const state = { pid: null, plan: null, projects: [], polls: new Set(), cfg: null };
+  const state = { pid: null, plan: null, projects: [], polls: new Set(), cfg: null,
+    activeProposal: null, proposalTimer: null, proposalEditing: false };  // NOVICE-01：提案 job／輪詢／行內編輯
   const PROJECT_STEPS = ["script", "character", "keyframe", "tts"];
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -219,12 +220,16 @@
     try {
       const data = await api(`/api/projects/${pid}`);
       state.pid = pid;
-      if (state.pid !== pid || state.plan?.id !== pid) state.castError = null;  // 換專案不帶上一個專案的錯誤
+      if (state.pid !== pid || state.plan?.id !== pid) { state.castError = null; state.proposalEditing = false; }  // 換專案不帶上一個專案的錯誤／編輯狀態
       state.plan = data.plan;
       state.activeVideo = data.active_video_jobs || {};
       state.activeScript = data.active_script_job || null;  // START-01 P1-7
+      state.activeProposal = data.active_proposal_job || null;  // NOVICE-01：重新整理後提案進度仍可見
       renderDetail(data.plan, data.timeline, !!data.can_write);
+      renderProposalCard(data.plan, !!data.can_write);  // NOVICE-01
+      renderDrafts(data.plan, !!data.can_write);  // NOVICE-01：建議角色草稿
       watchScriptJob();  // START-01 P1-7：進行中 → 接續輪詢
+      watchProposalJob();  // NOVICE-01：進行中 → 接續輪詢
       Object.values(state.activeVideo).forEach((j) => pollJob(j.id));  // 重新整理／換頁回來接續輪詢
       renderFlow(data.plan);
       renderModelBar(data.plan);
@@ -374,8 +379,197 @@
     }
   }
 
-  // START-01 P1-7：「② 生成劇本與分鏡」改走 P1-3（背景 script job）；進行中 → 409 + 既有 job。
+  // ------------------------------------------------------------- AI 創作提案（NOVICE-01）
+  const SYN_LABELS = ["起", "承", "轉", "合"];
+  const proposalActive = () => !!state.activeProposal && ["queued", "running", "cancelling"].includes(state.activeProposal.state);
+
+  // 提案卡三態：生成中（進度：狀態、模型、已執行時間；不用虛構百分比）／完成（內容＋採用／重新提案／修改）／
+  // 失敗（常駐中文原因＋重試）。舊專案（無 proposal、無 job、無錯誤）整卡隱藏，畫面不變。
+  function renderProposalCard(plan, canWrite = true) {
+    const card = $("#proposal-card");
+    if (!card) return;
+    const p = plan.proposal;
+    const err = plan.proposal_error;
+    const active = proposalActive();
+    if (!p && !err && !active) { card.hidden = true; card.innerHTML = ""; return; }
+    card.hidden = false;
+    if (state.proposalEditing && p) { card.innerHTML = proposalEditHtml(p); wireProposalEdit(plan); return; }
+    if (active) {
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0">① AI 創作提案</h3><span class="chip warn">生成中</span>
+          <span class="muted" style="font-size:12px">${esc(state.activeProposal.provider || "")} · 已 <b class="mono" data-elapsed="${esc(state.activeProposal.created_at || "")}">—</b></span>
+          <span class="muted" style="font-size:12px;margin-left:auto">背景執行中，完成後此頁會自動更新（可先離開此頁）</span>
+        </div>`;
+      return;
+    }
+    if (!p) {  // 只有錯誤（沒有任何提案內容）
+      const meta = [String(err.at || "").slice(0, 19), err.provider].filter(Boolean).join(" · ");
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0">① AI 創作提案</h3><span class="chip err">生成失敗</span>
+        </div>
+        <div class="muted" style="font-size:12.5px;margin-top:6px;line-height:1.6">⚠ ${esc(String(err.message || ""))}${meta ? `（${esc(meta)}）` : ""}</div>
+        <div class="actions" style="margin-top:8px">
+          ${canWrite ? `<button class="ghost small" data-proposal-retry type="button">重新提案</button>` : ""}
+          <a class="ghost small" href="/api-page">前往模型設定</a>
+        </div>`;
+      card.querySelector("[data-proposal-retry]")?.addEventListener("click", repropose);
+      return;
+    }
+    // 完成（含採用後）
+    const adopted = !!plan.proposal_adopted;
+    const errNote = err ? `<div class="muted" style="font-size:12px;color:var(--err);margin-top:8px">⚠ 上次重新提案失敗：${esc(String(err.message || ""))}</div>` : "";
+    const charsHtml = (p.characters || []).length
+      ? `<div style="margin-top:10px"><span class="muted" style="font-size:12px">建議角色：</span>
+         ${(p.characters || []).map((c) => `<div style="font-size:13px;margin-top:4px"><b>${esc(c.name)}</b>（${esc(c.role || "配角")}）——${esc(c.description || "")}</div>`).join("")}</div>`
+      : "";
+    const noPro = p.needs_protagonist ? "" : `<div class="muted" style="font-size:12.5px;margin-top:8px">本片為主題短片（無固定主角），採用後可直接生成劇本。</div>`;
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">① AI 創作提案</h3>
+        <span class="chip ${adopted ? "ok" : ""}">${adopted ? "已採用" : "待採用"}</span>
+        <span class="muted" style="font-size:11.5px">${esc(p.provider || "")}/${esc(p.model || "")}${p.edited_at ? " · 已修改" : ""}</span>
+        ${canWrite ? `<span style="margin-left:auto;display:inline-flex;gap:8px">
+          ${adopted ? "" : `<button class="small" data-proposal-adopt type="button">採用提案</button>`}
+          <button class="ghost small" data-proposal-regen type="button">重新提案</button>
+          <button class="ghost small" data-proposal-edit type="button">修改</button></span>` : ""}
+      </div>
+      <div style="margin-top:10px;font-size:13.5px;line-height:1.7">
+        <div><b style="font-size:15px">《${esc(p.title)}》</b></div>
+        <div class="muted" style="margin-top:2px">調性 ${esc(p.tone || "—")} · 風格 ${esc(p.style || "—")} · 片長 ${esc(String(p.duration_seconds || "—"))} 秒 · 比例 ${esc(p.ratio || plan.ratio)}</div>
+        <div style="margin-top:8px">${esc(p.logline)}</div>
+        <ol style="margin:8px 0 0 18px;padding:0">${(p.synopsis || []).map((s, i) => `<li><b>${SYN_LABELS[i] || ""}</b>　${esc(s)}</li>`).join("")}</ol>
+        ${charsHtml}${noPro}${errNote}
+      </div>`;
+    card.querySelector("[data-proposal-adopt]")?.addEventListener("click", adoptProposal);
+    card.querySelector("[data-proposal-regen]")?.addEventListener("click", repropose);
+    card.querySelector("[data-proposal-edit]")?.addEventListener("click", () => {
+      state.proposalEditing = true;
+      renderProposalCard(plan, canWrite);
+    });
+  }
+
+  // 行內編輯（修改）：片名／調性／風格／片長／大綱／起承轉合；PATCH 白名單欄位，後端會清.limit
+  function proposalEditHtml(p) {
+    const syn = [0, 1, 2, 3].map((i) =>
+      `<label>${SYN_LABELS[i]}<input type="text" data-proposal-syn="${i}" value="${esc((p.synopsis || [])[i] || "")}"></label>`).join("");
+    return `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">① AI 創作提案</h3>
+        <span class="muted" style="font-size:12px">修改提案（可只改部分欄位）</span>
+        <span style="margin-left:auto;display:inline-flex;gap:8px">
+          <button class="small" data-proposal-save type="button">儲存</button>
+          <button class="ghost small" data-proposal-cancel type="button">取消</button></span></div>
+      <div class="grid two" style="gap:8px;margin-top:10px">
+        <label>片名<input type="text" data-proposal-title value="${esc(p.title || "")}" maxlength="20"></label>
+        <label>調性<input type="text" data-proposal-tone value="${esc(p.tone || "")}" maxlength="40"></label>
+        <label>風格<input type="text" data-proposal-style value="${esc(p.style || "")}" maxlength="40"></label>
+        <label>片長（秒，15–60）<input type="number" data-proposal-duration min="15" max="60" value="${esc(String(p.duration_seconds || 30))}"></label>
+      </div>
+      <label style="display:block;margin-top:8px">故事大綱<textarea data-proposal-logline rows="2">${esc(p.logline || "")}</textarea></label>
+      <div class="grid two" style="gap:8px;margin-top:8px">${syn}</div>`;
+  }
+
+  function wireProposalEdit(plan) {
+    const card = $("#proposal-card");
+    card.querySelector("[data-proposal-cancel]").addEventListener("click", () => {
+      state.proposalEditing = false;
+      renderProposalCard(plan, true);
+    });
+    card.querySelector("[data-proposal-save]").addEventListener("click", async (e) => {
+      const btn = e.target; btn.disabled = true;
+      const body = {
+        title: card.querySelector("[data-proposal-title]").value,
+        tone: card.querySelector("[data-proposal-tone]").value,
+        style: card.querySelector("[data-proposal-style]").value,
+        duration_seconds: Number(card.querySelector("[data-proposal-duration]").value),
+        logline: card.querySelector("[data-proposal-logline]").value,
+        synopsis: [0, 1, 2, 3].map((i) => card.querySelector(`[data-proposal-syn="${i}"]`).value),
+      };
+      try {
+        await api(`/api/projects/${plan.id}/proposal`, { method: "PATCH", body: JSON.stringify(body) });
+        state.proposalEditing = false;
+        toast("提案已更新");
+        await openProject(plan.id, { push: false });
+      } catch (err) { toast(err.message, true); btn.disabled = false; }
+    });
+  }
+
+  async function adoptProposal() {
+    try {
+      await api(`/api/projects/${state.pid}/proposal/adopt`, { method: "POST", body: "{}" });
+      toast("已採用提案");
+      await openProject(state.pid, { push: false });
+    } catch (err) { toast(err.message, true); }
+  }
+
+  async function repropose() {
+    try {
+      const data = await api(`/api/projects/${state.pid}/proposal/jobs`, { method: "POST", body: "{}" });
+      state.activeProposal = data.job;
+      toast(`已排入重新提案（${data.job.id}）`);
+      await openProject(state.pid, { push: false });  // renderProposalCard 顯示生成中
+    } catch (err) { toast(err.message, true); }
+  }
+
+  // 輪詢進行中的 proposal job（5s，比照 watchScriptJob）；重新整理／換頁回來由 openProject 接續。
+  function watchProposalJob() {
+    clearTimeout(state.proposalTimer);
+    const j = state.activeProposal;
+    if (!j || !["queued", "running", "cancelling"].includes(j.state)) return;
+    state.proposalTimer = setTimeout(async () => {
+      try {
+        const d = await api(`/api/jobs/${j.id}`);
+        const job = d.job || {};
+        const done = ["succeeded", "error", "failed", "cancelled"].includes(job.state);
+        if (!done) { state.activeProposal = job; watchProposalJob(); return; }
+        state.activeProposal = null;
+        if (job.state === "succeeded") toast("創作提案已完成");
+        else if (job.state !== "cancelled") toast(`創作提案生成失敗：${job.message || job.state}`, true);
+        if (onProject(job.project_id)) await openProject(job.project_id, { push: false });
+      } catch { watchProposalJob(); }
+    }, 5000);
+  }
+
+  // 建議角色草稿（採用提案後出現）：不自動生圖、不自動確認；按「生成角色設定圖」走既有角色流程。
+  // 已用同名建立過角色 → 顯示「已建立」，不再提供按鈕。
+  function renderDrafts(plan, canWrite = true) {
+    const box = $("#char-drafts");
+    if (!box) return;
+    const drafts = plan.character_drafts || [];
+    if (!drafts.length) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    const castNames = new Set((plan.cast || []).map((c) => c.name));
+    box.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:2px">提案建議角色（草稿——按「生成角色設定圖」才會建立）</div>` + drafts.map((d, i) => {
+      const made = castNames.has(d.name);
+      return `<div style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:12.5px;line-height:1.5">
+        <div style="flex:1"><b>${esc(d.name)}</b>（${esc(d.role || "配角")}）${made ? '<span class="chip ok">已建立</span>' : ""}
+          <div class="muted">${esc(d.description || "")}</div></div>
+        ${canWrite && !made ? `<button class="ghost small" data-draft-gen="${i}" type="button">生成角色設定圖</button>` : ""}
+      </div>`;
+    }).join("");
+    box.querySelectorAll("[data-draft-gen]").forEach((b) => b.addEventListener("click", async () => {
+      const d = drafts[Number(b.dataset.draftGen)];
+      b.disabled = true; b.textContent = "生成中…";
+      try {
+        await api(`/api/projects/${plan.id}/characters`, { method: "POST",
+          body: JSON.stringify({ name: d.name, description: d.description || "" }) });
+        toast("角色設定圖已生成，確認後再產劇本");
+        await openProject(plan.id, { push: false });
+      } catch (err) { toast(err.message, true); b.disabled = false; b.textContent = "生成角色設定圖"; }
+    }));
+  }
+
+  // START-01 P1-7：「③ 生成劇本與分鏡」改走 P1-3（背景 script job）；進行中 → 409 + 既有 job。
   async function expandScript() {
+    const plan = state.plan || {};
+    const drafts = plan.character_drafts || [];
+    const approvedCast = (plan.cast || []).filter((c) => c.status === "approved");
+    if (drafts.length && !approvedCast.length) {
+      // NOVICE-01：有建議角色但尚未生成／確認 → 提示先確認角色，或改走主題短片（沿用既有規則）
+      const names = drafts.map((d) => d.name).join("、");
+      if (!confirm(`提案建議角色（${names}）尚未生成設定圖並確認。\n「確定」＝以主題短片模式繼續（不出現固定主角）；「取消」＝先去建立／確認角色。`)) return;
+    }
     const btn = $("#btn-script"); btn.disabled = true; btn.textContent = "送出中…";
     try {
       const data = await api(`/api/projects/${state.pid}/script/jobs`, { method: "POST", body: "{}" });
@@ -384,7 +578,7 @@
       await openProject(state.pid, { push: false });  // renderDetail 會顯示生成中狀態
     } catch (err) {
       toast(err.message, true);
-      btn.disabled = false; btn.textContent = "② 生成劇本與分鏡";
+      btn.disabled = false; btn.textContent = "③ 生成劇本與分鏡";
     }
   }
 
@@ -411,7 +605,7 @@
       sb.hidden = true;
     }
     btn.disabled = !!active;
-    btn.textContent = "② 生成劇本與分鏡";
+    btn.textContent = "③ 生成劇本與分鏡";
   }
 
   // START-01 P1-7：輪詢進行中的 script job（5s）。完成／失敗 → toast（不跳轉：正在看
@@ -462,7 +656,7 @@
       warn.innerHTML = !unused.length ? "" :
         `⚠ 角色 ${unused.map((c) => `<b>${esc(c.id)} ${esc(c.name)}</b>`).join("、")} 沒有出現在目前的劇本／分鏡中` +
         (sc.mode === "theme" ? "（劇本是在沒有角色時產生的主題短片）" : "") +
-        `。要讓角色出場：${draft.length ? "先按角色旁的「確認角色」，再" : ""}按「② 生成劇本與分鏡」重新產生（會取代目前的分鏡與關鍵影格）。`;
+        `。要讓角色出場：${draft.length ? "先按角色旁的「確認角色」，再" : ""}按「③ 生成劇本與分鏡」重新產生（會取代目前的分鏡與關鍵影格）。`;
     }
     const missing = (plan.shots || []).some((s) => !String(s.desc_zh || "").trim());
     $("#btn-desc-zh").hidden = !missing;

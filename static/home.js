@@ -7,102 +7,60 @@
 
   function toast(msg, isErr = false) {
     const el = document.createElement("div");
-    el.className = "toast" + (isErr ? " err" : ""); el.textContent = msg;
-    document.body.appendChild(el); setTimeout(() => el.remove(), isErr ? 6000 : 3000);
+    el.className = `toast${isErr ? " err" : ""}`;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
   }
 
+  // ---- NOVICE-01：新手區｜專業區切換（記住上次選擇，localStorage 需 try/catch）----
+  // 專業區 → 直接導向 /director（AI 導演），不顯示新手表單；再次進首頁若上次選專業區 → 同樣導向。
+  const ZONE_KEY = "reach.home.zone";
+  const savedZone = (() => { try { return localStorage.getItem(ZONE_KEY); } catch { return null; } })();
+  if (savedZone === "pro") { location.replace("/director"); return; }
+
+  function goZone(z) {
+    try { localStorage.setItem(ZONE_KEY, z); } catch { /* 隱私模式等：不擋切換 */ }
+    if (z === "pro") { location.href = "/director"; return; }
+    $("#zone-novice").classList.add("active");
+    $("#zone-novice").setAttribute("aria-selected", "true");
+    $("#zone-pro").classList.remove("active");
+    $("#zone-pro").setAttribute("aria-selected", "false");
+  }
+  $("#zone-novice").addEventListener("click", () => goZone("novice"));
+  $("#zone-pro").addEventListener("click", () => goZone("pro"));
+  $("#hero-ref").addEventListener("click", () => toast(t("home.refSoon"), false));  // 第二階段實作上傳
+
   // 匿名送出 → 401：開啟登入彈窗並帶 onSuccess；登入成功後 shell.js 呼叫 onSuccess(uid) 以
-  // textarea 目前的值原地重送，取代先前的草稿暫存＋reload（D17 簡化方案）。重送帶
-  // X-Expected-User（D23）與同一個 Idempotency-Key（START-01 P0-3）。
+  // 表單目前的值原地重送。重送帶 X-Expected-User（D23）與同一個 Idempotency-Key（START-01 P0-3）。
   // CSRF：POST 帶 X-Requested-With 即通過 gate 的 header 檢查（_csrf_ok），登入回應已設
   // session cookie，重送不需任何 token、不放寬 CSRF。
 
   // START-01 P0-3：冪等鍵——每次「新提交」產生一個 key；同一段輸入的重送（401 登入後重送、
-  // 網路錯誤重試）沿用同一個 key；輸入改變才換 key。
+  // 錯誤重試）沿用同一個 key；輸入改變才換 key。
   const newIdemKey = () => (crypto.randomUUID ? crypto.randomUUID() : `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
-  let create = null;  // { key, idea, pid, modal }
+  let create = null;  // { key, idea }
 
-  const fmtSec = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
-
-  // START-01 P0-4：建立進度彈窗。沿用 shell.js auth-pop 的 card 樣式與「點遮罩／ESC 不關閉」
-  // 實作（cfabab4）；暖色系（--warn）與明暗主題變數。P0 階段清單只有「建立創作專案」。
-  function openCreateModal(idea) {
-    const mask = document.createElement("div");
-    mask.className = "auth-mask";
-    mask.innerHTML = `
-      <div class="start-pop card" role="dialog" aria-modal="true" aria-label="create-progress" tabindex="-1">
-        <h3>${esc(t("home.mTitle"))}</h3>
-        <p class="start-idea" data-start-idea>${esc(idea)}</p>
-        <ol class="start-stages" data-start-stages></ol>
-        <div class="start-elapsed muted"><span>${esc(t("home.elapsed"))}</span> <b class="mono" data-start-elapsed>00:00</b></div>
-        <div class="start-state" data-start-state></div>
-        <div class="start-err" data-start-err hidden></div>
-        <div class="start-actions">
-          <button type="button" class="auth-cta" data-open disabled>${esc(t("home.actOpen"))}</button>
-          <button type="button" class="ghost" data-bg>${esc(t("home.actBackground"))}</button>
-          <button type="button" class="ghost" data-retry hidden>${esc(t("home.actRetry"))}</button>
-        </div>
-      </div>`;
-    document.body.appendChild(mask);
-    mask.querySelector(".start-pop").focus();
-    const t0 = Date.now();
-    const timer = setInterval(() => {
-      const el = mask.querySelector("[data-start-elapsed]");
-      if (el) el.textContent = fmtSec((Date.now() - t0) / 1000);  // 前端計時，只顯示
-    }, 1000);
-    // 點遮罩、按 ESC 不關閉（沿用 auth-pop；吞掉事件不影響背景）
-    const onDocKey = (e) => {
-      if (!mask.isConnected) return;
-      if (e.key === "Escape" || !(e.target instanceof Node) || !mask.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
-    };
-    document.addEventListener("keydown", onDocKey, true);
-    const swallow = (e) => { if (e.target instanceof Node && !mask.querySelector(".start-pop").contains(e.target)) { e.preventDefault(); e.stopPropagation(); } };
-    mask.addEventListener("click", swallow, true);
-    const stages = new Map();  // key → { label, state }
-    const stagesEl = mask.querySelector("[data-start-stages]");
-    const stateEl = mask.querySelector("[data-start-state]");
-    const errEl = mask.querySelector("[data-start-err]");
-    const openBtn = mask.querySelector("[data-open]");
-    const retryBtn = mask.querySelector("[data-retry]");
-    const bgBtn = mask.querySelector("[data-bg]");
-    const renderStages = () => {
-      stagesEl.innerHTML = [...stages.entries()].map(([k, s]) =>
-        `<li class="st-${esc(s.state)}"><span class="st-dot"></span><span>${esc(s.label)}</span></li>`).join("");
-    };
-    let onClose = null;
-    let retryFn = null;
-    const close = () => {
-      clearInterval(timer);
-      document.removeEventListener("keydown", onDocKey, true);
-      mask.remove();
-      if (onClose) onClose();
-    };
-    bgBtn.addEventListener("click", close);  // 「背景執行」：關彈窗、留首頁
-    const handle = {
-      root: mask,
-      setOnClose(fn) { onClose = fn || null; },
-      setRetry(fn) { retryFn = fn || null; },
-      setIdea(v) { mask.querySelector("[data-start-idea]").textContent = v; },
-      setStage(key, label, state) { stages.set(key, { label, state }); renderStages(); },
-      clearError() { errEl.hidden = true; errEl.textContent = ""; retryBtn.hidden = true; },
-      setFailed(msg) {
-        errEl.hidden = false; errEl.textContent = msg;
-        const link = document.createElement("a");  // R2/S5：失敗訊息附「前往模型設定」
-        link.href = "/api-page"; link.textContent = t("home.openModelSettings");
-        errEl.appendChild(document.createElement("br"));
-        errEl.appendChild(link);
-        retryBtn.hidden = false;
-        stateEl.textContent = t("home.createFailed");
-      },
-      setNote(txt) { stateEl.textContent = txt; },  // 中性狀態文字（專案已建立／等待登入…）
-      allowOpen(pid) {
-        openBtn.disabled = false;
-        openBtn.onclick = () => { location.href = `/studio?pid=${encodeURIComponent(pid)}`; };
-      },
-      close,
-    };
-    retryBtn.addEventListener("click", () => { if (retryFn) retryFn(); });
-    return handle;
+  // NOVICE-01：失敗才在首頁顯示錯誤與重試（成功直接跳轉 Studio，不再停在首頁進度視窗）。
+  function showFormError(msg, retryFn = null) {
+    const box = $("#hero-err");
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = "";
+    const span = document.createElement("span");
+    span.textContent = msg;
+    box.appendChild(span);
+    if (retryFn) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "ghost small";
+      b.textContent = t("home.actRetry");
+      b.addEventListener("click", retryFn);
+      box.appendChild(b);
+    }
+    const link = document.createElement("a");  // R2/S5：失敗訊息附「前往模型設定」
+    link.href = "/api-page"; link.className = "ghost small";
+    link.textContent = t("home.openModelSettings");
+    box.appendChild(link);
   }
 
   async function start(expectedUid = null, key = null) {
@@ -114,15 +72,9 @@
     label.textContent = t("home.creating");
     // 新提交（無 key／輸入已改變）→ 新 key；重送沿用同一個 key
     if (!key || !create || create.idea !== idea) key = newIdemKey();
-    if (!create || create.idea !== idea || !(create.modal && create.modal.root.isConnected)) {
-      if (create?.modal) create.modal.close();
-      create = { key, idea, pid: null, modal: openCreateModal(idea) };
-    } else {
-      create.key = key;
-    }
-    const m = create.modal;
-    m.setStage("create", t("home.stageCreate"), "running");
-    m.clearError();
+    create = { key, idea };
+    const errBox = $("#hero-err");
+    if (errBox) errBox.hidden = true;
     try {
       const res = await fetch("/api/projects", {
         method: "POST",
@@ -131,15 +83,20 @@
           "Idempotency-Key": key,
           ...(typeof expectedUid === "string" || typeof expectedUid === "number" ? { "X-Expected-User": String(expectedUid) } : {}),
         },
-        body: JSON.stringify({ idea, auto_script: true }),  // START-01 P1-6：建立後即排背景劇本生成
+        body: JSON.stringify({
+          idea,
+          auto_proposal: true,  // NOVICE-01：先發展 AI 創作提案（採用後才寫劇本）
+          ratio: $("#hero-ratio").value || "16:9",
+          duration: $("#hero-duration").value || "auto",  // "auto" 或秒數
+          style: $("#hero-style").value || "auto",        // "auto" 或風格名稱
+        }),
       });
       if (res.status === 401) {
-        m.setNote(t("auth.loading"));  // 等待登入；登入成功後 onSuccess 原地重送（同一個 key）
         window.REACH?.showAuth?.(false, {
           onSuccess: (uid) => start(uid, key),
-          onClose: () => { m.setFailed(t("home.loginCancel")); m.setRetry(() => start(null, create?.key)); restoreBtn(); },
+          onClose: () => { showFormError(t("home.loginCancel"), () => start(null, create?.key)); restoreBtn(); },
         });
-        return;
+        return;  // 登入中維持 disabled；onSuccess → start 重設、onClose → restoreBtn
       }
       if (res.status === 409) {
         const errBody = await res.json().catch(() => ({}));
@@ -147,82 +104,22 @@
           toast(t("auth.identityChanged"), true); location.reload(); return;
         }
         if (errBody.code === "idempotency_pending") {  // 另一個請求正在建立
-          m.setFailed(`${t("home.pending")}（retry_after ${errBody.retry_after ?? "—"}s）`);
+          showFormError(`${t("home.pending")}（retry_after ${errBody.retry_after ?? "—"}s）`, () => start(null, create?.key));
         } else {  // 同鍵不同內容 → 換新 key 後可重試（輸入已與原鍵內容不同）
           create.key = newIdemKey();
-          m.setFailed(errBody.error || t("home.createFailed"));
+          showFormError(errBody.error || t("home.createFailed"), () => start(null, create?.key));
         }
-        m.setRetry(() => start(null, create?.key));
         restoreBtn();
         return;
       }
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-      create.pid = body.plan.id;
-      m.setStage("create", t("home.stageCreate"), "done");
-      if (body.job) {
-        // START-01 P1-6：auto_script——專案已建立，第二階段「生成劇本與分鏡」以
-        // GET /api/jobs/<jid> 輪詢只顯示；彈窗關閉（或離開頁面）後停止輪詢，不影響 job。
-        m.setNote(t("home.scriptQueued"));
-        pollScriptStage(m, body.job.id);
-      } else {
-        m.setNote(t("home.created"));  // 不自動跳轉（P0-5）
-      }
-      m.allowOpen(body.plan.id);
-      m.setRetry(() => start(null, create?.key));  // 建立階段失敗重送沿用同一把鍵
-      restoreBtn();
-      refreshRecent();  // 新專案立即插入「最近專案」
+      // NOVICE-01：建立成功（提案 job 已在背景排入）→ 直接跳轉 Studio；提案進度在 Studio 顯示。
+      location.href = `/studio?pid=${encodeURIComponent(body.plan.id)}`;
     } catch (err) {
-      m.setFailed(err.message);
-      m.setRetry(() => start(null, create?.key));
+      showFormError(err.message, () => start(null, create?.key));
       restoreBtn();
     }
-  }
-
-  // START-01 P1-6：輪詢 script job（只顯示）。彈窗已關（root 不在 DOM）即停止；離開頁面
-  // 時 JS 結束同樣停止——job 由後端背景 worker 繼續，不受前端影響。
-  function pollScriptStage(m, jid) {
-    m.setStage("script", t("home.stageScript"), "running");
-    const tick = async () => {
-      if (!(m.root && m.root.isConnected)) return;
-      let st = null, msg = "";
-      try {
-        const b = await fetch(`/api/jobs/${encodeURIComponent(jid)}`).then((r) => r.json());
-        st = b.job?.state; msg = b.job?.message || "";
-      } catch { st = "unknown"; }
-      if (!(m.root && m.root.isConnected)) return;
-      if (st === "succeeded") {
-        m.setStage("script", t("home.stageScript"), "done");
-        m.setNote(t("home.scriptDone"));
-        refreshRecent();
-        return;
-      }
-      if (st === "error" || st === "failed") {
-        m.setStage("script", t("home.stageScript"), "failed");
-        m.setFailed(msg || t("home.createFailed"));  // job.message 已是中文失敗原因
-        const pid = create?.pid;
-        m.setRetry(() => pid && retryScript(pid));
-        return;
-      }
-      setTimeout(tick, 3000);
-    };
-    tick();
-  }
-
-  // START-01 P1-6：劇本階段失敗的重試——沿用原專案重排（P1-3），不新增專案。
-  async function retryScript(pid) {
-    const m = create?.modal;
-    if (!m || !(m.root && m.root.isConnected)) return;
-    m.setStage("script", t("home.stageScript"), "running");
-    m.clearError();
-    try {
-      const res = await fetch(`/api/projects/${encodeURIComponent(pid)}/script/jobs`, {
-        method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: "{}",
-      });
-      const b = await res.json();
-      if (!res.ok) throw new Error(b.error || `HTTP ${res.status}`);
-      pollScriptStage(m, b.job.id);
-    } catch (err) { m.setFailed(err.message); }
   }
 
   function restoreBtn() {
@@ -315,7 +212,10 @@
 
   $("#hero-start").addEventListener("click", () => start());  // 明確無參數：不可把 Event 物件當 expectedUid（r8 finding）
   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
-  window.REACH.onLang(() => { renderModels(); renderRecent(); });
+  window.REACH.onLang(() => {
+    renderModels(); renderRecent();
+    const ref = $("#hero-ref"); if (ref) ref.title = t("home.refSoonTitle");
+  });
 
   fetch("/api/config").then((r) => r.json()).then((d) => { cfg = d; renderModels(); }).catch(() => { $("#model-strip").innerHTML = ""; });
   fetch("/api/projects").then((r) => r.json()).then((d) => { projects = d.projects || []; renderRecent(); }).catch(() => { $("#recent").innerHTML = ""; });
