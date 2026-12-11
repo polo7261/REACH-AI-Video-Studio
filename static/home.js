@@ -15,6 +15,14 @@
 
   // ---- NOVICE-01：新手區｜專業區切換（記住上次選擇，localStorage 需 try/catch）----
   // 專業區 → 直接導向 /director（AI 導演），不顯示新手表單；再次進首頁若上次選專業區 → 同樣導向。
+  // HOME-COMPOSER P1：靈感提示詞（一鍵帶入輸入框）
+  const INSPIRATION = {
+    cyberpunk: "賽博龐克風格的雨夜都市，霓虹燈光在濕漉漉的街道上折射，一名偵探追逐著身影",
+    nightmarket: "台灣夜市走讀：從臭豆腐攤的熱氣到套圈圈的歡呼，捕捉市集的人情與煙火",
+    pet: "療癒系寵物日常：一隻橘貓從午睡醒來，追陽光、打翻水杯、最後窩回沙發角落",
+    forest: "暗黑奇幻森林：霧氣繚繞的古樹之間，發光的白鹿引導迷路的旅人走向出口",
+  };
+
   const ZONE_KEY = "reach.home.zone";
   const savedZone = (() => { try { return localStorage.getItem(ZONE_KEY); } catch { return null; } })();
   if (savedZone === "pro") { location.replace("/director"); return; }
@@ -29,7 +37,7 @@
   }
   $("#zone-novice").addEventListener("click", () => goZone("novice"));
   $("#zone-pro").addEventListener("click", () => goZone("pro"));
-  $("#hero-ref").addEventListener("click", () => toast(t("home.refSoon"), false));  // 第二階段實作上傳
+  // HOME-COMPOSER：參考圖改禁用圖示＋tooltip（#hero-ref disabled，無需事件）
 
   // 匿名送出 → 401：開啟登入彈窗並帶 onSuccess；登入成功後 shell.js 呼叫 onSuccess(uid) 以
   // 表單目前的值原地重送。重送帶 X-Expected-User（D23）與同一個 Idempotency-Key（START-01 P0-3）。
@@ -212,6 +220,15 @@
 
   $("#hero-start").addEventListener("click", () => start());  // 明確無參數：不可把 Event 物件當 expectedUid（r8 finding）
   $("#hero-idea").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(); });
+
+  // HOME-COMPOSER P1：靈感一鍵帶入
+  document.querySelectorAll(".hi-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const ta = $("#hero-idea");
+      ta.value = INSPIRATION[pill.dataset.insp] || "";
+      ta.focus();
+    });
+  });
   window.REACH.onLang(() => {
     renderModels(); renderRecent();
     const ref = $("#hero-ref"); if (ref) ref.title = t("home.refSoonTitle");
