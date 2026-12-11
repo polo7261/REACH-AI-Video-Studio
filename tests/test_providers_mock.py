@@ -41,3 +41,37 @@ class MockChatGatingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VolcanoChatThinkingDisabledTest(unittest.TestCase):
+    """VOLCANO-CHAT-TIMEOUT：火山系 chat 帶 thinking:disabled（實測 103.7s→36.2s）；
+    其他 provider payload 不變。"""
+
+    def _capture(self, provider):
+        from reach_video import providers
+        captured = {}
+
+        def fake_post(p, path, payload, timeout=None):
+            captured["provider"], captured["path"], captured["payload"] = p, path, payload
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+        with mock.patch.object(providers, "_post", side_effect=fake_post):
+            providers.chat(provider, "m", [{"role": "user", "content": "hi"}])
+        return captured
+
+    def test_volcano_plan_disables_thinking(self):
+        c = self._capture("volcano-plan")
+        self.assertEqual(c["payload"]["thinking"], {"type": "disabled"})
+
+    def test_volcano_disables_thinking(self):
+        c = self._capture("volcano")
+        self.assertEqual(c["payload"]["thinking"], {"type": "disabled"})
+
+    def test_aliyun_payload_unchanged(self):
+        c = self._capture("aliyun")
+        self.assertNotIn("thinking", c["payload"])
+
+    def test_minimax_path_unchanged(self):
+        c = self._capture("minimax")
+        self.assertEqual(c["path"], "/text/chatcompletion_v2")
+        self.assertNotIn("thinking", c["payload"])
