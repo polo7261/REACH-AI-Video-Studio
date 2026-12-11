@@ -80,7 +80,17 @@
   const vp = () => state.canvas.viewport;
 
   // ---------------------------------------------------------------- 儲存
-  function setSave(t) { $("#cv-save").textContent = t; }
+  // (5) 儲存狀態精簡：文字改單一字形（title/aria-label 保留完整語意）；錯誤同時有 toast
+  const SAVE_GLYPH = { "已儲存": "✓", "已載入": "✓", "未儲存…": "●", "儲存失敗": "!",
+                       "載入失敗": "!", "載入中…": "…", "—": "—" };
+  function setSave(t) {
+    const el = $("#cv-save");
+    el.textContent = SAVE_GLYPH[t] ?? t;
+    el.title = t; el.setAttribute("aria-label", `儲存狀態：${t}`);
+    el.classList.toggle("cv-save-ok", t === "已儲存" || t === "已載入");
+    el.classList.toggle("cv-save-dirty", t === "未儲存…");
+    el.classList.toggle("cv-save-err", t === "儲存失敗" || t === "載入失敗");
+  }
   function save(now = false) {
     if (!state.pid || !state.canvas) return null;
     clearTimeout(state.saveTimer); state.saveTimer = null;
@@ -646,10 +656,10 @@
     if (CCP) { CCP.destroy(); CCP = null; }
     if (!state.cfg) { panel.hidden = true; return; }
     if (!n) {
-      panel.hidden = false;
-      panel.classList.add("cvp-idle"); panel.classList.remove("cvp-folded", "cvp-enter");
-      panel.innerHTML = `<button type="button" class="cvp-pill" title="畫布尚未提供專案級 Agent API（GAP）" aria-label="選取節點以編輯">${svg(IC.spark, 14)}<span>選取節點以編輯</span></button>`;
-      $("#cv-panel .cvp-pill").addEventListener("click", () => toast("畫布尚未提供專案級 Agent（GAP）"));
+      // 設計變更（2026-12-09 裁示）：未選節點時左下閒置膠囊「隱藏」（不再顯示「選取節點以編輯」）；
+      // 只在選取節點後出現收合膠囊／展開面板。brief §4.2 已同步。
+      panel.hidden = true; panel.classList.remove("cvp-idle", "cvp-folded", "cvp-enter");
+      layoutDock();
       return;
     }
     panel.hidden = false;
@@ -906,7 +916,12 @@
       if (!sameContext(ctx)) return; // 已切換／回跳：舊錯誤不得畫進新畫布
       Object.assign(n, err.body && err.body.node ? err.body.node : { status: "error", message: err.message });
       renderNode(n); renderEdges(); if (state.sel === id) renderPanel();
-      toast(err.message, true); throw err;
+      // M4 預授權相容（PR 審閱裁示）：被擋時給可行動提示，而非裸錯誤
+      const code = err.body && err.body.code;
+      if (code === "approval_required") toast("此節點需要核准：請到專案頁「額度與核准」核准後重試", true);
+      else if (code === "quota_exceeded") toast("額度用盡：請管理員於 Studio「額度與核准」發放 token 額度", true);
+      else toast(err.message, true);
+      throw err;
     }
   }
   async function pollJob(jid, nid) {
@@ -941,6 +956,25 @@
       canvas.edges.filter((e) => e.from === id).forEach((e) => { if (--indeg[e.to] === 0) queue.push(e.to); });
     }
     if (order.length !== ns.length) { toast("流程有循環連線，無法依序執行", true); return; }
+    // 確認步驟：付費生成前二次確認（PR 審閱裁示：與 M4 預授權相容）
+    const targets = order.map((id) => node(id)).filter((n) => n && (n.prompt.trim() || upstream(n).length));
+    if (!targets.length) { toast("畫布上沒有可執行的節點（先新增節點並填提示詞）"); return; }
+    const byKind = {};
+    targets.forEach((n) => { byKind[n.kind] = (byKind[n.kind] || 0) + 1; });
+    let quotaLine = "";
+    try {
+      const pre = await api("/api/settings/preauth");
+      const remain = pre.remaining || {};
+      const fmt = (v) => v == null ? "需核准" : `${v} 次`;
+      const parts = [];
+      if (byKind.image) parts.push(`圖片 ${fmt(remain.image)}`);
+      if (byKind.video) parts.push(`影片 ${fmt(remain.video)}`);
+      if (byKind.audio) parts.push(`配音 ${fmt(remain.audio)}`);
+      if (byKind.text) parts.push(`文字 ${fmt(remain.text)}`);
+      if (parts.length) quotaLine = `目前額度：${parts.join("、")}。`;
+    } catch { /* 額度查詢失敗不阻擋（enforce 端仍會把關） */ }
+    const kindLine = Object.entries(byKind).map(([k, c]) => `${k === "audio" ? "配音" : k === "image" ? "圖片" : k === "video" ? "影片" : "文字"}×${c}`).join("、");
+    if (!confirm(`執行整條流程會對 ${targets.length} 個節點送出生成（${kindLine}），可能耗用付費額度。\n${quotaLine}\n若額度不足，生成時會先送核准；未核准的節點會標示失敗。要繼續嗎？`)) return;
     const btn = $("#cv-run-all"); btn.disabled = true;
     try {
       for (const id of order) {
@@ -1070,15 +1104,15 @@
       toast("專案已刪除"); location.href = "/";
     } catch (err) { toast(err.message || "刪除失敗", true); }
   });
-  // §9 長提示改「?」說明 popover
-  $("#cv-help").addEventListener("click", (e) => {
-    e.stopPropagation();
-    openPop(e.currentTarget, `<div class="pop-title">快捷鍵與操作</div><div class="cv-help-body">
+  // §9 長提示改「?」說明 popover；#cv-help 已從底部 Dock 移進 ⋯ More 選單（(3) Dock 精簡）
+  $("#cv-help-menu").addEventListener("click", (e) => {
+    moreMenu.hidden = true;
+    openPop($("#cv-more"), `<div class="pop-title">快捷鍵與操作</div><div class="cv-help-body">
       <p>拖曳空白處平移</p><p>觸控板捏合／⌘+滾輪縮放</p><p>從節點右側 + 拖到另一張卡片即可連線</p><p>Delete 刪除選取節點</p><p>點選節點，在左下編輯提示詞</p></div>`);
   });
   $("#cv-run-all").addEventListener("click", runAll);
   // 一鍵：把所有影片節點接到一個合成節點（優先「分鏡 N」）
-  $("#cv-compose").addEventListener("click", () => {
+  const composeShots = () => {
     const vids = state.canvas.nodes.filter((n) => n.kind === "video");
     const shots = vids.filter((n) => natNo(n.title) < 9999);
     const pick = (shots.length ? shots : vids).sort((a, b) => natNo(a.title) - natNo(b.title) || a.y - b.y);
@@ -1094,7 +1128,11 @@
     select(c.id); save();
     const done = pick.filter((v) => v.output && v.output.type === "video").length;
     toast(`已連接 ${pick.length} 段影片（${done} 段已生成），在下方排序後按「合成」`);
-  });
+  };
+  $("#cv-compose").addEventListener("click", composeShots);
+  // 窄視窗：右上動作收進 ⋯ More 選單（CSS 斷點切換顯示；同一處理器）
+  $("#cv-run-all-menu").addEventListener("click", () => { moreMenu.hidden = true; runAll(); });
+  $("#cv-compose-menu").addEventListener("click", () => { moreMenu.hidden = true; composeShots(); });
   $("#cv-add").addEventListener("click", (e) => {
     e.stopPropagation();
     openPop(e.currentTarget, kindMenu("新增節點"), (k) => {

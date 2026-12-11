@@ -13,16 +13,19 @@
       <button class="icon-btn sm" id="cv-more" type="button" aria-haspopup="true" title="更多">
         <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
       <div class="menu" id="cv-more-menu" role="menu" hidden>
+        <button type="button" role="menuitem" class="cv-menu-only" id="cv-run-all-menu" data-i18n="cv.runAll">執行整條流程</button>
+        <button type="button" role="menuitem" class="cv-menu-only" id="cv-compose-menu" data-i18n="cv.compose">合成分鏡</button>
         <button type="button" role="menuitem" id="cv-del-project">刪除專案…</button>
+        <button type="button" role="menuitem" id="cv-help-menu">快捷鍵與操作</button>
       </div>
     </div>
     <span class="muted cv-save mono" id="cv-save">—</span>
   </div>
   <div class="cv-top-right">
-    <button class="ghost small" id="cv-run-all" type="button">
-      <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg> 執行整條流程</button>
+    <button class="small cv-run" id="cv-run-all" type="button" title="依拓撲順序執行全部節點（會送出生成，可能耗用付費額度）">
+      <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg> <span data-i18n="cv.runAll">執行整條流程</span></button>
     <button class="ghost small" id="cv-compose" type="button" title="把分鏡影片接到一個合成節點">
-      <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg> 合成分鏡</button>
+      <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg> <span data-i18n="cv.compose">合成分鏡</span></button>
   </div>
   <div class="cv-world" id="cv-world">
     <svg class="cv-edges" id="cv-edges-svg" width="1" height="1"></svg>
@@ -56,8 +59,6 @@
   <div class="cv-dock" id="cv-dock">
     <button class="cv-dock-add" id="cv-add" type="button" title="新增節點">
       <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="icon-btn sm" id="cv-help" type="button" title="快捷鍵與操作說明">
-      <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.6 2.6 0 0 1 5.1.9c0 1.6-2.5 2-2.5 3.4"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg></button>
   </div>
 </div>
 {% endblock %}
