@@ -37,6 +37,31 @@
   }
   $("#zone-novice").addEventListener("click", () => goZone("novice"));
   $("#zone-pro").addEventListener("click", () => goZone("pro"));
+
+  // HOME-COMPOSER P2：膠囊跟隨滑鼠——橘色塊平滑滑到 hover 的 tab，離開滑回 active
+  const indicator = $("#zone-indicator");
+  const tabNovice = $("#zone-novice"), tabPro = $("#zone-pro");
+  const tabsBox = $(".zone-tabs");
+  function moveIndicatorTo(tab, instant = false) {
+    if (!indicator || !tab || !tabsBox) return;
+    if (instant) indicator.style.transition = "none";
+    // offsetLeft／offsetWidth 相對 offsetParent（.zone-tabs）padding box，邊框＋padding 自動含入，無手寫常數
+    indicator.style.width = `${tab.offsetWidth}px`;
+    indicator.style.transform = `translateX(${tab.offsetLeft}px)`;
+    if (instant) requestAnimationFrame(() => { indicator.style.transition = ""; });
+  }
+  function activeTab() { return tabNovice.classList.contains("active") ? tabNovice : tabPro; }
+  if (indicator) {
+    // 初始定位（字體載入後寬度可能變，載入完成再校一次）
+    moveIndicatorTo(activeTab(), true);
+    if (document.fonts?.ready) document.fonts.ready.then(() => moveIndicatorTo(activeTab(), true));
+    window.addEventListener("resize", () => moveIndicatorTo(activeTab(), true));
+    [tabNovice, tabPro].forEach((tab) => {
+      tab.addEventListener("mouseenter", () => moveIndicatorTo(tab));
+      tab.addEventListener("focus", () => moveIndicatorTo(tab));
+    });
+    tabsBox.addEventListener("mouseleave", () => moveIndicatorTo(activeTab()));
+  }
   // HOME-COMPOSER：參考圖改禁用圖示＋tooltip（#hero-ref disabled，無需事件）
 
   // 匿名送出 → 401：開啟登入彈窗並帶 onSuccess；登入成功後 shell.js 呼叫 onSuccess(uid) 以
